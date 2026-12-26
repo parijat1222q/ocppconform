@@ -870,6 +870,25 @@ async def _network_slots(ctx: CaseContext) -> tuple[int, int]:
     except (TypeError, ValueError):
         active = 1
     reserved = RESERVED_SLOT if active != RESERVED_SLOT else RESERVED_SLOT - 1
+    # Some stations accept a profile only for a slot they already list. libocpp refuses one
+    # otherwise and says so: "CSMS attempted to set a network profile on a configurationSlot
+    # that is not in NetworkConfigurationPriority.valuesList: slot=20" (EVerest 2026.10.1,
+    # run 52005848739). A slot the station lists and is not running on is a real slot the CSMS
+    # may configure, and it is the "second slot" the case's precondition asks for, so it wins
+    # over the suite's own reserved slot. A station that lists only the slot it is running on
+    # gets the reserved slot, as before.
+    listed = await common.get_variable(ctx, "OCPPCommCtrlr", "NetworkConfigurationPriority")
+    candidates = [
+        int(part)
+        for part in str((listed or {}).get("attributeValue") or "").split(",")
+        if part.strip().isdigit() and int(part.strip()) != active
+    ]
+    if candidates:
+        ctx.note(
+            f"the station lists network slots {str((listed or {}).get('attributeValue'))!r}; "
+            f"this case writes slot {candidates[0]} rather than the suite's reserved slot {reserved}"
+        )
+        return active, candidates[0]
     return active, reserved
 
 

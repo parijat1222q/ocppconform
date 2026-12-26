@@ -768,14 +768,45 @@ async def get_variable(ctx: CaseContext, component: str, variable: str, attribut
 
 
 async def configure(ctx: CaseContext, entries: list[tuple[str, str, str]]) -> None:
-    """Apply configuration through SetVariables, as a test lab would before a case."""
-    results = await set_variables(ctx, entries)
-    for (component, variable, value), result in zip(entries, results):
-        ctx.check(
-            f"setup: {component}.{variable} is {value}",
-            result.get("attributeStatus") in ("Accepted", "RebootRequired"),
-            f"attributeStatus={result.get('attributeStatus')}",
-        )
+    """Apply configuration through SetVariables, as a test lab would before a case.
+
+    A station that already holds the value satisfies the precondition. libocpp answers Rejected
+    to a write of the value it already has - its own log showed "LocalAuthListCtrlr:Enabled
+    changed to true" for a write it answered Rejected - and taking that answer at face value
+    turned three runnable cases into skips in run 52005848739 (TC_D_01_CS, TC_D_02_CS,
+    TC_C_25_CS), with the skip blaming the station for a value it was already holding. So the
+    value is read first, and a Rejected answer is read back before it is believed.
+    """
+    pending: list[tuple[str, str, str]] = []
+    for component, variable, value in entries:
+        current = await get_variable(ctx, component, variable)
+        if _same_value(current.get("attributeValue"), value):
+            ctx.note(f"setup: {component}.{variable} is already {value}; nothing to write")
+            continue
+        pending.append((component, variable, value))
+    if not pending:
+        return
+    results = await set_variables(ctx, pending)
+    for (component, variable, value), result in zip(pending, results):
+        status = result.get("attributeStatus")
+        ok = status in ("Accepted", "RebootRequired")
+        detail = f"attributeStatus={status}"
+        if not ok:
+            after = await get_variable(ctx, component, variable)
+            if _same_value(after.get("attributeValue"), value):
+                ok = True
+                detail = (
+                    f"attributeStatus={status}, but the station holds {value}: "
+                    "a station may refuse a write of the value it already has"
+                )
+        ctx.check(f"setup: {component}.{variable} is {value}", ok, detail)
+
+
+def _same_value(current: object, wanted: str) -> bool:
+    """Whether a station's reported value already is the value the case wants."""
+    if current is None:
+        return False
+    return str(current).strip().lower() == str(wanted).strip().lower()
 
 
 async def require_capability(
