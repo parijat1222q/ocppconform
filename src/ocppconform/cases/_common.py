@@ -153,12 +153,21 @@ async def boot(
         f"first status per connector: {sorted(str(s) for s in first_status.values())}",
     )
     events = [f.payload or {} for f in _calls(ctx, "NotifyEvent")]
+    # Part 6 Edition 2 (2025-12-03), TC_A_04_CS step 9 - "The Charging Station notifies the CSMS
+    # about the current state of all connectors" - carries two tool validations for that step:
+    # StatusNotificationRequest with connectorStatus Available, and NotifyEventRequest with
+    # eventData[0].trigger Delta, actualValue "Available", component.name "Connector" and
+    # variable.name "AvailabilityState". Both channels are named, so the case asserts both, and
+    # the four fields are the document's, not ours: an event that names the variable but is not
+    # a Delta on a Connector does not meet the validation it cites.
     availability = [
         event
         for frame in events
         for event in frame.get("eventData") or []
         if event.get("variable", {}).get("name") == "AvailabilityState"
         and event.get("actualValue") == "Available"
+        and event.get("component", {}).get("name") == "Connector"
+        and event.get("trigger") == "Delta"
     ]
     # Part 6 does not put this in the general pre conditions of the charge-point cases: it
     # appears as a step-level tool validation in the cases whose table asks the station to
@@ -169,7 +178,8 @@ async def boot(
         ctx.check(
             "Booted: NotifyEventRequest reports the connector AvailabilityState as Available",
             bool(availability),
-            "no NotifyEvent with variable AvailabilityState=Available",
+            "no NotifyEvent with trigger Delta, component Connector, variable "
+            "AvailabilityState and actualValue Available",
         )
     else:
         ctx.note(
