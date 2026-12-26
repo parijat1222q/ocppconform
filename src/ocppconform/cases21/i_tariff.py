@@ -37,7 +37,7 @@ def _tariff(tariff_id: str, price_kwh: float, valid_from: datetime | None = None
         "The station keeps every tariff it is given and reports the one with the latest validFrom as the one "
         "that applies, before and after a clear."
     ),
-    requirements="I01.FR.01, I01.FR.02",
+    requirements="I07.FR.10, I07.FR.20, I07.FR.21, I07.FR.22, I07.FR.23, I09.FR.02, I09.FR.07, I10.FR.01",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true",
     assertions=(
         "the first tariff is accepted",
@@ -113,7 +113,7 @@ async def tc_i_100_cs_21(ctx: CaseContext) -> None:
         "A station that does not do local cost calculation refuses a tariff with the error code that says "
         "the message is not supported."
     ),
-    requirements="I01.FR.01",
+    requirements="I07.FR.01",
     preconditions="the station does not support local cost calculation or has it disabled",
     assertions=(
         "the tariff is refused with a call error",
@@ -153,7 +153,7 @@ async def tc_i_103_cs_21(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Tariff - the default tariff reaches the transaction",
     purpose="A transaction that starts under a default tariff carries the tariff's id.",
-    requirements="I01.FR.02",
+    requirements="I07.FR.10, I07.FR.14, I07.FR.32",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true",
     assertions=(
         "the default tariff is accepted",
@@ -196,7 +196,7 @@ async def tc_i_104_cs_21(ctx: CaseContext) -> None:
         "The station refuses a tariff with more prices in a group than it can hold, accepts one within the "
         "limit, and refuses a second tariff with an id it already holds."
     ),
-    requirements="I01.FR.03, I01.FR.04",
+    requirements="I07.FR.02, I07.FR.04",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true",
     assertions=(
         "the station reports how many elements a tariff may hold",
@@ -287,7 +287,7 @@ async def tc_i_102_cs_21(ctx: CaseContext) -> None:
         "A station that prices without conditions refuses a tariff whose prices carry them, with the status "
         "that names the reason."
     ),
-    requirements="I01.FR.05",
+    requirements="I07.FR.03",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true, tariff conditions are not supported",
     assertions=("the tariff with conditions is refused", "the refusal names the unsupported condition"),
     fault=FaultSpec(
@@ -346,7 +346,7 @@ async def tc_i_105_cs_21(ctx: CaseContext) -> None:
         "A tariff with no prices is refused, one price group is enough for a tariff to be taken, an EVSE that "
         "does not exist is refused, and the tariffs the station holds survive a reset."
     ),
-    requirements="I01.FR.03, I01.FR.06",
+    requirements="I07.FR.05, I07.FR.06, I07.FR.10, I07.FR.11, I07.FR.12, I07.FR.13, I09.FR.01, I09.FR.04",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true",
     assertions=(
         "a tariff with no prices is refused",
@@ -444,7 +444,7 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
         "The station clears the tariffs it is asked for and says which ones it cleared, then clears the rest "
         "when it is asked for all of them."
     ),
-    requirements="I01.FR.07",
+    requirements="I10.FR.02, I10.FR.03, I10.FR.06",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true",
     assertions=(
         "all four tariffs are accepted",
@@ -511,7 +511,7 @@ async def tc_i_110_cs_21(ctx: CaseContext) -> None:
         "A station that does not do local cost calculation refuses to clear tariffs with the error code that "
         "says the message is not supported."
     ),
-    requirements="I10.FR.01",
+    requirements="I11.FR.01",
     preconditions="the station does not support local cost calculation or has it disabled",
     assertions=(
         "the clear is refused with a call error",
@@ -550,7 +550,7 @@ async def tc_i_112_cs_21(ctx: CaseContext) -> None:
         "A default tariff a running transaction is using is cleared, and it stays valid for that transaction "
         "while the station keeps reporting it."
     ),
-    requirements="I10.FR.01",
+    requirements="I07.FR.10, I10.FR.01, I10.FR.07",
     preconditions="TariffCostCtrlr.Enabled[Tariff] is true, EnergyTransferStarted",
     assertions=(
         "the default tariff is accepted",
@@ -1463,7 +1463,7 @@ def _tax_rates(*rates: tuple[str, float]) -> list[dict]:
         "The station reports the cost of a session group by group with the tax that applies to each group, the "
         "usage behind it, and a per-period break-down on the last event of the session."
     ),
-    requirements="I12.FR.01, I12.FR.03, I12.FR.05, I12.FR.09, I12.FR.10, I12.FR.16, I12.FR.17, I12.FR.34",
+    requirements="I12.FR.01, I12.FR.03, I12.FR.05, I12.FR.09, I12.FR.10, I12.FR.11, I12.FR.12, I12.FR.13, I12.FR.16, I12.FR.17, I12.FR.34",
     preconditions="TariffCostCtrlr.Enabled[Tariff], [RunningCost] and [Cost] are true, Interval[Cost] is 15",
     assertions=(
         "the default tariff is accepted",

@@ -179,7 +179,7 @@ def _reported_profile(ctx: CaseContext, request_id: int) -> dict:
     block=BLOCK,
     title="Central dynamic schedule control with setpoint - push",
     purpose="A dynamic schedule records when its limits were last updated, and an update moves that time.",
-    requirements="K28.FR.05, K28.FR.06",
+    requirements="K28.FR.05, K28.FR.06, K28.FR.09",
     preconditions="the station runs a transaction with a dynamic schedule",
     assertions=(
         "the dynamic profile is accepted",
@@ -276,7 +276,7 @@ def _v2x_profile(profile_id: int, stack_level: int, setpoint: float, *, max_offl
         "A V2X schedule reports its setpoint, and a profile that may not outlive an offline period "
         "stops applying once the station was offline longer than its maxOfflineDuration."
     ),
-    requirements="Q11 (going offline during V2X), K01.FR.101",
+    requirements="K01.FR.101, K01.FR.102, K01.FR.103",
     preconditions="the station offers V2X and runs a transaction",
     assertions=(
         "the station announces the V2X charging needs",
@@ -349,7 +349,7 @@ async def tc_q_128_cs_21(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Central V2X control with dynamic CSMS setpoint - pull",
     purpose="The station pulls a dynamic schedule's current setpoint and reports the time it was updated.",
-    requirements="K28.FR.08, K28.FR.09",
+    requirements="K28.FR.08, K28.FR.09, K28.FR.10",
     preconditions="the station runs a transaction with a dynamic schedule",
     assertions=(
         "the station pulls the schedule update for the profile it holds",
@@ -419,7 +419,7 @@ async def tc_q_110_cs_21(ctx: CaseContext) -> None:
         "An Idle period says the EVSE does nothing, so a period that asks for a limit, a discharge "
         "limit or a setpoint is refused, and an Idle period that asks for nothing is accepted."
     ),
-    requirements="Q01.FR.05",
+    requirements="Q10.FR.02",
     preconditions="V2XChargingCtrlr.SupportedOperationModes contains Idle, a transaction is running",
     assertions=(
         "a period with limits is rejected",
@@ -580,7 +580,7 @@ async def tc_q_126_cs_21(ctx: CaseContext) -> None:
         "A station that can sleep its power electronics does so on an Idle period that asks for it, and "
         "reports evseSleep as true while it sleeps."
     ),
-    requirements="Q10.FR.03, Q10.FR.04",
+    requirements="Q10.FR.01, Q10.FR.03, Q10.FR.04",
     preconditions="V2XChargingCtrlr.SupportedOperationModes contains Idle, SupportsFeature[EvseSleep] present",
     assertions=(
         "the profile that leaves the EVSE awake is accepted",

@@ -28,6 +28,26 @@ EXPIRED_TOKEN = "BAD00000000003"
 OTHER_TOKEN = "04A1B2C3D4E5F7"
 
 
+#: The requirement each helper-built case cites in the OCA 2.1 Part 6 document. The helpers build
+#: a family of cases from one call, so the citation cannot be a literal in the helper: it is looked
+#: up by case id here. A case missing from this table keeps the helper's original citation.
+_DOC_REQUIREMENTS = {
+    "TC_C_22_CS": "C13.FR.02",
+    "TC_C_23_CS": "C13.FR.02",
+    "TC_C_24_CS": "C13.FR.02",
+    "TC_C_27_CS": "C14.FR.02",
+    "TC_C_28_CS": "C14.FR.03",
+    "TC_C_29_CS": "C14.FR.03",
+    "TC_C_30_CS": "C14.FR.03",
+    "TC_C_31_CS": "C14.FR.03",
+    "TC_C_58_CS": "C14.FR.03",
+    "TC_C_106_CS": "C18.FR.01, C18.FR.02, C18.FR.03, C18.FR.06",
+    "TC_C_107_CS": "C18.FR.01, C18.FR.02, C18.FR.04, C18.FR.05, C18.FR.06",
+    "TC_C_129_CS": "C25.FR.01, C25.FR.03, C25.FR.06, C25.FR.58",
+    "TC_C_130_CS": "C25.FR.01, C25.FR.03, C25.FR.05",
+}
+
+
 def _tokens(ctx: CaseContext, since: int = 0) -> list[dict]:
     return [((frame.payload or {}).get("idToken") or {}) for frame in ctx.cp_calls("Authorize")][since:]
 
@@ -315,7 +335,7 @@ async def _seed_cache(ctx: CaseContext, token: str, status: str) -> int:
     block=BLOCK,
     title="Authorization through authorization cache - Accepted",
     purpose="A token the cache holds as accepted starts the charge without asking the CSMS again.",
-    requirements="C12_FR_02, C12_FR_04",
+    requirements="C12.FR.02, C12.FR.04",
     preconditions="the station has an authorization cache and pre-authorizes from it",
     assertions=(
         "the token is in the cache after the first authorization",
@@ -363,7 +383,7 @@ async def tc_c_08_cs(ctx: CaseContext) -> None:
     title="Authorization through authorization cache - Invalid & Accepted",
     purpose="A cache entry the station holds as invalid does not decide the token: the station asks "
             "the CSMS, and an accepted answer starts the charge.",
-    requirements="C12_FR_05, C10_FR_03",
+    requirements="C10.FR.03, C12.FR.05",
     preconditions="the station has an authorization cache, pre-authorizes from it, and the cached "
                   "entry is out of date",
     assertions=(
@@ -479,7 +499,7 @@ async def _offline_invalid_case(ctx: CaseContext, *, stop_on_invalid: bool, labe
     title="Authorization through authorization cache - Accepted but cable not connected yet",
     purpose="A token the cache holds as accepted is authorized before the cable is in, and the charge "
             "starts when the EV connects.",
-    requirements="C12_FR_02, C12_FR_04",
+    requirements="C12.FR.02, C12.FR.04",
     preconditions="the station has an authorization cache and pre-authorizes from it; the cable is not connected yet",
     assertions=(
         "a TransactionEventRequest with triggerReason Authorized is sent",
@@ -519,7 +539,7 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
     title="Authorization through authorization cache - StopTxOnInvalidId = false, MaxEnergyOnInvalidId > 0",
     purpose="The token was accepted from the cache; the CSMS now calls it invalid. With StopTxOnInvalidId "
             "false the transaction is suspended, not ended.",
-    requirements="C12_FR_02, C12_FR_04",
+    requirements="C12.FR.02, C12.FR.04",
     preconditions="the token is in the cache, the charge runs offline, the CSMS answers Invalid on reconnect",
     assertions=(
         "the queued events are marked offline",
@@ -545,7 +565,7 @@ async def tc_c_15_cs(ctx: CaseContext) -> None:
     title="Authorization through authorization cache - StopTxOnInvalidId = true",
     purpose="The token was accepted from the cache; the CSMS now calls it invalid. With StopTxOnInvalidId "
             "true the transaction ends.",
-    requirements="C12_FR_02, C12_FR_04, C15_FR_04",
+    requirements="C12.FR.02, C12.FR.04, C15.FR.04",
     preconditions="the token is in the cache, the charge runs offline, the CSMS answers Invalid on reconnect",
     assertions=(
         "the queued events are marked offline",
@@ -571,7 +591,7 @@ async def tc_c_16_cs(ctx: CaseContext) -> None:
     title="Authorization through authorization cache - StopTxOnInvalidId = false",
     purpose="With StopTxOnInvalidId false and no energy limit the energy flow stops and the transaction "
             "stays open.",
-    requirements="C12_FR_02, C12_FR_04, C15_FR_06",
+    requirements="C12.FR.02, C12.FR.04, C15.FR.06",
     preconditions="the token is in the cache, the charge runs offline, the CSMS answers Invalid on reconnect",
     assertions=(
         "the queued events are marked offline",
@@ -596,7 +616,7 @@ async def tc_c_17_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Authorization through authorization cache - StopTxOnInvalidId = true, MaxEnergyOnInvalidId > 0",
     purpose="With StopTxOnInvalidId true and an energy limit the transaction ends when the limit is reached.",
-    requirements="C12_FR_02, C12_FR_04",
+    requirements="C12.FR.02, C12.FR.04",
     preconditions="the token is in the cache, the charge runs offline, the CSMS answers Invalid on reconnect",
     assertions=(
         "the queued events are marked offline",
@@ -641,7 +661,7 @@ async def _cached_refusal(ctx: CaseContext, label: str, cached_status: str, csms
     title="Authorization through authorization cache - Invalid & Not Accepted",
     purpose="A cache entry that says invalid does not settle the token: the station asks the CSMS, "
             "which also refuses, and nothing starts.",
-    requirements="C12_FR_05, C10_FR_03",
+    requirements="C10.FR.03, C12.FR.05",
     preconditions="the station has an authorization cache, pre-authorizes from it, and the cache holds the token as invalid",
     assertions=(
         "the station asks the CSMS although its cache holds a refusal",
@@ -667,7 +687,7 @@ async def tc_c_09_cs(ctx: CaseContext) -> None:
     title="Authorization through authorization cache - Blocked",
     purpose="A cache entry that says blocked does not settle the token: the station asks the CSMS, "
             "which also refuses, and nothing starts.",
-    requirements="C12_FR_05, C10_FR_03",
+    requirements="C10.FR.03, C12.FR.05",
     preconditions="the station has an authorization cache, pre-authorizes from it, and the cache holds the token as blocked",
     assertions=(
         "the station asks the CSMS although its cache holds a refusal",
@@ -693,7 +713,7 @@ async def tc_c_10_cs(ctx: CaseContext) -> None:
     title="Authorization through authorization cache - Expired",
     purpose="A cache entry that says expired does not settle the token: the station asks the CSMS, "
             "which also refuses, and nothing starts.",
-    requirements="C12_FR_05, C10_FR_03",
+    requirements="C10.FR.03, C12.FR.05",
     preconditions="the station has an authorization cache, pre-authorizes from it, and the cache holds the token as expired",
     assertions=(
         "the station asks the CSMS although its cache holds a refusal",
@@ -840,7 +860,7 @@ def _list_refusal_case(case_id: str, status: str, label: str, fault_name: str):
         title=f"Offline authorization through local authorization list - {status}",
         purpose=f"A token the local list holds as {status.lower()} starts nothing while the station is "
                 "offline, and nothing after it reconnects.",
-        requirements="C13.FR.02",
+        requirements=_DOC_REQUIREMENTS.get(case_id, "C13.FR.02"),
         preconditions=f"the station has a local authorization list holding the token as {status.lower()} and is offline",
         assertions=(
             "no transaction starts while the station is offline",
@@ -881,7 +901,7 @@ async def tc_c_24_cs(ctx: CaseContext) -> None:
     title="Offline authorization through local authorization list - Local Authorization List > Authorization Cache",
     purpose="The local list beats the cache: a token the cache holds as accepted but the list holds as "
             "invalid starts nothing while the station is offline.",
-    requirements="C13_FR_01, C14_FR_01",
+    requirements="C13.FR.01, C14.FR.01",
     preconditions="the cache holds the token as accepted, the local list holds it as invalid, and the station is offline",
     assertions=(
         "no transaction starts while the station is offline",
@@ -931,7 +951,7 @@ async def tc_c_25_cs(ctx: CaseContext) -> None:
     title="Online authorization through local authorization list - Accepted",
     purpose="A token the local list holds as accepted is authorized without asking the CSMS, and the "
             "charge starts.",
-    requirements="C14_FR_02",
+    requirements="C14.FR.02",
     preconditions="the station is online and its local list holds the token as accepted",
     assertions=(
         "no AuthorizeRequest is sent for a token the local list accepts",
@@ -981,7 +1001,7 @@ def _online_list_refusal_case(case_id: str, status: str, label: str, fault_name:
         block=BLOCK,
         title=f"Online authorization through local authorization list - {status}",
         purpose=f"A token the local list holds as {status.lower()} starts nothing while the station is online.",
-        requirements="C14_FR_03",
+        requirements=_DOC_REQUIREMENTS.get(case_id, "C14.FR.03"),
         preconditions=f"the station is online and its local list holds the token as {status.lower()}",
         assertions=("no transaction starts",),
         fault=FaultSpec(
@@ -1019,7 +1039,7 @@ async def tc_c_30_cs(ctx: CaseContext) -> None:
     title="Online authorization through local authorization list - Invalid & Accepted",
     purpose="A local list entry that says invalid does not settle the token while the station is online: "
             "the station asks the CSMS, which accepts, and the charge starts.",
-    requirements="C14_FR_03",
+    requirements="C14.FR.03",
     preconditions="the station is online, its local list holds the token as invalid, and the CSMS accepts it",
     assertions=(
         "the station asks the CSMS although its local list refuses",
@@ -1088,7 +1108,7 @@ async def _group_start(ctx: CaseContext, *, group: str = "GROUP-1") -> None:
     title="Authorization by GroupId - Success with Local Authorization List",
     purpose="Two tokens share a group id: the second one, known from the cache, stops the charge the "
             "first one started.",
-    requirements="C09_FR_02, C09_FR_03, C09_FR_07",
+    requirements="C09.FR.02, C09.FR.03, C09.FR.07",
     preconditions="one token of the group is in the local list, another is in the cache, and a charge runs",
     assertions=(
         "the transaction stops with reason StopAuthorized",
@@ -1131,7 +1151,7 @@ async def tc_c_40_cs(ctx: CaseContext) -> None:
     title="Authorization by GroupId - Invalid status with Local Authorization List",
     purpose="A second token of the same group that the list holds as invalid is checked with the CSMS, "
             "which refuses it, and the running charge is not stopped by it.",
-    requirements="C09_FR_02, C09_FR_03, C09_FR_07",
+    requirements="C09.FR.02, C09.FR.03, C09.FR.07",
     preconditions="two tokens share a group id in the local list and one of them is invalid",
     assertions=(
         "the station asks the CSMS about the refused token",
@@ -1176,7 +1196,7 @@ async def tc_c_43_cs(ctx: CaseContext) -> None:
     title="Online authorization through local authorization list - LocalAuthListDisablePostAuthorize",
     purpose="With LocalAuthListCtrlr.DisablePostAuthorize the station does not ask the CSMS about a token "
             "its local list holds as invalid, and nothing starts.",
-    requirements="C14_FR_03",
+    requirements="C14.FR.03",
     preconditions="the station is online, the list holds the token as invalid, and post-authorize is disabled",
     assertions=(
         "no AuthorizeRequest is sent",
@@ -1484,7 +1504,7 @@ async def tc_c_103_cs_21(ctx: CaseContext) -> None:
         "A prepaid card the CSMS answers with NoCredit is refused: the station starts no transaction and "
         "offers the EV no energy."
     ),
-    requirements="C03.FR.01, C03.FR.02",
+    requirements="C17.FR.05",
     preconditions="a prepaid card, TxCtrlr.SupportedLimits contains MaxCost",
     assertions=(
         "the station asks the CSMS about the prepaid card",
@@ -1550,7 +1570,7 @@ async def tc_c_104_cs_21(ctx: CaseContext) -> None:
         "A card tapped on the station's payment terminal reaches the CSMS as a direct payment with the last "
         "four digits, and a refused authorization releases the amount and cancels the payment."
     ),
-    requirements="C05.FR.01, C05.FR.02",
+    requirements="C18.FR.01, C18.FR.02, C18.FR.04, C18.FR.07",
     preconditions="the station has an integrated payment terminal",
     assertions=(
         "the station asks the CSMS about the payment",
@@ -1651,7 +1671,7 @@ def _payment_case(case_id: str, number: int, cost_label: str) -> None:
             "A transaction started by the payment terminal carries the card it was paid with and the amount "
             "the terminal authorized as its limit."
         ),
-        requirements="C05.FR.01",
+        requirements=_DOC_REQUIREMENTS.get(case_id, "C05.FR.01"),
         preconditions="the station has an integrated payment terminal",
         assertions=(
             "a transaction starts after the payment authorization",
@@ -1681,7 +1701,7 @@ _payment_case("TC_C_107_CS", 107, "25.00")
         "A driver who pays and then stops before the EV is connected gets the payment cancelled, and the "
         "station tells the CSMS with a settlement that names the payment and no transaction."
     ),
-    requirements="C06.FR.01, C06.FR.02",
+    requirements="C18.FR.01, C18.FR.02, C18.FR.05, C19.FR.01, C19.FR.02",
     preconditions="the station has an integrated payment terminal, TxStartPoint has no ParkingBayOccupancy",
     assertions=(
         "the station settles the cancelled payment with the CSMS",
@@ -1751,7 +1771,7 @@ async def tc_c_110_cs_21(ctx: CaseContext) -> None:
         "A VAT number the driver types at the terminal is sent to the CSMS for validation, and the station "
         "keeps the answer it gets for each number."
     ),
-    requirements="C07.FR.01, C07.FR.02",
+    requirements="C18.FR.08",
     preconditions="the station supports VAT number validation and has an integrated payment terminal",
     assertions=(
         "the station asks the CSMS about the first VAT number",
@@ -1815,7 +1835,7 @@ async def tc_c_108_cs_21(ctx: CaseContext) -> None:
         "A card authorized by the terminal itself is released when no EV connects within the connection "
         "timeout, and the station asks the CSMS nothing about it."
     ),
-    requirements="C06.FR.01",
+    requirements="C18.FR.01, C18.FR.02, C18.FR.03, C19.FR.01",
     preconditions="PaymentCtrlr.AuthorizeDirectPayment is false, EVConnectionTimeOut is 5",
     assertions=(
         "the terminal authorizes the card without asking the CSMS",
@@ -1878,7 +1898,7 @@ async def tc_c_109_cs_21(ctx: CaseContext) -> None:
         "When the CSMS authorized the payment and no EV connects within the connection timeout, the station "
         "settles the cancellation with the CSMS and releases the amount."
     ),
-    requirements="C06.FR.01, C06.FR.02",
+    requirements="C18.FR.01, C18.FR.02, C18.FR.05, C19.FR.01, C19.FR.02",
     preconditions="the station has an integrated payment terminal, TxStartPoint has no ParkingBayOccupancy",
     assertions=(
         "the payment reaches the CSMS as a direct payment",
@@ -1947,7 +1967,7 @@ async def tc_c_112_cs_21(ctx: CaseContext) -> None:
         "A paid session that never gets an EV ends on the connection timeout, and the station settles the "
         "cancellation against that transaction."
     ),
-    requirements="C06.FR.02",
+    requirements="C20.FR.01, C20.FR.03, C20.FR.04",
     preconditions="the station has an integrated payment terminal, TxStartPoint contains Authorized",
     assertions=(
         "the paid transaction starts with the amount the terminal authorized",
@@ -2027,7 +2047,7 @@ async def tc_c_113_cs_21(ctx: CaseContext) -> None:
         "A QR code that carries no limits starts a session paid directly, with a direct payment token and no "
         "transaction limit."
     ),
-    requirements="C10.FR.01",
+    requirements="C25.FR.01, C25.FR.26, C25.FR.27, C25.FR.28",
     preconditions="the station supports QR code payment",
     assertions=(
         "the session starts with a direct payment token",
@@ -2077,7 +2097,7 @@ async def tc_c_127_cs_21(ctx: CaseContext) -> None:
         "A QR code that carries a maximum time for the session gives the transaction that limit, and the "
         "station reports the limit to the CSMS."
     ),
-    requirements="C10.FR.02",
+    requirements="C25.FR.01, C25.FR.03, C25.FR.04",
     preconditions="the station supports QR codes with a maximum time for the session",
     assertions=(
         "the session starts with the maximum time the code carried",
@@ -2151,7 +2171,7 @@ def _qr_limit_case(case_id: str, number: int, key: str, value, kwargs: dict, lab
             f"A QR code that carries a maximum {label} for the session gives the transaction that limit, and "
             "the station reports it to the CSMS."
         ),
-        requirements="C10.FR.02",
+        requirements=_DOC_REQUIREMENTS.get(case_id, "C10.FR.02"),
         preconditions=f"the station supports QR codes with a maximum {label}",
         assertions=(
             f"the session starts with the {label} the code carried",

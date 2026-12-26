@@ -277,7 +277,7 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Configure DER control - Active DER control supersedes new DER control",
     purpose="A running control with a higher priority number supersedes a new one instead of being replaced by it.",
-    requirements="R04.FR.06, R04.FR.20",
+    requirements="R04.FR.06, R04.FR.20, R04.FR.22",
     assertions=(
         "the running control starts",
         "the new control is the one reported as superseded",
@@ -344,7 +344,7 @@ def _report_fields(ctx: CaseContext, request_id: int) -> dict:
     block=BLOCK,
     title="Configure DER control - Clearing controlTypes",
     purpose="Clearing one control type removes only that type, and the report omits its field.",
-    requirements="R04.FR.02, R04.FR.05, R04.FR.30, R04.FR.37, R04.FR.41, R04.FR.42",
+    requirements="R04.FR.02, R04.FR.05, R04.FR.30, R04.FR.37, R04.FR.41, R04.FR.42, R04.FR.44",
     assertions=(
         "an empty station answers NotFound",
         "both default controls are accepted",

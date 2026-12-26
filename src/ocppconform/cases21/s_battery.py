@@ -24,7 +24,7 @@ BLOCK = "S"
     purpose=(
         "A station that has no charged battery refuses the swap the CSMS asked for and says why."
     ),
-    requirements="S01.FR.02",
+    requirements="S02.FR.04",
     preconditions="BatterySwapCtrlr.Available is true, no battery is available for swapping",
     assertions=(
         "the swap is rejected",
@@ -73,7 +73,7 @@ async def tc_s_102_cs_21(ctx: CaseContext) -> None:
         "The station reports the battery swap settings in its inventory and refuses a target state of charge above "
         "the maximum, or a maximum below the target."
     ),
-    requirements="S01.FR.01, S01.FR.02",
+    requirements="S04.FR.08, S04.FR.09, S04.FR.10",
     preconditions="BatterySwapCtrlr.Available is true, TargetSoc 80, MaxSoc 90",
     assertions=(
         "the full inventory report is accepted",
@@ -149,7 +149,7 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
         "A periodic monitor that carries its values in a stream opens that stream, and clearing the monitor closes "
         "the stream again."
     ),
-    requirements="N08.FR.01, N08.FR.02",
+    requirements="N11.FR.01, N11.FR.02, N13.FR.01, N13.FR.03, N13.FR.05",
     preconditions="MonitoringBase is All",
     assertions=(
         "the periodic monitor with a stream is accepted",
@@ -267,7 +267,7 @@ async def _monitoring_report(ctx: CaseContext, criteria: list[str], request_id: 
         "The station reports the monitors it holds, filtered by the criteria the CSMS asks for: thresholds first, "
         "then thresholds and deltas, then deltas and periodic monitors."
     ),
-    requirements="N02.FR.02, N02.FR.03",
+    requirements="N02.FR.01, N02.FR.03, N02.FR.04, N02.FR.05, N02.FR.06, N02.FR.09, N02.FR.12, N02.FR.13, N02.FR.14, N02.FR.22",
     preconditions="MonitoringCtrlr.Enabled is true and monitors are installed",
     assertions=(
         "the report is accepted",
@@ -324,7 +324,7 @@ async def tc_n_01_cs_21(ctx: CaseContext) -> None:
     purpose=(
         "A target-delta monitor is reported under the delta criteria and never under the threshold criteria."
     ),
-    requirements="N02.FR.05, N02.FR.08",
+    requirements="N02.FR.01, N02.FR.03, N02.FR.04, N02.FR.06, N02.FR.09, N02.FR.10, N02.FR.22, N02.FR.23",
     preconditions="MonitoringCtrlr.Enabled is true and a TargetDeltaRelative monitor is installed",
     assertions=(
         "the threshold report is accepted or empty",
@@ -374,7 +374,7 @@ async def tc_n_104_cs_21(ctx: CaseContext) -> None:
         "A swapped battery is charged in its slot: the station reports how full it is, frees the slot when it "
         "reaches the target, and stops the charge when it reaches the maximum."
     ),
-    requirements="S02.FR.01, S02.FR.03, S02.FR.04",
+    requirements="S01.FR.01, S03.FR.01, S03.FR.02, S03.FR.03, S04.FR.01, S04.FR.02, S04.FR.06, S04.FR.07",
     preconditions="BatterySwapCtrlr.Available is true, one battery below 96 percent",
     assertions=(
         "the station reports the state of charge of each slot",

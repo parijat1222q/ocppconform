@@ -52,7 +52,7 @@ async def tc_e_46_cs(ctx: CaseContext) -> None:
     block="E",
     title="Transactions with fixed cost, energy or time - CSMS specifies energy limit",
     purpose="A transaction limit the CSMS sets is reported back on the transaction it applies to.",
-    requirements="E (transaction limits, 2.1)",
+    requirements="E16.FR.02, E16.FR.05, E16.FR.06, E16.FR.08",
     assertions=(
         "the Started event carries no transaction limit",
         "an Updated event with triggerReason LimitSet carries the energy limit",

@@ -20,7 +20,7 @@ BLOCK = "N"
     block="N",
     title="Retrieve Log Information - DataCollectorLog - Success",
     purpose="A data-collector log request is accepted and its upload is reported Uploading then Uploaded.",
-    requirements="N01",
+    requirements="N01.FR.01, N01.FR.02, N01.FR.07, N01.FR.08, N01.FR.09, N01.FR.13, N01.FR.24",
     assertions=(
         "GetLogResponse status is Accepted",
         "GetLogResponse names the file",
@@ -83,7 +83,7 @@ async def _log_statuses(ctx: CaseContext, request_id: int) -> list[str]:
     block="N",
     title="Retrieve Log Information - validations",
     purpose="An upload that fails is reported UploadFailure, and the station says so on the log status.",
-    requirements="N01 (log upload validation)",
+    requirements="N01.FR.30",
     assertions=(
         "GetLogResponse status is Accepted",
         "the upload is reported UploadFailure",
@@ -149,7 +149,7 @@ tc_n_102_cs_21 = case21(
     block=BLOCK,
     title="Retrieve Log Information - Authentication - HTTP",
     purpose="A log upload to a location that carries credentials in its URL is accepted and completed.",
-    requirements="N01 (log upload authentication)",
+    requirements="N01.FR.01, N01.FR.02, N01.FR.04, N01.FR.07, N01.FR.08, N01.FR.09, N01.FR.13, N01.FR.21, N01.FR.25",
     assertions=(
         "GetLogResponse status is Accepted",
         "GetLogResponse names the file",
@@ -169,7 +169,7 @@ tc_n_103_cs_21 = case21(
     block=BLOCK,
     title="Retrieve Log Information - Authentication - HTTPS",
     purpose="The same upload over HTTPS with credentials in the URL is accepted and completed.",
-    requirements="N01 (log upload authentication)",
+    requirements="N01.FR.01, N01.FR.02, N01.FR.04, N01.FR.07, N01.FR.08, N01.FR.09, N01.FR.13, N01.FR.21, N01.FR.25",
     assertions=(
         "GetLogResponse status is Accepted",
         "GetLogResponse names the file",
@@ -226,7 +226,7 @@ def _periodic_monitor_case(case_id: str, title: str, monitor_type: str, value: i
         "A periodic monitor that carries its values in a stream reports them there and not as periodic "
         "events, and goes back to periodic events when the stream is taken away."
     ),
-    requirements="N08.FR.01, N08.FR.05, N14.FR.03",
+    requirements="N11.FR.01, N11.FR.02, N12.FR.01, N13.FR.01, N13.FR.03, N13.FR.04, N13.FR.06",
     preconditions="MonitoringBase is All, a Periodic monitor on EVSE/Power",
     assertions=(
         "the periodic monitor with a stream is accepted",
@@ -328,7 +328,7 @@ def _stream_monitor(ctx: CaseContext, value: float, *, interval: int, values: in
         "When the CSMS refuses to open the stream a periodic monitor asked for, the station reports the "
         "values as periodic events and never sends the stream."
     ),
-    requirements="N08.FR.01, N08.FR.05",
+    requirements="N11.FR.01, N11.FR.02, N11.FR.07",
     preconditions="MonitoringBase is All, the CSMS rejects OpenPeriodicEventStream",
     assertions=(
         "the periodic monitor with a stream is accepted",

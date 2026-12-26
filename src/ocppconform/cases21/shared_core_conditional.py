@@ -96,7 +96,7 @@ async def tc_c_56_cs_21(ctx: CaseContext) -> None:
     title='Local Stop Transaction - Accepted',
     block='E',
     purpose='A local stop ends the transaction and frees the connector.',
-    requirements='E04.FR.01',
+    requirements="C01.FR.03, E06.FR.15, E07.FR.04",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event has triggerReason StopAuthorized and stoppedReason Local',
@@ -119,7 +119,7 @@ async def tc_e_06_cs_21(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Success',
     block='C',
     purpose='A second idToken in the same group may stop the session.',
-    requirements='C04.FR.01',
+    requirements="C09.FR.02, C09.FR.03, C09.FR.05",
     preconditions='EVConnectedPreSession',
     assertions=(
         'the first token starts the transaction',
@@ -142,7 +142,7 @@ async def tc_c_39_cs_21(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Master pass - Not able to start transaction',
     block='C',
     purpose='The master pass authorizes but never starts a transaction.',
-    requirements='C04.FR.02',
+    requirements="C16.FR.03",
     assertions=(
         'no transaction starts on the master pass',
     ),
@@ -164,7 +164,7 @@ async def tc_c_45_cs_21(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Not stopped by GroupId',
     block='C',
     purpose='An invalid token in the group does not stop the session.',
-    requirements='C04.FR.01',
+    requirements="C09.FR.11",
     preconditions='EVConnectedPreSession',
     assertions=(
         'the invalid group token is refused',
@@ -188,7 +188,7 @@ async def tc_c_42_cs_21(ctx: CaseContext) -> None:
     title='Offline Authorization - Unknown Id',
     block='C',
     purpose='An unknown token used offline starts a transaction that the CSMS then calls invalid.',
-    requirements='C11.FR.02',
+    requirements="C13.FR.04, C15.FR.02, C15.FR.06, C15.FR.08",
     assertions=(
         'the queued events are marked offline',
         'one event reports chargingState SuspendedEVSE',
@@ -211,7 +211,7 @@ async def tc_c_26_cs_21(ctx: CaseContext) -> None:
     title='Stop Transaction with a Master Pass - All transactions',
     block='C',
     purpose='The master pass stops every transaction.',
-    requirements='C04.FR.02',
+    requirements="C16.FR.01",
     assertions=(
         'every transaction ends with stoppedReason MasterPass',
         'both EVSEs are free again',
@@ -234,7 +234,7 @@ async def tc_c_47_cs_21(ctx: CaseContext) -> None:
     title='Stop Transaction with a Master Pass - Specific transaction',
     block='C',
     purpose='The master pass stops only the selected transaction.',
-    requirements='C04.FR.02',
+    requirements="C16.FR.01",
     assertions=(
         'the selected transaction ends with stoppedReason MasterPass',
         'the other EVSE keeps charging',
@@ -257,7 +257,7 @@ async def tc_c_48_cs_21(ctx: CaseContext) -> None:
     title='Stop Transaction with a Master Pass - Without UI',
     block='C',
     purpose='Without a UI the master pass stops every transaction.',
-    requirements='C04.FR.02',
+    requirements="C16.FR.02",
     assertions=(
         'every transaction ends with stoppedReason MasterPass',
     ),
@@ -279,7 +279,7 @@ async def tc_c_49_cs_21(ctx: CaseContext) -> None:
     title='Store Authorization Data in the Authorization Cache - Persistent over reboot',
     block='C',
     purpose='A cache entry survives a reboot and still authorizes locally.',
-    requirements='C11.FR.01',
+    requirements="C10.FR.02",
     assertions=(
         'the cached token authorizes after a reboot',
         'no AuthorizeRequest is sent',
@@ -302,7 +302,7 @@ async def tc_c_32_cs_21(ctx: CaseContext) -> None:
     title='Store Authorization Data in the Authorization Cache - Update on AuthorizeResponse',
     block='C',
     purpose='An accepted AuthorizeResponse fills the cache, so the next presentation is local.',
-    requirements='C11.FR.01',
+    requirements="C10.FR.04, C12.FR.06",
     assertions=(
         'the first presentation asks the CSMS',
         'the second presentation does not',
@@ -325,7 +325,7 @@ async def tc_c_33_cs_21(ctx: CaseContext) -> None:
     title='Store Authorization Data in the Authorization Cache - Update on TransactionResponse',
     block='C',
     purpose='A TransactionEventResponse that rejects the token updates the cache.',
-    requirements='C11.FR.01',
+    requirements="C10.FR.05, C12.FR.06",
     preconditions='IdTokenCached, EVConnectedPreSession',
     assertions=(
         'the first presentation starts from the cache',
@@ -349,7 +349,7 @@ async def tc_c_34_cs_21(ctx: CaseContext) -> None:
     title='Store Authorization Data in the Authorization Cache - LocalPreAuthorize = false',
     block='C',
     purpose='With LocalPreAuthorize false the cache is not consulted before the CSMS.',
-    requirements='C11.FR.03',
+    requirements="C10.FR.11",
     preconditions='IdTokenCached',
     assertions=(
         'an AuthorizeRequest is sent for a cached token',
@@ -372,7 +372,7 @@ async def tc_c_36_cs_21(ctx: CaseContext) -> None:
     title='Store Authorization Data in the Authorization Cache - AuthCacheLifeTime',
     block='C',
     purpose='A cache entry stops being used once AuthCacheCtrlr.LifeTime has passed.',
-    requirements='C11.FR.05',
+    requirements="C10.FR.08",
     assertions=(
         'the cache entry is used while it is fresh',
         'after LifeTime it is not',
@@ -395,7 +395,7 @@ async def tc_c_46_cs_21(ctx: CaseContext) -> None:
     title='Clear Authorization Data in Authorization Cache - Accepted',
     block='C',
     purpose='ClearCache empties the cache, so the next presentation asks the CSMS.',
-    requirements='C11.FR.07',
+    requirements="C11.FR.01, C11.FR.02, C11.FR.03",
     preconditions='IdTokenCached',
     assertions=(
         'ClearCacheResponse status is Accepted',
@@ -419,7 +419,7 @@ async def tc_c_37_cs_21(ctx: CaseContext) -> None:
     title='Clear Authorization Data in Authorization Cache - Rejected',
     block='C',
     purpose='ClearCache is refused when caching is disabled.',
-    requirements='C11.FR.07',
+    requirements="C11.FR.01, C11.FR.02, C11.FR.04",
     assertions=(
         'ClearCacheResponse status is Rejected',
     ),
@@ -446,7 +446,7 @@ async def tc_c_38_cs_21(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Success with Authorization Cache',
     block='C',
     purpose='Two cached tokens of one group: the second stops the session.',
-    requirements='C04.FR.01, C11.FR.02',
+    requirements="C09.FR.02, C09.FR.03, C09.FR.07",
     preconditions='IdTokenCached for both tokens, EVConnectedPreSession',
     assertions=(
         'both presentations are served from the cache',
@@ -470,7 +470,7 @@ async def tc_c_41_cs_21(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Invalid status with Authorization Cache',
     block='C',
     purpose='A cached invalid token is still refused and does not stop the session.',
-    requirements='C04.FR.01, C11.FR.02',
+    requirements="C09.FR.02, C09.FR.03, C09.FR.07",
     preconditions='IdTokenCached for both tokens, EVConnectedPreSession',
     assertions=(
         'an AuthorizeRequest is sent for the cached invalid token',
@@ -494,7 +494,7 @@ async def tc_c_44_cs_21(ctx: CaseContext) -> None:
     title='Authorization through authorization cache - AuthCacheDisablePostAuthorize',
     block='C',
     purpose='With DisablePostAuthorize a cached invalid token is refused without asking the CSMS.',
-    requirements='C11.FR.06',
+    requirements="C10.FR.03, C12.FR.05",
     preconditions='IdTokenCached (invalid), EVConnectedPreSession',
     assertions=(
         'no AuthorizeRequest is sent',
@@ -518,7 +518,7 @@ async def tc_c_57_cs_21(ctx: CaseContext) -> None:
     title='Local start transaction - Cable plugin first - Success',
     block='E',
     purpose='Cable first: authorization then energy transfer start the session.',
-    requirements='E02.FR.01',
+    requirements="C01.FR.02, C02.FR.01, C06.FR.02, E01.FR.16, E02.FR.01, E02.FR.05, E02.FR.06, E02.FR.07, E02.FR.13, E02.FR.15, E02.FR.16, E02.FR.17",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'the cable is plugged before the idToken is presented',
@@ -541,7 +541,7 @@ async def tc_e_03_cs_21(ctx: CaseContext) -> None:
     title='Local start transaction - Authorization first - Success',
     block='E',
     purpose='Authorization first: the transaction waits for the cable, then charges.',
-    requirements='E02.FR.01',
+    requirements="C01.FR.02, C02.FR.01, C06.FR.02, E01.FR.16, E03.FR.01, E03.FR.06, E03.FR.12",
     preconditions='State is ParkingBayOccupied (optional)',
     assertions=(
         'the idToken is accepted before the cable is plugged',
@@ -564,7 +564,7 @@ async def tc_e_04_cs_21(ctx: CaseContext) -> None:
     title='Local start transaction - Authorization first - Cable plugin timeout',
     block='E',
     purpose='Authorization first with no cable ends the transaction on the connection timeout, then a new session works.',
-    requirements='E02.FR.02',
+    requirements="C01.FR.02, C02.FR.01, C06.FR.02, E03.FR.01, E03.FR.05, E03.FR.06, E03.FR.12",
     preconditions='State is Authorized (local)',
     assertions=(
         'the ended event has triggerReason EVConnectTimeout and stoppedReason Timeout',
@@ -588,7 +588,7 @@ async def tc_e_05_cs_21(ctx: CaseContext) -> None:
     title='Local start transaction - Authorization first - DisableRemoteAuthorization',
     block='E',
     purpose='With DisableRemoteAuthorization the station refuses locally without asking the CSMS.',
-    requirements='E02.FR.01',
+    requirements="C01.FR.02, C01.FR.05",
     preconditions='No valid idToken in cache or local list',
     assertions=(
         'no AuthorizeRequest is sent',
@@ -612,7 +612,7 @@ async def tc_e_52_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - EVConnected',
     block='E',
     purpose='With TxStartPoint EVConnected the transaction starts when the cable is plugged in.',
-    requirements='E01.FR.01',
+    requirements="E01.FR.02, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     preconditions='State is ParkingBayOccupied',
     assertions=(
         'a TransactionEventRequest with eventType Started is sent',
@@ -637,7 +637,7 @@ async def tc_e_09_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - Authorized - Local',
     block='E',
     purpose='With TxStartPoint Authorized presenting a valid idToken starts the transaction.',
-    requirements='E01.FR.01',
+    requirements="C01.FR.02, C02.FR.01, C06.FR.02, E01.FR.03, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     assertions=(
         'an AuthorizeRequest carries the valid idToken',
         'the Started event has triggerReason Authorized',
@@ -661,7 +661,7 @@ async def tc_e_10_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - Authorized - Remote',
     block='E',
     purpose='A RequestStartTransaction starts the transaction with triggerReason RemoteStart.',
-    requirements='E01.FR.01',
+    requirements="E01.FR.03, F01.FR.03, F01.FR.04, F01.FR.06, F01.FR.19, F02.FR.01",
     assertions=(
         'RequestStartTransactionResponse status is Accepted',
         'the Started event has triggerReason RemoteStart',
@@ -685,7 +685,7 @@ async def tc_e_13_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - DataSigned',
     block='E',
     purpose='With TxStartPoint DataSigned a signed meter value starts the transaction.',
-    requirements='E01.FR.01',
+    requirements="E01.FR.04, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     preconditions='State is Authorized',
     assertions=(
         'the Started event has triggerReason SignedDataReceived',
@@ -709,7 +709,7 @@ async def tc_e_11_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - PowerPathClosed',
     block='E',
     purpose='With TxStartPoint PowerPathClosed the transaction starts when the power path closes.',
-    requirements='E01.FR.01',
+    requirements="E01.FR.05, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     preconditions='EVConnectedPreSession',
     assertions=(
         'a TransactionEventRequest with eventType Started is sent',
@@ -733,7 +733,7 @@ async def tc_e_01_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - EnergyTransfer',
     block='E',
     purpose='With TxStartPoint EnergyTransfer the transaction starts when energy flows.',
-    requirements='E01.FR.01',
+    requirements="E01.FR.06, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     preconditions='State is Authorized',
     assertions=(
         'a TransactionEventRequest with eventType Started is sent',
@@ -759,7 +759,7 @@ async def tc_e_02_cs_21(ctx: CaseContext) -> None:
     title='Start transaction options - ParkingBayOccupied',
     block='E',
     purpose='With TxStartPoint ParkingBayOccupancy driving into the bay starts the transaction.',
-    requirements='E01.FR.01',
+    requirements="E01.FR.01, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     assertions=(
         'a TransactionEventRequest with eventType Started is sent',
         'its triggerReason is EVDetected',
@@ -782,7 +782,7 @@ async def tc_e_12_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - EVDisconnected - Charging Station side',
     block='E',
     purpose='With TxStopPoint EVConnected unplugging ends the session and frees the connector.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.02, E06.FR.15",
     preconditions='State is EVConnectedPostSession',
     assertions=(
         'the connector reports Available',
@@ -806,7 +806,7 @@ async def tc_e_14_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - EVDisconnected - EV side (IEC 61851-1 EV)',
     block='E',
     purpose='An EV-side disconnect ends the session with stoppedReason EVDisconnected.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.02, E06.FR.15",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the Ended event has triggerReason EVCommunicationLost, chargingState Idle and stoppedReason EVDisconnected',
@@ -829,7 +829,7 @@ async def tc_e_20_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - EVDisconnected - EV side (other EV)',
     block='E',
     purpose='An EV-side disconnect ends the session with stoppedReason StoppedByEV or EVDisconnected.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.02, E06.FR.15",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the Ended event has triggerReason EVCommunicationLost and chargingState Idle',
@@ -852,7 +852,7 @@ async def tc_e_54_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - StopAuthorized - Local',
     block='E',
     purpose='With TxStopPoint Authorized a presented idToken ends the session with stoppedReason Local.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.03, E06.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event has triggerReason StopAuthorized and stoppedReason Local',
@@ -875,7 +875,7 @@ async def tc_e_15_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - StopAuthorized - Remote',
     block='E',
     purpose='With TxStopPoint Authorized a remote stop ends the session with stoppedReason Remote.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.03, E06.FR.15, F03.FR.09",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'RequestStopTransactionResponse status is Accepted',
@@ -899,7 +899,7 @@ async def tc_e_21_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - Deauthorized - Invalid idToken',
     block='E',
     purpose='A queued offline event answered with idTokenInfo Invalid deauthorizes the transaction.',
-    requirements='E05.FR.02',
+    requirements="C15.FR.04, E06.FR.04, E06.FR.15",
     preconditions='State is StartOfflineTransaction',
     assertions=(
         'the queued event is marked offline',
@@ -923,7 +923,7 @@ async def tc_e_16_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - Deauthorized - EV side disconnect',
     block='E',
     purpose='With StopTxOnEVSideDisconnect true an EV-side disconnect ends the session.',
-    requirements='E05.FR.02',
+    requirements="E06.FR.04, E06.FR.15",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the Ended event has triggerReason EVCommunicationLost, chargingState Idle and stoppedReason EVDisconnected',
@@ -946,7 +946,7 @@ async def tc_e_17_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - Deauthorized - timeout',
     block='E',
     purpose='An authorized session with no EV ends on the EV connection timeout.',
-    requirements='E05.FR.02',
+    requirements="E06.FR.04, E06.FR.15",
     preconditions='State is Authorized (local)',
     assertions=(
         'the Ended event has triggerReason EVConnectTimeout and stoppedReason Timeout',
@@ -969,7 +969,7 @@ async def tc_e_39_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - PowerPathClosed - Local stop',
     block='E',
     purpose='With TxStopPoint PowerPathClosed a local stop ends the session.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.06, E06.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event has triggerReason StopAuthorized',
@@ -992,7 +992,7 @@ async def tc_e_07_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - PowerPathClosed - Remote stop',
     block='E',
     purpose='A RequestStopTransaction ends the session with stoppedReason Remote.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.06, E06.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'RequestStopTransactionResponse status is Accepted',
@@ -1016,7 +1016,7 @@ async def tc_e_35_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - PowerPathClosed - EV side disconnect',
     block='E',
     purpose='With StopTxOnEVSideDisconnect false an EV-side disconnect still ends the session.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.06, E06.FR.15",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the Ended event has triggerReason EVCommunicationLost, chargingState Idle and stoppedReason EVDisconnected',
@@ -1039,7 +1039,7 @@ async def tc_e_37_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - EnergyTransfer stopped - StopAuthorized',
     block='E',
     purpose='With TxStopPoint EnergyTransfer a StopAuthorized ends the session.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.07, E06.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event has triggerReason StopAuthorized',
@@ -1062,7 +1062,7 @@ async def tc_e_08_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - EnergyTransfer stopped - SuspendedEV',
     block='E',
     purpose='With TxStopPoint EnergyTransfer the EV suspending ends or suspends the session.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.07, E06.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'an event reports chargingState SuspendedEV or stoppedReason StoppedByEV',
@@ -1085,7 +1085,7 @@ async def tc_e_22_cs_21(ctx: CaseContext) -> None:
     title='Stop transaction options - ParkingBayUnoccupied',
     block='E',
     purpose='With TxStopPoint ParkingBayOccupied leaving the bay ends the session.',
-    requirements='E05.FR.01',
+    requirements="E06.FR.01, E06.FR.15",
     preconditions='State is EVDisconnected',
     assertions=(
         'the Ended event has triggerReason EVDeparted and stoppedReason Local',
@@ -1108,7 +1108,7 @@ async def tc_e_19_cs_21(ctx: CaseContext) -> None:
     title='Disconnect cable on EV-side - UnlockOnEVSideDisconnect is true',
     block='E',
     purpose='With UnlockOnEVSideDisconnect the EV-side disconnect ends the session and frees the connector.',
-    requirements='E06.FR.01',
+    requirements="E09.FR.01, E09.FR.02, E09.FR.04",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the Ended event has triggerReason EVCommunicationLost and chargingState Idle',
@@ -1132,7 +1132,7 @@ async def tc_e_24_cs_21(ctx: CaseContext) -> None:
     title='Disconnect cable on EV-side - UnlockOnEVSideDisconnect is false',
     block='E',
     purpose='Without UnlockOnEVSideDisconnect the session ends and the connector is released at the station side.',
-    requirements='E06.FR.01',
+    requirements="E09.FR.01, E09.FR.03, E09.FR.04",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the Ended event has triggerReason EVCommunicationLost and chargingState Idle',
@@ -1156,7 +1156,7 @@ async def tc_e_25_cs_21(ctx: CaseContext) -> None:
     title='Disconnect cable on EV-side - Suspend transaction',
     block='E',
     purpose='With StopTxOnEVSideDisconnect false the session is suspended and resumes when the EV returns.',
-    requirements='E06.FR.02',
+    requirements="E10.FR.01, E10.FR.03",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the event has triggerReason EVCommunicationLost and chargingState Idle',
@@ -1181,7 +1181,7 @@ async def tc_e_26_cs_21(ctx: CaseContext) -> None:
     title='Disconnect cable on EV-side - Suspend transaction - Fixed cable connection timeout',
     block='E',
     purpose='A suspended session that is not resumed ends on the EV connection timeout.',
-    requirements='E06.FR.02',
+    requirements="E10.FR.02, E10.FR.03",
     preconditions='State is EnergyTransferSuspended',
     assertions=(
         'the event has triggerReason EVCommunicationLost',
@@ -1205,7 +1205,7 @@ async def tc_e_27_cs_21(ctx: CaseContext) -> None:
     title='Offline Behaviour - Transaction during offline period',
     block='E',
     purpose='A whole transaction that happens offline is queued and flushed with offline true.',
-    requirements='E09.FR.01',
+    requirements="E12.FR.01, E12.FR.02, E12.FR.06",
     assertions=(
         'every flushed event is marked offline',
         'a Started and an Ended event are among them',
@@ -1228,7 +1228,7 @@ async def tc_e_43_cs_21(ctx: CaseContext) -> None:
     title='Offline Behaviour - Stop transaction during offline period',
     block='E',
     purpose='A stop that happens offline is queued and flushed with offline true.',
-    requirements='E09.FR.01',
+    requirements="E08.FR.01, E08.FR.04, E08.FR.05, E08.FR.06, E08.FR.07, E08.FR.08",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'every flushed event is marked offline',
@@ -1252,7 +1252,7 @@ async def tc_e_44_cs_21(ctx: CaseContext) -> None:
     title='Offline Behaviour - Stop transaction during offline period - Same GroupId',
     block='E',
     purpose='A stop made with another idToken of the same group, while offline, is queued with offline true.',
-    requirements='E09.FR.01',
+    requirements="E08.FR.02, E08.FR.04, E08.FR.05, E08.FR.06, E08.FR.07, E08.FR.08",
     preconditions='State is EnergyTransferStarted with a GroupIdToken',
     assertions=(
         'every flushed event is marked offline',
@@ -1276,7 +1276,7 @@ async def tc_e_45_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - Ended - with message in queue',
     block='E',
     purpose='A transaction stopped offline reports ongoingIndicator false with messages still queued.',
-    requirements='E07.FR.01',
+    requirements="E14.FR.03, E14.FR.04",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ongoingIndicator is false',
@@ -1301,7 +1301,7 @@ async def tc_e_31_cs_21(ctx: CaseContext) -> None:
     title='Remote start transaction - Cable plugin first',
     block='F',
     purpose='With the cable already in, a RequestStartTransaction starts and charges the session.',
-    requirements='F01.FR.01',
+    requirements="F01.FR.03, F01.FR.04, F01.FR.05, F01.FR.13, F01.FR.17, F01.FR.19, F02.FR.01",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'RequestStartTransactionResponse status is Accepted',
@@ -1326,7 +1326,7 @@ async def tc_f_01_cs_21(ctx: CaseContext) -> None:
     title='Remote start transaction - Remote start first - AuthorizeRemoteStart is true',
     block='F',
     purpose='With AuthorizeRemoteStart the station authorizes the remote idToken at the CSMS.',
-    requirements='F01.FR.01',
+    requirements="F01.FR.01, F02.FR.01",
     preconditions='State is ParkingBayOccupied (optional)',
     assertions=(
         'RequestStartTransactionResponse status is Accepted',
@@ -1352,7 +1352,7 @@ async def tc_f_02_cs_21(ctx: CaseContext) -> None:
     title='Remote start transaction - Remote start first - AuthorizeRemoteStart is false',
     block='F',
     purpose='Without AuthorizeRemoteStart the remote start is trusted and the session charges.',
-    requirements='F01.FR.01',
+    requirements="F01.FR.02, F02.FR.01",
     preconditions='State is ParkingBayOccupied (optional)',
     assertions=(
         'RequestStartTransactionResponse status is Accepted',
@@ -1378,7 +1378,7 @@ async def tc_f_03_cs_21(ctx: CaseContext) -> None:
     title='Remote start transaction - Remote start first - Cable plugin timeout',
     block='F',
     purpose='A remote start with no cable ends on the EV connection timeout, then a new remote start works.',
-    requirements='F01.FR.02',
+    requirements="E03.FR.01, E03.FR.05, F02.FR.01",
     preconditions='State is Authorized (remote)',
     assertions=(
         'the Ended event has triggerReason EVConnectTimeout',
@@ -1402,7 +1402,7 @@ async def tc_f_04_cs_21(ctx: CaseContext) -> None:
     title='Remote unlock Connector - With ongoing transaction',
     block='F',
     purpose='Unlocking during a transaction is refused with OngoingAuthorizedTransaction.',
-    requirements='F02.FR.01',
+    requirements="F05.FR.01, F05.FR.02",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'UnlockConnectorResponse status is OngoingAuthorizedTransaction',
@@ -1424,7 +1424,7 @@ async def tc_f_05_cs_21(ctx: CaseContext) -> None:
     title='Remote unlock Connector - Without ongoing transaction - Accepted',
     block='F',
     purpose='Unlocking an idle connector with a cable reports Unlocked.',
-    requirements='F02.FR.01',
+    requirements="F05.FR.01, F05.FR.04",
     preconditions='Cable connected, no transaction',
     assertions=(
         'UnlockConnectorResponse status is Unlocked',
@@ -1446,7 +1446,7 @@ async def tc_f_06_cs_21(ctx: CaseContext) -> None:
     title='Remote unlock Connector - Without ongoing transaction - No cable connected',
     block='F',
     purpose='Unlocking a connector with no cable reports Unlocked.',
-    requirements='F02.FR.01',
+    requirements="F05.FR.01, F05.FR.06",
     preconditions='No cable connected',
     assertions=(
         'UnlockConnectorResponse status is Unlocked',
@@ -1468,7 +1468,7 @@ async def tc_f_07_cs_21(ctx: CaseContext) -> None:
     title='Remote unlock Connector - UnknownConnector',
     block='F',
     purpose='Unlocking a connector that does not exist reports UnknownConnector.',
-    requirements='F02.FR.01',
+    requirements="F05.FR.03",
     assertions=(
         'UnlockConnectorResponse status is UnknownConnector',
     ),
@@ -1489,7 +1489,7 @@ async def tc_f_10_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - MeterValues - Specific EVSE',
     block='F',
     purpose='A TriggerMessage for MeterValues on one EVSE produces a MeterValuesRequest with context Trigger.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.02, F06.FR.04, F06.FR.05, F06.FR.06, F06.FR.10",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'a MeterValuesRequest for that EVSE has context Trigger',
@@ -1511,7 +1511,7 @@ async def tc_f_11_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - MeterValues - All EVSE',
     block='F',
     purpose='A TriggerMessage for MeterValues without an EVSE covers every EVSE with context Trigger.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.06, F06.FR.10, F06.FR.11",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'a MeterValuesRequest carries context Trigger',
@@ -1533,7 +1533,7 @@ async def tc_f_12_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - TransactionEvent - Specific EVSE',
     block='F',
     purpose='A TriggerMessage for TransactionEvent on one EVSE reports Charging with a Trigger meter value.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.02, F06.FR.04, F06.FR.05, F06.FR.07, F06.FR.10",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'TriggerMessageResponse status is Accepted',
@@ -1557,7 +1557,7 @@ async def tc_f_13_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - TransactionEvent - All EVSE',
     block='F',
     purpose='A TriggerMessage for TransactionEvent without an EVSE covers every transaction.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.07, F06.FR.10, F06.FR.11",
     preconditions='State is EnergyTransferStarted for all EVSE',
     assertions=(
         'TriggerMessageResponse status is Accepted',
@@ -1580,7 +1580,7 @@ async def tc_f_14_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - LogStatusNotification - Idle',
     block='F',
     purpose='A TriggerMessage for LogStatusNotification reports Idle when no upload is running.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.10, F06.FR.15",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'LogStatusNotificationRequest status is Idle',
@@ -1602,7 +1602,7 @@ async def tc_f_15_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - LogStatusNotification - Uploading',
     block='F',
     purpose='While a log upload is running the trigger repeats status Uploading.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.10, F06.FR.14",
     assertions=(
         'GetLogResponse status is Accepted',
         'LogStatusNotificationRequest status is Uploading',
@@ -1624,7 +1624,7 @@ async def tc_f_16_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - FirmwareStatusNotification - Specific EVSE not relevant',
     block='F',
     purpose='An EVSE in the trigger does not change the firmware status: it is still Idle.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.03, F06.FR.04, F06.FR.05, F06.FR.10",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'FirmwareStatusNotificationRequest status is Idle',
@@ -1646,7 +1646,7 @@ async def tc_f_17_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - FirmwareStatusNotification - Idle',
     block='F',
     purpose='Without a firmware update the trigger reports Idle.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.10, F06.FR.16, L01.FR.25",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'FirmwareStatusNotificationRequest status is Idle',
@@ -1668,7 +1668,7 @@ async def tc_f_18_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - FirmwareStatusNotification - Downloading',
     block='F',
     purpose='While a firmware download is running the trigger repeats status Downloading.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.10, L01.FR.26",
     assertions=(
         'UpdateFirmware is answered Accepted, Rejected or InvalidCertificate',
         'a station that accepted the update does not report Idle',
@@ -1690,7 +1690,7 @@ async def tc_f_19_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - StatusNotification - Specific EVSE - Available',
     block='F',
     purpose="A StatusNotification trigger reports the connector's current Available state.",
-    requirements='F04.FR.01',
+    requirements="F06.FR.02, F06.FR.04, F06.FR.05, F06.FR.10",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'StatusNotificationRequest reports Available',
@@ -1712,7 +1712,7 @@ async def tc_f_23_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - StatusNotification - Specific EVSE - Occupied',
     block='F',
     purpose='With a cable in, the StatusNotification trigger reports Occupied.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.02, F06.FR.04, F06.FR.05, F06.FR.10",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'TriggerMessageResponse status is Accepted',
@@ -1735,7 +1735,7 @@ async def tc_f_24_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - BootNotification - Rejected',
     block='F',
     purpose='A BootNotification trigger is rejected while the station is registered.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.17",
     assertions=(
         'TriggerMessageResponse status is Rejected',
     ),
@@ -1756,7 +1756,7 @@ async def tc_f_26_cs_21(ctx: CaseContext) -> None:
     title='Clock-aligned Meter Values - Signed',
     block='J',
     purpose='With SignReadings the clock-aligned meter values in the Ended event are signed.',
-    requirements='J01.FR.02',
+    requirements="J01.FR.21",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event carries meterValue',
@@ -1804,7 +1804,7 @@ async def tc_j_06_cs_21(ctx: CaseContext) -> None:
     title='Sampled Meter Values - Context Transaction.Begin - EVSE not known',
     block='J',
     purpose='A transaction started at the cable carries Transaction.Begin values too.',
-    requirements='J02.FR.01',
+    requirements="E01.FR.16, E01.FR.17, E03.FR.11, E04.FR.11, E05.FR.08, J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'the Started event carries meterValue with context Transaction.Begin',
@@ -1827,7 +1827,7 @@ async def tc_j_08_cs_21(ctx: CaseContext) -> None:
     title='Sampled Meter Values - Signed',
     block='J',
     purpose='With SignReadings the sampled Transaction.End meter values are signed.',
-    requirements='J02.FR.03',
+    requirements="J02.FR.21",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event carries meterValue',
@@ -1851,7 +1851,7 @@ async def tc_j_11_cs_21(ctx: CaseContext) -> None:
     title='Remote start transaction with charging profile - Ignore chargingProfile',
     block='K',
     purpose='A remote start that carries a TxProfile is accepted, authorized and reported as a remote start.',
-    requirements='K01.FR.01',
+    requirements="F01.FR.12, F01.FR.13",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'RequestStartTransactionResponse status is Accepted',
@@ -1876,7 +1876,7 @@ async def tc_k_38_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - AcceptedCanceled',
     block='L',
     purpose='A second UpdateFirmware while downloading cancels the first and is answered AcceptedCanceled.',
-    requirements='L01.FR.03',
+    requirements="L01.FR.01, L01.FR.10, L01.FR.20, L01.FR.24",
     assertions=(
         'the second UpdateFirmwareResponse status is AcceptedCanceled',
         'the flow completes with InstallRebooting',
@@ -1898,7 +1898,7 @@ async def tc_l_10_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - Unable to cancel',
     block='L',
     purpose='A station that cannot cancel answers the second request Rejected and finishes the first update.',
-    requirements='L01.FR.03',
+    requirements="L01.FR.01, L01.FR.10, L01.FR.20, L01.FR.27",
     assertions=(
         'the second UpdateFirmwareResponse status is Rejected',
         'the first update still completes',
@@ -1920,7 +1920,7 @@ async def tc_l_11_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - download scheduled during a transaction',
     block='L',
     purpose='During a transaction the download is scheduled and runs once the transaction ends.',
-    requirements='L01.FR.04',
+    requirements="L01.FR.01, L01.FR.06, L01.FR.07, L01.FR.10, L01.FR.20",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the status notifications include DownloadScheduled',
@@ -1944,7 +1944,7 @@ async def tc_l_12_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - connector made unavailable during a transaction',
     block='L',
     purpose='The station may take the connector out of service before the update.',
-    requirements='L01.FR.04',
+    requirements="L01.FR.01, L01.FR.06, L01.FR.07, L01.FR.10, L01.FR.20",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the status notifications include DownloadScheduled',
@@ -1967,7 +1967,7 @@ async def tc_l_13_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - install scheduled during a transaction',
     block='L',
     purpose='During a transaction the download runs and the install waits: InstallScheduled then Installing.',
-    requirements='L01.FR.04',
+    requirements="L01.FR.01, L01.FR.06, L01.FR.07, L01.FR.10, L01.FR.20",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the status notifications include InstallScheduled before Installing',
@@ -1991,7 +1991,7 @@ async def tc_l_14_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - unavailable and install scheduled during a transaction',
     block='L',
     purpose='The station can take the connector out of service, then schedule the install.',
-    requirements='L01.FR.04',
+    requirements="L01.FR.01, L01.FR.06, L01.FR.07, L01.FR.10, L01.FR.20",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the connectors report Unavailable',
@@ -2014,7 +2014,7 @@ async def tc_l_15_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - Able to update firmware with ongoing transaction',
     block='L',
     purpose='A station that can update without a reboot ends at Installed.',
-    requirements='L01.FR.04',
+    requirements="L01.FR.01, L01.FR.06, L01.FR.10, L01.FR.20",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the status notifications end with Installed',
@@ -2037,7 +2037,7 @@ async def tc_l_16_cs_21(ctx: CaseContext) -> None:
     title='Install CA certificate - AdditionalRootCertificateCheck - Rejected',
     block='M',
     purpose='With AdditionalRootCertificateCheck a certificate that is not a valid CA is refused.',
-    requirements='M01.FR.03',
+    requirements="M05.FR.10, M05.FR.11",
     assertions=(
         'InstallCertificateResponse status is Rejected',
         'the existing CSMS root is still listed',
@@ -2062,7 +2062,7 @@ async def tc_m_09_cs_21(ctx: CaseContext) -> None:
     title='Retrieve Log Information - Second Request',
     block='N',
     purpose='A second log request while one is uploading cancels the first.',
-    requirements='N01.FR.03',
+    requirements="N01.FR.01, N01.FR.02, N01.FR.03, N01.FR.07, N01.FR.08, N01.FR.09, N01.FR.12, N01.FR.13",
     assertions=(
         'the second GetLogResponse status is AcceptedCanceled',
         'LogStatusNotification reports AcceptedCanceled for the first requestId',
@@ -2084,7 +2084,7 @@ async def tc_n_36_cs_21(ctx: CaseContext) -> None:
     title='Get Customer Information - Accepted + data',
     block='N',
     purpose='The station reports the customer data it holds for the idToken.',
-    requirements='N02.FR.01',
+    requirements="N09.FR.02, N09.FR.05",
     preconditions='A transaction has taken place',
     assertions=(
         'CustomerInformationResponse status is Accepted',
@@ -2107,7 +2107,7 @@ async def tc_n_27_cs_21(ctx: CaseContext) -> None:
     title='Get Customer Information - Accepted + no data',
     block='N',
     purpose='With nothing stored the station still reports, with tbc not true.',
-    requirements='N02.FR.01',
+    requirements="N09.FR.02, N09.FR.06",
     assertions=(
         'CustomerInformationResponse status is Accepted',
         'NotifyCustomerInformationRequest has tbc not true',
@@ -2129,7 +2129,7 @@ async def tc_n_28_cs_21(ctx: CaseContext) -> None:
     title='Clear Customer Information - Clear and report + data',
     block='N',
     purpose='Clearing with report sends the data that is being removed. The request sets clear true, so on a station that stores customer records this deletes them, and nothing in the suite puts them back.',
-    requirements='N03.FR.01',
+    requirements="N10.FR.01, N10.FR.03",
     preconditions='A transaction has taken place',
     assertions=(
         'ClearCustomerInformationResponse status is Accepted',
@@ -2152,7 +2152,7 @@ async def tc_n_30_cs_21(ctx: CaseContext) -> None:
     title='Clear Customer Information - Clear and report + no data',
     block='N',
     purpose='Clearing with report and nothing stored still sends a message saying there is no data. The request sets clear true, so on a station that stores customer records this deletes them, and nothing in the suite puts them back.',
-    requirements='N03.FR.01',
+    requirements="N10.FR.01, N10.FR.04",
     assertions=(
         'ClearCustomerInformationResponse status is Accepted',
         'a NotifyCustomerInformationRequest is sent with no data',
@@ -2174,7 +2174,7 @@ async def tc_n_31_cs_21(ctx: CaseContext) -> None:
     title='Clear Customer Information - Clear and report - customerIdentifier',
     block='N',
     purpose='Clearing by customerIdentifier reports the data and leaves nothing to report afterwards. The request sets clear true, so on a station that stores customer records this deletes them, and nothing in the suite puts them back.',
-    requirements='N03.FR.01',
+    requirements="N10.FR.01, N10.FR.03",
     preconditions='A transaction has taken place',
     assertions=(
         'ClearCustomerInformationResponse status is Accepted',
@@ -2198,7 +2198,7 @@ async def tc_n_62_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - Full',
     block='D',
     purpose='A Full update replaces the list and takes the version it was sent, even when that version is lower than the one the station already had.',
-    requirements='D01_FR_02, D01_FR_15',
+    requirements="D01.FR.02, D01.FR.15",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'a Full update with a lower version number is accepted',
@@ -2223,7 +2223,7 @@ async def run_d_01_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - Differential Update',
     block='D',
     purpose='A Differential update adds its entries to the list the station already holds and stamps the new version.',
-    requirements='D01_FR_02, D01_FR_16',
+    requirements="D01.FR.02, D01.FR.16",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'the differential update is accepted',
@@ -2249,7 +2249,7 @@ async def run_d_02_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - Differential Remove',
     block='D',
     purpose='In a Differential update an entry with no idTokenInfo removes that token and leaves the rest alone.',
-    requirements='D01_FR_02, D01_FR_17',
+    requirements="D01.FR.02, D01.FR.17",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'the differential update is accepted',
@@ -2275,7 +2275,7 @@ async def run_d_03_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - Full with empty list',
     block='D',
     purpose="A Full update that carries no list empties the station's list and leaves the version where it was.",
-    requirements='D01_FR_02, D01_FR_04',
+    requirements="D01.FR.02, D01.FR.04",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'the empty Full update is accepted',
@@ -2300,7 +2300,7 @@ async def run_d_04_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - Differential with empty list',
     block='D',
     purpose='A Differential update that carries no list changes nothing but the version number.',
-    requirements='D01_FR_02, D01_FR_05',
+    requirements="D01.FR.02, D01.FR.05",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'the empty differential update is accepted',
@@ -2325,7 +2325,7 @@ async def run_d_05_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - VersionMismatch',
     block='D',
     purpose="A Differential update whose version is lower than the station's is refused, and nothing changes.",
-    requirements='D01_FR_19',
+    requirements="D01.FR.19",
     preconditions='the station implements the Local Authorization List and holds a list at version 5',
     assertions=(
         'the response status is VersionMismatch',
@@ -2350,7 +2350,7 @@ async def run_d_06_cs_21(ctx: CaseContext) -> None:
     title='Send Local Authorization List - Persistent over reboot',
     block='D',
     purpose='The list and its version live in non-volatile memory: both are still there after a reboot.',
-    requirements='D01_FR_10',
+    requirements="D01.FR.10",
     preconditions='the station implements the Local Authorization List and stores it in non-volatile memory',
     assertions=(
         'ResetResponse.status is Accepted',
@@ -2376,7 +2376,7 @@ async def run_d_07_cs_21(ctx: CaseContext) -> None:
     title='Get Local List Version - Success',
     block='D',
     purpose='GetLocalListVersion answers with the version of the list the station holds.',
-    requirements='D02_FR_01',
+    requirements="D02.FR.01",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'GetLocalListVersion returns the version of the list the station holds',
@@ -2399,7 +2399,7 @@ async def run_d_08_cs_21(ctx: CaseContext) -> None:
     title='Get Local List Version - Function disabled',
     block='D',
     purpose='With LocalAuthListCtrlr.Enabled false the station reports version 0, not the version it still remembers.',
-    requirements='D02_FR_03',
+    requirements="D02.FR.03",
     preconditions='the station implements the Local Authorization List',
     assertions=(
         'setup: the local list is disabled',
@@ -2972,7 +2972,7 @@ async def run_n_08_cs_21(ctx: CaseContext) -> None:
     title='Set Variable Monitoring - Multiple elements on different components',
     block='N',
     purpose='Two monitors on different components in one request are both installed.',
-    requirements='N04.FR.01, N04.FR.02, N04.FR.09',
+    requirements="N04.FR.01, N04.FR.02, N04.FR.08, N04.FR.11",
     preconditions='the station implements device model monitoring',
     assertions=(
         'both monitors are accepted',
@@ -2995,7 +2995,7 @@ async def run_n_09_cs_21(ctx: CaseContext) -> None:
     title='Set Variable Monitoring - Multiple monitors on the same component',
     block='N',
     purpose='Two monitors on the same component and variable with different severities are both installed.',
-    requirements='N04.FR.01, N04.FR.09',
+    requirements="N04.FR.01, N04.FR.02, N04.FR.08, N04.FR.11",
     preconditions='the station implements device model monitoring',
     assertions=(
         'both monitors are accepted',
@@ -3371,7 +3371,7 @@ async def run_n_17_cs_21(ctx: CaseContext) -> None:
     title='Clear Monitoring - Success',
     block='N',
     purpose='A monitor that exists is removed and the station no longer reports it.',
-    requirements='N06.FR.01',
+    requirements="N06.FR.01, N06.FR.05",
     preconditions='the station implements device model monitoring',
     assertions=(
         'ClearMonitoring answers Accepted for the monitor',
@@ -3416,7 +3416,7 @@ async def run_n_19_cs_21(ctx: CaseContext) -> None:
     title='Clear Monitoring - Rejected',
     block='N',
     purpose="A hard-wired monitor is not the CSMS's to remove, and ClearMonitoring says so.",
-    requirements='N06.FR.02',
+    requirements="N06.FR.03",
     preconditions='the station implements device model monitoring',
     assertions=(
         'the station holds the hard-wired monitor',
@@ -3440,7 +3440,7 @@ async def run_n_44_cs_21(ctx: CaseContext) -> None:
     title='Alert Event - Threshold value exceeded',
     block='N',
     purpose='A Power monitor with an upper threshold raises an Alerting event when the station starts delivering power above it.',
-    requirements='N07.FR.01, N07.FR.02, N07.FR.07',
+    requirements="N07.FR.06, N07.FR.07, N07.FR.16, N07.FR.17",
     preconditions='the station implements device model monitoring',
     assertions=(
         'the monitor is installed with its severity',
@@ -3842,7 +3842,7 @@ async def run_h_23_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - NotImplemented',
     block='F',
     purpose='A message the station does not implement is answered NotImplemented.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.08",
     assertions=(
         'TriggerMessageResponse status is NotImplemented',
     ),
@@ -4064,7 +4064,7 @@ async def run_p_04_cs_21(ctx: CaseContext) -> None:
     title='Set Charging Profile - Not Supported',
     block='K',
     purpose='A station that does not support smart charging answers the call with a NotSupported error rather than a status.',
-    requirements='N/a',
+    requirements="K01.FR.29",
     preconditions='SmartChargingCtrlr.Enabled is false',
     assertions=('the call is answered with a CALLERROR NotSupported',),
     fault=FaultSpec(
@@ -4187,7 +4187,7 @@ async def run_o_39_cs_21(ctx: CaseContext) -> None:
     title='Set Variable Monitoring - Not supported MonitorType',
     block='N',
     purpose='A threshold monitor on a variable the station cannot compare numbers with is refused with UnsupportedMonitorType.',
-    requirements='N04.FR.02',
+    requirements="N04.FR.05",
     preconditions='the station implements device model monitoring',
     assertions=(
         'the monitor is not installed',

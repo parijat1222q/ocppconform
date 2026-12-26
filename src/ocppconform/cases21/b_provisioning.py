@@ -431,7 +431,7 @@ async def tc_b_30_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Variables - single value",
     purpose="A single GetVariables returns the actual value of a writable variable.",
-    requirements="B05.FR.01, B05.FR.03",
+    requirements="B06.FR.01, B06.FR.02, B06.FR.03, B06.FR.04, B06.FR.10, B06.FR.11",
     preconditions="OCPPCommCtrlr.OfflineThreshold is 300",
     assertions=(
         "attributeStatus is Accepted",
@@ -465,7 +465,7 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Variables - multiple values",
     purpose="One GetVariables request may ask for several variables and gets one result per entry.",
-    requirements="B05.FR.01, B05.FR.03",
+    requirements="B06.FR.01, B06.FR.02, B06.FR.03, B06.FR.04, B06.FR.10",
     preconditions="OfflineThreshold is 300, LocalAuthorizeOffline is true",
     assertions=(
         "the response carries one result per requested variable",
@@ -506,7 +506,7 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Variables - Unknown component",
     purpose="An unknown component is answered UnknownComponent, not an error.",
-    requirements="B05.FR.02",
+    requirements="B06.FR.06",
     assertions=(
         "attributeStatus is UnknownComponent",
         "the unknown component name is echoed back",
@@ -534,7 +534,7 @@ async def tc_b_32_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Variables - Unknown variable",
     purpose="An unknown variable on a known component is answered UnknownVariable.",
-    requirements="B05.FR.02",
+    requirements="B06.FR.07",
     assertions=(
         "attributeStatus is UnknownVariable",
         "the variable name is echoed back",
@@ -562,7 +562,7 @@ async def tc_b_33_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Variables - Not supported attribute type",
     purpose="A request for an attribute type the variable does not carry is answered NotSupportedAttributeType.",
-    requirements="B05.FR.02",
+    requirements="B06.FR.08",
     assertions=(
         "attributeStatus is NotSupportedAttributeType for attributeType Target",
         "the requested attributeType is echoed back",
@@ -594,7 +594,7 @@ async def tc_b_34_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - single value",
     purpose="A writable variable can be set and the new value reads back.",
-    requirements="B06.FR.01, B06.FR.02",
+    requirements="B05.FR.01, B05.FR.02, B05.FR.03, B05.FR.10, B05.FR.12",
     assertions=(
         "SetVariablesResponse attributeStatus is Accepted",
         "attributeType echoes Actual and the component and variable names come back",
@@ -629,7 +629,7 @@ async def tc_b_09_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - multiple values",
     purpose="One SetVariables request may write several variables and each is reported separately.",
-    requirements="B06.FR.01",
+    requirements="B05.FR.01, B05.FR.02, B05.FR.03, B05.FR.10, B05.FR.12",
     assertions=(
         "the response carries one result per entry",
         "both entries are Accepted",
@@ -677,7 +677,7 @@ async def tc_b_10_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - Unknown component",
     purpose="A write to an unknown component is answered UnknownComponent.",
-    requirements="B06.FR.01",
+    requirements="B05.FR.04",
     assertions=("attributeStatus is UnknownComponent", "the component name is echoed back"),
     fault=FaultSpec(
         name="set_variables_unknown_component_accepted",
@@ -702,7 +702,7 @@ async def tc_b_35_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - Unknown variable",
     purpose="A write to an unknown variable is answered UnknownVariable.",
-    requirements="B06.FR.01",
+    requirements="B05.FR.05",
     assertions=("attributeStatus is UnknownVariable", "the variable name is echoed back"),
     fault=FaultSpec(
         name="set_variables_unknown_variable_accepted",
@@ -726,7 +726,7 @@ async def tc_b_36_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - Not supported attribute type",
     purpose="A write to an attribute type the variable does not carry is answered NotSupportedAttributeType.",
-    requirements="B06.FR.01",
+    requirements="B05.FR.06",
     assertions=(
         "attributeStatus is NotSupportedAttributeType for attributeType Target",
         "the requested attributeType is echoed back",
@@ -758,7 +758,7 @@ async def tc_b_37_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - invalidly formatted values",
     purpose="A value that does not fit the variable's data type is rejected and the old value survives.",
-    requirements="B06.FR.01",
+    requirements="B05.FR.07",
     assertions=(
         "an integer variable set to 'abc' is Rejected with reasonCode InvalidValue",
         "the old integer value survives",
@@ -813,7 +813,7 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Variables - Read-only",
     purpose="A ReadOnly variable cannot be written, even with its instance named.",
-    requirements="B06.FR.01",
+    requirements="B05.FR.09",
     assertions=(
         "a ReadOnly variable is Rejected with reasonCode ReadOnly",
         "the component, variable and instance are echoed back",
@@ -904,7 +904,7 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
     block=BLOCK,
     title="Get Base Report - ConfigurationInventory",
     purpose="ConfigurationInventory reports only the variables that can be configured.",
-    requirements="B07.FR.01, B07.FR.02",
+    requirements="B07.FR.01, B07.FR.03, B07.FR.04, B07.FR.07, B07.FR.10, B07.FR.12",
     assertions=(
         "GetBaseReportResponse status is Accepted",
         "a NotifyReportRequest follows with seqNo 0 and tbc only on the last page",
@@ -946,7 +946,7 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Base Report - FullInventory",
     purpose="FullInventory reports every variable, ReadOnly ones included.",
-    requirements="B07.FR.01, B07.FR.02",
+    requirements="B07.FR.01, B07.FR.03, B07.FR.04, B07.FR.08, B07.FR.10, B07.FR.12",
     assertions=(
         "GetBaseReportResponse status is Accepted",
         "the report pages follow the seqNo and tbc rules",
@@ -982,7 +982,7 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Base Report - Not Supported base report",
     purpose="A report type the station does not support is answered NotSupported and no report follows.",
-    requirements="B07.FR.01",
+    requirements="B07.FR.02",
     assertions=(
         "GetBaseReportResponse status is NotSupported for SummaryInventory",
         "no NotifyReportRequest follows",
@@ -1013,7 +1013,7 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset Charging Station - Without ongoing transaction - OnIdle",
     purpose="An OnIdle reset without a transaction is accepted and the station reboots.",
-    requirements="B11.FR.01, B11.FR.02",
+    requirements="B01.FR.03, B11.FR.01, B11.FR.03, B11.FR.04",
     assertions=(
         "ResetResponse status is Accepted",
         "a BootNotificationRequest follows the reboot",
@@ -1051,7 +1051,7 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset Charging Station - With Ongoing Transaction - OnIdle",
     purpose="An OnIdle reset during a transaction is scheduled and runs once the transaction has ended.",
-    requirements="B11.FR.01, B11.FR.03",
+    requirements="B12.FR.01, B12.FR.03",
     preconditions="EnergyTransferStarted",
     assertions=(
         "ResetResponse status is Scheduled",
@@ -1101,7 +1101,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset Charging Station - With Ongoing Transaction - Immediate",
     purpose="An Immediate reset ends the transaction with ResetCommand and reboots.",
-    requirements="B11.FR.01, B11.FR.04",
+    requirements="B01.FR.03, B12.FR.02, B12.FR.04, E07.FR.03",
     preconditions="EnergyTransferStarted",
     assertions=(
         "ResetResponse status is Accepted",
@@ -1157,7 +1157,7 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset Charging Station - Unavailable persists reset",
     purpose="A connector made Unavailable stays Unavailable after a reboot.",
-    requirements="B11.FR.01, B11.FR.05",
+    requirements="B01.FR.03, B11.FR.01, B11.FR.02, B11.FR.03, B11.FR.04",
     preconditions="Unavailable for the configured connector",
     assertions=(
         "ResetResponse status is Accepted",
@@ -1198,7 +1198,7 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset Charging Station - With multiple ongoing transactions - OnIdle",
     purpose="An OnIdle reset waits for every transaction on every EVSE before it reboots.",
-    requirements="B11.FR.01, B11.FR.03",
+    requirements="B12.FR.01, B12.FR.03, E07.FR.03",
     preconditions="EnergyTransferStarted on EVSE 1 and on EVSE 2",
     assertions=(
         "ResetResponse status is Scheduled",
@@ -1253,7 +1253,7 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset EVSE - Without ongoing transaction",
     purpose="A reset of one EVSE is accepted without rebooting the station.",
-    requirements="B11.FR.01, B11.FR.06",
+    requirements="B11.FR.01, B11.FR.08, B11.FR.10",
     assertions=(
         "ResetResponse status is Accepted",
         "no BootNotificationRequest follows: only the EVSE restarted",
@@ -1288,7 +1288,7 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset EVSE - With Ongoing Transaction - OnIdle",
     purpose="An OnIdle EVSE reset during a transaction is scheduled until the transaction ends.",
-    requirements="B11.FR.01, B11.FR.06",
+    requirements="B12.FR.01, B12.FR.07",
     preconditions="EnergyTransferStarted",
     assertions=(
         "ResetResponse status is Scheduled",
@@ -1325,7 +1325,7 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset EVSE - With Ongoing Transaction - Immediate",
     purpose="An Immediate EVSE reset ends the transaction with ResetCommand.",
-    requirements="B11.FR.01, B11.FR.06",
+    requirements="B12.FR.02, B12.FR.08, E07.FR.03",
     preconditions="EnergyTransferStarted",
     assertions=(
         "ResetResponse status is Accepted",
@@ -1364,7 +1364,7 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset EVSE - Not Supported",
     purpose="A station that cannot reset a single EVSE answers Rejected.",
-    requirements="B11.FR.06",
+    requirements="B11.FR.01, B11.FR.09, B12.FR.01, B12.FR.09",
     preconditions="EVSE reset is not supported by this station",
     assertions=(
         "ResetResponse status is Rejected",
@@ -1393,7 +1393,7 @@ async def tc_b_28_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset EVSE - With ongoing transaction - Not Supported",
     purpose="A station that cannot reset a single EVSE answers Rejected even during a transaction.",
-    requirements="B11.FR.06",
+    requirements="B12.FR.01, B12.FR.09",
     preconditions="EnergyTransferStarted, EVSE reset is not supported",
     assertions=(
         "ResetResponse status is Rejected",
@@ -1440,7 +1440,7 @@ def _profile(slot: int, url: str, security_profile: int = 1) -> dict:
     block=BLOCK,
     title="Set new NetworkConnectionProfile - Rejected",
     purpose="A configuration slot the station does not have is refused.",
-    requirements="B09.FR.01",
+    requirements="B09.FR.02",
     assertions=("SetNetworkProfileResponse status is Rejected for configurationSlot 999",),
     fault=FaultSpec(
         name="set_network_profile_accepts_invalid_slot",
@@ -1462,7 +1462,7 @@ async def tc_b_43_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Migrate to new ConnectionProfile - Success - Same CSMS Root",
     purpose="The station stores a second profile, switches priority to it and reconnects there.",
-    requirements="B09.FR.02, B09.FR.03",
+    requirements="B09.FR.01, B10.FR.01, B10.FR.04, B10.FR.06",
     assertions=(
         "SetNetworkProfileResponse status is Accepted",
         "SetVariablesResponse attributeStatus is Accepted or RebootRequired",
@@ -1529,7 +1529,7 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Migrate to new ConnectionProfile - Fallback mechanism - Same CSMS Root",
     purpose="When the new profile cannot be reached the station falls back to the previous one.",
-    requirements="B09.FR.02, B09.FR.03, B09.FR.05",
+    requirements="B10.FR.03, B10.FR.04",
     preconditions="NetworkProfileConnectionAttempts is 2",
     assertions=(
         "SetNetworkProfileResponse status is Accepted",
@@ -1600,7 +1600,7 @@ async def _install_csms_root(ctx: CaseContext, fixture: str) -> dict:
     block=BLOCK,
     title="Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts - New CSMS Root",
     purpose="A profile whose CSMS certificate only validates with the old root fails, so the station falls back and keeps the old root.",
-    requirements="B09.FR.02, B09.FR.05, B09.FR.06",
+    requirements="B10.FR.07, M05.FR.15, M05.FR.16",
     preconditions="CSMS Root certificate 2 installed, NetworkProfileConnectionAttempts is 1",
     assertions=(
         "SetNetworkProfileResponse status is Accepted",
@@ -1660,7 +1660,7 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts",
     purpose="After both the new and the previous profile refuse, the station waits RetryBackOffWaitMinimum and retries.",
-    requirements="B09.FR.02, B09.FR.05",
+    requirements="B10.FR.03, B10.FR.07",
     preconditions="NetworkProfileConnectionAttempts is 1, RetryBackOffWaitMinimum configured",
     assertions=(
         "ResetResponse status is Accepted",
@@ -1721,7 +1721,7 @@ async def tc_b_49_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS",
     purpose="A profile whose CSMS certificate validates with the new root is used, and the old root is dropped.",
-    requirements="B09.FR.02, B09.FR.06",
+    requirements="M05.FR.13",
     preconditions="CSMS Root certificate 2 installed",
     assertions=(
         "the station connects to the new profile",
@@ -1818,7 +1818,7 @@ async def _offline_status_case(ctx: CaseContext, *, beyond_threshold: bool) -> N
     block=BLOCK,
     title="Status change during offline period - beyond the offline threshold",
     purpose="A connector that changed state while the station was offline past its threshold is reported on reconnect.",
-    requirements="B03.FR.05, B09.FR.07",
+    requirements="B04.FR.01",
     preconditions="RetryBackOffWaitMinimum is OfflineThreshold + 2s",
     assertions=(
         "the configured connector is reported Occupied after the reconnect",
@@ -1852,7 +1852,7 @@ async def tc_b_51_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Status change during offline period - within the offline threshold",
     purpose="A connector that changed state while the station was briefly offline is reported on reconnect.",
-    requirements="B03.FR.05, B09.FR.07",
+    requirements="B04.FR.02",
     preconditions="RetryBackOffWaitMinimum is OfflineThreshold - 2s",
     assertions=(
         "the configured connector is reported Occupied after the reconnect",
@@ -2080,7 +2080,7 @@ async def tc_b_14_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Custom Report - with component criteria",
     purpose="A custom report filtered by the Enabled criterion reports exactly the components that are enabled.",
-    requirements="B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.07, B08.FR.09, B08.FR.10, B08.FR.12, B08.FR.13, B08.FR.14",
+    requirements="B06.FR.09, B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.07, B08.FR.09, B08.FR.10, B08.FR.12, B08.FR.13, B08.FR.14",
     assertions=(
         "GetReportResponse.status is Accepted",
         "only components whose Enabled variable is true are reported",
@@ -2532,7 +2532,7 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set new NetworkConnectionProfile - No security downgrade to profile #1 via the device model",
     purpose="Setting a slot to security profile 1 through the NetworkConfiguration component is refused.",
-    requirements="B09.FR.31",
+    requirements="B09.FR.32",
     preconditions="current security profile above 1, profile 1 refused",
     assertions=(
         "SetVariablesResponse rejects the security profile with NoSecurityDowngrade",
@@ -2579,7 +2579,7 @@ async def tc_b_111_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set new NetworkConnectionProfile - AllowSecurityDowngrade false via the device model",
     purpose="With downgrades disallowed, the device model refuses a lower security profile in a slot.",
-    requirements="B09.FR.04",
+    requirements="B09.FR.35",
     preconditions="current security profile above 2, downgrades not allowed",
     assertions=(
         "SetVariablesResponse rejects the security profile with NoSecurityDowngrade",
@@ -3061,7 +3061,7 @@ async def tc_b_102_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset ImmediateAndResume - With Ongoing Transaction - Resuming Energy Transfer",
     purpose="After the reboot the transaction resumes and the transfer continues.",
-    requirements="B13.FR.03, B13.FR.04, B13.FR.20, B13.FR.24, B13.FR.25, B13.FR.30",
+    requirements="B13.FR.03, B13.FR.04, B13.FR.20, B13.FR.23, B13.FR.24, B13.FR.30",
     preconditions="the station resumes transactions and energy transfer",
     assertions=(
         "ResetResponse.status is Accepted",
@@ -3088,7 +3088,7 @@ async def tc_b_103_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Reset ImmediateAndResume - Without ongoing transaction",
     purpose="Without a transaction an ImmediateAndResume reset is a plain reboot.",
-    requirements="B13.FR.01, B13.FR.02",
+    requirements="B13.FR.02",
     preconditions="the station resumes transactions",
     assertions=(
         "ResetResponse.status is Accepted",

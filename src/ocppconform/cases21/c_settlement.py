@@ -189,7 +189,7 @@ async def _paid_session(
         "When the CSMS settles the session, the station still reports what the session cost and sends no "
         "settlement of its own."
     ),
-    requirements="C21.FR.01, C21.FR.02, C21.FR.05",
+    requirements="C21.FR.06",
     preconditions="an integrated payment terminal, SettlementByCSMS true",
     assertions=(
         "the default tariff is accepted",
@@ -233,7 +233,7 @@ async def tc_c_115_cs_21(ctx: CaseContext) -> None:
         "When the CSMS gives the receipt, the station settles the session and reports the amount without a "
         "receipt link."
     ),
-    requirements="C21.FR.01, C21.FR.02, C21.FR.06",
+    requirements="C21.FR.01, C21.FR.02, C21.FR.04",
     preconditions="an integrated payment terminal, SettlementByCSMS false, ReceiptByCSMS true",
     assertions=(
         "the default tariff is accepted",
@@ -282,7 +282,7 @@ async def tc_c_116_cs_21(ctx: CaseContext) -> None:
         "When the payment terminal fails to settle a paid session, the station reports the failure with the "
         "amount and gives no receipt link."
     ),
-    requirements="C21.FR.01, C21.FR.03",
+    requirements="C22.FR.02",
     preconditions="an integrated payment terminal whose settlement can fail",
     assertions=(
         "the default tariff is accepted",
@@ -330,7 +330,7 @@ async def tc_c_119_cs_21(ctx: CaseContext) -> None:
         "When the payment terminal rejects the settlement of a paid session, the station reports the rejection "
         "with the amount and gives no receipt link."
     ),
-    requirements="C21.FR.01, C21.FR.03",
+    requirements="C22.FR.01",
     preconditions="an integrated payment terminal that can be told to reject the settlement",
     assertions=(
         "the default tariff is accepted",
@@ -378,7 +378,7 @@ async def tc_c_120_cs_21(ctx: CaseContext) -> None:
         "As a paid session nears what the terminal authorized, the station asks for more and raises the limit "
         "on the transaction by the same amount, again and again."
     ),
-    requirements="C21.FR.10, C21.FR.11",
+    requirements="C23.FR.01, C23.FR.02",
     preconditions="PaymentCtrlr.IncrementalAuthorizationAmount is 5.00, the threshold 2.00, authorized 10.00",
     assertions=(
         "the default tariff is accepted",
@@ -463,7 +463,7 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
         "Without incremental authorization the station does not ask for more: when the session reaches what "
         "the terminal authorized, it suspends the EVSE and says why."
     ),
-    requirements="C21.FR.12",
+    requirements="C23.FR.01, E16.FR.05, E16.FR.06",
     preconditions="PaymentCtrlr.IncrementalAuthorizationAmount is 0, authorized 10.00",
     assertions=(
         "the default tariff is accepted",
@@ -642,7 +642,7 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
         "A kiosk-paid session on a station that does not calculate cost itself: it reports the limit the CSMS set "
         "and leaves the cost to the CSMS."
     ),
-    requirements="C24.FR.03, C24.FR.05",
+    requirements="C24.FR.03, C24.FR.04",
     preconditions="no integrated payment terminal, TariffCostCtrlr.Enabled[Cost] false",
     assertions=(
         "the session starts with a direct payment token",
@@ -834,7 +834,7 @@ async def _power_loss_session(ctx: CaseContext, label: str) -> str:
         "After a power cut the station picks the transaction up again but does not let energy flow until the EV "
         "asks for it, so the session reports SuspendedEVSE."
     ),
-    requirements="E17.FR.01, E17.FR.10, E17.FR.11",
+    requirements="E17.FR.01, E17.FR.10, E17.FR.12, E17.FR.14",
     preconditions="TxCtrlr.ResumptionTimeout 999, TxCtrlr.AllowEnergyTransferResumption false",
     assertions=(
         "the connector is reported occupied after the restart",
@@ -989,7 +989,7 @@ async def tc_e_114_cs_21(ctx: CaseContext) -> None:
         "With a resumption timeout of zero the transaction cannot be picked up after a power cut, so the station "
         "reports it ended because of the power loss."
     ),
-    requirements="E17.FR.01",
+    requirements="E17.FR.01, E17.FR.20, E17.FR.21, E18.FR.22",
     preconditions="TxCtrlr.ResumptionTimeout is 0",
     assertions=(
         "the transaction is reported ended after the restart",
@@ -1034,7 +1034,7 @@ async def tc_e_115_cs_21(ctx: CaseContext) -> None:
         "When the outage lasts longer than the resumption timeout the transaction cannot be picked up, and the "
         "station reports it ended because of the power loss."
     ),
-    requirements="E17.FR.01, E17.FR.12",
+    requirements="E17.FR.01, E17.FR.20, E17.FR.21",
     preconditions="TxCtrlr.ResumptionTimeout 1, an outage longer than that",
     assertions=(
         "the transaction is reported ended after the restart",
@@ -1077,7 +1077,7 @@ async def tc_e_116_cs_21(ctx: CaseContext) -> None:
         "The CSMS puts a time limit on a running transaction, the station reports it, and when the time is up the "
         "station reports that the limit was reached and stops the energy flow."
     ),
-    requirements="E12.FR.01, E12.FR.02, E12.FR.03",
+    requirements="E16.FR.01, E16.FR.05, E16.FR.06",
     preconditions="State is EnergyTransferStarted",
     assertions=(
         "the time limit the CSMS set is reported on the transaction",
@@ -1152,7 +1152,7 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
         "The CSMS sets a time limit on a session as it starts, the station reports it, and a later, shorter limit "
         "is reported and then enforced."
     ),
-    requirements="E12.FR.01, E12.FR.02, E12.FR.03",
+    requirements="E16.FR.02, E16.FR.05, E16.FR.06, E16.FR.08, E16.FR.09",
     preconditions="State is EVConnectedPreSession",
     assertions=(
         "the limit that came with the first event is reported",
@@ -1219,7 +1219,7 @@ async def tc_e_105_cs_21(ctx: CaseContext) -> None:
         "The station reports the energy limit the CSMS puts on a session, and when the session reaches it the "
         "station reports the limit being reached and stops the energy flow."
     ),
-    requirements="E11.FR.01, E11.FR.02, E11.FR.03",
+    requirements="E16.FR.01, E16.FR.05, E16.FR.06",
     preconditions="State is EnergyTransferStarted",
     assertions=(
         "the energy limit the CSMS set is reported on the transaction",
@@ -1377,7 +1377,7 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
         "The station prices the session itself and holds a cost limit entered at the station: it reports the "
         "running cost below the limit, then reports the limit being reached and stops the energy flow."
     ),
-    requirements="E16.FR.03, E16.FR.05, E16.FR.06, E16.FR.08",
+    requirements="E16.FR.03, E16.FR.05, E16.FR.06",
     preconditions="local cost calculation with RunningCost, TxCtrlr.SupportedLimits contains maxCost",
     assertions=(
         "the running cost is reported without a limit",
@@ -1482,7 +1482,7 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         "The CSMS puts a limit on the session and a lower one is entered at the station: the station reports the "
         "lower limit, and refuses to report one above what the CSMS set."
     ),
-    requirements="E13.FR.01, E13.FR.02, E13.FR.03",
+    requirements="E16.FR.02, E16.FR.03, E16.FR.04, E16.FR.05, E16.FR.06, E16.FR.08",
     preconditions="State is Authorized, EVConnectedPreSession",
     assertions=(
         "the limit the CSMS set is reported on the transaction",
@@ -1549,7 +1549,7 @@ async def tc_e_102_cs_21(ctx: CaseContext) -> None:
         "The CSMS answers the transaction events with the running cost and sets a cost limit: the station reports "
         "the limit, keeps charging below it, and suspends the session when the reported cost passes it."
     ),
-    requirements="E16.FR.03, E16.FR.05, E16.FR.06, E16.FR.08",
+    requirements="E16.FR.02, E16.FR.05, E16.FR.06, E16.FR.07, E16.FR.08, E16.FR.11",
     preconditions="no local cost calculation, the CSMS reports the cost in its transaction event responses",
     assertions=(
         "the cost limit the CSMS set is reported on the transaction",
@@ -1615,7 +1615,7 @@ async def tc_e_104_cs_21(ctx: CaseContext) -> None:
         "The station prices the session itself while the CSMS sets a cost limit: it reports the limit, reports the "
         "running cost, and suspends the session when its own cost reaches the limit."
     ),
-    requirements="E14.FR.01, E14.FR.02, E14.FR.03",
+    requirements="E16.FR.02, E16.FR.05, E16.FR.06, E16.FR.08, E16.FR.11",
     preconditions="local cost calculation with RunningCost, the CSMS sets a cost limit",
     assertions=(
         "the cost limit the CSMS set is reported on the transaction",
@@ -1713,7 +1713,7 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
         "The station reports the custom triggers it serves, serves the one the CSMS asks for, and refuses a custom "
         "trigger it never reported."
     ),
-    requirements="F03.FR.01, F03.FR.02",
+    requirements="F06.FR.04, F06.FR.10, F06.FR.18, F06.FR.19",
     preconditions="the station reports at least one custom trigger",
     assertions=(
         "the station reports the custom triggers it serves",
@@ -1781,7 +1781,7 @@ async def _display_held(ctx: CaseContext) -> dict[int, dict]:
         "The driver's language comes with the authorization, and a message that carries a translation is shown in "
         "that language rather than the default one."
     ),
-    requirements="O03.FR.05, O03.FR.06",
+    requirements="C01.FR.08, O01.FR.08, O01.FR.09",
     preconditions="the CSMS answers the authorization with the driver's language",
     assertions=(
         "the station takes the driver's language from the authorization",

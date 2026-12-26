@@ -340,7 +340,7 @@ _M_31_TWIN = {case.id: case for case in _CASES}["TC_M_31_CS"]
     block=BLOCK,
     title="Install CA certificate - AdditionalRootCertificateCheck - Reconnect using new CSMS Root - Success",
     purpose="After a reset the station reconnects with the new CSMS root and drops the old one.",
-    requirements="M01.FR.04",
+    requirements="M05.FR.13",
     assertions=(
         "the station is registered again after the migration",
         "the old CSMS root is no longer listed",
@@ -366,7 +366,7 @@ async def tc_m_30_cs_21(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Install CA certificate - AdditionalRootCertificateCheck - Reconnect using new CSMS Root - Fallback mechanism",
     purpose="When the new root does not work the station falls back and keeps the old root installed.",
-    requirements="M01.FR.04",
+    requirements="M05.FR.14",
     assertions=("the station falls back to the previous profile", "the old CSMS root is still listed"),
     fault=FaultSpec(
         name="old_root_dropped_on_failed_migration_21",

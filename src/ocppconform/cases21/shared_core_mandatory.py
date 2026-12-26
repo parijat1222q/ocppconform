@@ -33,7 +33,7 @@ _TWINS = {case.id: case for case in _CASES}
     title='Retry sending transaction message when failed - Max retry count reached',
     block='E',
     purpose='An unanswered TransactionEvent is retried MessageAttemptsTransactionEvent times, then dropped.',
-    requirements='E08.FR.01',
+    requirements="E13.FR.01, E13.FR.02, E13.FR.03, E13.FR.04",
     preconditions='State is Authorized, EVConnectedPreSession',
     assertions=(
         'the station sends the message 3 time(s)',
@@ -55,7 +55,7 @@ async def tc_e_41_cs_21(ctx: CaseContext) -> None:
     title='Retry sending transaction message when failed - Success before the max retry count',
     block='E',
     purpose='A TransactionEvent answered on the second attempt is not retried further.',
-    requirements='E08.FR.01',
+    requirements="E13.FR.01, E13.FR.02, E13.FR.03",
     preconditions='State is Authorized, EVConnectedPreSession',
     assertions=(
         'the station stops after 2 transmission(s)',
@@ -77,7 +77,7 @@ async def tc_e_42_cs_21(ctx: CaseContext) -> None:
     title='Retry sending transaction message when failed - Max retry count reached - CallError',
     block='E',
     purpose='A TransactionEvent answered with a CallError is retried, then dropped.',
-    requirements='E08.FR.01',
+    requirements="E13.FR.01, E13.FR.02, E13.FR.03, E13.FR.04",
     preconditions='State is Authorized, EVConnectedPreSession',
     assertions=(
         'the station sends the message 3 time(s)',
@@ -99,7 +99,7 @@ async def tc_e_50_cs_21(ctx: CaseContext) -> None:
     title='Retry sending transaction message when failed - Success before the max retry count - CallError',
     block='E',
     purpose='A TransactionEvent answered with a CallError once, then accepted, is not retried further.',
-    requirements='E08.FR.01',
+    requirements="E13.FR.01, E13.FR.02, E13.FR.03",
     preconditions='State is Authorized, EVConnectedPreSession',
     assertions=(
         'the station stops after 2 transmission(s)',
@@ -121,7 +121,7 @@ async def tc_e_51_cs_21(ctx: CaseContext) -> None:
     title='Offline Behaviour - Connection loss during transaction',
     block='E',
     purpose='Events produced during a connection loss are queued, then sent with offline true and their meter values.',
-    requirements='E09.FR.01',
+    requirements="E11.FR.01, E11.FR.02, E11.FR.06",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'every flushed TransactionEventRequest is marked offline',
@@ -145,7 +145,7 @@ async def tc_e_40_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - TransactionId unknown',
     block='E',
     purpose='An unknown transactionId reports no ongoing transaction and no queued messages.',
-    requirements='E07.FR.01',
+    requirements="E14.FR.01",
     assertions=(
         'GetTransactionStatusResponse ongoingIndicator is false',
         'messagesInQueue is false',
@@ -167,7 +167,7 @@ async def tc_e_28_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - Ongoing - with message in queue',
     block='E',
     purpose='An ongoing transaction with queued meter values reports both flags true, then flushes them.',
-    requirements='E07.FR.01',
+    requirements="E14.FR.02, E14.FR.04",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ongoingIndicator is true',
@@ -192,7 +192,7 @@ async def tc_e_29_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - Ongoing - without message in queue',
     block='E',
     purpose='An ongoing transaction reports ongoingIndicator true and no queued messages.',
-    requirements='E07.FR.01',
+    requirements="E14.FR.02, E14.FR.05",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ongoingIndicator is true',
@@ -215,7 +215,7 @@ async def tc_e_30_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - Ended - without message in queue',
     block='E',
     purpose='An ended transaction reports ongoingIndicator false and no queued messages.',
-    requirements='E07.FR.01',
+    requirements="E14.FR.03, E14.FR.05",
     preconditions='State is EnergyTransferStarted, ParkingBayUnoccupied',
     assertions=(
         'ongoingIndicator is false',
@@ -238,7 +238,7 @@ async def tc_e_32_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - Without transactionId - with message in queue',
     block='E',
     purpose='Without a transactionId a non-empty queue reports messagesInQueue true and no ongoingIndicator.',
-    requirements='E07.FR.02',
+    requirements="E14.FR.06, E14.FR.07",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ongoingIndicator is omitted',
@@ -262,7 +262,7 @@ async def tc_e_33_cs_21(ctx: CaseContext) -> None:
     title='Check Transaction status - Without transactionId - without message in queue',
     block='E',
     purpose='Without a transactionId the ongoingIndicator is omitted and messagesInQueue is false.',
-    requirements='E07.FR.02',
+    requirements="E14.FR.06, E14.FR.08",
     assertions=(
         'ongoingIndicator is omitted',
         'messagesInQueue is false',
@@ -284,7 +284,7 @@ async def tc_e_34_cs_21(ctx: CaseContext) -> None:
     title='Remote stop transaction - Success',
     block='F',
     purpose='A RequestStopTransaction ends the session with stoppedReason Remote.',
-    requirements='F03.FR.01',
+    requirements="F03.FR.02, F03.FR.03, F03.FR.07, F03.FR.09",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'RequestStopTransactionResponse status is Accepted',
@@ -307,7 +307,7 @@ async def tc_f_08_cs_21(ctx: CaseContext) -> None:
     title='Remote stop transaction - Rejected',
     block='F',
     purpose='A stop for an unknown transaction is rejected.',
-    requirements='F03.FR.01',
+    requirements="F03.FR.08",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'RequestStopTransactionResponse status is Rejected',
@@ -329,7 +329,7 @@ async def tc_f_09_cs_21(ctx: CaseContext) -> None:
     title='Trigger message - Heartbeat',
     block='F',
     purpose='A TriggerMessage for Heartbeat produces a HeartbeatRequest.',
-    requirements='F04.FR.01',
+    requirements="F06.FR.04, F06.FR.05, F06.FR.10",
     assertions=(
         'TriggerMessageResponse status is Accepted',
         'a HeartbeatRequest is sent',
@@ -351,7 +351,7 @@ async def tc_f_20_cs_21(ctx: CaseContext) -> None:
     title='Connector status Notification - Available to Occupied',
     block='G',
     purpose='Plugging in reports the connector Occupied.',
-    requirements='G01.FR.01',
+    requirements="G01.FR.01, N07.FR.19",
     assertions=(
         'StatusNotificationRequest reports Occupied',
         'NotifyEventRequest reports AvailabilityState Occupied',
@@ -373,7 +373,7 @@ async def tc_g_01_cs_21(ctx: CaseContext) -> None:
     title='Connector status Notification - Occupied to Available',
     block='G',
     purpose='Unplugging reports the connector Available again.',
-    requirements='G01.FR.01',
+    requirements="G01.FR.01, N07.FR.19",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'StatusNotificationRequest reports Available',
@@ -396,7 +396,7 @@ async def tc_g_02_cs_21(ctx: CaseContext) -> None:
     title='Change Availability EVSE - Operative to inoperative',
     block='G',
     purpose='Making an EVSE inoperative reports every connector of that EVSE Unavailable.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.04, G03.FR.06",
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
         'every connector of that EVSE ends Unavailable',
@@ -419,7 +419,7 @@ async def tc_g_03_cs_21(ctx: CaseContext) -> None:
     title='Change Availability EVSE - Operative to operative',
     block='G',
     purpose='An EVSE that is already operative is answered Accepted without a status change.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.03, G03.FR.04",
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
         'no connector is reported Unavailable',
@@ -441,7 +441,7 @@ async def tc_g_09_cs_21(ctx: CaseContext) -> None:
     title='Change Availability EVSE - Inoperative to operative',
     block='G',
     purpose='Making an EVSE operative again reports its connectors Available.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.04, G03.FR.07",
     preconditions='Unavailable for EVSE 1',
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
@@ -465,7 +465,7 @@ async def tc_g_04_cs_21(ctx: CaseContext) -> None:
     title='Change Availability EVSE - Inoperative to inoperative',
     block='G',
     purpose='An EVSE that is already inoperative stays Unavailable and is answered Accepted.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.03, G03.FR.04",
     preconditions='State is Unavailable for EVSE 1',
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
@@ -488,7 +488,7 @@ async def tc_g_10_cs_21(ctx: CaseContext) -> None:
     title='Change Availability EVSE - With ongoing transaction',
     block='G',
     purpose='Making a busy EVSE inoperative is Scheduled, then applied once the transaction ends.',
-    requirements='G02.FR.02',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.04, G03.FR.05",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ChangeAvailabilityResponse status is Scheduled',
@@ -511,7 +511,7 @@ async def tc_g_11_cs_21(ctx: CaseContext) -> None:
     title='Change Availability EVSE - state persists across reboot',
     block='G',
     purpose='An EVSE made inoperative is still Unavailable after a reboot.',
-    requirements='G02.FR.03',
+    requirements="G01.FR.01, G03.FR.08",
     preconditions='state is Unavailable',
     assertions=(
         'the connectors report Unavailable again after the reboot',
@@ -534,7 +534,7 @@ async def tc_g_18_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Charging Station - Operative to inoperative',
     block='G',
     purpose='Making the whole station inoperative reports every connector Unavailable.',
-    requirements='G02.FR.01',
+    requirements="G04.FR.01, G04.FR.02, G04.FR.03, G04.FR.05, G04.FR.07",
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
         'every connector ends Unavailable',
@@ -557,7 +557,7 @@ async def tc_g_05_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Charging Station - Operative to operative',
     block='G',
     purpose='An operative station answered Operative stays Available.',
-    requirements='G02.FR.01',
+    requirements="G04.FR.01, G04.FR.02, G04.FR.03, G04.FR.04, G04.FR.05",
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
         'no connector is reported Unavailable',
@@ -579,7 +579,7 @@ async def tc_g_12_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Charging Station - Inoperative to operative',
     block='G',
     purpose='Making the station operative again reports every connector Available.',
-    requirements='G02.FR.01',
+    requirements="G04.FR.01, G04.FR.02, G04.FR.03, G04.FR.05, G04.FR.08",
     preconditions='State is Unavailable',
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
@@ -603,7 +603,7 @@ async def tc_g_06_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Charging Station - Inoperative to inoperative',
     block='G',
     purpose='A station that is already inoperative stays Unavailable and is answered Accepted.',
-    requirements='G02.FR.01',
+    requirements="G04.FR.01, G04.FR.02, G04.FR.03, G04.FR.04, G04.FR.05",
     preconditions='State is Unavailable',
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
@@ -626,7 +626,7 @@ async def tc_g_13_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Charging Station - state persists across reboot',
     block='G',
     purpose='A station made inoperative is still Unavailable after a reboot.',
-    requirements='G02.FR.03',
+    requirements="G04.FR.09",
     preconditions='State is Unavailable',
     assertions=(
         'the connectors report Unavailable again after the reboot',
@@ -649,7 +649,7 @@ async def tc_g_21_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Charging Station - With ongoing transaction',
     block='G',
     purpose='Making the whole station inoperative while busy is Scheduled, then applied.',
-    requirements='G02.FR.02',
+    requirements="G04.FR.01, G04.FR.02, G04.FR.03, G04.FR.05, G04.FR.06",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ChangeAvailabilityResponse status is Scheduled',
@@ -672,7 +672,7 @@ async def tc_g_14_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Connector - Operative to inoperative',
     block='G',
     purpose='Making one connector inoperative reports that connector Unavailable.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.04, G03.FR.06",
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
         'that connector reports Unavailable',
@@ -695,7 +695,7 @@ async def tc_g_07_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Connector - Operative to operative',
     block='G',
     purpose='An operative connector answered Operative stays Available.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.03, G03.FR.04",
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
         'no connector is reported Unavailable',
@@ -717,7 +717,7 @@ async def tc_g_15_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Connector - Inoperative to operative',
     block='G',
     purpose='Making one connector operative again reports it Available.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.04, G03.FR.07",
     preconditions='Unavailable for connector 1',
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
@@ -741,7 +741,7 @@ async def tc_g_08_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Connector - Inoperative to inoperative',
     block='G',
     purpose='An inoperative connector stays Unavailable and is answered Accepted.',
-    requirements='G02.FR.01',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.03, G03.FR.04",
     preconditions='State is Unavailable',
     assertions=(
         'ChangeAvailabilityResponse status is Accepted',
@@ -764,7 +764,7 @@ async def tc_g_16_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Connector - With ongoing transaction',
     block='G',
     purpose='Making a busy connector inoperative is Scheduled, then applied to that connector.',
-    requirements='G02.FR.02',
+    requirements="G03.FR.01, G03.FR.02, G03.FR.04, G03.FR.05",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'ChangeAvailabilityResponse status is Scheduled',
@@ -787,7 +787,7 @@ async def tc_g_17_cs_21(ctx: CaseContext) -> None:
     title='Change Availability Connector - state persists across reboot',
     block='G',
     purpose='A connector made inoperative is still Unavailable after a reboot.',
-    requirements='G02.FR.03',
+    requirements="G03.FR.08",
     preconditions='state is Unavailable',
     assertions=(
         'the connectors report Unavailable again after the reboot',
@@ -810,7 +810,7 @@ async def tc_g_19_cs_21(ctx: CaseContext) -> None:
     title='Clock-aligned Meter Values - No transaction ongoing',
     block='J',
     purpose='With no transaction the station still sends clock-aligned meter values and FiscalMetering events.',
-    requirements='J01.FR.01',
+    requirements="J01.FR.01, J01.FR.02, J01.FR.03, J01.FR.06, J01.FR.07, J01.FR.08, J01.FR.14, J01.FR.15",
     assertions=(
         'a MeterValuesRequest carries context Sample.Clock',
         'a NotifyEventRequest reports component FiscalMetering with trigger Periodic',
@@ -833,7 +833,7 @@ async def tc_j_01_cs_21(ctx: CaseContext) -> None:
     title='Clock-aligned Meter Values - Transaction ongoing',
     block='J',
     purpose='Clock-aligned meter values keep arriving during a transaction.',
-    requirements='J01.FR.01',
+    requirements="J01.FR.01, J01.FR.02, J01.FR.03, J01.FR.06, J01.FR.07, J01.FR.08, J01.FR.14, J01.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'a MeterValuesRequest or a MeterValueClock transaction event carries context Sample.Clock during the transaction',
@@ -856,7 +856,7 @@ async def tc_j_02_cs_21(ctx: CaseContext) -> None:
     title='Clock-aligned Meter Values - EventType Ended',
     block='J',
     purpose='The Ended event carries clock-aligned meter values.',
-    requirements='J01.FR.02',
+    requirements="E06.FR.11, E06.FR.17, E07.FR.08, E07.FR.13, E08.FR.09, E09.FR.05, E10.FR.04, E12.FR.07, J01.FR.01, J01.FR.02, J01.FR.03, J01.FR.06, J01.FR.07, J01.FR.08, J01.FR.14, J01.FR.15",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event carries meterValue',
@@ -880,7 +880,7 @@ async def tc_j_03_cs_21(ctx: CaseContext) -> None:
     title='Sampled Meter Values - EventType Started - EVSE known',
     block='J',
     purpose='The Started event carries the Transaction.Begin meter values.',
-    requirements='J02.FR.01',
+    requirements="E01.FR.09, E02.FR.09, E03.FR.07, E04.FR.05, E05.FR.05, J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Started event carries meterValue',
@@ -904,7 +904,7 @@ async def tc_j_07_cs_21(ctx: CaseContext) -> None:
     title='Sampled Meter Values - EventType Updated',
     block='J',
     purpose='Periodic meter values arrive on the transaction with triggerReason MeterValuePeriodic.',
-    requirements='J02.FR.02',
+    requirements="E02.FR.10, E02.FR.11, E03.FR.08, E03.FR.09, E04.FR.06, E04.FR.09, E11.FR.03, E11.FR.06, E12.FR.03, E12.FR.06, J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10, J02.FR.11, J02.FR.14",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'an Updated event has triggerReason MeterValuePeriodic',
@@ -928,7 +928,7 @@ async def tc_j_09_cs_21(ctx: CaseContext) -> None:
     title='Sampled Meter Values - EventType Ended',
     block='J',
     purpose='The Ended event carries Transaction.End meter values.',
-    requirements='J02.FR.03',
+    requirements="E06.FR.11, E07.FR.08, E08.FR.09, E09.FR.05, E10.FR.04, E12.FR.07, J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the Ended event carries meterValue',
@@ -952,7 +952,7 @@ async def tc_j_10_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - Installation successful',
     block='L',
     purpose='A firmware update downloads, verifies, installs, reboots and reports the new firmware.',
-    requirements='L01.FR.01',
+    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.13, L01.FR.15, L01.FR.20, L01.FR.21",
     assertions=(
         'the status notifications run Downloading, Downloaded, SignatureVerified, Installing, InstallRebooting',
         'the reboot reports reason FirmwareUpdate',
@@ -976,7 +976,7 @@ async def tc_l_01_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - InstallScheduled',
     block='L',
     purpose='The station may schedule the installation: InstallScheduled then Installing.',
-    requirements='L01.FR.01',
+    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.15, L01.FR.16, L01.FR.20, L01.FR.21",
     assertions=(
         'the status notifications include InstallScheduled before Installing',
     ),
@@ -998,7 +998,7 @@ async def tc_l_02_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - DownloadScheduled',
     block='L',
     purpose='The station may schedule the download: DownloadScheduled then Downloading.',
-    requirements='L01.FR.01',
+    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.13, L01.FR.15, L01.FR.20, L01.FR.21",
     assertions=(
         'the status notifications include DownloadScheduled before Downloading',
     ),
@@ -1019,7 +1019,7 @@ async def tc_l_03_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - InvalidCertificate',
     block='L',
     purpose='A firmware signing certificate the station does not trust is refused.',
-    requirements='L01.FR.02',
+    requirements="L01.FR.01, L01.FR.02, L01.FR.10, L01.FR.20, L01.FR.21, L01.FR.22",
     assertions=(
         'UpdateFirmwareResponse status is InvalidCertificate or RevokedCertificate',
     ),
@@ -1040,7 +1040,7 @@ async def tc_l_05_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - InvalidSignature',
     block='L',
     purpose='A firmware image whose signature does not verify is not installed.',
-    requirements='L01.FR.02',
+    requirements="L01.FR.01, L01.FR.03, L01.FR.04, L01.FR.10, L01.FR.20",
     assertions=(
         'the status notifications report InvalidSignature after Downloaded',
         'a SecurityEventNotification type InvalidFirmwareSignature is sent',
@@ -1062,7 +1062,7 @@ async def tc_l_06_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - DownloadFailed',
     block='L',
     purpose='A download that fails is reported and nothing is installed.',
-    requirements='L01.FR.02',
+    requirements="L01.FR.01, L01.FR.10, L01.FR.20",
     assertions=(
         'the status notifications report DownloadFailed',
         'no Installing status follows',
@@ -1084,7 +1084,7 @@ async def tc_l_07_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - InstallVerificationFailed or InstallationFailed',
     block='L',
     purpose='The scheduled download path still ends in a full install.',
-    requirements='L01.FR.01',
+    requirements="L01.FR.01, L01.FR.10, L01.FR.12, L01.FR.20",
     assertions=(
         'the status notifications include DownloadScheduled and InstallRebooting',
     ),
@@ -1126,7 +1126,7 @@ async def tc_l_18_cs_21(ctx: CaseContext) -> None:
     title='Retrieve certificates from Charging Station - CSMSRootCertificate',
     block='M',
     purpose='The station lists the CSMS root it was configured with.',
-    requirements='M02.FR.01',
+    requirements="M03.FR.01, M03.FR.03, M03.FR.04",
     assertions=(
         'GetInstalledCertificateIdsResponse status is Accepted',
         'the chain contains a CSMSRootCertificate entry',
@@ -1148,7 +1148,7 @@ async def tc_m_12_cs_21(ctx: CaseContext) -> None:
     title='Retrieve certificates from Charging Station - ManufacturerRootCertificate',
     block='M',
     purpose='An installed manufacturer root is listed on request.',
-    requirements='M02.FR.01',
+    requirements="M03.FR.01, M03.FR.03, M03.FR.04",
     assertions=(
         'GetInstalledCertificateIdsResponse status is Accepted',
         'the chain contains a ManufacturerRootCertificate entry',
@@ -1170,7 +1170,7 @@ async def tc_m_13_cs_21(ctx: CaseContext) -> None:
     title='Retrieve certificates from Charging Station - CSMSRootCertificate & ManufacturerRootCertificate',
     block='M',
     purpose='Both root types can be listed, one request per type.',
-    requirements='M02.FR.01',
+    requirements="M03.FR.01, M03.FR.03, M03.FR.04",
     assertions=(
         'the CSMS root request returns a CSMSRootCertificate',
         'the manufacturer request returns a ManufacturerRootCertificate',
@@ -1192,7 +1192,7 @@ async def tc_m_17_cs_21(ctx: CaseContext) -> None:
     title='Retrieve certificates from Charging Station - All certificateTypes',
     block='M',
     purpose='A request without a certificateType returns every stored certificate type.',
-    requirements='M02.FR.01',
+    requirements="M03.FR.01, M03.FR.03, M03.FR.04",
     assertions=(
         'the chain contains both a CSMSRootCertificate and a ManufacturerRootCertificate entry',
     ),
@@ -1213,7 +1213,7 @@ async def tc_m_18_cs_21(ctx: CaseContext) -> None:
     title='Retrieve certificates from Charging Station - No matching certificate found',
     block='M',
     purpose='A certificate type with nothing installed is answered NotFound without a chain.',
-    requirements='M02.FR.02',
+    requirements="M03.FR.01, M03.FR.02",
     assertions=(
         'GetInstalledCertificateIdsResponse status is NotFound',
         'certificateHashDataChain is omitted',
@@ -1235,7 +1235,7 @@ async def tc_m_19_cs_21(ctx: CaseContext) -> None:
     title='Delete a certificate from a Charging Station - Success',
     block='M',
     purpose='An installed certificate can be deleted by its hash data.',
-    requirements='M03.FR.01',
+    requirements="M04.FR.01, M04.FR.02",
     assertions=(
         'DeleteCertificateResponse status is Accepted',
         'the certificate is no longer listed',
@@ -1257,7 +1257,7 @@ async def tc_m_20_cs_21(ctx: CaseContext) -> None:
     title='Delete a certificate from a Charging Station - No matching certificate found',
     block='M',
     purpose='Deleting a certificate the station does not have is answered NotFound.',
-    requirements='M03.FR.01',
+    requirements="M04.FR.01, M04.FR.04",
     assertions=(
         'DeleteCertificateResponse status is NotFound',
     ),
@@ -1278,7 +1278,7 @@ async def tc_m_22_cs_21(ctx: CaseContext) -> None:
     title='Install CA certificate - CSMSRootCertificate',
     block='M',
     purpose='A CSMS root certificate is installed and then listed as a CSMS root.',
-    requirements='M01.FR.01',
+    requirements="M05.FR.01, M05.FR.02",
     assertions=(
         'InstallCertificateResponse status is Accepted',
         'GetInstalledCertificateIds lists it as CSMSRootCertificate',
@@ -1300,7 +1300,7 @@ async def tc_m_01_cs_21(ctx: CaseContext) -> None:
     title='Install CA certificate - ManufacturerRootCertificate',
     block='M',
     purpose='A manufacturer root certificate is installed and listed as such.',
-    requirements='M01.FR.01',
+    requirements="M05.FR.01, M05.FR.02",
     assertions=(
         'InstallCertificateResponse status is Accepted',
         'GetInstalledCertificateIds lists it as ManufacturerRootCertificate',
@@ -1322,7 +1322,7 @@ async def tc_m_02_cs_21(ctx: CaseContext) -> None:
     title='Install CA certificate - Rejected - Certificate invalid',
     block='M',
     purpose='A certificate that does not parse is refused and not stored.',
-    requirements='M01.FR.02',
+    requirements="M05.FR.01, M05.FR.07",
     assertions=(
         'InstallCertificateResponse status is Rejected',
         'GetInstalledCertificateIds does not list it',
@@ -1344,7 +1344,7 @@ async def tc_m_07_cs_21(ctx: CaseContext) -> None:
     title='Retrieve Log Information - Diagnostics Log - Success',
     block='N',
     purpose='A diagnostics log upload reports Uploading then Uploaded with the request id.',
-    requirements='N01.FR.01',
+    requirements="N01.FR.01, N01.FR.02, N01.FR.04, N01.FR.07, N01.FR.08, N01.FR.09, N01.FR.13",
     assertions=(
         'GetLogResponse status is Accepted with a filename',
         'LogStatusNotification reports Uploading then Uploaded for that requestId',
@@ -1366,7 +1366,7 @@ async def tc_n_25_cs_21(ctx: CaseContext) -> None:
     title='Retrieve Log Information - Diagnostics Log - Upload failed',
     block='N',
     purpose='A failed upload is reported with one of the failure statuses.',
-    requirements='N01.FR.02',
+    requirements="N01.FR.01, N01.FR.02, N01.FR.04, N01.FR.07, N01.FR.08, N01.FR.10, N01.FR.13",
     assertions=(
         'LogStatusNotification reports Uploading',
         'then UploadFailure, BadMessage, NotSupportedOperation or PermissionDenied',
@@ -1388,7 +1388,7 @@ async def tc_n_26_cs_21(ctx: CaseContext) -> None:
     title='Retrieve Log Information - Security Log - Success',
     block='N',
     purpose='A security log upload reports Uploading then Uploaded.',
-    requirements='N01.FR.01',
+    requirements="N01.FR.01, N01.FR.02, N01.FR.03, N01.FR.07, N01.FR.08, N01.FR.09, N01.FR.13",
     assertions=(
         'GetLogResponse status is Accepted',
         'LogStatusNotification reports Uploading then Uploaded for that requestId',
@@ -1410,7 +1410,7 @@ async def tc_n_35_cs_21(ctx: CaseContext) -> None:
     title='Clear Customer Information - Clear and no report',
     block='N',
     purpose='Clearing without report sends no notification. The request sets clear true, so on a station that stores customer records this deletes them, and nothing in the suite puts them back.',
-    requirements='N03.FR.01',
+    requirements="N10.FR.01, N10.FR.06",
     preconditions='A transaction has taken place',
     assertions=(
         'ClearCustomerInformationResponse status is Accepted',
@@ -1433,7 +1433,7 @@ async def tc_n_32_cs_21(ctx: CaseContext) -> None:
     title='Data Transfer to the Charging Station - Unknown VendorId / Unknown MessageId',
     block='P',
     purpose='A vendor the station does not implement is refused with one of the Unknown/Rejected statuses.',
-    requirements='P01.FR.01',
+    requirements="P01.FR.05, P01.FR.06",
     assertions=(
         'DataTransferResponse status is UnknownVendorId, UnknownMessageId or Rejected',
     ),
