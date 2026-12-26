@@ -802,12 +802,21 @@ async def configure(ctx: CaseContext, entries: list[tuple[str, str, str]]) -> No
         ok = status in ("Accepted", "RebootRequired")
         detail = f"attributeStatus={status}"
         if not ok:
+            # A station can answer Rejected and still apply the write, and some do it after
+            # answering: EVerest logged "LocalAuthListCtrlr:Enabled changed to true" for every
+            # write it answered Rejected to in run 52019171034. Give the change the moment it
+            # needs before believing the answer, and record the contradiction when it lands.
             after = await get_variable(ctx, component, variable)
+            for _ in range(10):
+                if _same_value(after.get("attributeValue"), value):
+                    break
+                await ctx.settle(0.2)
+                after = await get_variable(ctx, component, variable)
             if _same_value(after.get("attributeValue"), value):
                 ok = True
                 detail = (
                     f"attributeStatus={status}, but the station holds {value}: "
-                    "a station may refuse a write of the value it already has"
+                    "the response contradicts the station's own state"
                 )
         ctx.check(f"setup: {component}.{variable} is {value}", ok, detail)
 

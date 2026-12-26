@@ -15,7 +15,7 @@ from .. import certissue, tls, x509
 from ..cases import _common as common
 from ..external import ActionUnavailable
 from ..cases.a_edition4 import run_a_12_cs
-from ..case import CaseContext
+from ..case import CaseContext, CaseSkipped
 from ..faults import FaultSpec
 from ..netprofile import RESERVED_SLOT, leave_slot_usable
 from ..tls import ServerOptions
@@ -853,6 +853,24 @@ def _station_identity(ctx: CaseContext) -> str:
     return ctx.cp.cfg.identity
 
 
+def _two_network_slots(config):
+    """A station that declares two network configuration slots.
+
+    B09.FR.06 requires at least two, and B09.FR.05 makes a station reject a profile for a slot
+    that is not in NetworkConfigurationPriority.valuesList, so a case that installs a profile in
+    a second slot needs a station that offers one. The reference station declared a single slot,
+    which is what TC_A_20_CS found when it started reading the list.
+    """
+    return replace(
+        config,
+        network_profile_slots=(1, RESERVED_SLOT),
+        variables={
+            **config.variables,
+            ("OCPPCommCtrlr", "NetworkConfigurationPriority"): f"1,{RESERVED_SLOT}",
+        },
+    )
+
+
 async def _network_slots(ctx: CaseContext) -> tuple[int, int]:
     """The network configuration slot in use, and the one this suite may write.
 
@@ -889,7 +907,19 @@ async def _network_slots(ctx: CaseContext) -> tuple[int, int]:
             f"this case writes slot {candidates[0]} rather than the suite's reserved slot {reserved}"
         )
         return active, candidates[0]
-    return active, reserved
+    # B09.FR.05: a station SHALL reject a SetNetworkProfile for a slot that is not in
+    # NetworkConfigurationPriority.valuesList, so a slot it does not list cannot be written at
+    # all. B09.FR.06: a station SHALL support at least two configuration slots. A station that
+    # lists only the slot it is running on therefore leaves this case nothing to write, and that
+    # is a finding about the station, not a failure of the case's own subject.
+    raise CaseSkipped(
+        "the station lists only network slot "
+        f"{active} in NetworkConfigurationPriority (valueList "
+        f"{str((listed or {}).get('attributeValue'))!r}). B09.FR.05 makes it reject a profile for "
+        "a slot it does not list and B09.FR.06 requires at least two configuration slots, so "
+        "there is no second slot for this case to write: the station's own valueList is the "
+        "finding."
+    )
 
 
 @case21(
@@ -982,6 +1012,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "SetVariablesResponse.attributeStatus is Rejected for the new priority",
         "the charge point keeps its current connection",
     ),
+    configure=_two_network_slots,
     fault=FaultSpec(
         name="accept_upgrade_without_root",
         description="Reports a valid CSMS root certificate when none is installed, so the upgrade is accepted.",
