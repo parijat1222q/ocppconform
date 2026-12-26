@@ -246,7 +246,9 @@ def _write_profile_report(result: SuiteResult, args, out_dir: Path, stem: str) -
         profile = load_profile(Path(path))
         answers = load_answers(Path(args.answers_file)) if getattr(args, "answers_file", None) else {}
     except ProfileError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        # The run itself is unaffected: the profile report is an extra view, and a bad one is
+        # said loudly rather than swallowed or turned into a failed run.
+        print(f"error: the profile report was not written: {exc}", file=sys.stderr)
         return []
     out_dir.mkdir(parents=True, exist_ok=True)
     return [write_profile_markdown(result, profile, out_dir / f"{stem}-profile.md", answers=answers)]

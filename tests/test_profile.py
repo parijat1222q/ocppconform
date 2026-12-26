@@ -111,6 +111,18 @@ class RenderTest(unittest.TestCase):
         self.assertIn("| TC_B_02_CS | FAIL |", text)
 
 
+class CountingTest(unittest.TestCase):
+    def test_a_case_under_two_features_is_counted_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "Reservation", "cases": ["TC_H_01_CS"]},
+                {"name": "Reserve a specific EVSE", "cases": ["TC_H_01_CS"]}]}), encoding="utf-8")
+            text = render_profile_markdown(_result({"TC_H_01_CS": "pass"}), load_profile(path))
+        self.assertIn("PASS: 1", text)
+        self.assertIn("Counted once per case: 1 cases", text)
+
+
 class ProfileCarriedApplicabilityTest(unittest.TestCase):
     def test_a_rule_in_the_profile_file_is_used_when_no_argument_gives_one(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

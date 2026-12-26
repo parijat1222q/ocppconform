@@ -149,6 +149,9 @@ def render_profile_markdown(
     lines.append("")
     counts = {"PASS": 0, "FAIL": 0, "ERROR": 0, "SKIP": 0, "N/A": 0, "not run": 0}
     seen: set[str] = set()
+    #: A case can test more than one feature, so it appears in more than one row. The totals
+    #: count each case once, or a report of four cases reads as six passes.
+    counted: set[str] = set()
     for entry in profile.entries:
         label = f"### {entry.name}"
         if entry.option_id:
@@ -166,16 +169,22 @@ def render_profile_markdown(
             seen.add(case_id)
             if case_id in na:
                 question, answer = na[case_id]
-                counts["N/A"] += 1
+                if case_id not in counted:
+                    counts["N/A"] += 1
+                    counted.add(case_id)
                 lines.append(f"| {case_id} | N/A | not applicable: {question} answered {answer} |")
                 continue
             case = by_id.get(case_id)
             if case is None:
-                counts["not run"] += 1
+                if case_id not in counted:
+                    counts["not run"] += 1
+                    counted.add(case_id)
                 lines.append(f"| {case_id} | not run | the case was not part of this run |")
                 continue
             verdict = VERDICT.get(case.status, case.status.upper())
-            counts[verdict if verdict in counts else "ERROR"] += 1
+            if case_id not in counted:
+                counts[verdict if verdict in counts else "ERROR"] += 1
+                counted.add(case_id)
             detail = case.error or ""
             if not detail and case.failed_checks:
                 detail = case.failed_checks[0].name
@@ -184,6 +193,9 @@ def render_profile_markdown(
     lines.append("## Totals")
     lines.append("")
     lines.append(" | ".join(f"{k}: {v}" for k, v in counts.items() if v))
+    lines.append("")
+    lines.append(f"Counted once per case: {len(counted)} cases, some of which test more than one "
+                 f"feature and so appear in more than one row above.")
     lines.append("")
     lines.append("A case reported N/A is not a pass: the station was not required to pass it, and the "
                  "question and answer that made it so are in the row.")
