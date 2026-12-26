@@ -129,6 +129,7 @@ jobs:
               hits += 1
           if not hits:
               raise SystemExit("no NetworkConfiguration_1.json found to point at the suite")
+          PY
           # libocpp refuses a security profile 0 profile unless this is set, and says so in the
           # station log: "security_profile 0 not officially allowed in OCPP 2.0.1, skipping
           # profile" then "Could not find network connection profile belonging to configuration
