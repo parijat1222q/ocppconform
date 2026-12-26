@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ocppconform.case import Case
+from ocppconform.case import Case, Check
 from ocppconform.profile import ProfileError, load_answers, load_profile, render_profile_markdown
 from ocppconform.runner import CaseResult, SuiteResult
 
@@ -133,6 +133,46 @@ class ProfileCarriedApplicabilityTest(unittest.TestCase):
             text = render_profile_markdown(_result({"TC_K_102_CS": "skip"}), load_profile(path),
                                            answers={"AQ-4": "yes"})
         self.assertIn("| TC_K_102_CS | N/A | not applicable: AQ-4 answered yes |", text)
+
+
+class PresentationTest(unittest.TestCase):
+    def test_a_pass_row_says_what_held_rather_than_showing_an_empty_cell(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "Booting", "cases": ["TC_B_01_CS"]}]}), encoding="utf-8")
+            case = _case("TC_B_01_CS")
+            result = SuiteResult(cases=[CaseResult(case=case, status="pass", duration_s=0.1,
+                                                   checks=[Check(name="boot accepted", ok=True),
+                                                           Check(name="connector reported", ok=True)])],
+                                 started_at="2026-12-26T19:00:00", finished_at="2026-12-26T19:00:02",
+                                 duration_s=2.0, target="CP001", faults=[], case_timeout_s=30.0)
+            text = render_profile_markdown(result, load_profile(path))
+        self.assertIn("| TC_B_01_CS | PASS | 2 assertions held |", text)
+
+    def test_the_header_names_the_station_the_times_and_the_suite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "Booting", "cases": ["TC_B_01_CS"]}]}), encoding="utf-8")
+            result = _result({"TC_B_01_CS": "pass"})
+            result.started_at = "2026-12-26T19:00:00"
+            result.finished_at = "2026-12-26T19:00:02"
+            text = render_profile_markdown(result, load_profile(path))
+        self.assertIn("| Station under test | simulated |", text)
+        self.assertIn("| Run started | 2026-12-26T19:00:00 |", text)
+        self.assertIn("| Suite | ocppconform", text)
+
+    def test_a_21_run_is_not_labelled_with_the_package_default_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "Booting", "cases": ["TC_B_01_CS"]}]}), encoding="utf-8")
+            result = _result({"TC_B_01_CS": "pass"})
+            result.coverage = {"document": "OCPP 2.1 Part 6 - Test Cases, Edition 2 (2025-12-03)"}
+            text = render_profile_markdown(result, load_profile(path))
+        self.assertIn("| Document | OCPP 2.1 Part 6", text)
+        self.assertNotIn("OCPP 2.0.1", text)
 
 
 class InvertedRuleTest(unittest.TestCase):

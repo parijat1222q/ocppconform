@@ -20,6 +20,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import OCPP_VERSION, __version__
 from .runner import CaseResult, SuiteResult
 
 VERDICT = {"pass": "PASS", "fail": "FAIL", "error": "ERROR", "skip": "SKIP", "not_applicable": "N/A"}
@@ -151,10 +152,24 @@ def render_profile_markdown(
     lines: list[str] = []
     lines.append(f"# {profile.name} - certification profile report")
     lines.append("")
-    lines.append(f"Run target: {result.target}. Mode: {result.mode}. Cases in the profile: "
-                 f"{len(set(profile.case_ids()))}.")
+    lines.append("| | |")
+    lines.append("| --- | --- |")
+    lines.append(f"| Profile | {profile.name} |")
+    lines.append(f"| Station under test | {result.target} |")
+    lines.append(f"| Mode | {result.mode} |")
+    lines.append(f"| Run started | {result.started_at or 'not recorded'} |")
+    lines.append(f"| Run finished | {result.finished_at or 'not recorded'} |")
+    lines.append(f"| Duration | {result.duration_s:.1f}s |")
+    document = (result.coverage or {}).get("document")
+    # OCPP_VERSION is the package's default, not this run's protocol: a 2.1 run must not be
+    # labelled 2.0.1 in a document someone files.
+    lines.append(f"| Suite | ocppconform {__version__} |")
+    lines.append(f"| Document | {document} |" if document else f"| OCPP version | {OCPP_VERSION} |")
+    lines.append(f"| Cases in this profile | {len(set(profile.case_ids()))} |")
     if profile.source:
-        lines.append(f"Profile source: {profile.source}")
+        lines.append(f"| Profile source | {profile.source} |")
+    if result.faults:
+        lines.append(f"| Faults injected | {', '.join(result.faults)} |")
     lines.append("")
     counts = {"PASS": 0, "FAIL": 0, "ERROR": 0, "SKIP": 0, "N/A": 0, "not run": 0}
     seen: set[str] = set()
@@ -197,6 +212,11 @@ def render_profile_markdown(
             detail = case.error or ""
             if not detail and case.failed_checks:
                 detail = case.failed_checks[0].name
+            if not detail and verdict == "PASS":
+                held = sum(1 for check in case.checks if check.ok)
+                detail = f"{held} assertion{'s' if held != 1 else ''} held"
+            if not detail:
+                detail = "the case did not run" if verdict == "SKIP" else "-"
             lines.append(f"| {case_id} | {verdict} | {detail.replace('|', '/')} |")
         lines.append("")
     lines.append("## Totals")
