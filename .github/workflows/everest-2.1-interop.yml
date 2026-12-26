@@ -1,0 +1,147 @@
+# EVerest 2.1 interop - MANUAL ONLY.
+#
+# This job builds EVerest from source and runs the 2.1 suite against it in external mode, so the
+# result is evidence about a real charge-point stack rather than about our own reference station.
+# It is dispatch-only on purpose: the build takes tens of minutes, and a gate that slow would be
+# turned off within a week.
+#
+# UNVERIFIED: written from EVerest's documented build steps and this suite's external-mode
+# interface, and never executed. The first dispatch is the test of the workflow itself; if a step
+# is wrong, fix the step and say so in the commit, do not paper over it with `|| true`.
+name: EVerest 2.1 interop (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      everest_ref:
+        description: EVerest release or branch to build
+        required: false
+        default: "2026.10.1"
+      cases:
+        description: Case ids to run (space separated), empty for the whole 2.1 list
+        required: false
+        default: "TC_A_01_CS TC_B_01_CS TC_B_06_CS TC_B_09_CS"
+      profile_file:
+        description: Path to a profile file inside the repo, if one is present
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  everest:
+    name: build EVerest and run the 2.1 suite against it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install EVerest's build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git python3 python3-pip python3-venv \
+            libboost-all-dev libsqlite3-dev libssl-dev libwebsocketpp-dev \
+            nlohmann-json3-dev libcurl4-openssl-dev libpcap-dev pkg-config
+
+      - name: Cache EVerest's dependency downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/CPM
+            ~/.cache/everest
+          key: everest-deps-${{ inputs.everest_ref }}-${{ runner.os }}
+
+      - name: Fetch EVerest
+        run: |
+          git clone --depth 1 --branch "${{ inputs.everest_ref }}" https://github.com/EVerest/everest-core.git
+          cd everest-core
+          git submodule update --init --recursive || true
+          git rev-parse HEAD | tee ../everest-commit.txt
+
+      - name: Configure and build
+        run: |
+          cd everest-core
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j "$(nproc)"
+
+      - name: Install the suite
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install -e .
+
+      - name: Point OCPPmulti at the suite, 2.1 only
+        run: |
+          cfg=everest-core/config/config-sil-ocpp-multi.yaml
+          test -f "$cfg"
+          # Mode selects the protocol generation; SupportedOcppVersions decides which 2.x versions
+          # the station offers in the websocket handshake. The suite's 2.1 CSMS accepts ocpp2.1
+          # only, so the station must offer it first and alone.
+          python3 - "$cfg" <<'PY'
+          import re, sys
+          path = sys.argv[1]
+          text = open(path).read()
+          text = re.sub(r"(\bMode:\s*)\S+", r"\1Only2", text, count=1)
+          text = re.sub(r"(SupportedOcppVersions:\s*)\S+", r"\1ocpp2.1", text)
+          text = re.sub(r"(ws://)[^\"'\s]+", r"\g<1>127.0.0.1:9101/CP001", text, count=1)
+          open(path, "w").write(text)
+          PY
+          grep -nE "Mode:|SupportedOcppVersions|9101" "$cfg"
+
+      - name: Run the suite against EVerest
+        run: |
+          . .venv/bin/activate
+          mkdir -p out
+          # The suite is the CSMS: it listens first, then EVerest dials in.
+          python -m ocppconform run --protocol 2.1 \
+            --external ws://0.0.0.0:9101/CP001 --wait 180 \
+            --case ${{ inputs.cases }} \
+            --out out --format md,json \
+            > out/suite.log 2>&1 &
+          suite_pid=$!
+          sleep 5
+          ( cd everest-core && ./build/run-scripts/run-sil-ocpp-multi.sh > ../out/everest.log 2>&1 ) &
+          everest_pid=$!
+          # Give the station time to dial in and the cases time to run.
+          for _ in $(seq 1 60); do
+            sleep 5
+            kill -0 "$suite_pid" 2>/dev/null || break
+          done
+          kill "$everest_pid" 2>/dev/null || true
+          wait "$suite_pid" || true
+          cat out/suite.log
+          test -f out/suite.json
+
+      - name: Say what EVerest answered
+        if: always()
+        run: |
+          . .venv/bin/activate
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("out/suite.json")
+          if not p.exists():
+              print("no report was written"); raise SystemExit(0)
+          d = json.loads(p.read_text())
+          for case in d.get("cases", []):
+              failed = [c["name"] for c in case.get("checks", []) if not c["ok"]]
+              print(f'{case["id"]}: {case["status"]}' + (f' - {failed[0]}' if failed else ""))
+          PY
+
+      - name: Upload the reports and both logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: everest-2.1-interop
+          path: |
+            out/
+            everest-commit.txt
+          if-no-files-found: warn
+
+      - name: Fail loudly if the build or the run failed
+        if: always()
+        run: |
+          # The build step already fails the job on a build error. This catches the other case: the
+          # station never dialled in and the suite wrote nothing.
+          test -f out/suite.json || { echo "the suite wrote no report: EVerest never dialled in"; exit 1; }
