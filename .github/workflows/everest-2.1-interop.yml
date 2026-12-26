@@ -72,8 +72,13 @@ jobs:
           CPM_SOURCE_CACHE: ~/.cache/CPM
         run: |
           cd everest-core
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          # The generated run script puts $PREFIX/bin on PATH and $PREFIX/lib on LD_LIBRARY_PATH,
+          # so the build has to be installed somewhere before the script can find `manager`.
+          # Run 51964196928 built EVerest fine and then died on `manager: command not found`
+          # because nothing was ever installed.
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/dist"
           cmake --build build -j "$(nproc)"
+          cmake --install build
 
       - name: Install the suite
         run: |
@@ -85,9 +90,9 @@ jobs:
         run: |
           cfg=everest-core/config/config-sil-ocpp-multi.yaml
           test -f "$cfg"
-          # Mode selects the protocol generation; SupportedOcppVersions decides which 2.x versions
-          # the station offers in the websocket handshake. The suite's 2.1 CSMS accepts ocpp2.1
-          # only, so the station must offer it first and alone.
+          # Mode picks the 2.x stack over the 1.6 one. The offered versions and the CSMS address
+          # are device-model values, patched below; the ws:// rewrite here is a leftover that
+          # matches nothing in this yaml and is kept only so the step reads as one story.
           python3 - "$cfg" <<'PY'
           import re, sys
           path = sys.argv[1]
@@ -98,6 +103,24 @@ jobs:
           open(path, "w").write(text)
           PY
           grep -nE "Mode:|SupportedOcppVersions|9101" "$cfg"
+          # In 2.x the CSMS address is not in this yaml at all: it is the device model's
+          # NetworkConfiguration slot 1. Patch every copy, the source tree and the installed one,
+          # because the module reads whichever its DeviceModelConfigPath resolves to.
+          python3 - <<'PY'
+          import json, pathlib
+          hits = 0
+          for p in pathlib.Path("everest-core").rglob("NetworkConfiguration_1.json"):
+              d = json.loads(p.read_text())
+              props = d["properties"]
+              props["OcppCsmsUrl"]["default"] = "ws://127.0.0.1:9101/CP001"
+              props["SecurityProfile"]["default"] = 0
+              props["OcppVersion"]["default"] = "OCPP21"
+              p.write_text(json.dumps(d, indent=2))
+              print("patched", p)
+              hits += 1
+          if not hits:
+              raise SystemExit("no NetworkConfiguration_1.json found to point at the suite")
+          PY
 
       - name: Run the suite against EVerest
         run: |
