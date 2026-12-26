@@ -43,11 +43,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build git python3 python3-pip python3-venv \
             libboost-all-dev libsqlite3-dev libssl-dev libwebsocketpp-dev \
-            nlohmann-json3-dev libcurl4-openssl-dev libpcap-dev pkg-config
+            nlohmann-json3-dev libcurl4-openssl-dev libpcap-dev pkg-config \
+            libsystemd-dev libidn2-dev libevent-dev python3-dev
+          # libsystemd-dev is what sdbus-cpp needs for sd-bus. Its configure error names
+          # systemd, elogind and basu; only the first has a package worth installing here.
 
       - name: Cache EVerest's dependency downloads
         uses: actions/cache@v4
         with:
+          # CPM reads the cache location from CPM_SOURCE_CACHE, not from a default path, so the
+          # job sets it below; caching ~/.cache/CPM without it cached nothing on the first run.
           path: |
             ~/.cache/CPM
             ~/.cache/everest
@@ -57,10 +62,14 @@ jobs:
         run: |
           git clone --depth 1 --branch "${{ inputs.everest_ref }}" https://github.com/EVerest/everest-core.git
           cd everest-core
-          git submodule update --init --recursive || true
+          # Every dependency is fetched by CPM/FetchContent, so submodules are not needed and a
+          # failure here must not be swallowed: the first run's `|| true` hid nothing, and it
+          # would have hidden a real one.
           git rev-parse HEAD | tee ../everest-commit.txt
 
       - name: Configure and build
+        env:
+          CPM_SOURCE_CACHE: ~/.cache/CPM
         run: |
           cd everest-core
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
