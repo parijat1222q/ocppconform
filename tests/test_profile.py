@@ -111,6 +111,21 @@ class RenderTest(unittest.TestCase):
         self.assertIn("| TC_B_02_CS | FAIL |", text)
 
 
+class EmptyFeatureTest(unittest.TestCase):
+    def test_a_feature_whose_cases_all_missed_the_run_is_one_line_not_a_table(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "Booting", "cases": ["TC_B_01_CS", "TC_B_02_CS", "TC_B_03_CS"]},
+                {"name": "TLS", "cases": ["TC_A_04_CS"]}]}), encoding="utf-8")
+            text = render_profile_markdown(_result({"TC_A_04_CS": "pass"}), load_profile(path))
+        self.assertIn("_3 case(s) in this profile, none of them part of this run._", text)
+        # It stays in the case-order index, which is the whole point of that index; it is the
+        # feature table above that collapses.
+        self.assertEqual(text.count("| TC_B_01_CS | not run |"), 1)
+        self.assertIn("not run: 3", text)
+
+
 class CountingTest(unittest.TestCase):
     def test_a_case_under_two_features_is_counted_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

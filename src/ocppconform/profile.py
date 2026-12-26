@@ -187,6 +187,17 @@ def render_profile_markdown(
             lines.append("_No case in this suite covers this feature._")
             lines.append("")
             continue
+        # A feature whose cases were all outside the run says so in one line: a table of rows
+        # that all read "not run" buries the cases that did run.
+        if all(case_id not in by_id and case_id not in na for case_id in entry.cases):
+            lines.append(f"_{len(entry.cases)} case(s) in this profile, none of them part of this run._")
+            lines.append("")
+            for case_id in entry.cases:
+                seen.add(case_id)
+                if case_id not in counted:
+                    counts["not run"] += 1
+                    counted.add(case_id)
+            continue
         lines.append("| Case | Verdict | Detail |")
         lines.append("| --- | --- | --- |")
         for case_id in entry.cases:
