@@ -7,6 +7,9 @@
 #
 # VERIFIED 2026-12-27 by run 51994104132 on 3a993b8: the station built, dialled in over mutual
 # TLS as CP001, and the suite ran against it (2 passed, 1 failed, 1 skipped, 25/26 assertions).
+# Verified means it builds, connects, runs and reports honestly - not that a run comes back clean.
+# That run's own colour was green while a mandatory case had failed, because the exit criteria
+# below only checked that a report existed. They now fail the job on a failed mandatory case.
 # Getting there took eight dispatches and found six defects, every one of them in this file:
 # a missing libsystemd-dev, no `cmake --install` so `manager` was never on PATH, an MQTT broker
 # nobody started, the CSMS address sitting in the device model rather than the SIL yaml, security
@@ -36,6 +39,12 @@ on:
         description: Path to a profile file inside the repo, if one is present
         required: false
         default: ""
+      allow_case_failures:
+        description: >-
+          Exploration only, off by default. When true a failed case does not fail the job; the
+          summary says so on its own line. A run with this on is not evidence of conformance.
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -267,6 +276,17 @@ jobs:
           for case in d.get("cases", []):
               failed = [c["name"] for c in case.get("checks", []) if not c["ok"]]
               print(f'{case["id"]}: {case["status"]}' + (f' - {failed[0]}' if failed else ""))
+          # The counts on their own line, so nobody can take a run's colour without them.
+          s = d.get("summary", {})
+          m = (d.get("by_obligation") or {}).get("mandatory", {})
+          print()
+          print("COUNTS: "
+                f"ran={s.get('ran')} passed={s.get('passed')} failed={s.get('failed')} "
+                f"errors={s.get('errors')} skipped={s.get('skipped')} "
+                f"assertions={s.get('checks')} held={s.get('checks', 0) - s.get('checks_failed', 0)}")
+          print("MANDATORY: "
+                f"passed={m.get('passed')} failed={m.get('failed')} errors={m.get('errors')} "
+                f"skipped={m.get('skipped')} not_run={m.get('left_out')}")
           PY
 
       - name: Upload the reports and both logs
@@ -282,11 +302,31 @@ jobs:
       - name: Fail loudly if the build or the run failed
         if: always()
         run: |
-          # The build step already fails the job on a build error. This catches the other case: the
-          # station never dialled in and the suite wrote nothing.
+          # The build step already fails the job on a build error. This catches the rest: the
+          # station never dialled in, or it did and a mandatory case failed. A green run of this
+          # workflow has to mean every mandatory case that ran, passed - a run whose colour says
+          # "clean" while a case inside it failed is the one shape of result nobody can use.
           test -f out/suite.json || {
             echo "the suite wrote no report: EVerest never dialled in"
             echo "--- last 40 lines of everest.log ---"
             tail -40 out/everest.log 2>/dev/null || echo "no everest.log"
             exit 1
           }
+          . .venv/bin/activate
+          python - "${{ inputs.allow_case_failures }}" <<'PY'
+          import json, pathlib, sys
+          allow = str(sys.argv[1]).strip().lower() in ("1", "true", "yes")
+          d = json.loads(pathlib.Path("out/suite.json").read_text())
+          m = (d.get("by_obligation") or {}).get("mandatory", {})
+          failed = [c["id"] for c in d.get("cases", []) if c.get("status") in ("fail", "error")]
+          red = int(m.get("failed", 0)) + int(m.get("errors", 0))
+          if allow:
+              print("ALLOW_CASE_FAILURES is on: this run is exploration, not evidence of conformance")
+          if failed:
+              print("cases that did not pass: " + ", ".join(failed))
+          if red and not allow:
+              print(f"{red} mandatory case(s) failed; the job fails with them")
+              raise SystemExit(1)
+          if red:
+              print(f"{red} mandatory case(s) failed and were tolerated because the input said so")
+          PY
