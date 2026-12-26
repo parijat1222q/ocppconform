@@ -95,9 +95,16 @@ jobs:
           . .venv/bin/activate
           mkdir -p out
           # The suite is the CSMS: it listens first, then EVerest dials in.
+          # --case takes one id per flag, so a space-separated list has to become repeated flags.
+          case_args=()
+          for id in ${{ inputs.cases }}; do case_args+=(--case "$id"); done
+          profile_args=()
+          if [ -n "${{ inputs.profile_file }}" ]; then
+            profile_args=(--profile-file "${{ inputs.profile_file }}")
+          fi
           python -m ocppconform run --protocol 2.1 \
             --external ws://0.0.0.0:9101/CP001 --wait 180 \
-            --case ${{ inputs.cases }} \
+            "${case_args[@]}" "${profile_args[@]}" \
             --out out --format md,json \
             > out/suite.log 2>&1 &
           suite_pid=$!
