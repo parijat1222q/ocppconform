@@ -430,9 +430,22 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
     if composite_start is not None and profile_start is not None:
         shift = round((composite_start - profile_start).total_seconds())
     expected = [(0, 7.0), (100 - shift, 9.0), (150 - shift, 8.0)]
+    # Both sides truncate fractional seconds and neither says so: the profile's startSchedule is
+    # cut to the minute, and scheduleStart in the answer carries whole seconds. A boundary can
+    # therefore land a second either side of the arithmetic, which is what made this case fail on
+    # one CI run and pass on the next (periods 59 and 109 against 60 and 110, shift=40s). The
+    # assertion is about which limit applies at which step, so the step index is exact and the
+    # boundary is allowed the second the timestamps themselves lose.
+    tolerance = 2
+    ok = len(got) == len(expected) and all(
+        period[0] is not None
+        and abs(period[0] - wanted[0]) <= tolerance
+        and abs((period[1] or 0.0) - wanted[1]) < 1e-9
+        for period, wanted in zip(got, expected)
+    )
     ctx.check(
         "the composite takes the lowest limit that applies at each step",
-        got == expected,
+        ok,
         f"periods={got} expected={expected} shift={shift}s",
     )
 
