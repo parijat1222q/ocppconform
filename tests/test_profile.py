@@ -135,6 +135,32 @@ class ProfileCarriedApplicabilityTest(unittest.TestCase):
         self.assertIn("| TC_K_102_CS | N/A | not applicable: AQ-4 answered yes |", text)
 
 
+class InvertedRuleTest(unittest.TestCase):
+    """A rule read the wrong way round must not be able to hide a case."""
+
+    def _render(self, answer: str) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "C-61", "cases": ["TC_A_01_CS", "TC_A_20_CS"],
+                 "applicability": {"TC_A_20_CS": {"question": "AQ-1", "when": ["no"]}}}]}),
+                encoding="utf-8")
+            return render_profile_markdown(_result({"TC_A_01_CS": "pass", "TC_A_20_CS": "pass"}),
+                                           load_profile(path), answers={"AQ-1": answer})
+
+    def test_the_answer_that_makes_it_not_applicable_is_the_one_in_the_rule(self) -> None:
+        self.assertIn("| TC_A_20_CS | N/A | not applicable: AQ-1 answered no |", self._render("no"))
+
+    def test_the_other_answer_leaves_the_case_running(self) -> None:
+        text = self._render("yes")
+        self.assertIn("| TC_A_20_CS | PASS |", text)
+        self.assertNotIn("not applicable: AQ-1", text)
+
+    def test_a_rule_keyed_by_case_gates_only_that_case(self) -> None:
+        text = self._render("no")
+        self.assertIn("| TC_A_01_CS | PASS |", text)
+
+
 class AnswersTest(unittest.TestCase):
     def test_answers_load_and_a_file_without_them_is_an_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

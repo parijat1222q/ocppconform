@@ -37,8 +37,9 @@ class Entry:
     cases: list[str]
     option_id: str = ""
     level: str = ""
-    #: {"question": "AQ-4", "when": ["yes"]} - the conformance answer that makes these cases
-    #: not applicable, or None when the feature applies to every station.
+    #: Either one rule for every case in the entry, or a rule per case id:
+    #: {"question": "AQ-1", "when": ["no"]}. "when" is the answer that makes the case NOT
+    #: applicable, so a case that applies when the station can do something is gated on "no".
     applicability: dict | None = None
 
 
@@ -133,9 +134,17 @@ def render_profile_markdown(
     # A profile entry may carry its own applicability rule; the explicit argument wins.
     rules = dict(applicable or {})
     for entry in profile.entries:
-        if entry.applicability:
+        if not entry.applicability:
+            continue
+        rule = entry.applicability
+        if "question" in rule:
             for case_id in entry.cases:
-                rules.setdefault(case_id, entry.applicability)
+                rules.setdefault(case_id, rule)
+        else:
+            # Keyed by case id, so one entry can gate some of its cases and not others.
+            for case_id, per_case in rule.items():
+                if case_id in entry.cases:
+                    rules.setdefault(case_id, per_case)
     applicable = rules
     na = _not_applicable(profile, answers, applicable)
     by_id = _verdicts(result)
