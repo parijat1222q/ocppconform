@@ -14,6 +14,7 @@ from __future__ import annotations
 from ..case import CaseContext, case
 from ..faults import FaultSpec
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import _common as common
@@ -23,6 +24,11 @@ CERT_DIR = Path(__file__).resolve().parent.parent / "certs"
 BLOCK = "K"
 DOC = "OCPP 2.0.1 Part 6, Edition 4 (2025-12-03)"
 
+def _start_schedule() -> str:
+    """Now, to the second, as an OCPP timestamp: when the profile takes effect."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _profile(*, profile_id: int = 1, purpose: str = "TxDefaultProfile", unit: str = "A",
              limit: float = 16.0, stack_level: int = 0, transaction_id: str | None = None) -> dict:
     profile = {
@@ -30,10 +36,14 @@ def _profile(*, profile_id: int = 1, purpose: str = "TxDefaultProfile", unit: st
         "stackLevel": stack_level,
         "chargingProfilePurpose": purpose,
         "chargingProfileKind": "Absolute",
-        # The schema types chargingSchedule as an array of one to three schedules.
+        # The schema types chargingSchedule as an array of one to three schedules. An Absolute
+        # profile's schedule has to carry startSchedule: a station that checks the document
+        # rejects the request with ChargingProfileMissingRequiredStartSchedule, which is how a real
+        # implementation (EVerest's libocpp) answered this case the first time it ran against one.
         "chargingSchedule": [
             {
                 "id": 1,
+                "startSchedule": _start_schedule(),
                 "chargingRateUnit": unit,
                 "chargingSchedulePeriod": [{"startPeriod": 0, "limit": limit, "numberPhases": 3}],
             }
