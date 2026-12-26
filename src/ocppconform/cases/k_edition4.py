@@ -25,8 +25,14 @@ BLOCK = "K"
 DOC = "OCPP 2.0.1 Part 6, Edition 4 (2025-12-03)"
 
 def _start_schedule() -> str:
-    """Now, to the second, as an OCPP timestamp: when the profile takes effect."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Now, to the minute, as an OCPP timestamp: when the profile takes effect.
+
+    Truncated to the minute on purpose. A case that installs several profiles builds them seconds
+    apart, and a start time that differs by a second makes their schedules start at different
+    instants, which changes the composite schedule those cases assert. A minute is short enough to
+    be "now" for a station and long enough that every profile in one case shares it.
+    """
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")
 
 
 def _profile(*, profile_id: int = 1, purpose: str = "TxDefaultProfile", unit: str = "A",
@@ -407,12 +413,27 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
         ctx.check_equal("each profile is accepted", response.get("status"), "Accepted")
     response = await ctx.send("GetCompositeSchedule", {"evseId": 1, "duration": 350})
     ctx.check_equal("the composite request is accepted", response.get("status"), "Accepted")
-    periods = (response.get("schedule") or {}).get("chargingSchedulePeriod") or []
+    schedule = response.get("schedule") or {}
+    periods = schedule.get("chargingSchedulePeriod") or []
     got = [(period.get("startPeriod"), period.get("limit")) for period in periods]
+    # The composite schedule starts when the station is asked, and the profiles start at their own
+    # startSchedule, which is earlier. A period boundary therefore appears in the composite at
+    # (profile startPeriod - how long ago the profile started), and a case that compares against
+    # the profile's own offsets fails against any station that computes this correctly - which is
+    # what happened the first time these profiles carried a startSchedule at all.
+    # The response field is scheduleStart; startSchedule is what the request side calls it.
+    composite_start = common.parse_timestamp(
+        schedule.get("scheduleStart") or schedule.get("startSchedule")
+    )
+    profile_start = common.parse_timestamp(base["chargingSchedule"][0].get("startSchedule"))
+    shift = 0
+    if composite_start is not None and profile_start is not None:
+        shift = round((composite_start - profile_start).total_seconds())
+    expected = [(0, 7.0), (100 - shift, 9.0), (150 - shift, 8.0)]
     ctx.check(
         "the composite takes the lowest limit that applies at each step",
-        got == [(0, 7.0), (100, 9.0), (150, 8.0)],
-        f"periods={got}",
+        got == expected,
+        f"periods={got} expected={expected} shift={shift}s",
     )
 
 
