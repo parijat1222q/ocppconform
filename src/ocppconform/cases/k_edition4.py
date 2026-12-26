@@ -395,6 +395,55 @@ async def tc_k_39_cs(ctx: CaseContext) -> None:
     await run_k_39_cs(ctx)
 
 
+#: The step index and the limit must match exactly; only a boundary is allowed the precision
+#: the timestamps themselves lose. See :func:`composite_periods_match`.
+COMPOSITE_BOUNDARY_TOLERANCE_S = 1
+
+
+def composite_periods_match(
+    periods,
+    *,
+    profile_start_schedule,
+    composite_start,
+    tolerance: int = COMPOSITE_BOUNDARY_TOLERANCE_S,
+):
+    """Whether a composite schedule matches what stacking two profiles must produce.
+
+    The composite schedule starts when the station is asked; the profiles start at their own
+    startSchedule, which is earlier. A boundary therefore appears in the composite at
+    (profile startPeriod - how long ago the profile started), so the expected boundaries depend
+    on that shift, not on the profile's own offsets.
+
+    The shift is not knowable to the second from the two timestamps: the profile's startSchedule
+    is cut to the minute and scheduleStart carries whole seconds, so the two sides of the
+    subtraction lose different fractions of a second and a correct station can land a boundary a
+    second either side of the arithmetic. CI run 52012239240 is the evidence - periods 59 and 109
+    against an expectation of 60 and 110, shift=40s - and run 52008625399 passed the same case
+    because that run's fractional second happened to be exact. Timing luck is not a test result,
+    so the boundary carries the tolerance and everything else stays exact: the step index, the
+    limit, and the number of steps. A station that is a whole step out, or two seconds out, still
+    fails.
+
+    Returns (ok, expected, shift) so the caller can report what it compared.
+    """
+    parsed_composite = common.parse_timestamp(composite_start)
+    parsed_profile = common.parse_timestamp(profile_start_schedule)
+    shift = 0
+    if parsed_composite is not None and parsed_profile is not None:
+        shift = round((parsed_composite - parsed_profile).total_seconds())
+    expected = [(0, 7.0), (100 - shift, 9.0), (150 - shift, 8.0)]
+    if len(periods) != len(expected):
+        return False, expected, shift
+    ok = all(
+        period[0] is not None
+        and abs(period[0] - wanted[0]) <= tolerance
+        and period[1] is not None
+        and abs(period[1] - wanted[1]) < 1e-9
+        for period, wanted in zip(periods, expected)
+    )
+    return ok, expected, shift
+
+
 async def run_k_40_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
@@ -422,26 +471,10 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
     # the profile's own offsets fails against any station that computes this correctly - which is
     # what happened the first time these profiles carried a startSchedule at all.
     # The response field is scheduleStart; startSchedule is what the request side calls it.
-    composite_start = common.parse_timestamp(
-        schedule.get("scheduleStart") or schedule.get("startSchedule")
-    )
-    profile_start = common.parse_timestamp(base["chargingSchedule"][0].get("startSchedule"))
-    shift = 0
-    if composite_start is not None and profile_start is not None:
-        shift = round((composite_start - profile_start).total_seconds())
-    expected = [(0, 7.0), (100 - shift, 9.0), (150 - shift, 8.0)]
-    # Both sides truncate fractional seconds and neither says so: the profile's startSchedule is
-    # cut to the minute, and scheduleStart in the answer carries whole seconds. A boundary can
-    # therefore land a second either side of the arithmetic, which is what made this case fail on
-    # one CI run and pass on the next (periods 59 and 109 against 60 and 110, shift=40s). The
-    # assertion is about which limit applies at which step, so the step index is exact and the
-    # boundary is allowed the second the timestamps themselves lose.
-    tolerance = 2
-    ok = len(got) == len(expected) and all(
-        period[0] is not None
-        and abs(period[0] - wanted[0]) <= tolerance
-        and abs((period[1] or 0.0) - wanted[1]) < 1e-9
-        for period, wanted in zip(got, expected)
+    ok, expected, shift = composite_periods_match(
+        got,
+        profile_start_schedule=base["chargingSchedule"][0].get("startSchedule"),
+        composite_start=schedule.get("scheduleStart") or schedule.get("startSchedule"),
     )
     ctx.check(
         "the composite takes the lowest limit that applies at each step",
