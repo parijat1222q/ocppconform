@@ -44,7 +44,8 @@ jobs:
             build-essential cmake ninja-build git python3 python3-pip python3-venv \
             libboost-all-dev libsqlite3-dev libssl-dev libwebsocketpp-dev \
             nlohmann-json3-dev libcurl4-openssl-dev libpcap-dev pkg-config \
-            libsystemd-dev libidn2-dev libevent-dev python3-dev
+            libsystemd-dev libidn2-dev libevent-dev python3-dev \
+            mosquitto mosquitto-clients
           # libsystemd-dev is what sdbus-cpp needs for sd-bus. Its configure error names
           # systemd, elogind and basu; only the first has a package worth installing here.
 
@@ -140,6 +141,10 @@ jobs:
             --out out --format md,json \
             > out/suite.log 2>&1 &
           suite_pid=$!
+          # EVerest's modules talk over MQTT on localhost:1883 and manager exits with
+          # "Lost connection to MQTT broker" if nothing is listening. Run 51969897441 got all the
+          # way to manager loading the config and died there.
+          mosquitto -d -p 1883
           sleep 5
           ( cd everest-core && ./build/run-scripts/run-sil-ocpp-multi.sh > ../out/everest.log 2>&1 ) &
           everest_pid=$!
@@ -183,4 +188,9 @@ jobs:
         run: |
           # The build step already fails the job on a build error. This catches the other case: the
           # station never dialled in and the suite wrote nothing.
-          test -f out/suite.json || { echo "the suite wrote no report: EVerest never dialled in"; exit 1; }
+          test -f out/suite.json || {
+            echo "the suite wrote no report: EVerest never dialled in"
+            echo "--- last 40 lines of everest.log ---"
+            tail -40 out/everest.log 2>/dev/null || echo "no everest.log"
+            exit 1
+          }
