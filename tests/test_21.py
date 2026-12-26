@@ -119,10 +119,16 @@ class Inventory21Test(unittest.TestCase):
         cases = runner21.register_all()
         self.assertTrue(cases)
         for case in cases:
-            self.assertIn(case.id, rows, f"{case.id} is not a charge-point case of the 2.1 document")
             self.assertEqual(getattr(case, "protocol", ""), "2.1")
-        report = coverage21.build([case.id for case in cases])
-        self.assertEqual(report["counts"]["implemented"], len(cases))
+            if case.extension:
+                # A case the suite wrote for a requirement the document has no case for: it is
+                # registered and runnable, and it is not one of the document's rows.
+                self.assertNotIn(case.id, rows, f"{case.id} is an extension but the document lists it")
+                continue
+            self.assertIn(case.id, rows, f"{case.id} is not a charge-point case of the 2.1 document")
+        documented = [case.id for case in cases if not case.extension]
+        report = coverage21.build(documented)
+        self.assertEqual(report["counts"]["implemented"], len(documented))
         self.assertEqual(report["counts"]["document"], 577)
 
     def test_coverage_starts_with_every_case_unimplemented(self) -> None:

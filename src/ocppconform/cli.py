@@ -413,6 +413,16 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     except packs.PackError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    # A fault is registered by the case module that owns it, so the case modules of the protocol
+    # being run have to be imported before a fault name can be resolved. Without this a fault that
+    # only a 2.1 case declares was unknown for every 2.1 run: the 2.1 modules were imported when
+    # the case list was read, which happened after this line.
+    if protocol == "2.1":
+        from . import runner21
+
+        runner21.register_all()
+    elif protocol == "1.6":
+        from . import cases16  # noqa: F401 - importing registers the cases and their faults
     faults = build(args.fault)
     files_host = cfg.get("run", "files_host") or "127.0.0.1"
     refused = _refuse_files_host_where_it_does_nothing(files_host, protocol)

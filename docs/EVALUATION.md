@@ -52,7 +52,7 @@ cover the CSMS side, so the charge-point side is where this project belongs.
 | Needs something from the SUT | a WebSocket connection (external mode) or nothing (simulated mode) | trigger API, TLS certs | a driver file per CSMS |
 | Case source | Part 6 of each document: 2.0.1 Edition 4, 2.1 Edition 2, 1.6 OCTT 2026-02 | OCTT scenarios, blocks A-P | OCA test cases, selection rule |
 | Report formats | JSON, Markdown, HTML | pytest output | wire log |
-| Fault injection | 1,107 faults, one per case, each mapped to a check | not a stated feature | not a stated feature |
+| Fault injection | 1,108 faults, at least one per case, each mapped to a check | not a stated feature | not a stated feature |
 | Case count now | 423 + 577 + 107 = 1,107 cases, one per charge-point case of each document | 252 pytest modules (2.0.1) | 36 of 147 2.0.1 cases |
 
 The case counts are not comparable units: theirs are modules and scenarios, ours

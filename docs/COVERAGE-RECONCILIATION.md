@@ -15,6 +15,12 @@ ids are exact.
 | Cases this suite implements | 423 | 577 |
 | Part 6 cases not implemented | 0 | 0 |
 
+The suite also carries one case of its own, counted in none of these columns: `TC_A_FR25_CS`
+asserts A03.FR.25, a discarded renewed client certificate is reported, and neither Part 6 edition
+has a case for that requirement. It is marked as an extension wherever cases are listed, and it
+has its own negative control (`suppress_discarded_renewed_event`), so it holds to the same
+standard as every other case.
+
 The 423 is 422 Edition 4 cases plus `TC_B_08_CS`, which is a charge-point case in
 the 2023-06-30 list at table 25 and has no Edition 4 counterpart: Edition 4 puts
 a CSMS-side case, `TC_B_08_CSMS`, at that table number.

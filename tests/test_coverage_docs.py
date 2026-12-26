@@ -244,7 +244,10 @@ class ReconciliationNumbersTest(unittest.TestCase):
             "edition4_part6": len(portability["edition4_ids"]),
             "edition4_registry": len(all_cases()),
             "21_part6": len(coverage21.inventory()),
-            "21_registry": len(runner21.register_all()),
+            # The table reconciles the document against the suite. A case the suite wrote for a
+            # requirement the document has no case for is not one of the document's rows, so it
+            # is counted in its own sentence below rather than added to this cell.
+            "21_registry": len([case for case in runner21.register_all() if not case.extension]),
         }
         for protocol, key in (("2.0.1", "201"), ("2.1", "21")):
             rows = profiles.matrix(protocol)["rows"]

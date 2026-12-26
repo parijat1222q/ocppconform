@@ -9,6 +9,7 @@ here rather than borrowed.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 
 from .. import certissue, tls, x509
 from ..cases import _common as common
@@ -690,6 +691,98 @@ async def tc_a_14_cs(ctx: CaseContext) -> None:
     )
     check_station_payloads(ctx, "tc_a_14_cs")
 
+
+
+@case21(
+    id="TC_A_FR25_CS",
+    block=BLOCK,
+    title="Update Charging Station Certificate by request of CSMS - renewed certificate discarded",
+    purpose="A renewed certificate that fails validation is discarded, the certificate in use stays in use, and the CSMS is told with the event type the specification gives that discard.",
+    requirements="A03.FR.25",
+    preconditions="security profile 3; the station already holds a ChargingStationCertificate",
+    assertions=(
+        "TriggerMessageResponse.status is Accepted",
+        "the first chain is accepted and becomes the certificate in use",
+        "the renewed chain is rejected: CertificateSignedResponse.status is Rejected",
+        "a SecurityEventNotification with type DiscardedRenewedClientCertificate is sent",
+        "that notification carries a timestamp inside the run",
+        "the discarded renewal did not replace the certificate the station was using",
+    ),
+    extension=True,
+    csms_tls=ServerOptions(require_client_cert=True, client_ca="root-ca-1.pem"),
+    configure=lambda config: replace(
+        config, security_profile=3, client_cert="cp-client.pem", client_key="cp-client.key"
+    ),
+    fault=FaultSpec(
+        name="suppress_discarded_renewed_event",
+        description="Discards a renewed certificate without sending SecurityEventNotification DiscardedRenewedClientCertificate.",
+        expected_case="TC_A_FR25_CS",
+        expected_check="a SecurityEventNotification with type DiscardedRenewedClientCertificate is sent",
+    ),
+)
+async def tc_a_fr25_cs(ctx: CaseContext) -> None:
+    # A discard needs something to discard: the station takes one good certificate first, so the
+    # second CertificateSigned is a renewal and its rejection is the event this case is about.
+    await common.booted(ctx)
+    await _trigger_sign_certificate(ctx, "A03.FR.25")
+    if not _csr_is_acceptable(ctx, "A03.FR.25"):
+        return
+    chain = _signed_chain(ctx, "A03.FR.25")
+    if chain is None:
+        return
+    first = await ctx.send(
+        "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
+    )
+    ctx.check_equal(
+        "the first chain is accepted and becomes the certificate in use", first.get("status"), "Accepted"
+    )
+    in_use = list(ctx.cp.installed.get("ChargingStationCertificate", []))
+    if not in_use:
+        ctx.fail(
+            "the first chain is accepted and becomes the certificate in use",
+            "the station installed no certificate, so there is no renewal to discard",
+        )
+        return
+    seen = len(ctx.cp_calls("SecurityEventNotification"))
+    started = datetime.now(timezone.utc)
+    renewed = (tls.CERT_DIR / "chain-untrusted.pem").read_text(encoding="utf-8")
+    response = await ctx.send(
+        "CertificateSigned", {"certificateChain": renewed, "certificateType": "ChargingStationCertificate"}
+    )
+    ctx.check_equal(
+        "the renewed chain is rejected: CertificateSignedResponse.status is Rejected",
+        response.get("status"),
+        "Rejected",
+    )
+    frames = ctx.cp_calls("SecurityEventNotification")[seen:]
+    types = [(f.payload or {}).get("type") for f in frames]
+    ctx.check_in(
+        "a SecurityEventNotification with type DiscardedRenewedClientCertificate is sent",
+        "DiscardedRenewedClientCertificate",
+        types,
+    )
+    stamps = [
+        common.parse_timestamp((f.payload or {}).get("timestamp"))
+        for f in frames
+        if (f.payload or {}).get("type") == "DiscardedRenewedClientCertificate"
+    ]
+    # Only when the event arrived: with no event the case has already failed above, and a second
+    # check that cannot pass would blur which assertion the negative control is proving.
+    if stamps:
+        stamp = stamps[0]
+        now = datetime.now(timezone.utc)
+        ctx.check(
+            "that notification carries a timestamp inside the run",
+            stamp is not None and started - timedelta(seconds=5) <= stamp <= now + timedelta(seconds=5),
+            f"timestamp={stamp} run started {started.isoformat()}",
+        )
+    after = list(ctx.cp.installed.get("ChargingStationCertificate", []))
+    ctx.check(
+        "the discarded renewal did not replace the certificate the station was using",
+        after == in_use and ctx.cp.own_certificate is in_use[-1],
+        f"installed before={len(in_use)} after={len(after)}",
+    )
+    check_station_payloads(ctx, "tc_a_fr25_cs")
 
 
 @case21(

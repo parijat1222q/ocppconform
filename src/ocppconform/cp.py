@@ -1322,7 +1322,12 @@ class ReferenceChargePoint:
     # --------------------------------------------------------------- security
     async def security_event(self, event_type: str, tech_info: str = "") -> dict:
         payload = {"type": event_type, "timestamp": utc_now()}
-        if self.faults.on("suppress_security_events"):
+        # suppress_security_events silences everything; the narrower fault silences one event type,
+        # so a case that reports the discard of a renewed certificate has its own negative control.
+        if self.faults.on("suppress_security_events") or (
+            event_type == "DiscardedRenewedClientCertificate"
+            and self.faults.on("suppress_discarded_renewed_event")
+        ):
             self.security_events.append(payload)
             return {}
         if tech_info:
@@ -7478,6 +7483,22 @@ class ReferenceChargePoint:
                 return
             await self._send_sign_certificate(certificate_type)
 
+    async def _refuse_certificate(self, certificate_type: str, reason: str) -> dict:
+        """Reject a chain, and say which event the rejection deserves.
+
+        A chain that fails validation while the station already holds a certificate of the same
+        type is a renewed certificate being thrown away, and the specification gives that its own
+        event type (A03.FR.25). A first certificate that fails validation is just invalid
+        (A03.FR.07), which is what TC_A_14_CS asserts. Both events go out for a discarded renewal:
+        the chain really is invalid, and the CSMS is also told the renewal was discarded.
+        """
+        await self.security_event("InvalidChargingStationCertificate", reason)
+        if certificate_type == "ChargingStationCertificate" and self.installed.get(
+            "ChargingStationCertificate"
+        ):
+            await self.security_event("DiscardedRenewedClientCertificate", reason)
+        return {"status": "Rejected"}
+
     async def _on_certificate_signed(self, call: rpc.Call) -> dict:
         self._guard(call.action)
         chain_text = call.payload.get("certificateChain") or ""
@@ -7485,15 +7506,12 @@ class ReferenceChargePoint:
         try:
             chain = x509.certificates_in(chain_text)
         except x509.X509Error as exc:
-            await self.security_event("InvalidChargingStationCertificate", str(exc))
-            return {"status": "Rejected"}
+            return await self._refuse_certificate(certificate_type, str(exc))
         if not chain:
-            await self.security_event("InvalidChargingStationCertificate", "empty certificate chain")
-            return {"status": "Rejected"}
+            return await self._refuse_certificate(certificate_type, "empty certificate chain")
         check = x509.verify_chain(chain, self.roots)
         if not check.ok and not self.faults.on("accept_invalid_certificate_signed"):
-            await self.security_event("InvalidChargingStationCertificate", check.reason)
-            return {"status": "Rejected"}
+            return await self._refuse_certificate(certificate_type, check.reason)
         if certificate_type in ("V2GCertificate", "V2G20Certificate"):
             self.installed.setdefault(certificate_type, []).append(chain[0])
             # The chain is what ISO 15118 installed: the leaf and everything under it.
