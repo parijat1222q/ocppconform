@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ..case import CaseContext
+from ..case import CaseContext, CaseSkipped
 from ..cases import _common as common
 from ..faults import FaultSpec
 from . import case21
@@ -228,15 +228,64 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_n_108_cs_21")
 
 
+#: Variables this case will monitor, in the order it tries them.
+#:
+#: Part 6 Edition 2 TC_N_01_CS leaves the variable open - its precondition is literally
+#: "Component Variable <Configured threshold monitor component variable>" - and requires only
+#: that the station has implemented device model monitoring. So the case may choose, and it
+#: tries more than one: EVerest answered Rejected to every monitor on EVSE.Power in run
+#: 52019171034, and a suite that gave up after one variable would report a station as unable to
+#: report monitors when it may well report them on another one.
+MONITOR_CANDIDATES: tuple[tuple[str, str], ...] = (
+    ("EVSE", "Power"),
+    ("EVSE", "Energy"),
+    ("ChargingStation", "AvailabilityState"),
+)
+
+
 async def _install_monitor(ctx: CaseContext, type_: str, value: float) -> None:
-    """Install one monitor on EVSE.Power, and record what the station answered.
+    """Install one monitor, and record what the station answered.
 
     The answer was ignored until run 52012263438, where GetMonitoringReport returned
     EmptyResultSet and the case failed with no way to tell a station that refuses monitors from
     one that stores them and filters the report wrongly - the two mean different things to the
-    manufacturer reading the report. The status is checked here, with the station's own reason
-    in the detail, so the failure names the station's answer.
+    manufacturer reading the report.
+
+    The first call also chooses the variable: it tries each candidate in turn until one accepts
+    the monitor, and keeps that one for the rest of the case. Every answer is recorded, so a
+    station that refuses all of them says so with its own status for each variable.
     """
+    target = getattr(ctx, "_monitor_target", None)
+    if target is None:
+        answers: list[str] = []
+        for component, variable in MONITOR_CANDIDATES:
+            status, reason = await _set_monitor(ctx, component, variable, type_, value)
+            answers.append(f"{component}.{variable}={status}" + (f" ({reason})" if reason else ""))
+            if status == "Accepted":
+                ctx._monitor_target = (component, variable)
+                ctx.check(
+                    f"setup: the station installs a {type_} monitor on {component}.{variable}",
+                    True,
+                    f"tried {', '.join(answers)}",
+                )
+                return
+        raise CaseSkipped(
+            "the station accepted no variable monitor on any variable this case knows: "
+            + ", ".join(answers)
+        )
+    component, variable = target
+    status, reason = await _set_monitor(ctx, component, variable, type_, value)
+    ctx.check(
+        f"setup: the station installs a {type_} monitor on {component}.{variable}",
+        status == "Accepted",
+        f"status={status}" + (f", reasonCode={reason}" if reason else ""),
+    )
+
+
+async def _set_monitor(
+    ctx: CaseContext, component: str, variable: str, type_: str, value: float
+) -> tuple[str | None, str | None]:
+    """One SetVariableMonitoring call; returns the status and reasonCode the station gave."""
     response = await ctx.csms.call(
         "SetVariableMonitoring",
         {
@@ -245,21 +294,18 @@ async def _install_monitor(ctx: CaseContext, type_: str, value: float) -> None:
                     "value": value,
                     "type": type_,
                     "severity": 4,
-                    "component": {"name": "EVSE", "evse": {"id": ctx.cp.cfg.evse_id}},
-                    "variable": {"name": "Power"},
+                    "component": {"name": component, "evse": {"id": ctx.cp.cfg.evse_id}}
+                    if component == "EVSE"
+                    else {"name": component},
+                    "variable": {"name": variable},
                 }
             ]
         },
     )
     results = response.get("setMonitoringResult") or []
-    status = (results[0] or {}).get("status") if results else None
-    info = (results[0] or {}).get("statusInfo") or {}
-    reason = info.get("reasonCode")
-    ctx.check(
-        f"setup: the station installs a {type_} monitor on EVSE.Power",
-        status == "Accepted",
-        f"status={status}" + (f", reasonCode={reason}" if reason else ""),
-    )
+    first = results[0] if results else {}
+    return first.get("status"), (first.get("statusInfo") or {}).get("reasonCode")
+
 
 
 async def _monitoring_report(ctx: CaseContext, criteria: list[str], request_id: int) -> list[str]:
