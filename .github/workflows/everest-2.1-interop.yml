@@ -99,6 +99,13 @@ jobs:
           root=$(python -c "from ocppconform import tls; print(tls.path('root-ca-1.pem'))")
           cp "$root" "$PWD/csms-root-ca.pem"
           openssl x509 -in "$PWD/csms-root-ca.pem" -noout -subject
+          # Profile 2 is mutual TLS, so the station also needs its own certificate and key; the
+          # suite ships a pair whose common name is the identity the station dials as.
+          mkdir -p "$PWD/station-certs"
+          for name in cp-client.pem cp-client.key; do
+            cp "$(python -c "from ocppconform import tls; print(tls.path('$name'))")" "$PWD/station-certs/$name"
+          done
+          openssl x509 -in "$PWD/station-certs/cp-client.pem" -noout -subject
           # Mode picks the 2.x stack over the 1.6 one. The offered versions and the CSMS address
           # are device-model values, patched below; the ws:// rewrite here is a leftover that
           # matches nothing in this yaml and is kept only so the step reads as one story.
@@ -122,7 +129,7 @@ jobs:
               d = json.loads(p.read_text())
               props = d["properties"]
               props["OcppCsmsUrl"]["default"] = "wss://127.0.0.1:9101/CP001"
-              props["SecurityProfile"]["default"] = 1
+              props["SecurityProfile"]["default"] = 2
               props["OcppVersion"]["default"] = "OCPP21"
               p.write_text(json.dumps(d, indent=2))
               print("patched", p)
@@ -151,12 +158,29 @@ jobs:
           if not patched:
               raise SystemExit("no InternalCtrlr.json with AllowSecurityLevelZeroConnections found")
           PY2
+          # SecurityCtrlr reports the profile the station is running; keep it equal to the profile
+          # the network slot asks for, so the two cannot disagree.
+          python3 - <<'PY4'
+          import json, pathlib
+          changed = 0
+          for p in pathlib.Path("everest-core").rglob("SecurityCtrlr.json"):
+              d = json.loads(p.read_text())
+              variable = d.get("properties", {}).get("SecurityProfile")
+              if variable is None:
+                  continue
+              variable["default"] = "2"
+              p.write_text(json.dumps(d, indent=2))
+              changed += 1
+          print("SecurityCtrlr.SecurityProfile = 2 in", changed, "file(s)")
+          if not changed:
+              raise SystemExit("no SecurityCtrlr.json found")
+          PY4
           # The station's CSMS trust store: EvseSecurity reads csms_ca_bundle, and an absolute path
           # is taken as it stands. Without this the station rejects our listener's certificate and
           # never dials, which looks exactly like a network failure in the log.
-          python3 - "$cfg" "$PWD/csms-root-ca.pem" <<'PY3'
+          python3 - "$cfg" "$PWD/csms-root-ca.pem" "$PWD/station-certs" <<'PY3'
           import re, sys
-          path, root = sys.argv[1], sys.argv[2]
+          path, root, leaves = sys.argv[1], sys.argv[2], sys.argv[3]
           text = open(path).read()
           block = re.search(r"\n  evse_security:\n(?:    .*\n|      .*\n)*", text)
           if block is None:
@@ -167,6 +191,8 @@ jobs:
               "    config_module:\n"
               '      private_key_password: "123456"\n'
               f"      csms_ca_bundle: {root}\n"
+              f"      csms_leaf_cert_directory: {leaves}\n"
+              f"      csms_leaf_key_directory: {leaves}\n"
           )
           text = text[: block.start()] + replacement + text[block.end() :]
           open(path, "w").write(text)
