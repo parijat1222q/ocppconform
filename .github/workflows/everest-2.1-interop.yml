@@ -87,10 +87,18 @@ jobs:
           . .venv/bin/activate
           pip install -e .
 
-      - name: Point OCPPmulti at the suite, 2.1 only
+      - name: Point OCPPmulti at the suite, 2.1 only, security profile 1
         run: |
+          . .venv/bin/activate
           cfg=everest-core/config/config-sil-ocpp-multi.yaml
           test -f "$cfg"
+          # Profile 1, not profile 0: profile 0 is refused by libocpp unless a variable nobody
+          # sets in a real deployment is flipped, and a station a manufacturer ships speaks TLS.
+          # The suite's own listener serves wss:// with a fixture certificate signed by
+          # "ocppconform Test Root CA 1", so the station is given that root as its CSMS CA bundle.
+          root=$(python -c "from ocppconform import tls; print(tls.path('root-ca-1.pem'))")
+          cp "$root" "$PWD/csms-root-ca.pem"
+          openssl x509 -in "$PWD/csms-root-ca.pem" -noout -subject
           # Mode picks the 2.x stack over the 1.6 one. The offered versions and the CSMS address
           # are device-model values, patched below; the ws:// rewrite here is a leftover that
           # matches nothing in this yaml and is kept only so the step reads as one story.
@@ -113,8 +121,8 @@ jobs:
           for p in pathlib.Path("everest-core").rglob("NetworkConfiguration_1.json"):
               d = json.loads(p.read_text())
               props = d["properties"]
-              props["OcppCsmsUrl"]["default"] = "ws://127.0.0.1:9101/CP001"
-              props["SecurityProfile"]["default"] = 0
+              props["OcppCsmsUrl"]["default"] = "wss://127.0.0.1:9101/CP001"
+              props["SecurityProfile"]["default"] = 1
               props["OcppVersion"]["default"] = "OCPP21"
               p.write_text(json.dumps(d, indent=2))
               print("patched", p)
@@ -142,6 +150,27 @@ jobs:
           if not patched:
               raise SystemExit("no InternalCtrlr.json with AllowSecurityLevelZeroConnections found")
           PY2
+          # The station's CSMS trust store: EvseSecurity reads csms_ca_bundle, and an absolute path
+          # is taken as it stands. Without this the station rejects our listener's certificate and
+          # never dials, which looks exactly like a network failure in the log.
+          python3 - "$cfg" "$PWD/csms-root-ca.pem" <<'PY3'
+          import re, sys
+          path, root = sys.argv[1], sys.argv[2]
+          text = open(path).read()
+          block = re.search(r"\n  evse_security:\n(?:    .*\n|      .*\n)*", text)
+          if block is None:
+              raise SystemExit("no evse_security block in the config")
+          replacement = (
+              "\n  evse_security:\n"
+              "    module: EvseSecurity\n"
+              "    config_module:\n"
+              '      private_key_password: "123456"\n'
+              f"      csms_ca_bundle: {root}\n"
+          )
+          text = text[: block.start()] + replacement + text[block.end() :]
+          open(path, "w").write(text)
+          PY3
+          sed -n "/evse_security:/,+4p" "$cfg"
 
       - name: Run the suite against EVerest
         run: |
@@ -156,7 +185,7 @@ jobs:
             profile_args=(--profile-file "${{ inputs.profile_file }}")
           fi
           python -m ocppconform run --protocol 2.1 \
-            --external ws://0.0.0.0:9101/CP001 --wait 180 \
+            --external wss://0.0.0.0:9101/CP001 --wait 180 \
             "${case_args[@]}" "${profile_args[@]}" \
             --out out --format md,json \
             > out/suite.log 2>&1 &
