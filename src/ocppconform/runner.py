@@ -30,6 +30,14 @@ def _coverage(edition: int = 3) -> dict:
     return coverage_mod.build(all_cases(), edition)
 
 
+
+def _loaded_packs() -> list[dict]:
+    """The case packs this process loaded, for the report."""
+    from . import packs
+
+    return packs.loaded()
+
+
 class _SetupFailed(Exception):
     """The harness itself could not get to the point where the case starts."""
 
@@ -343,6 +351,9 @@ class SuiteResult:
                 "case_timeout_s": self.case_timeout_s,
                 "concurrency": self.concurrency,
                 "shuffle_seed": self.shuffle_seed,
+                # Packs are recorded so a report can never be read as the whole case set
+                # when part of it came from outside this repository.
+                "case_packs": _loaded_packs(),
                 "python": sys.version.split()[0],
                 "platform": platform.platform(),
             },

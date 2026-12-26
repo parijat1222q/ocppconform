@@ -236,6 +236,14 @@ SETTINGS: tuple[Setting, ...] = (
         f"capped at {AUTO_CONCURRENCY_CAP}.",
         "auto_int",
     ),
+    Setting(
+        "run",
+        "case_packs",
+        [],
+        "Directories of case packs: case sets that live outside this repository, loaded "
+        "through their own pack.json manifest. Empty means the built-in cases only.",
+        "list",
+    ),
     Setting("run", "case_timeout", 60.0, "Per-case timeout in seconds.", "float"),
     Setting("run", "out", "reports", "Directory for the reports.", "path"),
     Setting("run", "formats", ["json", "md", "html"], "Report formats: json, md, html. JUnit XML comes from the ci command.", "list"),

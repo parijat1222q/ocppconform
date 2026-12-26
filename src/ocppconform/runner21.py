@@ -68,6 +68,9 @@ class SuiteRunner21(SuiteRunner):
 
 
 def register_all() -> list[Case]:
-    from . import cases21
+    from . import cases21, packs
 
+    # A pack registers its cases through the same decorator the built-in ones use, so it has
+    # to be imported before the list is read. With no pack configured this loads nothing.
+    packs.load()
     return cases21.all_cases21()

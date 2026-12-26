@@ -1,0 +1,22 @@
+"""A pack that exists only to prove the loader works.
+
+Its one case is invented: no title, requirement or assertion text from any standard, and an
+id no document uses. A fixture that carried real case text would put that text in this
+repository, which is the one thing a pack is for avoiding.
+"""
+
+from __future__ import annotations
+
+from ocppconform.cases21 import case21
+
+
+@case21(
+    id="TC_DEMO_01_CS",
+    title="A pack case that only proves packs load",
+    purpose="Nothing about a charge point: this case exists so the loader has something to load.",
+    block="X",
+    assertions=("the pack case ran",),
+)
+async def tc_demo_01_cs(ctx) -> None:
+    await ctx.cp.boot()
+    ctx.check("the pack case ran", True)

@@ -1,0 +1,6 @@
+{
+  "name": "demo-pack",
+  "protocol": "2.1",
+  "part6_edition": 4,
+  "modules": ["demo_cases.py"]
+}
