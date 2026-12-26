@@ -58,11 +58,21 @@ set of questions (AQ-n) and a hardware feature set (HFS-n); the answers decide w
 A case whose profile entry declares an applicability rule
 
 ```json
-{"name": "...", "cases": ["TC_K_01_CS"],
- "applicability": {"question": "AQ-4", "when": ["yes"]}}
+{"name": "Security Profile 1", "cases": ["TC_A_20_CS"],
+ "applicability": {"question": "AQ-1", "when": ["no"]}}
 ```
 
-is reported as `N/A` with the question and answer that made it so. It is never reported as a pass,
+is reported as `N/A` with the question and answer that made it so. `when` lists the answers that
+make the case **not** applicable, so a case that applies when the station can do something is gated
+on the opposite answer. AQ-1 asks "Can the last CSMSRootCertificate be removed?" and TC_A_20_CS
+applies when it can, so the rule above is right and `["yes"]` would hide a case that should run.
+
+An entry may also key its rules by case id, when only some of its cases depend on a question:
+
+```json
+{"name": "Security Profile 1", "cases": ["TC_A_01_CS", "TC_A_20_CS"],
+ "applicability": {"TC_A_20_CS": {"question": "AQ-1", "when": ["no"]}}}
+``` It is never reported as a pass,
 and a case whose question has no answer is reported exactly as it ran, so a missing answer cannot
 turn into a silent exemption.
 
