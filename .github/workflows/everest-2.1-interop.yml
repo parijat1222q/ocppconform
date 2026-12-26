@@ -121,7 +121,27 @@ jobs:
               hits += 1
           if not hits:
               raise SystemExit("no NetworkConfiguration_1.json found to point at the suite")
-          PY
+          # libocpp refuses a security profile 0 profile unless this is set, and says so in the
+          # station log: "security_profile 0 not officially allowed in OCPP 2.0.1, skipping
+          # profile" then "Could not find network connection profile belonging to configuration
+          # slot 1". A lab tests profile 0, so the station is told to allow it. Profile 1 with a
+          # TLS CSMS is the other way to do this, and it needs a root certificate installed in the
+          # station first; plain ws is the smaller thing that answers whether the cases run.
+          python3 - <<'PY2'
+          import json, pathlib
+          patched = 0
+          for p in pathlib.Path("everest-core").rglob("InternalCtrlr.json"):
+              d = json.loads(p.read_text())
+              variable = d.get("properties", {}).get("AllowSecurityLevelZeroConnections")
+              if variable is None:
+                  continue
+              variable["default"] = True
+              p.write_text(json.dumps(d, indent=2))
+              print("allowed security profile 0 in", p)
+              patched += 1
+          if not patched:
+              raise SystemExit("no InternalCtrlr.json with AllowSecurityLevelZeroConnections found")
+          PY2
 
       - name: Run the suite against EVerest
         run: |
