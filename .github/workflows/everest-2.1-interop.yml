@@ -5,9 +5,13 @@
 # It is dispatch-only on purpose: the build takes tens of minutes, and a gate that slow would be
 # turned off within a week.
 #
-# UNVERIFIED: written from EVerest's documented build steps and this suite's external-mode
-# interface, and never executed. The first dispatch is the test of the workflow itself; if a step
-# is wrong, fix the step and say so in the commit, do not paper over it with `|| true`.
+# VERIFIED 2026-12-27 by run 51994104132 on 3a993b8: the station built, dialled in over mutual
+# TLS as CP001, and the suite ran against it (2 passed, 1 failed, 1 skipped, 25/26 assertions).
+# Getting there took eight dispatches and found six defects, every one of them in this file:
+# a missing libsystemd-dev, no `cmake --install` so `manager` was never on PATH, an MQTT broker
+# nobody started, the CSMS address sitting in the device model rather than the SIL yaml, security
+# profile 1 being the *insecure* profile in 2.x, and a heredoc that swallowed a step. If a step
+# here is wrong, fix the step and say so in the commit; never paper over it with `|| true`.
 name: EVerest 2.1 interop (manual)
 
 on:
@@ -20,7 +24,14 @@ on:
       cases:
         description: Case ids to run (space separated), empty for the whole 2.1 list
         required: false
-        default: "TC_A_01_CS TC_B_01_CS TC_B_06_CS TC_B_09_CS"
+        # A cross-section rather than the four cases the first runs used: one from each block
+        # that does not need a physical action, so a run says something about the whole list.
+        default: >-
+          TC_A_01_CS TC_A_04_CS TC_A_11_CS TC_A_14_CS TC_A_20_CS
+          TC_B_06_CS TC_B_09_CS TC_B_10_CS TC_B_11_CS
+          TC_C_01_CS TC_C_05_CS TC_C_11_CS TC_C_25_CS
+          TC_D_01_CS TC_D_02_CS TC_E_01_CS TC_E_07_CS
+          TC_K_01_CS TC_K_02_CS TC_N_01_CS TC_O_01_CS
       profile_file:
         description: Path to a profile file inside the repo, if one is present
         required: false
@@ -232,7 +243,9 @@ jobs:
           ( cd everest-core && ./build/run-scripts/run-sil-ocpp-multi.sh > ../out/everest.log 2>&1 ) &
           everest_pid=$!
           # Give the station time to dial in and the cases time to run.
-          for _ in $(seq 1 60); do
+          # The suite exits when it is done; this only caps how long a stuck run may hold the
+          # job. 30 minutes covers a twenty-case cross-section with room to spare.
+          for _ in $(seq 1 360); do
             sleep 5
             kill -0 "$suite_pid" 2>/dev/null || break
           done

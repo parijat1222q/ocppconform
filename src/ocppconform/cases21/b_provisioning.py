@@ -432,12 +432,14 @@ async def tc_b_30_cs(ctx: CaseContext) -> None:
     title="Get Variables - single value",
     purpose="A single GetVariables returns the actual value of a writable variable.",
     requirements="B06.FR.01, B06.FR.02, B06.FR.03, B06.FR.04, B06.FR.10, B06.FR.11",
-    preconditions="OCPPCommCtrlr.OfflineThreshold is 300",
+    preconditions="OCPPCommCtrlr.OfflineThreshold is writable",
     assertions=(
+        "the value the case asserts is established first: SetVariables is Accepted",
         "attributeStatus is Accepted",
         "attributeType echoes Actual",
         "attributeValue is 300",
         "component and variable names are echoed",
+        "the value the station was configured with is put back",
     ),
     fault=FaultSpec(
         name="get_variables_wrong_value",
@@ -447,7 +449,19 @@ async def tc_b_30_cs(ctx: CaseContext) -> None:
     ),
 )
 async def tc_b_06_cs(ctx: CaseContext) -> None:
+    # The value this case asserts is one it establishes. A station ships whatever its maker
+    # configured - libocpp ships 60 - so pinning 300 as a precondition made every station that
+    # chose a different number fail a case about the shape of the answer. Set it, read it, and put
+    # back what was there, which is what a lab does before it runs the case.
     await common.booted(ctx)
+    before = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
+    original = (before[0].get("attributeValue") if before else None)
+    set_results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "300", "Actual")])
+    ctx.check_equal(
+        "the value the case asserts is established first: SetVariables is Accepted",
+        (set_results[0].get("attributeStatus") if set_results else None),
+        "Accepted",
+    )
     results = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
@@ -456,6 +470,13 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
     ctx.check_equal("attributeType echoes Actual", result.get("attributeType"), "Actual")
     ctx.check_equal("attributeValue is 300", result.get("attributeValue"), "300")
     ctx.check_equal("component and variable names are echoed", (result.get("component", {}).get("name"), result.get("variable", {}).get("name")), ("OCPPCommCtrlr", "OfflineThreshold"))
+    if isinstance(original, str) and original != "300":
+        restored = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", original, "Actual")])
+        ctx.check_equal(
+            "the value the station was configured with is put back",
+            (restored[0].get("attributeStatus") if restored else None),
+            "Accepted",
+        )
     check_station_payloads(ctx, "tc_b_06_cs")
 
 
