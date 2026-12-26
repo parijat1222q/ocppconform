@@ -87,7 +87,7 @@ jobs:
           . .venv/bin/activate
           pip install -e .
 
-      - name: Point OCPPmulti at the suite, 2.1 only, security profile 1
+      - name: Point OCPPmulti at the suite, 2.1 only, mutual TLS, security profile 2
         run: |
           . .venv/bin/activate
           cfg=everest-core/config/config-sil-ocpp-multi.yaml
