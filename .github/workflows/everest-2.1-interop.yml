@@ -185,6 +185,25 @@ jobs:
           if not patched:
               raise SystemExit("no InternalCtrlr.json with AllowSecurityLevelZeroConnections found")
           PY2
+          # Monitoring off by default means no NotifyEvent for AvailabilityState at boot and an
+          # EmptyResultSet from GetMonitoringReport, which is how TC_A_04_CS and TC_N_01_CS failed
+          # against this station. A case that asserts a boot-time event needs the station started
+          # with monitoring on, so the run sets it before the station starts.
+          python3 - <<'PY5'
+          import json, pathlib
+          changed = 0
+          for p in pathlib.Path("everest-core").rglob("MonitoringCtrlr.json"):
+              d = json.loads(p.read_text())
+              variable = d.get("properties", {}).get("MonitoringCtrlrEnabled")
+              if variable is None:
+                  continue
+              variable["default"] = True
+              p.write_text(json.dumps(d, indent=2))
+              print("monitoring enabled in", p)
+              changed += 1
+          if not changed:
+              raise SystemExit("no MonitoringCtrlr.json found to enable monitoring")
+          PY5
           # SecurityCtrlr reports the profile the station is running; keep it equal to the profile
           # the network slot asks for, so the two cannot disagree.
           python3 - <<'PY4'
