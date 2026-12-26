@@ -368,6 +368,15 @@ DEFAULTS: tuple[tuple, ...] = (
     V("SmartChargingCtrlr", "ChargingProfileMaxStackLevel", "integer", "ReadWrite", "20"),
     V("SmartChargingCtrlr", "LoadBalancingSupported", "boolean", "ReadOnly", "false"),
     V("SmartChargingCtrlr", "LimitChangeSignificance", "integer", "ReadWrite", "10", unit="%"),
+    # The feature flags the 2.1 cases ask about before they run. A station that implements a
+    # feature has to say so, or a case that needs it has nothing to ask: these are what
+    # common.require_capability reads. EvseSleep is false because this station never sleeps an
+    # EVSE, which is the answer the cases that ask about it are written for.
+    V("SmartChargingCtrlr", "SupportsFeature", "boolean", "ReadOnly", "true", instance="DynamicProfiles"),
+    V("SmartChargingCtrlr", "SupportsFeature", "boolean", "ReadOnly", "true", instance="RandomizedDelay"),
+    V("SmartChargingCtrlr", "SupportsFeature", "boolean", "ReadOnly", "true", instance="UseLocalTime"),
+    V("SmartChargingCtrlr", "SupportsFeature", "boolean", "ReadOnly", "true", instance="LimitAtSoC"),
+    V("SmartChargingCtrlr", "SupportsFeature", "boolean", "ReadOnly", "false", instance="EvseSleep"),
     V("FirmwareManagement", "AvailableVersion", "string", "ReadOnly", "1.0.0"),
     V("FirmwareManagement", "InstallationMethod", "MemberList", "ReadOnly", "Install", values="Install,Download"),
     V("LogCtrlr", "LogLevel", "integer", "ReadWrite", "1"),
