@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from . import OCPP_VERSION, __version__, part6_editions, tls
+from . import OCPP_VERSION, __version__, meterkeys, part6_editions, tls
 from .actions import ActionNotSupported
 from .case import Case, CaseAborted, CaseContext, CaseSkipped, Check
 from .cp import ChargePointConfig, ReferenceChargePoint
@@ -161,6 +161,10 @@ class SuiteResult:
     #: state. Their verdicts are real, but they were reached on the weaker reading, so the
     #: run names them rather than letting a rig without the field look like one with it.
     authorization_fallbacks: list[str] = field(default_factory=list)
+    #: What the run can say about the key that signed its meter values: every record signed
+    #: by one key, and that key one the station registered. A per-record check cannot say
+    #: this, so it is reported per run.
+    ocmf_key_binding: dict = field(default_factory=dict)
     #: The seed the case order was shuffled with, when the run was randomised. Recorded so a
     #: randomised run can be repeated exactly, and so a reader can see the order was not the
     #: registry's.
@@ -247,7 +251,7 @@ class SuiteResult:
         summary = self.summary
         if summary["total"] == 0 or summary["ran"] == 0:
             return "no-result"
-        if self.station_lost or self.restore_failures:
+        if self.station_lost or self.restore_failures or (self.ocmf_key_binding or {}).get("verdict") == "failed":
             return "untrusted"
         return "pass" if summary["failed"] == 0 and summary["errors"] == 0 else "fail"
 
@@ -270,6 +274,12 @@ class SuiteResult:
             reasons.append(
                 f"{len(self.restore_failures)} restore step(s) raised, so cases after them were "
                 "measured from a state the suite did not put back"
+            )
+        binding = self.ocmf_key_binding or {}
+        if binding.get("verdict") == "failed":
+            reasons.append(
+                f"the signed meter values in this run are not evidence about the station: "
+                f"{binding.get('detail', 'the signing key did not bind to the station')}"
             )
         return reasons
 
@@ -341,6 +351,7 @@ class SuiteResult:
                 "part6_document": self.part6_document,
                 "part6_edition": self.part6_edition if self.ocpp_version == OCPP_VERSION else None,
             },
+            "ocmf_key_binding": self.ocmf_key_binding or {},
             "run": {
                 "started_at": self.started_at,
                 "finished_at": self.finished_at,
@@ -552,6 +563,9 @@ class SuiteRunner:
         self.schemas = SchemaStore(self.schema_directory)
 
     async def run(self, cases: list[Case]) -> SuiteResult:
+        # The signing key is a fact about this run, not about the process: a second run in
+        # the same process must not inherit the first one's records.
+        meterkeys.reset()
         started_at = _now()
         started = time.perf_counter()
         results: list[CaseResult] = []
@@ -561,6 +575,7 @@ class SuiteRunner:
             if self.on_case:
                 self.on_case(result)
         return SuiteResult(
+            ocmf_key_binding=meterkeys.summary(),
             cases=results,
             started_at=started_at,
             finished_at=_now(),
@@ -597,6 +612,7 @@ class SuiteRunner:
 
         results = list(await asyncio.gather(*(one(case) for case in cases)))
         return SuiteResult(
+            ocmf_key_binding=meterkeys.summary(),
             cases=results,
             started_at=started_at,
             finished_at=_now(),
@@ -789,6 +805,7 @@ class SuiteRunner:
             await cp.close()
             await csms.stop()
         return SuiteResult(
+            ocmf_key_binding=meterkeys.summary(),
             cases=results,
             started_at=started_at,
             finished_at=_now(),

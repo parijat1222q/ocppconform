@@ -16,7 +16,7 @@ from . import OCPP_VERSION, __version__
 from . import ci as ci_mod
 from . import config as config_mod
 from . import coverage as coverage_mod
-from . import packs
+from . import meterkeys, packs
 from . import pics as pics_mod
 from . import pics_form
 from . import coverage16
@@ -381,6 +381,8 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     # A pack registers cases outside this repository; configuring it before any case list
     # is read is what makes a run include it. With none configured this does nothing.
     packs.configure([*(cfg.get("run", "case_packs") or []), *(getattr(args, "case_pack", None) or [])])
+    # The station key register the signed meter values are bound to, when the run was given one.
+    meterkeys.configure([*(cfg.get("run", "ocmf_station_keys") or []), *(getattr(args, "station_key", None) or [])])
     files_host = cfg.get("run", "files_host") or "127.0.0.1"
     refused = _refuse_files_host_where_it_does_nothing(files_host, protocol)
     if refused is not None:
@@ -553,6 +555,7 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
         )
     )
     packs.configure([*(cfg.get("run", "case_packs") or []), *(getattr(args, "case_pack", None) or [])])
+    meterkeys.configure([*(cfg.get("run", "ocmf_station_keys") or []), *(getattr(args, "station_key", None) or [])])
     protocol = getattr(args, "protocol", "2.0.1")
     edition = cfg.get("run", "part6_edition")
     if edition not in coverage_mod.EDITIONS:
@@ -1248,6 +1251,14 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--name", default=None, help="report file stem (default: suite)")
     run.add_argument("--format", default=None, help="comma separated: json,md,html,junit")
     run.add_argument(
+        "--station-key",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="PEM public key or certificate file the station's signed meter values must be "
+             "signed with (repeatable); adds to run.ocmf_station_keys",
+    )
+    run.add_argument(
         "--case-pack",
         action="append",
         default=None,
@@ -1340,6 +1351,14 @@ def build_parser() -> argparse.ArgumentParser:
     ci_parser = sub.add_parser("ci", help="run the suite for a pipeline: JUnit XML, JSON, exit code")
     ci_parser.add_argument("--config", default=None, metavar="PATH")
     ci_parser.add_argument("--pics", default=None, metavar="PATH")
+    ci_parser.add_argument(
+        "--station-key",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="PEM public key or certificate file the station's signed meter values must be "
+             "signed with (repeatable); adds to run.ocmf_station_keys",
+    )
     ci_parser.add_argument(
         "--case-pack",
         action="append",

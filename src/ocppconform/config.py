@@ -244,6 +244,14 @@ SETTINGS: tuple[Setting, ...] = (
         "through their own pack.json manifest. Empty means the built-in cases only.",
         "list",
     ),
+    Setting(
+        "run",
+        "ocmf_station_keys",
+        [],
+        "Files of PEM public keys or certificates the station's signed meter values must be "
+        "signed with. Empty means the run cannot bind the key to the station and says so.",
+        "list",
+    ),
     Setting("run", "case_timeout", 60.0, "Per-case timeout in seconds.", "float"),
     Setting("run", "out", "reports", "Directory for the reports.", "path"),
     Setting("run", "formats", ["json", "md", "html"], "Report formats: json, md, html. JUnit XML comes from the ci command.", "list"),

@@ -797,7 +797,7 @@ def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str) -> boo
     verified against the public key the message carries. A block with the four expected keys
     but a signature that does not hold is a defect and is reported as one.
     """
-    from .. import ocmf
+    from .. import meterkeys, ocmf
 
     block = sampled.get("signedMeterValue")
     if not isinstance(block, dict):
@@ -814,6 +814,10 @@ def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str) -> boo
         ctx.check(label, False, f"signedMeterData or publicKey is not base64: {exc}")
         return False
     outcome = ocmf.verify(record_text, public_key)
+    if outcome.verified:
+        # Which key signed is a fact about the run, not about this record: the collector
+        # checks that one key signed everything and that it is the station's.
+        meterkeys.note(public_key)
     if not outcome.verified:
         ctx.check(label, False, f"the OCMF signature does not hold: {outcome.reason}")
         return False

@@ -768,10 +768,13 @@ others, stated with what was actually done.
   passing). It implements ECDSA over P-256, P-384, secp256k1, brainpoolP256r1 and
   brainpoolP384r1, the curves an Eichrecht meter keys a record with; the four beyond P-256
   are checked against Project Wycheproof's vectors (`tests/fixtures/x509`).
-  Two things it does not check: pagination continuity across records, and whether the
-  public key in the message really belongs to the station - the out-of-band key register
-  is the CSMS's business, so the cases prove the record is signed and self-consistent,
-  not that the station owns the key.
+  Pagination continuity across records is not checked. The signing key is: a run reports,
+  under `ocmf_key_binding`, whether every signed record in it was signed by one key and
+  whether that key is in the station key register the run was given
+  (`run.ocmf_station_keys` in the configuration or `--station-key`, a PEM public key or
+  certificate, repeatable). A key that changes mid-run, or one that is not in the register,
+  makes the run untrusted rather than a pass; with no register supplied the run says the key
+  was not bound to the station instead of implying that it was.
 - **Certificate chains are verified, signatures included, but only for the algorithms
   implemented here.** A chain is checked for structure, validity window, CA flag and
   host name, and every signature in it is verified: RSA PKCS#1 v1.5 with SHA-1,

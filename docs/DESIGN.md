@@ -266,7 +266,11 @@ fault bends.
   cases verify the signature over the payload bytes as transmitted against the public key
   in the message. `ocmf.py` is checked against the published OCMF conformance suite in
   `tests/fixtures/ocmf`; it implements P-256/SHA-256 and reports every other curve as
-  unverified. Pagination continuity and the out-of-band key register are not checked.
+  unverified. Pagination continuity is not checked. The signing key is: `meterkeys.py`
+  records every verified record's key for the run and reports whether one key signed
+  them all and whether it is in the station key register the run was given
+  (`run.ocmf_station_keys`, `--station-key`); a changed or unregistered key makes the
+  run untrusted, and no register means the run says the key was not bound.
 - **Certificates are fixtures, not a PKI.** The PEM files in
   `src/ocppconform/certs` are generated test certificates. `x509.verify_chain`
   checks structure, validity window, CA flag and host name, and verifies every
