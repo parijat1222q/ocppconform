@@ -231,6 +231,27 @@ def _write_reports(result: SuiteResult, out_dir: Path, formats: list[str], stem:
     return written
 
 
+def _write_profile_report(result: SuiteResult, args, out_dir: Path, stem: str) -> list[Path]:
+    """Write the lab-style report when the run was given a profile file.
+
+    The profile is data the run reads, never something this package ships: it is derived from the
+    OCA certification documents, and this package is Apache-2.0.
+    """
+    path = getattr(args, "profile_file", None)
+    if not path:
+        return []
+    from .profile import ProfileError, load_answers, load_profile, write_profile_markdown
+
+    try:
+        profile = load_profile(Path(path))
+        answers = load_answers(Path(args.answers_file)) if getattr(args, "answers_file", None) else {}
+    except ProfileError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return []
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return [write_profile_markdown(result, profile, out_dir / f"{stem}-profile.md", answers=answers)]
+
+
 def _firmware_image(path: str) -> dict | None:
     """The image the run installed, as a name and a hash, or None when the run was not given one."""
     if not path:
@@ -480,6 +501,7 @@ async def _cmd_run(args: argparse.Namespace) -> int:
               f"({result.duration_s:.1f}s)")
         written = _write_reports(result, Path(cfg.get("run", "out")),
                                  _parse_formats(",".join(cfg.get("run", "formats"))), cfg.get("run", "name"))
+        written += _write_profile_report(result, args, Path(cfg.get("run", "out")), cfg.get("run", "name"))
         for path in written:
             print(f"report: {path}")
         if args.json:
@@ -527,6 +549,7 @@ async def _cmd_run(args: argparse.Namespace) -> int:
         _parse_formats(",".join(cfg.get("run", "formats"))),
         cfg.get("run", "name"),
     )
+    written += _write_profile_report(result, args, Path(cfg.get("run", "out")), cfg.get("run", "name"))
     signed = _sign_reports(
         result,
         Path(cfg.get("run", "out")),
@@ -1263,6 +1286,18 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--out", default=None, help="report directory (default: from the configuration, else reports)")
     run.add_argument("--name", default=None, help="report file stem (default: suite)")
     run.add_argument("--format", default=None, help="comma separated: json,md,html,junit")
+    run.add_argument(
+        "--profile-file",
+        default=None,
+        metavar="PATH",
+        help="a certification profile file to report the run against (written as profile.md)",
+    )
+    run.add_argument(
+        "--answers-file",
+        default=None,
+        metavar="PATH",
+        help="conformance answers (AQ-n) used with --profile-file to mark cases not applicable",
+    )
     run.add_argument(
         "--station-key",
         action="append",

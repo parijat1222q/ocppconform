@@ -1,0 +1,139 @@
+"""The lab-style profile report: grouping, the index, and the not-applicable verdict."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from ocppconform.case import Case
+from ocppconform.profile import ProfileError, load_answers, load_profile, render_profile_markdown
+from ocppconform.runner import CaseResult, SuiteResult
+
+
+def _case(case_id: str) -> Case:
+    async def run(_ctx) -> None:
+        return None
+
+    return Case(id=case_id, title=case_id, part6="", purpose="", run=run)
+
+
+def _result(statuses: dict[str, str]) -> SuiteResult:
+    cases = [CaseResult(case=_case(cid), status=status, duration_s=0.1) for cid, status in statuses.items()]
+    return SuiteResult(cases=cases, started_at="", finished_at="", duration_s=1.0, target="simulated",
+                       faults=[], case_timeout_s=30.0)
+
+
+class ProfileFileTest(unittest.TestCase):
+    def test_a_feature_list_and_a_grouped_option_list_both_load(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            features = Path(tmp) / "f.json"
+            features.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "Booting a Charging Station", "cases": ["TC_B_01_CS"]}]}), encoding="utf-8")
+            grouped = Path(tmp) / "g.json"
+            grouped.write_text(json.dumps({"profile": "Core options", "groups": [
+                {"group": "Transactions", "options": [{"id": "C-09.1", "feature": "EVConnected",
+                                                       "level": "Optional", "cases": ["TC_E_09_CS"]}]}]}),
+                encoding="utf-8")
+            self.assertEqual(load_profile(features).entries[0].cases, ["TC_B_01_CS"])
+            entry = load_profile(grouped).entries[0]
+            self.assertEqual((entry.option_id, entry.level), ("C-09.1", "Optional"))
+
+    def test_a_file_with_no_entries_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "empty.json"
+            path.write_text(json.dumps({"profile": "Core"}), encoding="utf-8")
+            with self.assertRaises(ProfileError):
+                load_profile(path)
+
+    def test_a_missing_file_is_an_error_not_a_crash(self) -> None:
+        with self.assertRaises(ProfileError):
+            load_profile(Path("/nonexistent/profile.json"))
+
+
+class RenderTest(unittest.TestCase):
+    def _profile(self, tmp: str):
+        path = Path(tmp) / "p.json"
+        path.write_text(json.dumps({"profile": "Core", "features": [
+            {"name": "Booting a Charging Station", "cases": ["TC_B_01_CS", "TC_B_02_CS"]},
+            {"name": "Security Event Notification", "cases": ["TC_A_05_CS"]},
+            {"name": "Something with no case", "cases": []},
+        ]}), encoding="utf-8")
+        return load_profile(path)
+
+    def test_verdicts_group_by_feature_and_a_case_outside_the_run_says_so(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = self._profile(tmp)
+            text = render_profile_markdown(_result({"TC_B_01_CS": "pass", "TC_A_05_CS": "fail"}), profile)
+        self.assertIn("### Booting a Charging Station", text)
+        self.assertIn("| TC_B_01_CS | PASS |", text)
+        self.assertIn("| TC_B_02_CS | not run |", text)
+        self.assertIn("| TC_A_05_CS | FAIL |", text)
+        self.assertIn("_No case in this suite covers this feature._", text)
+        self.assertIn("## Case order index", text)
+
+    def test_not_applicable_carries_the_question_and_is_never_a_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = self._profile(tmp)
+            text = render_profile_markdown(
+                _result({"TC_B_01_CS": "pass", "TC_B_02_CS": "skip"}),
+                profile,
+                answers={"AQ-4": "yes"},
+                applicable={"TC_B_02_CS": {"question": "AQ-4", "when": ["yes"]}},
+            )
+        self.assertIn("| TC_B_02_CS | N/A | not applicable: AQ-4 answered yes |", text)
+        self.assertIn("N/A: 1", text)
+        self.assertIn("PASS: 1", text)
+        self.assertNotIn("| TC_B_02_CS | PASS |", text)
+
+    def test_an_unanswered_question_leaves_the_case_as_it_ran(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = self._profile(tmp)
+            text = render_profile_markdown(
+                _result({"TC_B_02_CS": "skip"}),
+                profile,
+                answers={},
+                applicable={"TC_B_02_CS": {"question": "AQ-4", "when": ["yes"]}},
+            )
+        self.assertIn("| TC_B_02_CS | SKIP |", text)
+        self.assertNotIn("N/A | not applicable", text)
+
+    def test_an_answer_that_does_not_match_the_rule_does_not_make_it_inapplicable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = self._profile(tmp)
+            text = render_profile_markdown(
+                _result({"TC_B_02_CS": "fail"}),
+                profile,
+                answers={"AQ-4": "no"},
+                applicable={"TC_B_02_CS": {"question": "AQ-4", "when": ["yes"]}},
+            )
+        self.assertIn("| TC_B_02_CS | FAIL |", text)
+
+
+class ProfileCarriedApplicabilityTest(unittest.TestCase):
+    def test_a_rule_in_the_profile_file_is_used_when_no_argument_gives_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            path.write_text(json.dumps({"profile": "Core", "features": [
+                {"name": "SoC limiting", "cases": ["TC_K_102_CS"],
+                 "applicability": {"question": "AQ-4", "when": ["yes"]}}]}), encoding="utf-8")
+            text = render_profile_markdown(_result({"TC_K_102_CS": "skip"}), load_profile(path),
+                                           answers={"AQ-4": "yes"})
+        self.assertIn("| TC_K_102_CS | N/A | not applicable: AQ-4 answered yes |", text)
+
+
+class AnswersTest(unittest.TestCase):
+    def test_answers_load_and_a_file_without_them_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / "a.json"
+            good.write_text(json.dumps({"answers": {"AQ-4": "yes"}}), encoding="utf-8")
+            self.assertEqual(load_answers(good), {"AQ-4": "yes"})
+            bad = Path(tmp) / "b.json"
+            bad.write_text(json.dumps({"nope": 1}), encoding="utf-8")
+            with self.assertRaises(ProfileError):
+                load_answers(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
