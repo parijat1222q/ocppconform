@@ -100,6 +100,8 @@ jobs:
           # a 2.1 field and runs in the 2.1 list), 577 2.1, 107 1.6.
           test "$(/tmp/wheel/bin/ocppconform list --protocol 2.0.1 | grep -cE '^(P6 |EXT )')" -eq 423
           test "$(/tmp/wheel/bin/ocppconform list --protocol 2.1 | grep -c '^P6 ')" -eq 577
+          # One case of the suite's own, for a requirement neither Part 6 edition has a case for.
+          test "$(/tmp/wheel/bin/ocppconform list --protocol 2.1 | grep -c '^EXT ')" -eq 1
           test "$(/tmp/wheel/bin/ocppconform list --protocol 1.6 | grep -c '^P6 ')" -eq 107
           /tmp/wheel/bin/ocppconform run --case TC_A_01_CS --out /tmp/wheel-run --quiet
           test -s /tmp/wheel-run/suite.json

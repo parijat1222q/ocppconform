@@ -998,12 +998,13 @@ async def _cmd_list(args: argparse.Namespace) -> int:
     else:
         cases = all_cases()
     for case in cases:
+        # An extension case is one the suite wrote for a requirement the document has no case
+        # for. It is tagged wherever cases are listed, for every protocol: a 2.1 listing that
+        # called it P6 made it look like a document case and broke the count in CI.
+        tag = "EXT" if case.extension else "P6 "
+        print(f"{tag} {case.id:12s} {case.title}")
         if protocol == "2.0.1":
-            tag = "EXT" if case.extension else "P6 "
-            print(f"{tag} {case.id:12s} {case.title}")
             print(f"     {case.part6}")
-        else:
-            print(f"P6  {case.id:12s} {case.title}")
     return 0
 
 
