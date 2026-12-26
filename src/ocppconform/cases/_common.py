@@ -13,7 +13,7 @@ import asyncio
 import base64
 from datetime import datetime, timezone
 
-from ..case import CaseAborted, CaseContext
+from ..case import CaseAborted, CaseContext, CaseSkipped
 from ..external import ActionUnavailable
 
 SECURITY_STARTUP_EVENTS = ("StartupOfTheDevice", "ResetOrReboot")
@@ -776,6 +776,31 @@ async def configure(ctx: CaseContext, entries: list[tuple[str, str, str]]) -> No
             result.get("attributeStatus") in ("Accepted", "RebootRequired"),
             f"attributeStatus={result.get('attributeStatus')}",
         )
+
+
+async def require_capability(
+    ctx: CaseContext, component: str, variable: str, instance: str | None = None
+) -> str:
+    """Read a capability variable and skip the case when the station does not have it.
+
+    A station that does not implement a feature is not failing the requirement the case is about:
+    it is a station the requirement does not reach, and the report has to say so. The station's own
+    answer is what the skip carries, so a reader can tell "does not support dynamic profiles" from
+    "supports it and got it wrong".
+    """
+    entry: dict = {"component": {"name": component}, "variable": {"name": variable}}
+    if instance:
+        entry["variable"]["instance"] = instance
+    entry["attributeType"] = "Actual"
+    response = await ctx.send("GetVariables", {"getVariableData": [entry]})
+    results = response.get("getVariableResult") or []
+    result = results[0] if results else {}
+    value = result.get("attributeValue")
+    status = result.get("attributeStatus")
+    name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
+    if status != "Accepted" or str(value).strip().lower() in ("", "false", "none", "null"):
+        raise CaseSkipped(f"the station does not support {name}: attributeStatus={status}, value={value!r}")
+    return str(value)
 
 
 async def wait_for_tx_end(ctx: CaseContext, timeout: float = 3.0) -> None:
