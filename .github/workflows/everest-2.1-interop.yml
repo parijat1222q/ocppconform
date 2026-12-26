@@ -9,7 +9,9 @@
 # TLS as CP001, and the suite ran against it (2 passed, 1 failed, 1 skipped, 25/26 assertions).
 # Verified means it builds, connects, runs and reports honestly - not that a run comes back clean.
 # That run's own colour was green while a mandatory case had failed, because the exit criteria
-# below only checked that a report existed. They now fail the job on a failed mandatory case.
+# below only checked that a report existed. They now fail the job on a failed mandatory case, and
+# run 52005848739 is the evidence they do: steps 3-11 green, step 12 red on four failed mandatory
+# cases (TC_A_04_CS, TC_A_11_CS, TC_A_14_CS, TC_A_20_CS) with seven non-passed cases named.
 # Getting there took eight dispatches and found six defects, every one of them in this file:
 # a missing libsystemd-dev, no `cmake --install` so `manager` was never on PATH, an MQTT broker
 # nobody started, the CSMS address sitting in the device model rather than the SIL yaml, security
@@ -197,9 +199,17 @@ jobs:
               variable = d.get("properties", {}).get("MonitoringCtrlrEnabled")
               if variable is None:
                   continue
+              # The device model is seeded from each attribute's own `value` when it has one,
+              # and only falls back to `default` when it does not (init_device_model_db.cpp:
+              # insert_attribute). This file carries value: false, so changing `default` alone
+              # left monitoring off and run 52005848739 still logged "Attempted to start
+              # monitoring without 'MonitoringCtrlrEnabled'". Set the value the station reads.
               variable["default"] = True
+              for attribute in variable.get("attributes") or []:
+                  if attribute.get("type") == "Actual":
+                      attribute["value"] = True
               p.write_text(json.dumps(d, indent=2))
-              print("monitoring enabled in", p)
+              print("monitoring enabled in", p, "attributes:", [a.get("value") for a in variable.get("attributes") or []])
               changed += 1
           if not changed:
               raise SystemExit("no MonitoringCtrlr.json found to enable monitoring")
@@ -341,6 +351,16 @@ jobs:
           red = int(m.get("failed", 0)) + int(m.get("errors", 0))
           if allow:
               print("ALLOW_CASE_FAILURES is on: this run is exploration, not evidence of conformance")
+          # Name every case that did not pass, with the verdict it carried. A count alone
+          # cannot be checked by the person reading the job, and a skip is not a failure:
+          # the line has to say which is which or the next reader repeats the argument about
+          # whether the gate is wrong.
+          for case in d.get("cases", []):
+              status = case.get("status")
+              if status == "pass":
+                  continue
+              reason = "; ".join(f.get("check", "") for f in (case.get("failures") or []))[:200]
+              print(f"{case.get('id')}: {status}" + (f" - {reason}" if reason else ""))
           if failed:
               print("cases that did not pass: " + ", ".join(failed))
           if red and not allow:

@@ -203,7 +203,14 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
             "the station dialled ws:// in this run, so there is no TLS session to be inside; "
             "the case needs a station that dials wss:// with a certificate this run trusts"
         )
-    ctx.check("the WebSocket upgrade happens inside a TLS session", info is not None, "the session is plain ws://")
+    # The detail has to describe what was observed, not what a failure would have meant:
+    # run 52005848739 printed this check as passed next to "the session is plain ws://", which
+    # reads as a contradiction to anyone auditing the report.
+    ctx.check(
+        "the WebSocket upgrade happens inside a TLS session",
+        info is not None,
+        f"the upgrade carried a TLS session, {info.version}" if info is not None else "the session is plain ws://",
+    )
     if info is None:
         return
     ctx.check(
