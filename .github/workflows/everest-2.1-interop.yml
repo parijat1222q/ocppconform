@@ -128,7 +128,14 @@ jobs:
           for p in pathlib.Path("everest-core").rglob("NetworkConfiguration_1.json"):
               d = json.loads(p.read_text())
               props = d["properties"]
-              props["OcppCsmsUrl"]["default"] = "wss://127.0.0.1:9101/CP001"
+              # A name, not an address: libwebsockets verifies the peer name with a host check,
+              # and an IP literal in the URL is checked as a DNS name and fails even though the
+              # certificate carries the IP as a SAN. "localhost" resolves to 127.0.0.1 and the
+              # fixture certificate carries DNS:localhost.
+              props["OcppCsmsUrl"]["default"] = "wss://localhost:9101"
+              # The station appends its identity to that path, so the CSMS sees /CP001 and the
+              # identity the cases compare against is the same one the certificate is issued to.
+              props["Identity"]["default"] = "CP001"
               props["SecurityProfile"]["default"] = 2
               props["OcppVersion"]["default"] = "OCPP21"
               p.write_text(json.dumps(d, indent=2))
