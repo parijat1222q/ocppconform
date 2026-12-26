@@ -229,7 +229,15 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
 
 
 async def _install_monitor(ctx: CaseContext, type_: str, value: float) -> None:
-    await ctx.csms.call(
+    """Install one monitor on EVSE.Power, and record what the station answered.
+
+    The answer was ignored until run 52012263438, where GetMonitoringReport returned
+    EmptyResultSet and the case failed with no way to tell a station that refuses monitors from
+    one that stores them and filters the report wrongly - the two mean different things to the
+    manufacturer reading the report. The status is checked here, with the station's own reason
+    in the detail, so the failure names the station's answer.
+    """
+    response = await ctx.csms.call(
         "SetVariableMonitoring",
         {
             "setMonitoringData": [
@@ -242,6 +250,15 @@ async def _install_monitor(ctx: CaseContext, type_: str, value: float) -> None:
                 }
             ]
         },
+    )
+    results = response.get("setMonitoringResult") or []
+    status = (results[0] or {}).get("status") if results else None
+    info = (results[0] or {}).get("statusInfo") or {}
+    reason = info.get("reasonCode")
+    ctx.check(
+        f"setup: the station installs a {type_} monitor on EVSE.Power",
+        status == "Accepted",
+        f"status={status}" + (f", reasonCode={reason}" if reason else ""),
     )
 
 
