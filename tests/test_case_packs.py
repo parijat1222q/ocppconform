@@ -8,10 +8,12 @@ anything protected in the repository.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 from ocppconform import packs
@@ -88,6 +90,41 @@ class CasePackTest(unittest.TestCase):
         os.environ[packs.ENV] = str(FIXTURE)
         packs.configure([])
         self.assertIn(PACK_CASE, [case.id for case in _cases_for("2.1", None, 4)])
+
+    def test_a_pack_can_declare_a_fault(self) -> None:
+        from ocppconform import cli
+
+        packs.reset()
+        with tempfile.TemporaryDirectory() as tmp:
+            code = cli.main(
+                [
+                    "run", "--protocol", "2.1", "--part6-edition", "4",
+                    "--case", PACK_CASE,
+                    "--case-pack", str(FIXTURE),
+                    "--fault", "pack_demo_fault",
+                    "--quiet", "--out", tmp,
+                ]
+            )
+        # The fault has to be known: a KeyError here would mean the run resolved fault names
+        # before the pack that declares one was loaded.
+        self.assertIn(code, (0, 1))
+
+    def test_a_broken_pack_is_a_message_not_a_traceback(self) -> None:
+        from ocppconform import cli
+
+        packs.reset()
+        with tempfile.TemporaryDirectory() as tmp:
+            pack_dir = Path(tmp) / "pack"
+            pack_dir.mkdir()
+            (pack_dir / "pack.json").write_text(
+                json.dumps({"name": "broken", "protocol": "2.1", "modules": ["missing.py"]}),
+                encoding="utf-8",
+            )
+            noise = io.StringIO()
+            with redirect_stderr(noise):
+                code = cli.main(["run", "--protocol", "2.1", "--case-pack", str(pack_dir), "--quiet", "--out", tmp])
+        self.assertEqual(code, 2)
+        self.assertIn("missing.py", noise.getvalue())
 
     def test_the_cli_flag_runs_a_pack_case(self) -> None:
         from ocppconform import cli

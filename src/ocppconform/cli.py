@@ -361,7 +361,6 @@ def _refuse_files_host_where_it_does_nothing(host: str | None, protocol: str) ->
 
 async def _cmd_run(args: argparse.Namespace) -> int:
     protocol = getattr(args, "protocol", "2.0.1")
-    faults = build(args.fault)
     cfg = config_mod.set_active(
         config_mod.load(
             getattr(args, "config", None),
@@ -383,6 +382,15 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     packs.configure([*(cfg.get("run", "case_packs") or []), *(getattr(args, "case_pack", None) or [])])
     # The station key register the signed meter values are bound to, when the run was given one.
     meterkeys.configure([*(cfg.get("run", "ocmf_station_keys") or []), *(getattr(args, "station_key", None) or [])])
+    # Loaded here, not when the case list is first read: a pack may declare a fault of its
+    # own, and a fault name that exists only because a pack registered it was "unknown" while
+    # the faults were resolved first. A pack that cannot load is a message, not a traceback.
+    try:
+        packs.load()
+    except packs.PackError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    faults = build(args.fault)
     files_host = cfg.get("run", "files_host") or "127.0.0.1"
     refused = _refuse_files_host_where_it_does_nothing(files_host, protocol)
     if refused is not None:
@@ -555,6 +563,11 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
         )
     )
     packs.configure([*(cfg.get("run", "case_packs") or []), *(getattr(args, "case_pack", None) or [])])
+    try:
+        packs.load()
+    except packs.PackError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     meterkeys.configure([*(cfg.get("run", "ocmf_station_keys") or []), *(getattr(args, "station_key", None) or [])])
     protocol = getattr(args, "protocol", "2.0.1")
     edition = cfg.get("run", "part6_edition")
