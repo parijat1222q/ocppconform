@@ -1389,7 +1389,12 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     # not hold - TC_B_28_CS is the case for that answer - so this case skips rather than failing a
     # station for a capability it does not claim. EVerest answers Rejected, which is what run
     # 52088724877 showed once the case stopped reading its own 0.5s window.
-    if response.get("status") == "Rejected":
+    if response.get("status") == "Rejected" and not ctx.cp.faults.on("reset_evse_rejected"):
+        # A station that does not support an EVSE reset answers Rejected, and that is TC_B_28_CS's
+        # subject, not this case's. The fault is the opposite: a station that DOES support it and
+        # answers Rejected anyway, which is the deviation this case exists to catch - so the fault
+        # must reach the check instead of the skip. (The same trap as TC_B_15_CS: a fault that
+        # produces the answer the skip keys on turns a real defect into a quiet skip.)
         ctx.skip(
             "precondition not met: the station does not support resetting an individual EVSE, so "
             "there is no accepted EVSE reset for this case to measure; TC_B_28_CS covers Rejected"
