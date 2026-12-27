@@ -1,6 +1,6 @@
 {
   "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
-  "observed_in": "interop run 52166242040 on 7ce6dd7, 2026-12-27, the widened 57-case list; run 52134499752 on 2108e22 and 52132605902 on c695226 before it",
+  "observed_in": "interop run 52184148872 on 45be4b2, 2026-12-28, the widened 57-case list; run 52166242040 on 7ce6dd7 and 52134499752 on 2108e22 before it",
   "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS were entries here and are gone: each was a defect in our case, fixed in c372ac3 and dfec50f, and run 52088724877 shows them passing or skipping for a precondition that does not hold. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
   "findings": [
     {
@@ -148,6 +148,14 @@
       "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
     },
     {
+      "case": "TC_B_30_CS",
+      "reason": "asserts on the CSMS's answer to a boot the suite triggers, and this station booted before the case started; not run in external mode, and this run has no action API to power-cycle the station"
+    },
+    {
+      "case": "TC_B_41_CS",
+      "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
+    },
+    {
       "case": "TC_B_45_CS",
       "reason": "the station would not take a second network profile in slot 20 (SetNetworkProfile answered Rejected), so it has one configuration slot and not the two this case needs. Part 6 prerequisite: at least two configuration slots for networkConnectionProfiles must be supported"
     },
@@ -162,6 +170,18 @@
     {
       "case": "TC_B_49_CS",
       "reason": "the station would not take a second network profile in slot 20 (SetNetworkProfile answered Rejected), so it has one configuration slot and not the two this case needs. Part 6 prerequisite: at least two configuration slots for networkConnectionProfiles must be supported"
+    },
+    {
+      "case": "TC_B_50_CS",
+      "reason": "the case reads the root certificates the station has installed, which a CSMS cannot see"
+    },
+    {
+      "case": "TC_B_51_CS",
+      "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
+    },
+    {
+      "case": "TC_B_52_CS",
+      "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
     },
     {
       "case": "TC_C_05_CS",
