@@ -10,8 +10,10 @@
 #   scripts/preflight.sh           # everything below
 #   scripts/preflight.sh --fast    # skip the slower case tests
 #
-# The full unit and case sweep (python -m unittest discover -s tests) is deliberately not here:
-# it takes 13 minutes, which is longer than a push should wait. CI runs it on every push.
+# The full unit and case sweep is here because leaving it out is how three gates in one day were
+# green locally and red on CI: the coverage table, the case sweep, and the unit and case tests
+# themselves. It takes about thirteen minutes, which is the price of a push that means what CI
+# means. --fast skips it, and a --fast push is a push nobody has checked.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -39,10 +41,10 @@ step "external-coverage table matches the code" \
   python3 scripts/external_coverage.py --check
 
 if [ "$fast" -eq 0 ]; then
-  step "gate and workflow tests" \
-    python3 -m unittest tests.test_interop_gate tests.test_interop_workflow
-  step "smoke tests (the suite's own invariants)" \
-    python3 -m unittest tests.test_smoke
+  # Exactly what CI's step 5 runs, in the same way: the whole tests directory, discovered, not a
+  # list somebody maintains. A module added tomorrow is covered without editing this file.
+  step "unit and case tests (the same discovery CI runs)" \
+    python3 -m unittest discover -s tests
 fi
 
 if [ "$status" -ne 0 ]; then
