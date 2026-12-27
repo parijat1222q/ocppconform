@@ -77,7 +77,7 @@ def problems_for(report: dict, findings: dict) -> list[str]:
 
 
 def evidence_for(report: dict, limit: int = 6) -> list[str]:
-    """Every case that did not pass, with the checks it failed and the error it carried.
+    """Every case that did not pass, with the checks it failed, its error and its skip reason.
 
     The findings file is written from what a run measured, and the report itself is uploaded
     as an artifact that needs a token to fetch. The job log is readable, so the log has to
@@ -87,16 +87,21 @@ def evidence_for(report: dict, limit: int = 6) -> list[str]:
     lines: list[str] = []
     for case in report.get("cases") or []:
         status = case.get("status")
-        if status not in ("fail", "error"):
+        if status not in ("fail", "error", "skip"):
             continue
         failed = [check.get("name", "") for check in case.get("checks") or [] if not check.get("ok")]
         parts = [f"{case.get('id')}: {status}"]
+        if status == "skip":
+            # A skip carries its reason in the same field an error uses, and the reason is what
+            # an allowed-skips entry is written from. Without it in the log, the entry would be
+            # written from the case name.
+            parts.append(f"reason: {case.get('error') or 'not stated'}")
         if failed:
             shown = "; ".join(failed[:limit])
             more = f" (+{len(failed) - limit} more)" if len(failed) > limit else ""
             parts.append(f"failed checks: {shown}{more}")
         error = case.get("error")
-        if error:
+        if error and status != "skip":
             parts.append(f"error: {error}")
         lines.append(" - ".join(parts))
     return lines
