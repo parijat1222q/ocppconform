@@ -228,16 +228,21 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
         ctx.csms.override_next("BootNotification", answer)
         await ctx.cp.boot("PowerUp")
     ctx.check_equal("BootNotificationResponse status is Pending", ctx.cp.registration_status, "Pending")
-    await ctx.settle(0.2)
-    operational = [
-        f.action
-        for f in ctx.cp_calls()
-        if f.action not in ("BootNotification", "SecurityEventNotification")
-    ]
+    def operational() -> list[str]:
+        return [
+            f.action
+            for f in ctx.cp_calls()
+            if f.action not in ("BootNotification", "SecurityEventNotification")
+        ]
+
+    # A window, not a sleep: 0.2s of settle passed a station whose first operational message
+    # arrives at 300ms, and "while Pending" has no length of its own - the window is the bound
+    # this case states for it.
+    quiet = not await ctx.wait_until(operational, timeout=common.ABSENCE_WINDOW)
     ctx.check(
         "no operational message is sent while Pending",
-        not operational,
-        f"sent while Pending: {operational}",
+        quiet,
+        f"sent while Pending: {operational()}",
     )
 
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "300", None)])
