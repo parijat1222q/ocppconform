@@ -215,9 +215,13 @@ BOOT_ANSWER_BUDGET = 8.0
 #: run 52080628215 measured EVerest taking 6.5s (hard reset at 08:53:18.26, "OCPP started" at
 #: 08:53:24.58). A real charger's boot can take tens of seconds, so a case that reads the boot
 #: after a 0.6s settle is measuring its own patience: that is how TC_B_20_CS and TC_B_23_CS
-#: failed against EVerest while the station was still starting up. 90s is the reconnect window
-#: the external runner already uses.
-REBOOT_BUDGET = 90.0
+#: failed against EVerest while the station was still starting up.
+#:
+#: 45s, because the suite's own case timeout is 60s by default: a wait longer than that can
+#: only ever be cut short by the runner, which turns a slow station into an errored case
+#: instead of a measured one. A run that expects a slower boot raises the case timeout with
+#: --case-timeout; the interop workflow passes 180 for exactly that reason.
+REBOOT_BUDGET = 45.0
 
 async def rebooted(ctx, before: int, budget: float = REBOOT_BUDGET) -> bool:
     """Wait for the BootNotificationRequest that follows a Reset, and say whether it came."""

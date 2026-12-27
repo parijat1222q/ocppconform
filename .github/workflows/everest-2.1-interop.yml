@@ -58,7 +58,7 @@ jobs:
   everest:
     name: build EVerest and run the 2.1 suite against it
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -270,8 +270,14 @@ jobs:
           if [ -n "${{ inputs.profile_file }}" ]; then
             profile_args=(--profile-file "${{ inputs.profile_file }}")
           fi
-          python -m ocppconform run --protocol 2.1 \
-            --external wss://0.0.0.0:9101/CP001 --wait 180 \
+          # --case-timeout 180: the reset cases wait up to REBOOT_BUDGET (45s) for a station to
+          # come back, and a real charger's boot can take longer than the 60s default. Without
+          # the raise the runner cuts the case short and reports an error where the station was
+          # merely slow. The outer timeout is the backstop: the step's own loop stops watching
+          # after thirty minutes, and a suite left waiting for a station that is gone must not
+          # hold the runner until the job's three-hour limit.
+          timeout 2700 python -m ocppconform run --protocol 2.1 \
+            --external wss://0.0.0.0:9101/CP001 --wait 180 --case-timeout 180 \
             "${case_args[@]}" "${profile_args[@]}" \
             --out out --format md,json \
             > out/suite.log 2>&1 &
