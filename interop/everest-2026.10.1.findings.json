@@ -1,7 +1,7 @@
 {
   "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
-  "observed_in": "interop run 52039215536 on fac2a4b, 2026-12-27, the twenty-case cross-section",
-  "note": "One entry per case this target is known to fail, each with the document requirement it violates and the station's own answer as the evidence. scripts/interop_gate.py makes the interop job green when the run matches this file and red when it does not, so a green run means nothing changed since the last look. An entry is deleted when the target conforms, and the deletion says why.",
+  "observed_in": "interop run 52088724877 on dfec50f, 2026-12-27, block A's five cases and block B's twenty-five",
+  "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS were entries here and are gone: each was a defect in our case, fixed in c372ac3 and dfec50f, and run 52088724877 shows them passing or skipping for a precondition that does not hold. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
   "findings": [
     {
       "case": "TC_A_04_CS",
@@ -46,25 +46,73 @@
       "evidence": "SetVariableMonitoring is answered Rejected for EVSE.Power and ChargingStation.AvailabilityState, and UnknownVariable for EVSE.Energy, so the station holds no monitor this case can report"
     },
     {
-      "case": "TC_B_07_CS",
+      "case": "TC_B_16_CS",
       "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_B_07_CS: the station's OfflineThreshold and LocalAuthorizeOffline are read and reported as configured, and the case establishes the values it asserts",
-      "evidence": "OfflineThreshold reads 300 and LocalAuthorizeOffline reads true, which is not what the case set; the station keeps its own configuration"
-    },
-    {
-      "case": "TC_B_15_CS",
-      "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_B_15_CS: GetBaseReport for SummaryInventory is answered, because the station implements that report type or answers NotSupported for a type it does not implement",
-      "evidence": "GetBaseReportResponse status is NotSupported for SummaryInventory"
+      "requirement": "Part 6 Edition 2 TC_B_16_CS step 3 and its tool validations: the NotifyReportRequest that answers componentCriteria { Enabled } carries reportData for the components whose Enabled variable is true, with variable.name 'Enabled' and variableAttribute.value 'true'",
+      "evidence": "run 52088724877: the report carried every component and variable in the device model - AlignedDataCtrlr.Available, InternalCtrlr.ChargeBoxSerialNumber, OCPPmulti.Mode and about three hundred more - instead of the Enabled entries the criterion selects"
     },
     {
       "case": "TC_B_20_CS",
       "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_B_20_CS: after the reset the station reconnects and sends a BootNotificationRequest",
-      "evidence": "no BootNotificationRequest followed the reboot; the station's system module exits the whole stack on a reset"
+      "requirement": "Part 6 Edition 2 TC_B_20_CS: after an accepted Reset the station boots with reason RemoteReset",
+      "evidence": "run 52088724877: the station came back and sent BootNotification with reason 'PowerUp'. The second failed check on this case - the connector AvailabilityState reported with a NotifyEvent delta - is still being read wrongly by the case (it reads the last StatusNotification on the connection rather than the ones after the boot) and is ours to fix, not part of this entry"
+    },
+    {
+      "case": "TC_B_23_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_23_CS: after an accepted Reset the station boots with reason RemoteReset",
+      "evidence": "run 52088724877: BootNotification reason 'PowerUp' after a Reset, the same answer as TC_B_20_CS"
     }
   ],
   "allowed_skips": [
+    {
+      "case": "TC_B_01_CS",
+      "reason": "external mode: needs a cold boot (power cycle) of the charge point"
+    },
+    {
+      "case": "TC_B_02_CS",
+      "reason": "external mode: asserts on the CSMS's answer to a boot the suite triggers, and this station booted before the case started"
+    },
+    {
+      "case": "TC_B_03_CS",
+      "reason": "external mode: asserts on the CSMS's answer to a boot the suite triggers, and this station booted before the case started"
+    },
+    {
+      "case": "TC_B_14_CS",
+      "reason": "external mode: the case reads the station's own 'faults', which lives inside the charge point"
+    },
+    {
+      "case": "TC_B_15_CS",
+      "reason": "precondition not met: the station supports the optional SummaryInventory report, so it has no unsupported report type to answer NotSupported for"
+    },
+    {
+      "case": "TC_B_19_CS",
+      "reason": "precondition not met: the station supports the Active component criterion, so it has none it does not support"
+    },
+    {
+      "case": "TC_B_21_CS",
+      "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
+    {
+      "case": "TC_B_22_CS",
+      "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
+    {
+      "case": "TC_B_25_CS",
+      "reason": "precondition not met: the station rejects an EVSE reset, so it does not support resetting an individual EVSE"
+    },
+    {
+      "case": "TC_B_26_CS",
+      "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
+    {
+      "case": "TC_B_27_CS",
+      "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
+    {
+      "case": "TC_B_29_CS",
+      "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
     {
       "case": "TC_C_05_CS",
       "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
@@ -72,18 +120,6 @@
     {
       "case": "TC_C_11_CS",
       "reason": "rig: presenting an idToken at the charge point is a physical action"
-    },
-    {
-      "case": "TC_K_02_CS",
-      "reason": "rig: driving into a parking bay is a physical action"
-    },
-    {
-      "case": "TC_E_01_CS",
-      "reason": "rig: driving into a parking bay is a physical action"
-    },
-    {
-      "case": "TC_E_07_CS",
-      "reason": "rig: driving into a parking bay is a physical action"
     },
     {
       "case": "TC_C_25_CS",
@@ -96,6 +132,18 @@
     {
       "case": "TC_D_02_CS",
       "reason": "external mode: the case reads the station's own authorization state, which lives inside the charge point and is not visible to a CSMS"
+    },
+    {
+      "case": "TC_E_01_CS",
+      "reason": "rig: driving into a parking bay is a physical action"
+    },
+    {
+      "case": "TC_E_07_CS",
+      "reason": "rig: driving into a parking bay is a physical action"
+    },
+    {
+      "case": "TC_K_02_CS",
+      "reason": "rig: driving into a parking bay is a physical action"
     }
   ]
 }

@@ -1342,6 +1342,16 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
+    # The table's prerequisite is that the station supports resetting a single EVSE, and no CSMS
+    # can give it that capability. A station that answers Rejected is saying the prerequisite does
+    # not hold - TC_B_28_CS is the case for that answer - so this case skips rather than failing a
+    # station for a capability it does not claim. EVerest answers Rejected, which is what run
+    # 52088724877 showed once the case stopped reading its own 0.5s window.
+    if response.get("status") == "Rejected":
+        ctx.skip(
+            "precondition not met: the station does not support resetting an individual EVSE, so "
+            "there is no accepted EVSE reset for this case to measure; TC_B_28_CS covers Rejected"
+        )
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
     ctx.check(
         "no BootNotificationRequest follows: only the EVSE restarted",
