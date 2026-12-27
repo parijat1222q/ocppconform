@@ -46,10 +46,10 @@ def problems_for(report: dict, findings: dict) -> list[str]:
         wanted = entry.get("verdict") or "fail"
         status = statuses.get(case_id)
         if status is None:
-            problems.append(
-                f"{case_id} is listed as a {wanted} finding but did not run: "
-                "the case is gone from the run, so the entry no longer measures anything"
-            )
+            # Not in this run at all. The --expect check below is what catches a case the run was
+            # given and dropped; a finding for a block this run does not cover is simply not
+            # measured here, and the run says so.
+            continue
         elif status == "pass":
             problems.append(
                 f"{case_id} is listed as a {wanted} finding but passed: the target conforms now, "
@@ -93,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, help="the suite.json a run uploaded")
     parser.add_argument("--findings", type=Path, required=True, help="the target's findings file")
+    parser.add_argument(
+        "--expect",
+        default="",
+        help="the cases this run asked for, space separated: one that is missing from the report "
+        "fails the check, so a run that quietly drops a case cannot look green",
+    )
     args = parser.parse_args(argv)
     try:
         report = load(args.report)
@@ -122,6 +128,22 @@ def main(argv: list[str] | None = None) -> int:
                                             ("ran", "passed", "failed", "errors", "skipped", "checks")})
         )
     problems = problems_for(report, findings)
+    expected = [part for part in str(args.expect).split() if part]
+    statuses = {case["id"]: case["status"] for case in report.get("cases") or []}
+    for case_id in expected:
+        if case_id not in statuses:
+            problems.append(
+                f"{case_id} was asked for and is not in the report: a run that drops a case it was "
+                "given cannot be green"
+            )
+    absent = [
+        entry["case"]
+        for entry in findings.get("findings") or []
+        if entry["case"] not in statuses
+    ]
+    if absent:
+        print("")
+        print("not in this run, so not checked: " + ", ".join(sorted(absent)))
     if problems:
         print("")
         for problem in problems:

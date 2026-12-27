@@ -379,4 +379,5 @@ jobs:
             exit 0
           fi
           python scripts/interop_gate.py out/suite.json \
-            --findings interop/everest-2026.10.1.findings.json
+            --findings interop/everest-2026.10.1.findings.json \
+            --expect "${{ inputs.cases }}"

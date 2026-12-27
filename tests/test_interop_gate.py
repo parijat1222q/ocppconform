@@ -91,10 +91,12 @@ class InteropGateTest(unittest.TestCase):
         self.assertEqual(1, code, out)
         self.assertIn("TC_A_11_CS is listed as a fail finding but its verdict is now skip", out)
 
-    def test_a_listed_finding_that_did_not_run_fails_the_job(self):
+    def test_a_listed_finding_outside_the_run_is_not_a_failure(self):
+        # A block-by-block run does not cover every finding; --expect is what catches a case the
+        # run was given and dropped.
         code, out = run_gate(suite(("TC_A_20_CS", "skip"), ("TC_E_01_CS", "skip")))
-        self.assertEqual(1, code, out)
-        self.assertIn("TC_A_11_CS is listed as a fail finding but did not run", out)
+        self.assertEqual(0, code, out)
+        self.assertIn("not in this run, so not checked: TC_A_11_CS", out)
 
     def test_an_unlisted_skip_fails_the_job(self):
         # A case that quietly stops running hides a measurement, so its reason belongs in the file.
@@ -110,6 +112,42 @@ class InteropGateTest(unittest.TestCase):
         )
         self.assertEqual(1, code, out)
         self.assertIn("TC_B_11_CS has verdict error", out)
+
+    def test_a_case_the_run_was_given_but_dropped_fails_the_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "suite.json"
+            findings_path = Path(tmp) / "findings.json"
+            report_path.write_text(json.dumps(suite(("TC_A_11_CS", "fail"), ("TC_A_20_CS", "skip"))))
+            findings_path.write_text(json.dumps(FINDINGS))
+            finished = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    str(report_path),
+                    "--findings",
+                    str(findings_path),
+                    "--expect",
+                    "TC_A_11_CS TC_B_09_CS",
+                ],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(1, finished.returncode)
+        self.assertIn("TC_B_09_CS was asked for and is not in the report", finished.stdout)
+
+    def test_a_finding_outside_this_run_is_not_checked_and_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "suite.json"
+            findings_path = Path(tmp) / "findings.json"
+            report_path.write_text(json.dumps(suite(("TC_A_11_CS", "fail"))))
+            findings_path.write_text(json.dumps(FINDINGS))
+            finished = subprocess.run(
+                [sys.executable, str(SCRIPT), str(report_path), "--findings", str(findings_path)],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(0, finished.returncode, finished.stdout)
+        self.assertIn("not in this run, so not checked: TC_A_20_CS", finished.stdout)
 
     def test_an_unreadable_report_is_a_configuration_error_not_a_red(self):
         with tempfile.TemporaryDirectory() as tmp:
