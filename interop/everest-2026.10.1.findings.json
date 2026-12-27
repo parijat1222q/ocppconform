@@ -1,6 +1,6 @@
 {
   "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
-  "observed_in": "interop run 52088724877 on dfec50f, 2026-12-27, block A's five cases and block B's twenty-five",
+  "observed_in": "interop run 52101007363 on 4cafc42, 2026-12-27, block A's five cases and block B's twenty-five (run 52088724877 on dfec50f and 52094748126 on c93b143 before it)",
   "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS were entries here and are gone: each was a defect in our case, fixed in c372ac3 and dfec50f, and run 52088724877 shows them passing or skipping for a precondition that does not hold. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
   "findings": [
     {
@@ -55,13 +55,13 @@
       "case": "TC_B_20_CS",
       "verdict": "fail",
       "requirement": "Part 6 Edition 2 TC_B_20_CS: after an accepted Reset the station boots with reason RemoteReset",
-      "evidence": "run 52088724877: the station came back after the reset and sent BootNotification with reason 'PowerUp', where the table requires RemoteReset. The case's own defect - it read the connector state the instant the boot arrived, before the StatusNotifications 40ms behind it - is fixed in the commit that added this line, so the step 5 half of the case is now measured after the boot rather than against an empty list."
+      "evidence": "run 52101007363: BootNotification reason 'PowerUp' where the table requires RemoteReset, and 2 StatusNotification(s) Available with 0 NotifyEvent delta(s) for step 5, where the same step requires a NotifyEventRequest with eventData[0] trigger Delta, actualValue 'Available', component Connector, variable AvailabilityState - the same gap TC_A_04_CS records at boot"
     },
     {
       "case": "TC_B_23_CS",
       "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_B_23_CS: after an accepted Reset the station boots with reason RemoteReset",
-      "evidence": "run 52088724877: BootNotification reason 'PowerUp' after a Reset, the same answer as TC_B_20_CS"
+      "requirement": "Part 6 Edition 2 TC_B_23_CS: after an accepted Reset the station boots with reason RemoteReset, and the connector that was made Unavailable before the reset is still reported Unavailable afterwards",
+      "evidence": "run 52101007363: BootNotification reason 'PowerUp' after a Reset, and the connector made Unavailable before the reset is reported Available after it - the station forgets the Unavailable state across a reboot, which is the deviation this case is written for"
     }
   ],
   "allowed_skips": [
