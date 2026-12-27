@@ -1,6 +1,6 @@
 {
   "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
-  "observed_in": "interop run 52101007363 on 4cafc42, 2026-12-27, block A's five cases and block B's twenty-five (run 52088724877 on dfec50f and 52094748126 on c93b143 before it)",
+  "observed_in": "interop run 52166242040 on 7ce6dd7, 2026-12-27, the widened 57-case list; run 52134499752 on 2108e22 and 52132605902 on c695226 before it",
   "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS were entries here and are gone: each was a defect in our case, fixed in c372ac3 and dfec50f, and run 52088724877 shows them passing or skipping for a precondition that does not hold. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
   "findings": [
     {
@@ -22,28 +22,16 @@
       "evidence": "TriggerMessageResponse.status is Rejected and no SignCertificateRequest reaches the CSMS"
     },
     {
-      "case": "TC_B_11_CS",
-      "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_B_11_CS: a variable set to a value of the wrong type is answered Rejected with statusInfo.reasonCode InvalidValue",
-      "evidence": "SetVariablesResponse carries attributeStatus Rejected with no attributeStatusInfo, so no reasonCode is given"
-    },
-    {
-      "case": "TC_O_01_CS",
-      "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_O_01_CS: SetDisplayMessage is accepted, GetDisplayMessages is accepted, and NotifyDisplayMessages carries the message with its priority and content",
-      "evidence": "the station sends no response to SetDisplayMessage or GetDisplayMessages at all"
-    },
-    {
       "case": "TC_A_20_CS",
       "verdict": "fail",
       "requirement": "Part 2 B09.FR.06: 'A Charging Station SHALL support at least two configuration slots for network connection profiles', together with B09.FR.05, which makes it reject a profile for a slot that is not in NetworkConfigurationPriority.valuesList",
       "evidence": "NetworkConfigurationPriority is '1', so the station declares one slot and rejects a profile for any other, which leaves the case no second slot it may write"
     },
     {
-      "case": "TC_N_01_CS",
-      "verdict": "skip",
-      "requirement": "Part 6 Edition 2 TC_N_01_CS: the station has implemented device model monitoring and reports its monitors filtered by the criteria the CSMS asks for",
-      "evidence": "SetVariableMonitoring is answered Rejected for EVSE.Power and ChargingStation.AvailabilityState, and UnknownVariable for EVSE.Energy, so the station holds no monitor this case can report"
+      "case": "TC_B_11_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_11_CS: a variable set to a value of the wrong type is answered Rejected with statusInfo.reasonCode InvalidValue",
+      "evidence": "SetVariablesResponse carries attributeStatus Rejected with no attributeStatusInfo, so no reasonCode is given"
     },
     {
       "case": "TC_B_16_CS",
@@ -62,6 +50,36 @@
       "verdict": "fail",
       "requirement": "Part 6 Edition 2 TC_B_23_CS: after an accepted Reset the station boots with reason RemoteReset, and the connector that was made Unavailable before the reset is still reported Unavailable afterwards",
       "evidence": "run 52101007363: BootNotification reason 'PowerUp' after a Reset, and the connector made Unavailable before the reset is reported Available after it - the station forgets the Unavailable state across a reboot, which is the deviation this case is written for"
+    },
+    {
+      "case": "TC_B_39_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 (2025-12-03) TC_B_39_CS, requirement B05.FR.09, tool validation for step 2: a write to a ReadOnly variable is answered Rejected with setVariableResult[0].attributeStatusInfo.reasonCode ReadOnly",
+      "evidence": "the station answers Rejected and names no reasonCode at all, so the case's check \"a ReadOnly variable is Rejected with reasonCode ReadOnly\" fails with expected ('Rejected', 'ReadOnly'), got ('Rejected', None)"
+    },
+    {
+      "case": "TC_B_54_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_54_CS, requirements B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.11, B08.FR.12, B08.FR.14: a GetReport whose component/variable names no instance reports every instance of that variable",
+      "evidence": "the case's check \"every instance of the variable is reported\" fails: the station leaves instances out"
+    },
+    {
+      "case": "TC_B_56_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_56_CS, requirements B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.11, B08.FR.12, B08.FR.14: a GetReport whose component/variable names no evseId reports the variable for every EVSE",
+      "evidence": "the case's check \"the variable is reported for every EVSE\" fails: the station reports some EVSEs only"
+    },
+    {
+      "case": "TC_N_01_CS",
+      "verdict": "skip",
+      "requirement": "Part 6 Edition 2 TC_N_01_CS: the station has implemented device model monitoring and reports its monitors filtered by the criteria the CSMS asks for",
+      "evidence": "SetVariableMonitoring is answered Rejected for EVSE.Power and ChargingStation.AvailabilityState, and UnknownVariable for EVSE.Energy, so the station holds no monitor this case can report"
+    },
+    {
+      "case": "TC_O_01_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_O_01_CS: SetDisplayMessage is accepted, GetDisplayMessages is accepted, and NotifyDisplayMessages carries the message with its priority and content",
+      "evidence": "the station sends no response to SetDisplayMessage or GetDisplayMessages at all"
     }
   ],
   "allowed_skips": [
@@ -76,6 +94,22 @@
     {
       "case": "TC_B_03_CS",
       "reason": "external mode: asserts on the CSMS's answer to a boot the suite triggers, and this station booted before the case started"
+    },
+    {
+      "case": "TC_B_100_CS",
+      "reason": "external mode: the case reads the station's own 'faults', which lives inside the charge point and is not visible to a CSMS. The checks it made before skipping are not evidence about the station"
+    },
+    {
+      "case": "TC_B_102_CS",
+      "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
+    },
+    {
+      "case": "TC_B_103_CS",
+      "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
+    },
+    {
+      "case": "TC_B_104_CS",
+      "reason": "external mode: the case reads the station's own 'faults', which lives inside the charge point and is not visible to a CSMS. The checks it made before skipping are not evidence about the station"
     },
     {
       "case": "TC_B_14_CS",
@@ -112,6 +146,22 @@
     {
       "case": "TC_B_29_CS",
       "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
+    {
+      "case": "TC_B_45_CS",
+      "reason": "the station would not take a second network profile in slot 20 (SetNetworkProfile answered Rejected), so it has one configuration slot and not the two this case needs. Part 6 prerequisite: at least two configuration slots for networkConnectionProfiles must be supported"
+    },
+    {
+      "case": "TC_B_46_CS",
+      "reason": "the station would not take a second network profile in slot 20 (SetNetworkProfile answered Rejected), so it has one configuration slot and not the two this case needs. Part 6 prerequisite: at least two configuration slots for networkConnectionProfiles must be supported"
+    },
+    {
+      "case": "TC_B_47_CS",
+      "reason": "the station would not take a second network profile in slot 20 (SetNetworkProfile answered Rejected), so it has one configuration slot and not the two this case needs. Part 6 prerequisite: at least two configuration slots for networkConnectionProfiles must be supported"
+    },
+    {
+      "case": "TC_B_49_CS",
+      "reason": "the station would not take a second network profile in slot 20 (SetNetworkProfile answered Rejected), so it has one configuration slot and not the two this case needs. Part 6 prerequisite: at least two configuration slots for networkConnectionProfiles must be supported"
     },
     {
       "case": "TC_C_05_CS",
