@@ -15,7 +15,7 @@ from dataclasses import replace
 from ..case import CaseAborted, CaseContext
 from ..device_model import MANDATORY_VARIABLES, LIST_TYPES
 from ..external import ActionUnavailable
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from ..netprofile import RESERVED_SLOT, leave_slot_usable, require_second_slot
 from ..tls import ServerOptions
 from ..cases import _common as common
@@ -1047,6 +1047,21 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
 
 
 
+# A second deviation for TC_B_15_CS: the station answers NotSupported and then sends the report
+# anyway, 0.6s later. Registered rather than declared through the decorator, which carries one
+# fault per case, because this one is about the *window* the absence is read over rather than
+# about the answer - the case's own fault still covers the station that says Accepted.
+register(
+    FaultSpec(
+        name="summary_inventory_report_late",
+        description="Answers NotSupported and then sends the report anyway, 0.6s later.",
+        expected_case="TC_B_15_CS",
+        expected_check="no NotifyReportRequest follows",
+        protocol="2.1",
+    )
+)
+
+
 @case21(
     id="TC_B_15_CS",
     block=BLOCK,
@@ -1086,8 +1101,14 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
         status,
         "NotSupported",
     )
-    await ctx.settle(0.3)
-    ctx.check("no NotifyReportRequest follows", not result["reports"], f"{len(result['reports'])} NotifyReportRequest(s)")
+    # Read over a window rather than after a sleep: 0.3s of settle passed a station that sends
+    # the report at 400ms, and the collector only holds what had arrived when the case looked.
+    seen = len(ctx.cp_calls("NotifyReport"))
+    ctx.check(
+        "no NotifyReportRequest follows",
+        await common.absent(ctx, "NotifyReport"),
+        f"{seen} NotifyReportRequest(s) arrived after the NotSupported answer",
+    )
     check_station_payloads(ctx, "tc_b_15_cs")
 
 

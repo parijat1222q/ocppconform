@@ -244,6 +244,28 @@ async def no_reboot(ctx, before: int, budget: float | None = None) -> bool:
     )
 
 
+#: How long an absence check watches the station before it calls it silent.
+#:
+#: An absence read after a fixed settle is only as long as the settle. TC_B_15_CS slept 0.3s
+#: and then asserted that no NotifyReportRequest followed, so a station that sent the report at
+#: 400ms passed - and the fault matrix could not catch it, because an injected fault fires at
+#: once. The window is a deadline, not a sleep, it is stated here rather than scattered through
+#: the cases, and it is longer than the slowest deviation it has to catch: the late-report fault
+#: sends at 0.6s. A station slower than this passes, which is a bound a reader can see and argue
+#: with, unlike a sleep that says nothing about what it is measuring.
+ABSENCE_WINDOW = 5.0
+
+
+async def absent(ctx: CaseContext, action: str, window: float = ABSENCE_WINDOW) -> bool:
+    """True when the station sends no ``action`` during the window, read over the whole case.
+
+    ``ctx.cp_calls`` is the frames this case saw, so nothing that arrives after the old sleep
+    is invisible to the check, and a station that sends the message late is caught by waiting
+    rather than by being lucky about when the case looked.
+    """
+    return not await ctx.wait_until(lambda: ctx.cp_calls(action), timeout=window)
+
+
 def _retry_policy(ctx: CaseContext) -> tuple[float, float, int]:
     """The station's reconnect policy, as the case configured it.
 

@@ -6082,6 +6082,14 @@ class ReferenceChargePoint:
         if self.faults.on("summary_inventory_supported"):
             supported.add("SummaryInventory")
         if report_base not in supported:
+            if self.faults.on("summary_inventory_report_late"):
+                # The deviation: the station answers NotSupported and then sends the report
+                # anyway, late. A case that reads its absence after a fixed sleep passes this
+                # station, which is the false pass TC_B_15_CS's absence window closes.
+                self._spawn(
+                    self._send_notify_report_late(request_id, report_base),
+                    name="cp-late-notify-report",
+                )
             return {"status": "NotSupported"}
         entries = self.device_model.report_data(report_base)
         if self.faults.on("configuration_inventory_includes_readonly") and report_base == "ConfigurationInventory":
@@ -6095,6 +6103,19 @@ class ReferenceChargePoint:
             entries = []
         self._spawn(self._send_notify_report(request_id, entries), name="cp-notify-report")
         return {"status": "Accepted"}
+
+    async def _send_notify_report_late(
+        self, request_id, report_base: str, delay: float = 0.6
+    ) -> None:
+        """Send the report the station just refused, after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._send_notify_report(request_id, self.device_model.report_data(report_base))
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            # The fault fires after the case has read its absence and the connection is gone.
+            # A fault that crashes the station is not the deviation it models, so a send that
+            # cannot happen is dropped rather than raised into the run.
+            pass
 
     async def _on_get_report(self, call: rpc.Call) -> dict:
         """A custom report: filter the device model, then answer with NotifyReport."""

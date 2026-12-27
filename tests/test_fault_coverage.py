@@ -256,12 +256,21 @@ class ComparisonCoverageTest(unittest.TestCase):
 class FaultMatrixScopeTest(unittest.TestCase):
     """A matrix for one document never runs another document's fault."""
 
-    def test_each_protocol_gets_one_fault_per_case(self) -> None:
+    def test_every_case_gets_a_fault_and_no_fault_is_orphaned(self) -> None:
+        """One fault per case is the rule, and a case may carry a second when the deviation is
+        about something the first cannot reach - TC_B_15_CS's late report tests the window an
+        absence is read over, while its own fault tests the answer. What must hold is that every
+        case in a document has at least one fault and every fault names a case that exists."""
         from ocppconform.cli import _faults_for
 
         for protocol, cases in (("2.0.1", all_cases()), ("2.1", all_cases21()), ("1.6", register_all())):
             with self.subTest(protocol=protocol):
-                self.assertEqual(len(cases), len(_faults_for(protocol)))
+                faults = _faults_for(protocol)
+                ids = {case.id for case in cases}
+                covered = {CATALOGUE[name].expected_case for name in faults if name in CATALOGUE}
+                self.assertEqual(set(), ids - covered, f"{protocol} cases with no fault")
+                self.assertEqual(set(), covered - ids, f"{protocol} faults naming no case")
+                self.assertGreaterEqual(len(faults), len(cases))
 
     def test_a_twin_fault_stays_with_its_own_protocol(self) -> None:
         from ocppconform.cli import _faults_for
