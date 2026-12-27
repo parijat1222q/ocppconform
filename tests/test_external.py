@@ -294,7 +294,9 @@ class CaseConfigurationTest(unittest.TestCase):
         self.assertIn("RejectedAttributeTypeMismatch", message)
 
     def test_one_refusal_still_puts_back_the_values_it_did_set(self):
-        csms = FakeCSMS(reports="1")
+        # The station reports 300 and refuses the write to 1: the refusal stands, because the
+        # value it reports afterwards is still the old one.
+        csms = FakeCSMS(reports="300")
         csms.variables = {"TxCtrlr.TxStopPoint": "EVConnected,Authorized"}
         csms.rejects = {"EVConnectionTimeOut"}
         cp = external.ExternalChargePoint(ChargePointConfig(), csms)  # type: ignore[arg-type]
@@ -307,6 +309,20 @@ class CaseConfigurationTest(unittest.TestCase):
         restores = [payload for action, payload in csms.sent if action == "SetVariables"]
         self.assertEqual(restores[-1]["setVariableData"][0]["variable"]["name"], "TxStopPoint")
         self.assertEqual(restores[-1]["setVariableData"][0]["attributeValue"], "EVConnected,Authorized")
+
+    def test_a_refusal_the_station_applies_anyway_is_not_a_refusal(self):
+        """EVerest answers Rejected and applies the write, so the answer cannot be believed alone.
+
+        Run 52019171034 skipped three cases on values the station was already holding: it
+        answered Rejected to every LocalAuthListCtrlr.Enabled write and logged "changed to true"
+        for each. A refused value that reads back as the wanted one counts as accepted.
+        """
+        csms = FakeCSMS(reports="300")
+        csms.rejects = {"EVConnectionTimeOut"}
+        csms.variables = {"TxCtrlr.EVConnectionTimeOut": "1"}
+        cp = external.ExternalChargePoint(ChargePointConfig(), csms)  # type: ignore[arg-type]
+        asyncio.run(cp.apply_case_configuration({("TxCtrlr", "EVConnectionTimeOut"): "1"}))
+        self.assertIn(("TxCtrlr", "EVConnectionTimeOut"), [key for key, _ in cp._changed_variables])
 
     def test_close_restores_whatever_is_left(self):
         csms = FakeCSMS(reports="300")

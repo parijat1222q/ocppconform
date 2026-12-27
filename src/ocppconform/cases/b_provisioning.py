@@ -1140,8 +1140,20 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
                         problems.append(f"{name}: WriteOnly carries a value")
                 elif name != "EVSE.Power" and value is None:
                     problems.append(f"{name}: value omitted")
-                if values and value is not None and value not in values:
-                    problems.append(f"{name}: value {value!r} is not in valuesList")
+                if values and value is not None:
+                    # A SequenceList or MemberList holds a comma-separated sequence, and the rule
+                    # set is about each element being one of the declared values. Comparing the
+                    # whole string was only ever right because every station this ran against
+                    # reported a single element: the reference station's
+                    # NetworkConfigurationPriority is "1,20", which is two values the list
+                    # declares, and it was reported as a violation until this split.
+                    if data_type in ("SequenceList", "MemberList"):
+                        elements = [part.strip() for part in str(value).split(",") if part.strip()]
+                        missing = [element for element in elements if element not in values]
+                        if missing:
+                            problems.append(f"{name}: value {value!r} is not in valuesList")
+                    elif value not in values:
+                        problems.append(f"{name}: value {value!r} is not in valuesList")
         ctx.check(
             "B53: every reported component/variable follows Edition 4's rule set",
             not problems,

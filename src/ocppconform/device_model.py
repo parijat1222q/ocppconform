@@ -231,7 +231,7 @@ DEFAULTS: tuple[tuple, ...] = (
         "SequenceList",
         "ReadWrite",
         "1,20",
-        values="1,2,3,4,5",
+        values="1,2,3,4,5,20",
         monitoring=True,
     ),
     V("OCPPCommCtrlr", "ActiveNetworkProfile", "integer", "ReadOnly", "1"),
