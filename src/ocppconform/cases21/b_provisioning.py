@@ -1103,11 +1103,12 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
     )
     # Read over a window rather than after a sleep: 0.3s of settle passed a station that sends
     # the report at 400ms, and the collector only holds what had arrived when the case looked.
-    seen = len(ctx.cp_calls("NotifyReport"))
+    silent = await common.absent(ctx, "NotifyReport")
     ctx.check(
         "no NotifyReportRequest follows",
-        await common.absent(ctx, "NotifyReport"),
-        f"{seen} NotifyReportRequest(s) arrived after the NotSupported answer",
+        silent,
+        f"{len(ctx.cp_calls('NotifyReport'))} NotifyReportRequest(s) arrived after the "
+        "NotSupported answer",
     )
     check_station_payloads(ctx, "tc_b_15_cs")
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from . import OCPP_VERSION, __version__
 from . import ci as ci_mod
 from . import config as config_mod
+from .ports import RunInProgress, one_run_at_a_time
 from . import coverage as coverage_mod
 from . import meterkeys, packs
 from . import pics as pics_mod
@@ -1698,7 +1699,17 @@ def main(argv: list[str] | None = None) -> int:
         "csms": _cmd_csms,
         "cp": _cmd_cp,
     }
+    # The commands that bind the suite's fixed ports take the run lock, so a second run in this
+    # container is refused by name instead of colliding with the first one on a port. Reading
+    # commands do not take it: they bind nothing, and a report should not wait for a run.
+    locked = args.command in ("run", "fault-matrix", "csms")
     try:
-        return asyncio.run(handlers[args.command](args))
+        if not locked:
+            return asyncio.run(handlers[args.command](args))
+        with one_run_at_a_time(f"{args.command} run"):
+            return asyncio.run(handlers[args.command](args))
+    except RunInProgress as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         return 130

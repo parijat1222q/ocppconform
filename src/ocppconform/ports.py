@@ -13,7 +13,13 @@ resolves under the first and not the second, which is how the 1.6 sweeps broke.
 
 from __future__ import annotations
 
+import atexit
+import os
 import socket
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
 
 
 def free_port() -> int:
@@ -25,3 +31,83 @@ def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+#: Where a suite run says it is running. In the system temp directory, because the lock is
+#: about this machine and this container, not about the checkout.
+RUN_LOCK = Path(tempfile.gettempdir()) / "ocppconform-run.lock"
+
+
+class RunInProgress(RuntimeError):
+    """Another suite run holds the ports this one needs."""
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _holder() -> tuple[int, str, str]:
+    try:
+        lines = RUN_LOCK.read_text().strip().split("\n")
+        return int(lines[0]), lines[1] if len(lines) > 1 else "unknown", (
+            lines[2] if len(lines) > 2 else "run"
+        )
+    except (OSError, ValueError, IndexError):
+        return 0, "unknown", "run"
+
+
+def _owns_lock() -> bool:
+    """True when this process holds the lock, so a stray exit does not free somebody else's."""
+    return _holder()[0] == os.getpid()
+
+
+@contextmanager
+def one_run_at_a_time(what: str = "suite run"):
+    """Refuse a second suite run in this container, and say who holds the first one.
+
+    The suite binds fixed ports - the tests use 9475 to 9531 and the reference CSMS defaults to
+    9000 - so two runs do not fail cleanly: one dies with "address already in use" in whichever
+    test reached a port second, or hangs. That happened twice on 27 Dec, and both times the cost
+    was a red nobody could read, in a run that had nothing to do with the code under test. A
+    lock turns it into one line that names the process holding the ports.
+
+    A lock whose process is gone is taken over: a killed run must not lock the suite out, which
+    would be a worse failure than the collision it prevents.
+    """
+    while True:
+        try:
+            handle = os.open(RUN_LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            pid, started, label = _holder()
+            if pid and _alive(pid):
+                raise RunInProgress(
+                    f"another {label} is already running in this container (pid {pid}, started "
+                    f"{started}), and it holds the suite's fixed ports (9475-9531, and 9000 for "
+                    f"the reference CSMS). Wait for it to finish, or stop it, before starting "
+                    f"another {what}."
+                )
+            try:
+                RUN_LOCK.unlink()
+            except OSError:
+                pass
+            continue
+        break
+    with os.fdopen(handle, "w") as fh:
+        fh.write(f"{os.getpid()}\n{time.strftime('%Y-%m-%d %H:%M:%S')}\n{what}\n")
+    try:
+        yield
+    finally:
+        if _owns_lock():
+            try:
+                RUN_LOCK.unlink()
+            except OSError:
+                pass
+
+
+atexit.register(lambda: _owns_lock() and RUN_LOCK.unlink())
