@@ -55,7 +55,7 @@
       "case": "TC_B_20_CS",
       "verdict": "fail",
       "requirement": "Part 6 Edition 2 TC_B_20_CS: after an accepted Reset the station boots with reason RemoteReset",
-      "evidence": "run 52088724877: the station came back and sent BootNotification with reason 'PowerUp'. The second failed check on this case - the connector AvailabilityState reported with a NotifyEvent delta - is still being read wrongly by the case (it reads the last StatusNotification on the connection rather than the ones after the boot) and is ours to fix, not part of this entry"
+      "evidence": "run 52088724877: the station came back after the reset and sent BootNotification with reason 'PowerUp', where the table requires RemoteReset. The case's own defect - it read the connector state the instant the boot arrived, before the StatusNotifications 40ms behind it - is fixed in the commit that added this line, so the step 5 half of the case is now measured after the boot rather than against an empty list."
     },
     {
       "case": "TC_B_23_CS",

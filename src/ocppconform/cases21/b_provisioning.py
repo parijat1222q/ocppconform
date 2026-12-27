@@ -1106,11 +1106,37 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     boots = ctx.cp_calls("BootNotification")
     ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)")
     ctx.check_equal("the boot reason is RemoteReset", (boots[-1].payload or {}).get("reason") if boots else None, "RemoteReset")
-    status = ctx.cp_calls("StatusNotification")
+
+    # Step 5 follows step 3 on the wire, and the station sends the connector state a moment after
+    # the boot: reading the status list the instant the BootNotification arrives is what made this
+    # check report "last status=None" against a station that sent three StatusNotifications 40ms
+    # later (run 52088724877). The document's step 5 names both messages: a StatusNotification with
+    # connectorStatus Available, and a NotifyEventRequest with eventData[0] trigger Delta,
+    # actualValue "Available", component Connector, variable AvailabilityState.
+    def state_reported() -> bool:
+        return any(
+            (f.payload or {}).get("connectorStatus") == "Available"
+            for f in ctx.cp_calls("StatusNotification")
+        )
+
+    await ctx.wait_until(state_reported, timeout=common.station_silence_budget(ctx))
+    available = [
+        f for f in ctx.cp_calls("StatusNotification")
+        if (f.payload or {}).get("connectorStatus") == "Available"
+    ]
+    delta = [
+        event
+        for f in ctx.cp_calls("NotifyEvent")
+        for event in (f.payload or {}).get("eventData") or []
+        if event.get("trigger") == "Delta"
+        and event.get("actualValue") == "Available"
+        and (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+    ]
     ctx.check(
         "every connector is reported Available with a NotifyEvent delta",
-        bool(status) and (status[-1].payload or {}).get("connectorStatus") == "Available",
-        f"last status={(status[-1].payload if status else None)}",
+        bool(available) and bool(delta),
+        f"{len(available)} StatusNotification(s) Available, {len(delta)} NotifyEvent delta(s)",
     )
     check_station_payloads(ctx, "tc_b_20_cs")
 
@@ -1256,9 +1282,15 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
     await common.rebooted(ctx, boots_before)
     ctx.check_equal("the boot reason is RemoteReset", _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None, "RemoteReset")
+    # The connector states follow the boot by a moment: wait for them rather than reading the list
+    # the instant the BootNotification arrives.
+    await ctx.wait_until(
+        lambda: len(ctx.cp_calls("StatusNotification")) >= 2,
+        timeout=common.station_silence_budget(ctx),
+    )
     statuses = {
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
-        for f in ctx.cp_calls("StatusNotification")[-4:]
+        for f in ctx.cp_calls("StatusNotification")
     }
     ctx.check_equal("the unavailable connector is still reported Unavailable after the reboot", statuses.get(1), "Unavailable")
     ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available")
