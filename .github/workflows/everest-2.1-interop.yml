@@ -9,9 +9,12 @@
 # TLS as CP001, and the suite ran against it (2 passed, 1 failed, 1 skipped, 25/26 assertions).
 # Verified means it builds, connects, runs and reports honestly - not that a run comes back clean.
 # That run's own colour was green while a mandatory case had failed, because the exit criteria
-# below only checked that a report existed. They now fail the job on a failed mandatory case, and
-# run 52005848739 is the evidence they do: steps 3-11 green, step 12 red on four failed mandatory
-# cases (TC_A_04_CS, TC_A_11_CS, TC_A_14_CS, TC_A_20_CS) with seven non-passed cases named.
+# below only checked that a report existed. They then failed the job on a failed mandatory case -
+# run 52005848739 is the evidence they did - and that turned out to be the wrong signal too: a
+# conformance runner pointed at a station that does not conform is red every time, so the colour
+# could not tell our own breakage from the station's. Step 12 now checks the run against
+# interop/everest-2026.10.1.findings.json: a red whose failures are all listed there is a result
+# about the station, not about us, and the job is green when nothing changed.
 # Getting there took eight dispatches and found six defects, every one of them in this file:
 # a missing libsystemd-dev, no `cmake --install` so `manager` was never on PATH, an MQTT broker
 # nobody started, the CSMS address sitting in the device model rather than the SIL yaml, security
@@ -332,9 +335,19 @@ jobs:
         if: always()
         run: |
           # The build step already fails the job on a build error. This catches the rest: the
-          # station never dialled in, or it did and a mandatory case failed. A green run of this
-          # workflow has to mean every mandatory case that ran, passed - a run whose colour says
-          # "clean" while a case inside it failed is the one shape of result nobody can use.
+          # station never dialled in, or the run disagrees with the findings this target is known
+          # to have.
+          #
+          # A conformance runner pointed at a station that does not conform is always red, and a
+          # job that is always red stops being read: it cannot tell "our suite broke" from
+          # "EVerest still rejects SignChargingStationCertificate". So this job's colour means
+          # something narrower and more useful - nothing changed since the last look.
+          # interop/everest-2026.10.1.findings.json lists every case this target is known to fail,
+          # each with the document requirement it violates and the station's own answer as the
+          # evidence, plus the skips that are legitimate here (a rig action, or state a CSMS
+          # cannot see). The gate fails when a case outside those lists is red, when a listed case
+          # starts passing or skipping, and when a listed case does not run. A red interop run
+          # whose failures are all listed is a result about the station, not about us.
           test -f out/suite.json || {
             echo "the suite wrote no report: EVerest never dialled in"
             echo "--- last 40 lines of everest.log ---"
@@ -342,30 +355,28 @@ jobs:
             exit 1
           }
           . .venv/bin/activate
-          python - "${{ inputs.allow_case_failures }}" <<'PY'
-          import json, pathlib, sys
-          allow = str(sys.argv[1]).strip().lower() in ("1", "true", "yes")
+          python - <<'PY'
+          import json, pathlib
           d = json.loads(pathlib.Path("out/suite.json").read_text())
           m = (d.get("by_obligation") or {}).get("mandatory", {})
-          failed = [c["id"] for c in d.get("cases", []) if c.get("status") in ("fail", "error")]
-          red = int(m.get("failed", 0)) + int(m.get("errors", 0))
-          if allow:
-              print("ALLOW_CASE_FAILURES is on: this run is exploration, not evidence of conformance")
-          # Name every case that did not pass, with the verdict it carried. A count alone
-          # cannot be checked by the person reading the job, and a skip is not a failure:
-          # the line has to say which is which or the next reader repeats the argument about
-          # whether the gate is wrong.
+          c = d.get("summary") or {}
+          print(f"COUNTS: ran={c.get('ran', 0)} passed={c.get('passed', 0)} failed={c.get('failed', 0)} "
+                f"errors={c.get('errors', 0)} skipped={c.get('skipped', 0)} assertions={c.get('checks', 0)}")
+          print(f"MANDATORY: passed={m.get('passed', 0)} failed={m.get('failed', 0)} "
+                f"errors={m.get('errors', 0)} skipped={m.get('skipped', 0)} not_run={m.get('not_run', 0)}")
+          # Name every case that did not pass, with the verdict it carried. A count alone cannot
+          # be checked by the person reading the job, and a skip is not a failure: the line has to
+          # say which is which.
           for case in d.get("cases", []):
               status = case.get("status")
               if status == "pass":
                   continue
               reason = "; ".join(f.get("check", "") for f in (case.get("failures") or []))[:200]
               print(f"{case.get('id')}: {status}" + (f" - {reason}" if reason else ""))
-          if failed:
-              print("cases that did not pass: " + ", ".join(failed))
-          if red and not allow:
-              print(f"{red} mandatory case(s) failed; the job fails with them")
-              raise SystemExit(1)
-          if red:
-              print(f"{red} mandatory case(s) failed and were tolerated because the input said so")
           PY
+          if [ "${{ inputs.allow_case_failures }}" = "true" ]; then
+            echo "ALLOW_CASE_FAILURES is on: this run is exploration, not evidence of conformance"
+            exit 0
+          fi
+          python scripts/interop_gate.py out/suite.json \
+            --findings interop/everest-2026.10.1.findings.json

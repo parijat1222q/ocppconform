@@ -1,0 +1,83 @@
+{
+  "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
+  "observed_in": "interop run 52039215536 on fac2a4b, 2026-12-27, the twenty-case cross-section",
+  "note": "One entry per case this target is known to fail, each with the document requirement it violates and the station's own answer as the evidence. scripts/interop_gate.py makes the interop job green when the run matches this file and red when it does not, so a green run means nothing changed since the last look. An entry is deleted when the target conforms, and the deletion says why.",
+  "findings": [
+    {
+      "case": "TC_A_04_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 (2025-12-03) TC_A_04_CS step 9: 'The Charging Station notifies the CSMS about the current state of all connectors', whose tool validations name StatusNotificationRequest connectorStatus Available AND NotifyEventRequest with eventData[0].trigger Delta, actualValue 'Available', component.name 'Connector', variable.name 'AvailabilityState'",
+      "evidence": "the station reports every connector Available by StatusNotificationRequest and sends no NotifyEventRequest at all"
+    },
+    {
+      "case": "TC_A_11_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_A_11_CS: a TriggerMessage for SignChargingStationCertificate is accepted and followed by a SignCertificateRequest carrying a PEM CSR",
+      "evidence": "TriggerMessageResponse.status is Rejected and no SignCertificateRequest reaches the CSMS"
+    },
+    {
+      "case": "TC_A_14_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_A_14_CS: the same trigger is accepted, the CSMS answers CertificateSigned Rejected for an invalid certificate, and the station reports SecurityEventNotification InvalidChargingStationCertificate",
+      "evidence": "TriggerMessageResponse.status is Rejected and no SignCertificateRequest reaches the CSMS"
+    },
+    {
+      "case": "TC_B_11_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_11_CS: a variable set to a value of the wrong type is answered Rejected with statusInfo.reasonCode InvalidValue",
+      "evidence": "SetVariablesResponse carries attributeStatus Rejected with no attributeStatusInfo, so no reasonCode is given"
+    },
+    {
+      "case": "TC_O_01_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_O_01_CS: SetDisplayMessage is accepted, GetDisplayMessages is accepted, and NotifyDisplayMessages carries the message with its priority and content",
+      "evidence": "the station sends no response to SetDisplayMessage or GetDisplayMessages at all"
+    },
+    {
+      "case": "TC_A_20_CS",
+      "verdict": "skip",
+      "requirement": "Part 2 B09.FR.06: 'A Charging Station SHALL support at least two configuration slots for network connection profiles', and B09.FR.05, which makes it reject a profile for a slot that is not in NetworkConfigurationPriority.valuesList",
+      "evidence": "NetworkConfigurationPriority is '1', so the station declares one slot and this case has no second slot it may write"
+    },
+    {
+      "case": "TC_N_01_CS",
+      "verdict": "skip",
+      "requirement": "Part 6 Edition 2 TC_N_01_CS: the station has implemented device model monitoring and reports its monitors filtered by the criteria the CSMS asks for",
+      "evidence": "SetVariableMonitoring is answered Rejected for EVSE.Power and ChargingStation.AvailabilityState, and UnknownVariable for EVSE.Energy, so the station holds no monitor this case can report"
+    }
+  ],
+  "allowed_skips": [
+    {
+      "case": "TC_C_05_CS",
+      "reason": "rig: driving into a parking bay is a physical action and this run has no action API"
+    },
+    {
+      "case": "TC_C_11_CS",
+      "reason": "rig: presenting an idToken at the charge point is a physical action"
+    },
+    {
+      "case": "TC_K_02_CS",
+      "reason": "rig: driving into a parking bay is a physical action"
+    },
+    {
+      "case": "TC_E_01_CS",
+      "reason": "rig: driving into a parking bay is a physical action"
+    },
+    {
+      "case": "TC_E_07_CS",
+      "reason": "rig: driving into a parking bay is a physical action"
+    },
+    {
+      "case": "TC_C_25_CS",
+      "reason": "external mode: the case reads the station's own authorization state, which lives inside the charge point and is not visible to a CSMS"
+    },
+    {
+      "case": "TC_D_01_CS",
+      "reason": "external mode: the case reads the station's own authorization state, which lives inside the charge point and is not visible to a CSMS"
+    },
+    {
+      "case": "TC_D_02_CS",
+      "reason": "external mode: the case reads the station's own authorization state, which lives inside the charge point and is not visible to a CSMS"
+    }
+  ]
+}
