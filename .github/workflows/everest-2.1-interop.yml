@@ -293,7 +293,10 @@ jobs:
           # It is a script, not an inline loop, because this step runs under `bash -e`: run
           # 52067889498 used an inline loop and the first crash (a non-zero exit) killed it, so the
           # station never came back and the log ended at "manager is exiting".
-          scripts/station_supervisor.sh everest-core ./build/run-scripts/run-sil-ocpp-multi.sh "$PWD/out/everest.log" &
+          # Invoked through bash, not by its path: this clone has core.fileMode=false, so the
+          # script's exec bit was never recorded in git and run 52073783692 died in this step with
+          # "scripts/station_supervisor.sh: Permission denied" before the station ever started.
+          bash scripts/station_supervisor.sh everest-core ./build/run-scripts/run-sil-ocpp-multi.sh "$PWD/out/everest.log" &
           everest_pid=$!
           # Give the station time to dial in and the cases time to run.
           # The suite exits when it is done; this only caps how long a stuck run may hold the

@@ -76,6 +76,17 @@ class StationSupervisorTest(unittest.TestCase):
         self.assertIn("station_supervisor.sh", text)
         self.assertNotIn("while true", text, "an inline loop under bash -e dies on the first crash")
 
+    def test_the_workflow_invokes_the_script_through_bash(self) -> None:
+        """The exec bit is not dependable here: core.fileMode=false meant it was never in git.
+
+        Run 52073783692 failed in the step that starts the station with "Permission denied",
+        so the invocation goes through bash and does not depend on the mode being recorded.
+        """
+        text = WORKFLOW.read_text()
+        for line in text.splitlines():
+            if "station_supervisor.sh" in line and not line.lstrip().startswith("#"):
+                self.assertIn("bash scripts/station_supervisor.sh", line, line)
+
 
 if __name__ == "__main__":
     unittest.main()
