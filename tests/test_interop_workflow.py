@@ -133,8 +133,8 @@ class PreflightTest(unittest.TestCase):
         text = PREFLIGHT.read_text()
         self.assertIn("scripts/external_coverage.py --check", text)
 
-    def test_preflight_is_what_the_pre_push_hook_runs(self) -> None:
-        hook = ROOT / ".git" / "hooks" / "pre-push"
-        if not hook.exists():
-            self.skipTest("no pre-push hook in this clone (a fresh clone has none)")
-        self.assertIn("scripts/preflight.sh", hook.read_text())
+    def test_the_push_script_runs_preflight_before_pushing(self) -> None:
+        """Hooks are disabled in this checkout, so the push script is the guard."""
+        text = (ROOT / "scripts" / "push.sh").read_text()
+        self.assertIn("scripts/preflight.sh", text)
+        self.assertLess(text.index("preflight.sh"), text.index("git push"), "preflight must run first")

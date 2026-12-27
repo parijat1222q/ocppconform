@@ -4,8 +4,8 @@
 # Four pushes on 27 Dec went out with a local green that CI did not share, and two of them were
 # the same gate: docs/EXTERNAL-COVERAGE.md is generated from the code, so a case that starts or
 # stops skipping in external mode changes it, and nothing regenerated it. A check you have to
-# remember is a check that fails again tomorrow, so this script is the one command to run before
-# a push, and the clone's .git/hooks/pre-push runs it and refuses the push when it fails.
+# remember is a check that fails again tomorrow. scripts/push.sh runs this script and refuses to
+# push when it fails, so the gates are structural rather than remembered.
 #
 #   scripts/preflight.sh           # everything below
 #   scripts/preflight.sh --fast    # skip the slower case tests
@@ -17,6 +17,10 @@ cd "$(dirname "$0")/.."
 
 fast=0
 [ "${1:-}" = "--fast" ] && fast=1
+
+# The tests import the package from src, and the hook runs in whatever environment git was
+# started from - a bare shell with no venv - so the path is set here rather than assumed.
+export PYTHONPATH="src:scripts${PYTHONPATH:+:$PYTHONPATH}"
 
 status=0
 step() {
@@ -32,7 +36,7 @@ step() {
 
 # The gate that has failed twice: the document is generated from the code.
 step "external-coverage table matches the code" \
-  env PYTHONPATH=src:scripts python3 scripts/external_coverage.py --check
+  python3 scripts/external_coverage.py --check
 
 if [ "$fast" -eq 0 ]; then
   step "gate and workflow tests" \
