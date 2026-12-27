@@ -324,7 +324,9 @@ jobs:
         if: always()
         run: |
           . .venv/bin/activate
-          python - <<'PY'
+          # The step summary is the one place a run's numbers are neither truncated nor behind a
+          # token: GitHub renders it on the run page in full. The log keeps the same text.
+          python - > answered.txt <<'PY'
           import json, pathlib
           p = pathlib.Path("out/suite.json")
           if not p.exists():
@@ -345,6 +347,14 @@ jobs:
                 f"passed={m.get('passed')} failed={m.get('failed')} errors={m.get('errors')} "
                 f"skipped={m.get('skipped')} not_run={m.get('left_out')}")
           PY
+          cat answered.txt
+          {
+            echo "## What EVerest answered"
+            echo
+            echo '```'
+            cat answered.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the reports and both logs
         if: always()
@@ -403,6 +413,19 @@ jobs:
             echo "ALLOW_CASE_FAILURES is on: this run is exploration, not evidence of conformance"
             exit 0
           fi
+          # The gate's own output goes to the step summary as well as the log. The log is
+          # truncated once a step is large, and the gate's "what did not pass" lines - the
+          # evidence every allowed-skip entry is written from - were the part that got cut.
+          set +e
           python scripts/interop_gate.py out/suite.json \
             --findings interop/everest-2026.10.1.findings.json \
-            --expect "${{ inputs.cases }}"
+            --expect "${{ inputs.cases }}" 2>&1 | tee gate.txt
+          gate_status=${PIPESTATUS[0]}
+          {
+            echo "## Interop gate"
+            echo
+            echo '```'
+            cat gate.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$gate_status"
