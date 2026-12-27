@@ -973,10 +973,12 @@ async def tc_c_27_cs(ctx: CaseContext) -> None:
     await ctx.cp.plug_in()
     seen = len(ctx.cp_calls("Authorize"))
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    await ctx.settle(0.4)
+    # A window, not a 0.4s settle: a station that asks the CSMS half a second after the token
+    # is presented still failed this case's subject, and the settle passed it. The count is
+    # taken from `seen`, so the case keeps any AuthorizeRequest it provoked before the token.
     ctx.check(
         "no AuthorizeRequest is sent for a token the local list accepts",
-        len(ctx.cp_calls("Authorize")) == seen,
+        await common.absent(ctx, "Authorize", since=seen),
         f"{len(ctx.cp_calls('Authorize')) - seen} AuthorizeRequest(s)",
     )
     ctx.check("energy transfer is started", _started(ctx), "no TransactionEvent Started")
