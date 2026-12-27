@@ -210,6 +210,35 @@ async def booted(ctx: CaseContext, *, require_availability_event: bool = False) 
 #: cannot be shorter than this.
 BOOT_ANSWER_BUDGET = 8.0
 
+#: How long a station is given to come back after a Reset it accepted. The document sets no
+#: limit - Part 6 TC_B_20_CS step 2 says only that the station reboots and boots again - and
+#: run 52080628215 measured EVerest taking 6.5s (hard reset at 08:53:18.26, "OCPP started" at
+#: 08:53:24.58). A real charger's boot can take tens of seconds, so a case that reads the boot
+#: after a 0.6s settle is measuring its own patience: that is how TC_B_20_CS and TC_B_23_CS
+#: failed against EVerest while the station was still starting up. 90s is the reconnect window
+#: the external runner already uses.
+REBOOT_BUDGET = 90.0
+
+async def rebooted(ctx, before: int, budget: float = REBOOT_BUDGET) -> bool:
+    """Wait for the BootNotificationRequest that follows a Reset, and say whether it came."""
+    return await ctx.wait_until(
+        lambda: len(ctx.cp_calls("BootNotification")) > before, timeout=budget
+    )
+
+
+async def no_reboot(ctx, before: int, budget: float | None = None) -> bool:
+    """Hold the window open and say whether the station stayed put.
+
+    The window is the station's own silence budget (two reconnect gaps plus the boot answer
+    budget), because a station that was going to reboot on this reset would have dialled back
+    in inside it. Closing the window after 0.5s is what passed a station that reboots at 6s:
+    EVerest needed 6.5s for the reset it accepts (run 52080628215).
+    """
+    window = station_silence_budget(ctx) if budget is None else budget
+    return not await ctx.wait_until(
+        lambda: len(ctx.cp_calls("BootNotification")) > before, timeout=window
+    )
+
 
 def _retry_policy(ctx: CaseContext) -> tuple[float, float, int]:
     """The station's reconnect policy, as the case configured it.

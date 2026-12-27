@@ -1057,9 +1057,19 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
 async def tc_b_15_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "SummaryInventory", request_id=11)
+    status = result["response"].get("status")
+    # The table's prerequisite is that the station does not support the optional SummaryInventory
+    # report, and no CSMS can take a capability away. EVerest answers Accepted and sends the
+    # report, which says the prerequisite does not hold - TC_B_14_CS covers that path. Failing it
+    # here would mark a station non-conformant for supporting an optional feature.
+    if status == "Accepted":
+        ctx.skip(
+            "precondition not met: the station supports the optional SummaryInventory report, so it "
+            "has no unsupported report type to answer NotSupported for"
+        )
     ctx.check_equal(
         "GetBaseReportResponse status is NotSupported for SummaryInventory",
-        result["response"].get("status"),
+        status,
         "NotSupported",
     )
     await ctx.settle(0.3)
@@ -1092,7 +1102,7 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
-    await ctx.settle(0.6)
+    await common.rebooted(ctx, before)
     boots = ctx.cp_calls("BootNotification")
     ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)")
     ctx.check_equal("the boot reason is RemoteReset", (boots[-1].payload or {}).get("reason") if boots else None, "RemoteReset")
@@ -1130,6 +1140,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     events_before = len(ctx.cp_calls("TransactionEvent"))
+    boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
     await ctx.settle(0.3)
@@ -1139,7 +1150,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         events_before,
     )
     await common.stop_authorized(ctx)
-    await ctx.settle(0.6)
+    await common.rebooted(ctx, boots_before)
     reasons = _reset_reasons(ctx)
     ctx.check_equal(
         "after the local stop the station reboots with reason ScheduledReset",
@@ -1182,9 +1193,10 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("TransactionEvent"))
+    boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "Immediate"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
-    await ctx.settle(0.6)
+    await common.rebooted(ctx, boots_before)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
         "a TransactionEventRequest ends the transaction with triggerReason ResetCommand and stoppedReason ImmediateReset",
@@ -1239,9 +1251,10 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
         {"operationalStatus": "Inoperative", "evse": {"id": 1, "connectorId": 1}},
     )
     await ctx.settle(0.3)
+    boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
-    await ctx.settle(0.6)
+    await common.rebooted(ctx, boots_before)
     ctx.check_equal("the boot reason is RemoteReset", _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None, "RemoteReset")
     statuses = {
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
@@ -1285,11 +1298,10 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 1, 1)
-    await ctx.settle(0.5)
-    ctx.check_equal(
+    ctx.check(
         "no reboot happens while a transaction is still running",
-        len(ctx.cp_calls("BootNotification")),
-        before,
+        await common.no_reboot(ctx, before),
+        f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) while a transaction ran",
     )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 2, 1)
     await ctx.settle(0.7)
@@ -1331,8 +1343,11 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
-    await ctx.settle(0.5)
-    ctx.check_equal("no BootNotificationRequest follows: only the EVSE restarted", len(ctx.cp_calls("BootNotification")), before)
+    ctx.check(
+        "no BootNotificationRequest follows: only the EVSE restarted",
+        await common.no_reboot(ctx, before),
+        f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after the EVSE reset",
+    )
     status = ctx.cp_calls("StatusNotification")
     ctx.check_equal(
         "the EVSE connectors are reported Available",
@@ -1376,7 +1391,11 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
         ctx.cp.transaction is None,
         "a transaction is still running",
     )
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), before)
+    ctx.check(
+        "the station does not reboot",
+        await common.no_reboot(ctx, before),
+        f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after the EVSE reset",
+    )
     check_station_payloads(ctx, "tc_b_26_cs")
 
 
@@ -1403,6 +1422,7 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("TransactionEvent"))
+    boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "Immediate", "evseId": 1})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
     await ctx.settle(0.5)
@@ -1414,7 +1434,11 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         and (ended[-1].get("transactionInfo") or {}).get("stoppedReason") == "ImmediateReset",
         f"ended={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
     )
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), 1)
+    ctx.check(
+        "the station does not reboot",
+        await common.no_reboot(ctx, boots_before),
+        f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the EVSE reset",
+    )
     check_station_payloads(ctx, "tc_b_27_cs")
 
 
@@ -1440,10 +1464,14 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_28_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
     ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected")
-    await ctx.settle(0.4)
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), 1)
+    ctx.check(
+        "the station does not reboot",
+        await common.no_reboot(ctx, boots_before),
+        f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the rejected reset",
+    )
     check_station_payloads(ctx, "tc_b_28_cs")
 
 
@@ -2080,15 +2108,26 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
 # Cases that are new in 2.1: the optional SummaryInventory report and the custom
 # reports of use case B08, which 2.0.1 has no charge-point case for.
 # ---------------------------------------------------------------------------
-async def _custom_report(ctx: CaseContext, request: dict, label: str) -> dict:
-    """Send GetReport and collect the NotifyReport entries that answer it."""
+async def _custom_report(
+    ctx: CaseContext, request: dict, label: str, *, empty: bool = False
+) -> dict:
+    """Send GetReport and collect the NotifyReport entries that answer it.
+
+    ``empty`` is for a selection the document says returns nothing: Part 6 TC_B_18_CS step 6
+    requires GetReportResponse.status = EmptyResultSet and no NotifyReportRequest, so demanding
+    Accepted and a report there would fail a conforming station.
+    """
     seen = len(ctx.cp_calls("NotifyReport"))
     response = await ctx.send("GetReport", request)
     await ctx.settle(0.4)
     reports = [f.payload or {} for f in ctx.cp_calls("NotifyReport")[seen:]]
     entries = [entry for report in reports for entry in report.get("reportData") or []]
-    ctx.check_equal(f"{label}: GetReportResponse.status is Accepted", response.get("status"), "Accepted")
-    ctx.check(f"{label}: a NotifyReportRequest follows", bool(reports), "no NotifyReportRequest on the wire")
+    if empty:
+        ctx.check_equal(f"{label}: GetReportResponse.status is EmptyResultSet", response.get("status"), "EmptyResultSet")
+        ctx.check(f"{label}: no NotifyReportRequest follows", not reports, f"{len(reports)} NotifyReportRequest(s)")
+    else:
+        ctx.check_equal(f"{label}: GetReportResponse.status is Accepted", response.get("status"), "Accepted")
+        ctx.check(f"{label}: a NotifyReportRequest follows", bool(reports), "no NotifyReportRequest on the wire")
     return {"response": response, "reports": reports, "entries": entries}
 
 
@@ -2514,7 +2553,7 @@ async def tc_b_18_cs(ctx: CaseContext) -> None:
         f"{len(available['entries'])} entries",
     )
     problem = await _custom_report(
-        ctx, {"requestId": 29, "componentCriteria": ["Problem"], **selected}, "B18 problem"
+        ctx, {"requestId": 29, "componentCriteria": ["Problem"], **selected}, "B18 problem", empty=True
     )
     ctx.check(
         "the selection of a component with a problem returns nothing",

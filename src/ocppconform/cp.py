@@ -6119,6 +6119,12 @@ class ReferenceChargePoint:
             entries = self._selected_by_criteria(entries, criteria)
         if wanted and not ignores:
             entries = self._selected_by_variable(entries, wanted)
+        if not entries and not ignores:
+            # Part 6 TC_B_18_CS step 6: a selection that matches nothing is answered
+            # EmptyResultSet and no NotifyReportRequest follows. Answering Accepted with an
+            # empty report is what our own station did until EVerest, which answers
+            # EmptyResultSet, showed the case was asserting the opposite of the document.
+            return {"status": "EmptyResultSet"}
         if self.faults.on("custom_report_omits_evse"):
             entries = [e for e in entries if e.key.component.evse_id is None]
         if self.faults.on("custom_report_instance_ignored") and not any(
