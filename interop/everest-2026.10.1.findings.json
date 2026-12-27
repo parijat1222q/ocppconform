@@ -44,6 +44,24 @@
       "verdict": "skip",
       "requirement": "Part 6 Edition 2 TC_N_01_CS: the station has implemented device model monitoring and reports its monitors filtered by the criteria the CSMS asks for",
       "evidence": "SetVariableMonitoring is answered Rejected for EVSE.Power and ChargingStation.AvailabilityState, and UnknownVariable for EVSE.Energy, so the station holds no monitor this case can report"
+    },
+    {
+      "case": "TC_B_07_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_07_CS: the station's OfflineThreshold and LocalAuthorizeOffline are read and reported as configured, and the case establishes the values it asserts",
+      "evidence": "OfflineThreshold reads 300 and LocalAuthorizeOffline reads true, which is not what the case set; the station keeps its own configuration"
+    },
+    {
+      "case": "TC_B_15_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_15_CS: GetBaseReport for SummaryInventory is answered, because the station implements that report type or answers NotSupported for a type it does not implement",
+      "evidence": "GetBaseReportResponse status is NotSupported for SummaryInventory"
+    },
+    {
+      "case": "TC_B_20_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_20_CS: after the reset the station reconnects and sends a BootNotificationRequest",
+      "evidence": "no BootNotificationRequest followed the reboot; the station's system module exits the whole stack on a reset"
     }
   ],
   "allowed_skips": [
