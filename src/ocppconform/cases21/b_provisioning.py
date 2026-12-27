@@ -2383,10 +2383,14 @@ async def tc_b_19_cs(ctx: CaseContext) -> None:
             "precondition not met: the station accepts the Active component criterion, so it has no "
             "criterion it does not support for this case to send"
         )
-    await ctx.settle(0.4)
-    reports = [f.payload or {} for f in ctx.cp_calls("NotifyReport")]
     ctx.check_equal("GetReportResponse.status is NotSupported", response.get("status"), "NotSupported")
-    ctx.check("no NotifyReportRequest follows", not reports, f"{len(reports)} NotifyReportRequest(s)")
+    # The same false pass TC_B_15_CS had: a 0.4s settle and a check read from what had arrived by
+    # then. The absence is read over a window instead.
+    ctx.check(
+        "no NotifyReportRequest follows",
+        await common.absent(ctx, "NotifyReport"),
+        f"{len(ctx.cp_calls('NotifyReport'))} NotifyReportRequest(s)",
+    )
     check_station_payloads(ctx, "tc_b_19_cs")
 
 

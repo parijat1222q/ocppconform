@@ -256,14 +256,22 @@ async def no_reboot(ctx, before: int, budget: float | None = None) -> bool:
 ABSENCE_WINDOW = 5.0
 
 
-async def absent(ctx: CaseContext, action: str, window: float = ABSENCE_WINDOW) -> bool:
-    """True when the station sends no ``action`` during the window, read over the whole case.
+async def absent(
+    ctx: CaseContext, action: str, *, since: int = 0, window: float = ABSENCE_WINDOW
+) -> bool:
+    """True when the station sends no further ``action`` during the window.
 
-    ``ctx.cp_calls`` is the frames this case saw, so nothing that arrives after the old sleep
-    is invisible to the check, and a station that sends the message late is caught by waiting
-    rather than by being lucky about when the case looked.
+    ``ctx.cp_calls`` is the frames this case saw, so nothing that arrives after the old sleep is
+    invisible to the check, and a station that sends the message late is caught by waiting rather
+    than by being lucky about when the case looked.
+
+    ``since`` is the count of that action the case has already seen: a case asking "no further
+    SignCertificateRequest" has one it wants to keep, and a check that counted from zero would
+    fail on the message the case itself provoked.
     """
-    return not await ctx.wait_until(lambda: ctx.cp_calls(action), timeout=window)
+    return not await ctx.wait_until(
+        lambda: len(ctx.cp_calls(action)) > since, timeout=window
+    )
 
 
 def _retry_policy(ctx: CaseContext) -> tuple[float, float, int]:

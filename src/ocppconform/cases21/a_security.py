@@ -827,10 +827,14 @@ async def tc_a_15_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.3)
     if not _csr_is_acceptable(ctx, "A15"):
         return
+    # A window, not a sleep: 1.4s of settle passed a station that sends its second request at
+    # 1.6s, and what the case is asserting is that none follows at all.
     before = len(ctx.cp_calls("SignCertificate"))
-    await ctx.settle(1.4)
-    after = len(ctx.cp_calls("SignCertificate"))
-    ctx.check_equal("no further SignCertificateRequest is sent after the CSMS rejects the CSR", after, before)
+    ctx.check(
+        "no further SignCertificateRequest is sent after the CSMS rejects the CSR",
+        await common.absent(ctx, "SignCertificate", since=before),
+        f"{len(ctx.cp_calls('SignCertificate')) - before} further SignCertificateRequest(s)",
+    )
     ctx.check(
         "no certificate is installed",
         not ctx.cp.installed.get("ChargingStationCertificate"),
