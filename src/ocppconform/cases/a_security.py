@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .. import certissue, tls, x509
-from ..case import CaseContext, case
+from ..case import CaseAborted, CaseContext, case
 from ..external import ActionUnavailable
 from ..cp import ChargePointConfig
 from ..faults import FaultSpec
@@ -1003,7 +1003,32 @@ async def _network_slots(ctx: CaseContext) -> tuple[int, int]:
     except (TypeError, ValueError):
         active = 1
     reserved = RESERVED_SLOT if active != RESERVED_SLOT else RESERVED_SLOT - 1
-    return active, reserved
+    # B09.FR.05 makes a station reject a SetNetworkProfile for a slot that is not in
+    # NetworkConfigurationPriority.valuesList, so a slot it does not list cannot be written at
+    # all, and B09.FR.06 requires at least two configuration slots. A slot the station lists and
+    # is not running on is a real slot the CSMS may configure and is the second slot the case's
+    # precondition asks for, so it wins over the suite's own reserved slot.
+    listed = await common.get_variable(ctx, "OCPPCommCtrlr", "NetworkConfigurationPriority")
+    value_list = str((listed or {}).get("attributeValue"))
+    slots = [part.strip() for part in value_list.split(",") if part.strip()]
+    candidates = [int(part) for part in slots if part.isdigit() and int(part) != active]
+    if candidates:
+        ctx.note(
+            f"the station lists network slots {value_list!r}; this case writes slot "
+            f"{candidates[0]} rather than the suite's reserved slot {reserved}"
+        )
+        return active, candidates[0]
+    ctx.check(
+        "B09.FR.06: the station declares at least two network configuration slots",
+        len(slots) >= 2,
+        f"NetworkConfigurationPriority is {value_list!r}, so the station declares "
+        f"{len(slots)} slot(s); B09.FR.05 makes it reject a profile for a slot it does not list, "
+        "so this case has no second slot it may write",
+    )
+    raise CaseAborted(
+        "the station declares fewer than two network configuration slots, which B09.FR.06 "
+        "forbids, so this case has no second slot it may write"
+    )
 
 
 @case(

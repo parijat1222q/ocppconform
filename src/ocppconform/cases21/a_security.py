@@ -15,7 +15,7 @@ from .. import certissue, tls, x509
 from ..cases import _common as common
 from ..external import ActionUnavailable
 from ..cases.a_edition4 import run_a_12_cs
-from ..case import CaseContext, CaseSkipped
+from ..case import CaseAborted, CaseContext
 from ..faults import FaultSpec
 from ..netprofile import RESERVED_SLOT, leave_slot_usable
 from ..tls import ServerOptions
@@ -894,13 +894,22 @@ async def _network_slots(ctx: CaseContext) -> tuple[int, int]:
     # all. B09.FR.06: a station SHALL support at least two configuration slots. A station that
     # lists only the slot it is running on therefore leaves this case nothing to write, and that
     # is a finding about the station, not a failure of the case's own subject.
-    raise CaseSkipped(
-        "the station lists only network slot "
-        f"{active} in NetworkConfigurationPriority (valueList "
-        f"{str((listed or {}).get('attributeValue'))!r}). B09.FR.05 makes it reject a profile for "
-        "a slot it does not list and B09.FR.06 requires at least two configuration slots, so "
-        "there is no second slot for this case to write: the station's own valueList is the "
-        "finding."
+    # A station that offers one slot is breaking a requirement, not missing a precondition, so
+    # this is a failure with the requirement named rather than a skip. A requirement that can only
+    # ever produce a skip never shows a manufacturer a red, and a suite that hides B09.FR.06
+    # behind a skip is telling a charger maker its station is fine when it is not.
+    value_list = str((listed or {}).get("attributeValue"))
+    slots = [part.strip() for part in value_list.split(",") if part.strip()]
+    ctx.check(
+        "B09.FR.06: the station declares at least two network configuration slots",
+        len(slots) >= 2,
+        f"NetworkConfigurationPriority is {value_list!r}, so the station declares "
+        f"{len(slots)} slot(s); B09.FR.05 makes it reject a profile for a slot it does not list, "
+        "so this case has no second slot it may write",
+    )
+    raise CaseAborted(
+        "the station declares fewer than two network configuration slots, which B09.FR.06 "
+        "forbids, so this case has no second slot it may write"
     )
 
 

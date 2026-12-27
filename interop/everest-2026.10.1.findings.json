@@ -35,9 +35,9 @@
     },
     {
       "case": "TC_A_20_CS",
-      "verdict": "skip",
-      "requirement": "Part 2 B09.FR.06: 'A Charging Station SHALL support at least two configuration slots for network connection profiles', and B09.FR.05, which makes it reject a profile for a slot that is not in NetworkConfigurationPriority.valuesList",
-      "evidence": "NetworkConfigurationPriority is '1', so the station declares one slot and this case has no second slot it may write"
+      "verdict": "fail",
+      "requirement": "Part 2 B09.FR.06: 'A Charging Station SHALL support at least two configuration slots for network connection profiles', together with B09.FR.05, which makes it reject a profile for a slot that is not in NetworkConfigurationPriority.valuesList",
+      "evidence": "NetworkConfigurationPriority is '1', so the station declares one slot and rejects a profile for any other, which leaves the case no second slot it may write"
     },
     {
       "case": "TC_N_01_CS",
