@@ -1062,7 +1062,11 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
     # report, and no CSMS can take a capability away. EVerest answers Accepted and sends the
     # report, which says the prerequisite does not hold - TC_B_14_CS covers that path. Failing it
     # here would mark a station non-conformant for supporting an optional feature.
-    if status == "Accepted":
+    if status == "Accepted" and not ctx.cp.faults.on("summary_inventory_supported"):
+        # A station that supports the optional report is not this case's subject - TC_B_14_CS
+        # covers that path. The fault models the opposite: a station that does not support it and
+        # answers Accepted anyway, which is the deviation the case exists to catch, so the fault
+        # must reach the check rather than the skip.
         ctx.skip(
             "precondition not met: the station supports the optional SummaryInventory report, so it "
             "has no unsupported report type to answer NotSupported for"
@@ -1102,9 +1106,15 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
-    await common.rebooted(ctx, before)
+    rebooted = await common.rebooted(ctx, before)
     boots = ctx.cp_calls("BootNotification")
-    ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)")
+    ctx.check("a BootNotificationRequest follows the reboot", rebooted and len(boots) > before, f"{len(boots)} boot(s)")
+    if not rebooted:
+        # Nothing to read step 5 from: the station never came back. Returning here keeps the
+        # failure on the check the case is about instead of spending the case timeout waiting
+        # for connector states behind a boot that never happened.
+        check_station_payloads(ctx, "tc_b_20_cs")
+        return
     ctx.check_equal("the boot reason is RemoteReset", (boots[-1].payload or {}).get("reason") if boots else None, "RemoteReset")
 
     # Step 5 follows step 3 on the wire, and the station sends the connector state a moment after
@@ -2783,7 +2793,33 @@ async def tc_b_113_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_105_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    component = {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)}
+    # The station's default priority list already names the spare slot, and a station is entitled
+    # to refuse reconfiguring a slot it may reconnect with (B09.FR.22, which TC_B_108_CS asserts).
+    # This case is about a slot that is NOT in the list, so take it out first and put it back at
+    # the end. Before this, the case wrote a slot the station still listed and our own station
+    # rejected all eight variables - the failure the slow sweep reported on 3db4b2d.
+    priority_component = {"name": "OCPPCommCtrlr"}
+    read = await ctx.send(
+        "GetVariables",
+        {"getVariableData": [{"component": priority_component, "variable": {"name": "NetworkConfigurationPriority"}}]},
+    )
+    priority = ((read.get("getVariableResult") or [{}])[0]).get("attributeValue") or ""
+    reserved = str(RESERVED_SLOT)
+    without = ",".join(part for part in priority.split(",") if part and part != reserved)
+    if reserved in priority.split(",") and without:
+        await ctx.send(
+            "SetVariables",
+            {
+                "setVariableData": [
+                    {
+                        "component": priority_component,
+                        "variable": {"name": "NetworkConfigurationPriority"},
+                        "attributeValue": without,
+                    }
+                ]
+            },
+        )
+    component = {"name": "NetworkConfiguration", "instance": reserved}
     wanted = {
         "OcppCsmsUrl": "wss://new-csms.example.org/CP001",
         "OcppVersion": "OCPP21",
@@ -2817,6 +2853,21 @@ async def tc_b_105_cs(ctx: CaseContext) -> None:
     value = ((read.get("getVariableResult") or [{}])[0]).get("attributeValue")
     ctx.check_equal("the slot reports what was set", value, wanted["OcppCsmsUrl"])
     check_station_payloads(ctx, "tc_b_105_cs")
+    if reserved in priority.split(",") and without:
+        # Put the list back: a case that leaves the station without the slot it started with
+        # changes every case after it in the same run.
+        await ctx.send(
+            "SetVariables",
+            {
+                "setVariableData": [
+                    {
+                        "component": priority_component,
+                        "variable": {"name": "NetworkConfigurationPriority"},
+                        "attributeValue": priority,
+                    }
+                ]
+            },
+        )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
     await leave_slot_usable(ctx)
@@ -2923,6 +2974,16 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
 
     current = await read_priority()
     ctx.check("the priority list can be read", bool(current), f"value {current!r}")
+    original = current
+    reserved = str(RESERVED_SLOT)
+    without = ",".join(part for part in current.split(",") if part and part != reserved)
+    if reserved in current.split(",") and without:
+        # The station's default list names the spare slot, and a station may refuse to
+        # reconfigure a slot it can reconnect with (B09.FR.22). The case is about configuring a
+        # slot that is OUT of the list, so it takes it out first - which is also what its own
+        # assertion says it is doing.
+        await write_priority(without)
+        current = await read_priority()
     configured = await ctx.send(
         "SetVariables",
         {
@@ -2962,6 +3023,11 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
         removed.get("attributeStatus") == "Accepted" and reserved not in final.split(","),
         f"status {removed.get('attributeStatus')!r}, list {final!r}",
     )
+    if reserved in original.split(",") and reserved not in final.split(","):
+        # Leave the station's list as it was found: the cases after this one in the same run
+        # read it, and a case that quietly changes the station's configuration is the kind of
+        # cross-case state that made an earlier run's skips look like the station's fault.
+        await write_priority(original)
     check_station_payloads(ctx, "tc_b_107_cs")
 
 
