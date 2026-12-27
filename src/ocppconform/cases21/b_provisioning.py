@@ -487,11 +487,13 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
     title="Get Variables - multiple values",
     purpose="One GetVariables request may ask for several variables and gets one result per entry.",
     requirements="B06.FR.01, B06.FR.02, B06.FR.03, B06.FR.04, B06.FR.10",
-    preconditions="OfflineThreshold is 300, LocalAuthorizeOffline is true",
+    preconditions="OfflineThreshold and LocalAuthorizeOffline are writable",
     assertions=(
         "the response carries one result per requested variable",
         "both results are Accepted",
+        "the values the case asserts are established first: both SetVariables are Accepted",
         "OfflineThreshold reads 300 and LocalAuthorizeOffline reads true",
+        "the values the station was configured with are put back",
     ),
     fault=FaultSpec(
         name="get_variables_missing_second",
@@ -501,7 +503,32 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
     ),
 )
 async def tc_b_07_cs(ctx: CaseContext) -> None:
+    # Both values this case asserts are values it establishes, for the reason TC_B_06_CS gives:
+    # a station ships whatever its maker configured (libocpp ships OfflineThreshold 60), so
+    # asserting 300 as a precondition failed EVerest in run 52067889498 for a value it was never
+    # asked to change. Set both, read both back, then put back what was there.
     await common.booted(ctx)
+    variables = [
+        ("OCPPCommCtrlr", "OfflineThreshold"),
+        ("AuthCtrlr", "LocalAuthorizeOffline"),
+    ]
+    wanted = {"OfflineThreshold": "300", "LocalAuthorizeOffline": "true"}
+    before = await _get(ctx, [(component, variable, None, "Actual") for component, variable in variables])
+    originals = {
+        result.get("variable", {}).get("name"): result.get("attributeValue") for result in before
+    }
+    set_results = await _set(
+        ctx,
+        [
+            (component, variable, wanted[variable], "Actual")
+            for component, variable in variables
+        ],
+    )
+    ctx.check_equal(
+        "the values the case asserts are established first: both SetVariables are Accepted",
+        [result.get("attributeStatus") for result in set_results],
+        ["Accepted", "Accepted"],
+    )
     results = await _get(
         ctx,
         [
@@ -517,7 +544,19 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
         f"attributeStatus values={statuses}",
     )
     values = {result.get("variable", {}).get("name"): result.get("attributeValue") for result in results}
-    ctx.check_equal("OfflineThreshold reads 300 and LocalAuthorizeOffline reads true", values, {"OfflineThreshold": "300", "LocalAuthorizeOffline": "true"})
+    ctx.check_equal("OfflineThreshold reads 300 and LocalAuthorizeOffline reads true", values, wanted)
+    restore = [
+        (component, variable, originals[variable], "Actual")
+        for component, variable in variables
+        if isinstance(originals.get(variable), str) and originals[variable] != wanted[variable]
+    ]
+    if restore:
+        restored = await _set(ctx, restore)
+        ctx.check_equal(
+            "the values the station was configured with are put back",
+            [result.get("attributeStatus") for result in restored],
+            ["Accepted"] * len(restore),
+        )
     check_station_payloads(ctx, "tc_b_07_cs")
 
 

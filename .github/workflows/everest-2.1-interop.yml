@@ -289,13 +289,11 @@ jobs:
           # reboots and comes back, so the supervisor does the same: the run script is restarted
           # and the suite's reconnect wait covers the gap. A case that resets the station is then
           # measured, instead of ending the run.
-          (
-            while true; do
-              ( cd everest-core && ./build/run-scripts/run-sil-ocpp-multi.sh >> ../out/everest.log 2>&1 )
-              echo "--- station exited, restarting in 2s ---" >> out/everest.log
-              sleep 2
-            done
-          ) &
+          #
+          # It is a script, not an inline loop, because this step runs under `bash -e`: run
+          # 52067889498 used an inline loop and the first crash (a non-zero exit) killed it, so the
+          # station never came back and the log ended at "manager is exiting".
+          scripts/station_supervisor.sh everest-core ./build/run-scripts/run-sil-ocpp-multi.sh "$PWD/out/everest.log" &
           everest_pid=$!
           # Give the station time to dial in and the cases time to run.
           # The suite exits when it is done; this only caps how long a stuck run may hold the
