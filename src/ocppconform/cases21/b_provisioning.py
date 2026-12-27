@@ -888,6 +888,12 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_39_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    # What the station holds now, not what this suite thinks it should hold: the assertion is
+    # that a Rejected write leaves the value alone, and a literal here turns that into a claim
+    # about the station's own configuration. EVerest's MessageTimeout is 60, so the check failed
+    # with "expected '30', got '60'" on a station that had correctly refused the write - the
+    # same shape as TC_B_07_CS, where a constant stood in for the value the case had just read.
+    before = await _get(ctx, [("OCPPCommCtrlr", "MessageTimeout", "Default", "Actual")])
     request = {
         "setVariableData": [
             {
@@ -912,7 +918,11 @@ async def tc_b_39_cs(ctx: CaseContext) -> None:
         ("OCPPCommCtrlr", "MessageTimeout", "Default"),
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "MessageTimeout", "Default", "Actual")])
-    ctx.check_equal("the value is unchanged", (got[0] if got else {}).get("attributeValue"), "30")
+    ctx.check_equal(
+        "the value is unchanged",
+        (got[0] if got else {}).get("attributeValue"),
+        (before[0] if before else {}).get("attributeValue"),
+    )
     check_station_payloads(ctx, "tc_b_39_cs")
 
 
