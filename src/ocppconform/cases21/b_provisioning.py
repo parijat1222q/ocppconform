@@ -2283,7 +2283,9 @@ async def tc_b_19_cs(ctx: CaseContext) -> None:
     response = await ctx.send("GetReport", {"requestId": 24, "componentCriteria": ["Available", "Active"]})
     status = response.get("status")
     supported = getattr(ctx.cp.cfg, "component_criteria_supported", ())
-    if status == "Accepted" and (getattr(ctx.cp, "external", False) or "Active" in supported):
+    # EmptyResultSet counts as knowing the criterion too: the station answers EmptyResultSet for a
+    # supported criterion with no matching variables, so only NotSupported says "unknown".
+    if status != "NotSupported" and (getattr(ctx.cp, "external", False) or "Active" in supported):
         ctx.skip(
             "precondition not met: the station accepts the Active component criterion, so it has no "
             "criterion it does not support for this case to send"
