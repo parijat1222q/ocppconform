@@ -958,12 +958,10 @@ class SuiteRunner:
                 # suite's to restart, so the endpoint has to be listening again before the
                 # next case, or every case after it talks to nothing.
                 if getattr(cp, "external", False):
-                    for listener in list(csms.listeners):
-                        if listener.server is None and not listener.legacy:
-                            try:
-                                await csms.reopen_listener(listener)
-                            except Exception:
-                                pass
+                    # Every listener back up, not only the ones a case released: a listener a
+                    # case took down still accepts and closes, which the station cannot tell
+                    # from a CSMS that is gone.
+                    self.restore_failures.extend(await csms.restore_listeners())
                     # One connection carries the run: the device-model values this case
                     # set, and the connector state it left, would otherwise be the next
                     # case's starting state. A restore step that raises is not collected

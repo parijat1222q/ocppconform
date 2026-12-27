@@ -545,6 +545,36 @@ class MockCSMS:
             listener.alert_server = None
 
 
+    async def restore_listeners(self) -> list[str]:
+        """Bring every listener back up after a case, and say which would not come back.
+
+        ``close_listener`` only sets a flag: the socket keeps accepting and every connection
+        on it is closed straight away, so a case that takes a listener away to simulate an
+        outage leaves the station talking to a port that answers nothing. That is not a
+        per-case inconvenience - the station cannot tell it from a CSMS that is gone, so every
+        case after it ends in "the station went away and did not come back", which is what
+        happened to the 21 cases after TC_B_49_CS in run 52115265334. A listener is state a
+        case changes, so it goes back with the rest of the state, and a listener that will not
+        come back is reported rather than quietly left down.
+        """
+        failures: list[str] = []
+        for listener in list(self.listeners):
+            if listener.legacy:
+                # A legacy listener is a protocol experiment of its own: a case that opened one
+                # owns closing it, and rebinding it would put a station that speaks the old
+                # protocol back on a port the next case is not expecting.
+                continue
+            listener.down = False
+            if listener.server is None:
+                try:
+                    await self.reopen_listener(listener)
+                except Exception as exc:  # noqa: BLE001 - reported, never raised out of the restore
+                    failures.append(
+                        f"listener on port {listener.port} could not be bound again: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+        return failures
+
     async def reopen_listener(self, listener: Listener) -> Listener:
         """Bring the listener back up, after :meth:`close_listener`.
 
