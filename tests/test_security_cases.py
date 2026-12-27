@@ -413,7 +413,12 @@ class NetworkProfileCaseTest(unittest.TestCase):
         run_case(a_security.tc_a_19_cs, ctx)
         return ctx, csms
 
-    def test_the_profile_names_the_station_and_the_slot_the_suite_reserves(self) -> None:
+    def test_the_profile_names_the_station_and_a_slot_the_station_lists(self) -> None:
+        """B09.FR.05: a station rejects a profile for a slot it does not list, so the case uses one.
+
+        The station here lists slot 1 and is running on slot 2, so slot 1 is the slot the case may
+        write. The suite's reserved slot is only used when the station lists it.
+        """
         ctx, csms = self._run(identity="STATION-XYZ", active_slot="2")
         profiles = [payload for action, payload in csms.sent if action == "SetNetworkProfile"]
         profile = profiles[0]
@@ -421,13 +426,9 @@ class NetworkProfileCaseTest(unittest.TestCase):
             profile["connectionData"]["ocppCsmsUrl"].endswith("/STATION-XYZ"),
             profile["connectionData"]["ocppCsmsUrl"],
         )
-        self.assertEqual(
-            netprofile.RESERVED_SLOT,
-            profile["configurationSlot"],
-            "the profile went on the station's own spare slot",
-        )
+        self.assertEqual(1, profile["configurationSlot"], "the case wrote a slot the station lists")
         priority = [payload for action, payload in csms.sent if action == "SetVariables"][-1]
-        self.assertEqual(f"{netprofile.RESERVED_SLOT},2", priority["setVariableData"][0]["attributeValue"])
+        self.assertEqual("1,2", priority["setVariableData"][0]["attributeValue"])
         self.assertEqual([], failed(ctx))
 
     def test_the_slot_ends_pointing_at_the_csms_the_station_is_connected_to(self) -> None:
