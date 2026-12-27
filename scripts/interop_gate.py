@@ -76,6 +76,32 @@ def problems_for(report: dict, findings: dict) -> list[str]:
     return problems
 
 
+def evidence_for(report: dict, limit: int = 6) -> list[str]:
+    """Every case that did not pass, with the checks it failed and the error it carried.
+
+    The findings file is written from what a run measured, and the report itself is uploaded
+    as an artifact that needs a token to fetch. The job log is readable, so the log has to
+    carry the evidence: a case name alone says a red exists, not what it is, and an entry
+    written from the name alone would be a guess wearing a citation.
+    """
+    lines: list[str] = []
+    for case in report.get("cases") or []:
+        status = case.get("status")
+        if status not in ("fail", "error"):
+            continue
+        failed = [check.get("name", "") for check in case.get("checks") or [] if not check.get("ok")]
+        parts = [f"{case.get('id')}: {status}"]
+        if failed:
+            shown = "; ".join(failed[:limit])
+            more = f" (+{len(failed) - limit} more)" if len(failed) > limit else ""
+            parts.append(f"failed checks: {shown}{more}")
+        error = case.get("error")
+        if error:
+            parts.append(f"error: {error}")
+        lines.append(" - ".join(parts))
+    return lines
+
+
 def describe(report: dict, findings: dict) -> list[str]:
     """One line per finding, as the evidence the file claims it is."""
     statuses = {case["id"]: case["status"] for case in report.get("cases") or []}
@@ -127,6 +153,12 @@ def main(argv: list[str] | None = None) -> int:
             "assertions={checks}".format(**{key: counts.get(key, 0) for key in
                                             ("ran", "passed", "failed", "errors", "skipped", "checks")})
         )
+    evidence = evidence_for(report)
+    if evidence:
+        print("")
+        print("what did not pass:")
+        for line in evidence:
+            print(f"  {line}")
     problems = problems_for(report, findings)
     expected = [part for part in str(args.expect).split() if part]
     statuses = {case["id"]: case["status"] for case in report.get("cases") or []}

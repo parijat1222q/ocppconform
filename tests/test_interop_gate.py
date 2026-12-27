@@ -181,5 +181,51 @@ class CheckedInFindingsTest(unittest.TestCase):
             self.assertTrue(entry.get("reason"), f"{entry['case']} has no reason")
 
 
+class EvidenceTest(unittest.TestCase):
+    """A red in the job log has to say what the case failed, not only that it failed."""
+
+    def test_a_failed_case_names_the_checks_it_failed(self) -> None:
+        report = {
+            "cases": [
+                {
+                    "id": "TC_X_01_CS",
+                    "status": "fail",
+                    "checks": [
+                        {"name": "a check that held", "ok": True},
+                        {"name": "the value is unchanged", "ok": False},
+                        {"name": "the reasonCode is ReadOnly", "ok": False},
+                    ],
+                },
+                {"id": "TC_X_02_CS", "status": "pass", "checks": []},
+            ],
+            "summary": {"ran": 2, "passed": 1, "failed": 1, "errors": 0, "skipped": 0, "checks": 3},
+        }
+        code, out = run_gate(report)
+        self.assertIn("what did not pass:", out)
+        self.assertIn("TC_X_01_CS: fail - failed checks: the value is unchanged; the reasonCode is ReadOnly", out)
+        self.assertNotIn("a check that held", out)
+        self.assertNotIn("TC_X_02_CS: pass", out)
+        self.assertEqual(1, code, out)
+
+    def test_an_error_carries_its_message(self) -> None:
+        report = {
+            "cases": [{"id": "TC_X_03_CS", "status": "error", "error": "the station went away"}],
+            "summary": {"ran": 1, "passed": 0, "failed": 0, "errors": 1, "skipped": 0, "checks": 0},
+        }
+        _, out = run_gate(report)
+        self.assertIn("TC_X_03_CS: error - error: the station went away", out)
+
+    def test_a_long_list_of_failed_checks_is_capped_and_counted(self) -> None:
+        checks = [{"name": f"check {i}", "ok": False} for i in range(9)]
+        report = {
+            "cases": [{"id": "TC_X_04_CS", "status": "fail", "checks": checks}],
+            "summary": {"ran": 1, "passed": 0, "failed": 1, "errors": 0, "skipped": 0, "checks": 9},
+        }
+        _, out = run_gate(report)
+        self.assertIn("check 5", out)
+        self.assertNotIn("check 6", out)
+        self.assertIn("(+3 more)", out)
+
+
 if __name__ == "__main__":
     unittest.main()
