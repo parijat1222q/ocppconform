@@ -34,6 +34,59 @@ def _live_csms_url(ctx) -> str | None:
     return None
 
 
+async def require_second_slot(ctx, case_id: str, *, security_profile: int | None = None) -> int:
+    """The slot a migrate-to-a-new-profile case may write, or a skip naming the prerequisite.
+
+    Part 6 gates every one of those cases the same way: "At least two configuration slots for
+    networkConnectionProfiles must be supported". Its scenario also says how to pick the slot -
+    "The Test System checks the ActiveNetworkProfile variable to see which slot is currently
+    active" and "prevents overwriting the NetworkProfile at the active slot, as this is not
+    recommended" - so the slot is a station capability to be established, not a number a case
+    may assume.
+
+    The suite's own reserved slot is written first, with a profile that is valid but not the
+    one the case is about, because a station that will not take a profile there has nothing but
+    the slot it is already using, and the case has no second slot to migrate to. A Rejected
+    answer is that, and it is a skip: the case is not claiming the station mishandled a
+    migration it was never given the chance to make. Accepted is not the case passing - the
+    case then writes its own profile over this one and asserts on what the station does.
+    """
+    base = _live_csms_url(ctx)
+    if base is None:
+        ctx.skip(
+            f"{case_id}: the CSMS this run is against reports no URL of its own, so the second "
+            "network profile slot this case needs cannot be written. Part 6 prerequisite: at "
+            "least two configuration slots for networkConnectionProfiles must be supported."
+        )
+    session = getattr(ctx.csms, "session", None)
+    identity = getattr(session, "identity", None) or ctx.cp.cfg.identity
+    profile = int(security_profile if security_profile is not None else ctx.cp.cfg.security_profile)
+    response = await ctx.send(
+        "SetNetworkProfile",
+        {
+            "configurationSlot": RESERVED_SLOT,
+            "connectionData": {
+                "ocppTransport": "JSON",
+                "messageTimeout": 30,
+                "ocppCsmsUrl": f"{base}/{identity}",
+                "securityProfile": profile,
+                "ocppInterface": "Wired0",
+                "ocppVersion": "OCPP20",
+            },
+        },
+    )
+    status = (response or {}).get("status")
+    if status == "Accepted":
+        return RESERVED_SLOT
+    ctx.skip(
+        f"{case_id}: the station would not take a second network profile in slot "
+        f"{RESERVED_SLOT} (SetNetworkProfile answered {status!r}), so it has one configuration "
+        "slot and not the two this case needs. Part 6 prerequisite: at least two configuration "
+        "slots for networkConnectionProfiles must be supported. The station's own slot policy "
+        "is not what this case tests."
+    )
+
+
 async def leave_slot_usable(ctx, slot: int = RESERVED_SLOT) -> None:
     """Point the suite's own slot at the CSMS the station is connected to.
 

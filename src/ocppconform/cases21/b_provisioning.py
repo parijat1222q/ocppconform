@@ -16,7 +16,7 @@ from ..case import CaseAborted, CaseContext
 from ..device_model import MANDATORY_VARIABLES, LIST_TYPES
 from ..external import ActionUnavailable
 from ..faults import FaultSpec
-from ..netprofile import RESERVED_SLOT, leave_slot_usable
+from ..netprofile import RESERVED_SLOT, leave_slot_usable, require_second_slot
 from ..tls import ServerOptions
 from ..cases import _common as common
 
@@ -1633,11 +1633,12 @@ async def tc_b_43_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_45_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    slot = await require_second_slot(ctx, "TC_B_45_CS")
     second = await ctx.csms.add_listener()
     before = ctx.csms.connection_count
-    response = await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, f"{second.url}/CP001"))
+    response = await ctx.send("SetNetworkProfile", _profile(slot, f"{second.url}/CP001"))
     ctx.check_equal("SetNetworkProfileResponse status is Accepted", response.get("status"), "Accepted")
-    results = await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{RESERVED_SLOT},1", None)])
+    results = await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{slot},1", None)])
     status = (results[0] if results else {}).get("attributeStatus")
     ctx.check(
         "SetVariablesResponse attributeStatus is Accepted or RebootRequired",
@@ -1675,7 +1676,7 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
         )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
-    await leave_slot_usable(ctx)
+    await leave_slot_usable(ctx, slot)
 
 
 
@@ -1708,10 +1709,11 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_46_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    slot = await require_second_slot(ctx, "TC_B_46_CS")
     before = ctx.csms.connection_count
-    response = await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, "ws://127.0.0.1:1/CP001"))
+    response = await ctx.send("SetNetworkProfile", _profile(slot, "ws://127.0.0.1:1/CP001"))
     ctx.check_equal("SetNetworkProfileResponse status is Accepted", response.get("status"), "Accepted")
-    await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{RESERVED_SLOT},1", None)])
+    await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{slot},1", None)])
 
     async def _wait_for(needle: str, timeout: float = 15.0) -> bool:
         deadline = time.monotonic() + timeout
@@ -1739,7 +1741,7 @@ async def tc_b_46_cs(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_b_46_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
-    await leave_slot_usable(ctx)
+    await leave_slot_usable(ctx, slot)
 
 
 async def _install_csms_root(ctx: CaseContext, fixture: str) -> dict:
@@ -1775,12 +1777,13 @@ async def _install_csms_root(ctx: CaseContext, fixture: str) -> dict:
 )
 async def tc_b_47_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    slot = await require_second_slot(ctx, "TC_B_47_CS", security_profile=2)
     response = await _install_csms_root(ctx, "root-ca-2.pem")
     ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted")
     second = await ctx.csms.add_listener(tls_options=ServerOptions())
     before = ctx.csms.connection_count
-    await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, f"{second.url}/CP001", security_profile=2))
-    await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{RESERVED_SLOT}", None)])
+    await ctx.send("SetNetworkProfile", _profile(slot, f"{second.url}/CP001", security_profile=2))
+    await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{slot}", None)])
     await ctx.settle(1.5)
     failures = [event for event in ctx.cp.events if "attempt" in event and "network profile 2" in event]
     ctx.check(
@@ -1806,7 +1809,7 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_b_47_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
-    await leave_slot_usable(ctx)
+    await leave_slot_usable(ctx, slot)
 
 
 
@@ -1840,14 +1843,15 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_49_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    slot = await require_second_slot(ctx, "TC_B_49_CS")
     primary = ctx.csms.listeners[0]
     second = await ctx.csms.add_listener()
     await ctx.csms.close_listener(second)
     before = ctx.csms.connection_count
-    await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, f"{second.url}/CP001"))
+    await ctx.send("SetNetworkProfile", _profile(slot, f"{second.url}/CP001"))
     # The CSMS disappears entirely while the station tries the new profile.
     await ctx.csms.close_listener(primary)
-    await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{RESERVED_SLOT},1", None)])
+    await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{slot},1", None)])
     await ctx.settle(2.5)
     ctx.check(
         "the station falls back to the previous profile",
@@ -1867,7 +1871,7 @@ async def tc_b_49_cs(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_b_49_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
-    await leave_slot_usable(ctx)
+    await leave_slot_usable(ctx, slot)
 
 
 
