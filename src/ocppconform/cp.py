@@ -360,8 +360,10 @@ class ChargePointConfig:
     #: Whether the CSMS may change SecurityCtrlr.Identity. A station that keeps its
     #: identity read-only and one that accepts a rename are both conformant.
     identity_writable: bool = False
-    #: Connection slots the station has a NetworkConfiguration component for.
-    network_profile_slots: tuple[int, ...] = ()
+    #: Connection slots the station has a NetworkConfiguration component for. B09.FR.06
+    #: requires at least two, and B09.FR.05 makes the station reject a profile for a slot it
+    #: does not list, so the reference station declares both.
+    network_profile_slots: tuple[int, ...] = (1, 20)
     #: Base report types this station implements. SummaryInventory is optional in
     #: 2.0.1 and the 2.1 document has a case for each answer, so it is a setting.
     base_reports: tuple[str, ...] = ("ConfigurationInventory", "FullInventory")

@@ -1227,6 +1227,36 @@ class ExternalChargePoint:
                 component, variable = key[0], key[1]
                 refusals.append(f"{component}.{variable} = {value!r} ({statuses.get(key, 'no status')})")
         if refusals:
+            # A station can answer Rejected and apply the write anyway, and some do it after
+            # answering: EVerest logged "LocalAuthListCtrlr:Enabled changed to true" for every
+            # write it answered Rejected to in run 52019171034, which skipped three cases on a
+            # value the station was holding. Give the change a moment and read it back before
+            # believing the answer.
+            wanted_refused = {
+                key: value
+                for key, value in wanted.items()
+                if not accepted.get(key)
+            }
+            for _ in range(10):
+                after = await self._read_variables(wanted_refused)
+                landed = {
+                    key: value
+                    for key, value in wanted_refused.items()
+                    if str(after.get(key) or "").strip().lower() == str(value).strip().lower()
+                }
+                for key, value in landed.items():
+                    accepted[key] = True
+                    self._changed_variables.append((key, before.get(key)))
+                    self.device_model.set_value(key[0], key[1], value)
+                    wanted_refused.pop(key)
+                if not wanted_refused:
+                    break
+                await asyncio.sleep(0.2)
+            refusals = [
+                f"{key[0]}.{key[1]} = {value!r} ({statuses.get(key, 'no status')})"
+                for key, value in wanted_refused.items()
+            ]
+        if refusals:
             await self.restore_configuration()
             raise ActionUnavailable(
                 "this case needs device-model values the station will not take: "

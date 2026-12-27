@@ -853,24 +853,6 @@ def _station_identity(ctx: CaseContext) -> str:
     return ctx.cp.cfg.identity
 
 
-def _two_network_slots(config):
-    """A station that declares two network configuration slots.
-
-    B09.FR.06 requires at least two, and B09.FR.05 makes a station reject a profile for a slot
-    that is not in NetworkConfigurationPriority.valuesList, so a case that installs a profile in
-    a second slot needs a station that offers one. The reference station declared a single slot,
-    which is what TC_A_20_CS found when it started reading the list.
-    """
-    return replace(
-        config,
-        network_profile_slots=(1, RESERVED_SLOT),
-        variables={
-            **config.variables,
-            ("OCPPCommCtrlr", "NetworkConfigurationPriority"): f"1,{RESERVED_SLOT}",
-        },
-    )
-
-
 async def _network_slots(ctx: CaseContext) -> tuple[int, int]:
     """The network configuration slot in use, and the one this suite may write.
 
@@ -1012,7 +994,6 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "SetVariablesResponse.attributeStatus is Rejected for the new priority",
         "the charge point keeps its current connection",
     ),
-    configure=_two_network_slots,
     fault=FaultSpec(
         name="accept_upgrade_without_root",
         description="Reports a valid CSMS root certificate when none is installed, so the upgrade is accepted.",

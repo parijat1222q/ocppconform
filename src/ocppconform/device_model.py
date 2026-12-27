@@ -230,7 +230,7 @@ DEFAULTS: tuple[tuple, ...] = (
         "NetworkConfigurationPriority",
         "SequenceList",
         "ReadWrite",
-        "1",
+        "1,20",
         values="1,2,3,4,5",
         monitoring=True,
     ),
