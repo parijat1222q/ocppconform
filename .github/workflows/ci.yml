@@ -17,7 +17,17 @@ jobs:
     runs-on: ubuntu-latest
     # A hang has to fail the job rather than sit in it: the first run sat for hours
     # on 3.12 and 3.13 because nothing bounded it.
-    timeout-minutes: 15
+    #
+    # 25, not 15, because the work does not fit in 15 and never did. Measured across four
+    # heads (52045494004, 52059591233, 52061693406, 52067890856, 52073785227): this job runs
+    # 800-903s, of which "python -m unittest discover -s tests -v" is 750-835s, and the 15m
+    # wall cancelled the 3.13 job three times with every step green - 900s in 52067890856,
+    # 903s in 52073785227 - while the other three Pythons passed inside the last minute.
+    # A cancelled job reads as a red project, so the wall has to sit far enough out that
+    # only a real hang reaches it. 25 minutes is that, and it changes nothing about what
+    # is tested: the split by edition would not help, because the 800s is the unit-test
+    # step that every edition shares.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

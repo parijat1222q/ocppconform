@@ -13,6 +13,7 @@ exits non-zero - the case that broke the inline version.
 from __future__ import annotations
 
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -78,3 +79,28 @@ class StationSupervisorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+
+
+class SuiteJobBudgetTest(unittest.TestCase):
+    """The suite job's timeout has to sit outside the work, not inside it.
+
+    The job runs 800-903s on every Python, and a 15m wall cancelled the 3.13 job on three
+    heads with every step green. A cancelled job reads as a red project, so the guard here
+    is that the wall stays at least twenty minutes out.
+    """
+
+    def test_the_suite_job_has_headroom_over_the_work_it_runs(self) -> None:
+        text = CI_WORKFLOW.read_text()
+        start = text.index("\n  suite:\n")
+        rest = text[start + 1 :]
+        end = min(
+            (rest.index(f"\n  {name}:") for name in ("part6-edition-3", "part6-edition-4", "packaging")),
+            default=len(rest),
+        )
+        block = rest[:end]
+        found = [int(value) for value in re.findall(r"timeout-minutes:\s*(\d+)", block)]
+        self.assertEqual(len(found), 1, block)
+        self.assertGreaterEqual(found[0], 20, "the suite job runs 800-903s; 15m cancels it mid-work")
