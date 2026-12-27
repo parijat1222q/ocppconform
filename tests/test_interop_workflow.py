@@ -115,3 +115,26 @@ class SuiteJobBudgetTest(unittest.TestCase):
         found = [int(value) for value in re.findall(r"timeout-minutes:\s*(\d+)", block)]
         self.assertEqual(len(found), 1, block)
         self.assertGreaterEqual(found[0], 20, "the suite job runs 800-903s; 15m cancels it mid-work")
+
+
+PREFLIGHT = ROOT / "scripts" / "preflight.sh"
+
+
+class PreflightTest(unittest.TestCase):
+    """The local pre-push command has to cover the gate CI keeps catching us on.
+
+    docs/EXTERNAL-COVERAGE.md is generated from the code, so a case that starts or stops
+    skipping changes it. That gate failed four pushes on 27 Dec before anyone local ran it;
+    a check that lives only in CI is a check that fails on the next push, so preflight.sh
+    runs it and .git/hooks/pre-push runs preflight.sh.
+    """
+
+    def test_preflight_runs_the_external_coverage_gate(self) -> None:
+        text = PREFLIGHT.read_text()
+        self.assertIn("scripts/external_coverage.py --check", text)
+
+    def test_preflight_is_what_the_pre_push_hook_runs(self) -> None:
+        hook = ROOT / ".git" / "hooks" / "pre-push"
+        if not hook.exists():
+            self.skipTest("no pre-push hook in this clone (a fresh clone has none)")
+        self.assertIn("scripts/preflight.sh", hook.read_text())

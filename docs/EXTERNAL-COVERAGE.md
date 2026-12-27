@@ -6,27 +6,27 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 193 separate cases: most rows below are one
+The hole is a handful of shared reads, not 194 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 215 of its 578 cases, and a 2.0.1 run
-does not run 150 of its 423.
+Edition 4 (2.1) external run does not run 216 of its 578 cases, and a 2.0.1 run
+does not run 151 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 193 cases stop
+Each is the same rule counted against the cases that edition registers: 194 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 22 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 215 unique case ids across both
+a coverage number unreadable. The two buckets are 216 unique case ids across both
 editions; 65 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
 | 1. Wire-derived substitute available | 35 |
-| 2. Partly visible - a decision per case | 86 |
+| 2. Partly visible - a decision per case | 87 |
 | 3. Rig action only - an omission, not a limitation | 69 |
 | 4. Wire substitute and a rig action together | 3 |
 
@@ -110,6 +110,7 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_B_109_CS | Set new NetworkConnectionProfile - identity set through SecurityCtrlr clears the slot | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_14_CS | Get Base Report - SummaryInventory | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_15_CS | Get Base Report - Not Supported base report | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
+| TC_B_25_CS | Reset EVSE - Without ongoing transaction | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_30_CS | Cold Boot Charging Station - Pending/Rejected - SecurityError | B | `online` | the CSMS's own socket state | 1 |  |
 | TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts - New CSMS Root | B | `roots` | no substitute recorded for `roots` | 2 |  |
 | TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS | B | `roots` | no substitute recorded for `roots` | 2 |  |

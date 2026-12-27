@@ -537,7 +537,15 @@ class RpcPeer:
             return
         if result is None:
             return
-        await self._send_result(call, result)
+        try:
+            await self._send_result(call, result)
+        except (ConnectionResetError, BrokenPipeError, ConnectionError):
+            # The peer closed while this answer was in flight - a station that drops the
+            # connection at the end of a case, which the fault matrix does on purpose. Nothing
+            # is waiting on the result, and letting it escape makes asyncio print a traceback
+            # that reads like a crash: the slow 2.1 sweep's log carried "ConnectionResetError:
+            # Connection lost" and it was this, not the assertion the job failed on.
+            return
 
     # -------------------------------------------------------------- waiting
     async def wait_call(self, action: str, *, timeout: float | None = None) -> Call:
