@@ -1638,6 +1638,8 @@ async def tc_c_103_cs_21(ctx: CaseContext) -> None:
         "TC_C_103: the station asks the CSMS about the prepaid card",
         bool(prepaid),
         f"tokens={tokens}",
+        fr="Part 6 TC_C_103_CS, step 1 tool validation (AuthorizeRequest with idToken.idToken the "
+        "prepaid card id)",
     )
     ctx.check(
         "TC_C_103: the card is presented as a contactless card",
@@ -1713,18 +1715,24 @@ async def tc_c_104_cs_21(ctx: CaseContext) -> None:
         "TC_C_104: the station asks the CSMS about the prepaid card",
         any(token.get("idToken") == PREPAID_TOKEN for token in tokens),
         f"tokens={tokens}",
+        fr="Part 6 TC_C_104_CS, step 1 tool validation (AuthorizeRequest with idToken.idToken the "
+        "prepaid card id)",
     )
     prepaid = [token for token in tokens if token.get("idToken") == PREPAID_TOKEN]
     ctx.check(
         "TC_C_104: the token is presented as a contactless card",
         bool(prepaid) and prepaid[0].get("type") in ("ISO14443", "ISO15693"),
         f"token={prepaid}",
+        fr="Part 6 TC_C_104_CS, step 1 tool validation (idToken.type is ISO14443 or ISO15693 for a "
+        "prepaid card)",
     )
     events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
     ctx.check(
         "TC_C_104: no transaction starts",
         not any(event.get("eventType") == "Started" for event in events),
         f"events={[event.get('eventType') for event in events]}",
+        fr="Part 6 TC_C_104_CS, main scenario (the CSMS answers NoCredit, so no transaction starts "
+        "for the prepaid card)",
     )
     ctx.check(
         "TC_C_104: no energy is offered to the EV",
