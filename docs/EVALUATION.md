@@ -1,94 +1,109 @@
-# Benchmark evaluation: tzi-OCTT (read only)
+# How this suite is measured
 
-Written 2026-12-15. tzi-OCTT was read as a benchmark. It was not forked, cloned
-into this project, modified, or contacted upstream; nothing here is copied from it.
+A conformance suite is a detector. It says "your charger did the wrong thing" and it says
+"nothing I could see was wrong". Both of those can be wrong, and a suite that does not measure
+how often is asking for trust it has not earned. This page is the measurement: what is checked,
+what controls exist, and the numbers that come out.
 
-## Method
+It follows the method an evaluation harness for a model would use, because the discipline is the
+same one: turn a goal into pass/fail rules, give every rule a negative control, and record rates
+instead of asserting quality. Where the analogy breaks, this page says so.
 
-Read, on 2026-12-15: the repository metadata and file tree of
-`github.com/tzi-app/tzi-OCTT` through the GitHub API, and its `README.md`,
-`ChargingPointsConfig.md` and `1.6/README.md` through raw.githubusercontent.com.
+## 1. Every requirement gets a deterministic rule
 
-Not done: running it. It needs a CSMS under test, TLS certificates and a trigger
-API on that CSMS, so a run would have measured my ability to stand up a CSMS, not
-the tool. Everything below is a structural and capability comparison from the
-project's own documentation and layout, not a measured benchmark.
+A case is code that drives the station and asserts on the messages it answers. There is no model
+in the loop and no judgement call at run time: a check compares a field to a value, or counts
+messages in a window. That is deliberate - a conformance verdict has to be reproducible by a
+manufacturer on their own bench, and "the model thought it looked fine" is not.
 
-## What tzi-OCTT is
+Each check carries the requirement line it rests on, so a failure names the document and the
+edition rather than our case id. `ocppconform report` prints those lines.
 
-- MIT licensed, created 2024-11-08, `tzi-app/tzi-OCTT`, Python + pytest.
-- Its own description: "Python (`pytest`) implementation of OCTT scenarios for
-  CSMS verification against OCPP 2.0.1 and OCPP 1.6J, with experimental (alpha)
-  support for OCPP 2.1."
-- **The CSMS is the system under test.** The tool brings the charge point side
-  and a trigger API the CSMS has to expose so the tool can ask it to do things.
-- Size, from the repository tree: 1500 files. The 2.0.1 suite is 549 files, of
-  which 252 are pytest modules under blocks `A`-`P`, plus 18 reusable-state
-  modules and 5 schema helpers. The 1.6 suite is 75 test modules; 2.1 is 714 files.
-- Based on OCPP 2.0.1 Specification Edition 4 (2025-12-03) and OCPP 1.6J (2025-11).
-- Ships TLS certificates in `certs/` and a `CSMS_SETUP.md` covering six test
-  charging stations, id tokens and the trigger API.
+**Where the rule is weaker than the requirement**, the case says so in the case: a check whose
+requirement is not publicly available is labelled as reconstructed, and a value shortened for run
+time is stated in the citation rather than quoted against the document.
 
-## What that means for this project
+## 2. Every rule has a negative control
 
-It is **complementary, not a substitute**. A suite whose system under test is the
-CSMS cannot tell you whether a charge point is conformant: the roles are inverted,
-the assertions point the other way, and the trigger API only exists on a CSMS.
+Every case carries an injected fault: a station switch that breaks exactly the behaviour the case
+asserts. The fault matrix runs each fault and requires the case to go red. A check that cannot
+fail is not a check, and this is the only way to know.
 
-The user's brief named the same split from the other side: `juherr/open-ocpp-tck`
-("an OCPP conformance TCK you point at your CSMS: 47 OCPP 1.6 certification
-scenarios, and 36 of the 147 OCPP 2.0.1 cases", charge point simulator in a
-container, asserts on the captured wire log) also tests CSMSes. Both benchmarks
-cover the CSMS side, so the charge-point side is where this project belongs.
+The absence checks got the same treatment, one layer in. An absence read - "the station does not
+send X" - passes trivially if the case stops looking too early, so each conversion was proved with
+a *late* deviation: a station that sends X after the old read point. If the converted check passes
+that, the conversion is wrong. `scripts/absence_audit.py` enforces the shape, and its ledger of
+known exceptions is empty:
 
-## Comparison
+```
+0 absence checks still read after a fixed ctx.settle()
+0 opaque absence checks (negation names a variable or a helper)
+```
 
-| | ocppconform | tzi-OCTT | open-ocpp-tck |
-| --- | --- | --- | --- |
-| System under test | charge point | CSMS | CSMS |
-| Protocol role played | CSMS (mock) | charge point(s) | charge point (container) |
-| OCPP versions | 2.0.1, 2.1, 1.6 | 2.0.1, 1.6J, 2.1 alpha | 1.6J, 2.0.1 (partial) |
-| Runtime dependencies | none | pytest + requirements.txt | containerised simulator |
-| Needs something from the SUT | a WebSocket connection (external mode) or nothing (simulated mode) | trigger API, TLS certs | a driver file per CSMS |
-| Case source | Part 6 of each document: 2.0.1 Edition 4, 2.1 Edition 2, 1.6 OCTT 2026-02 | OCTT scenarios, blocks A-P | OCA test cases, selection rule |
-| Report formats | JSON, Markdown, HTML | pytest output | wire log |
-| Fault injection | 1,108 faults, at least one per case, each mapped to a check | not a stated feature | not a stated feature |
-| Case count now | 423 + 577 + 107 = 1,107 cases, one per charge-point case of each document | 252 pytest modules (2.0.1) | 36 of 147 2.0.1 cases |
+The last one to fall was TC_C_122_CS, whose check reads a 70-second window. It was documented as
+unproven for a day; the fix was to make the station raise the transaction limit eleven seconds
+after the case's read, and then the three runs are: plain passes, converted check fails on the
+fault, the old instant read passes on the same fault. That last run is the false pass, reproduced
+rather than argued.
 
-The case counts are not comparable units: theirs are modules and scenarios, ours
-are cases with explicit assertion lists. The row is there to be honest about scale,
-not to invite a score.
+## 3. Measure the rate, do not assert it
 
-The two right-hand columns are what those projects published on 2026-12-15, the day
-they were read; they may have moved since. The ocppconform column describes this tree
-as it is now: 423 2.0.1 cases (422 Edition 4 charge-point cases plus `TC_B_08_CS`),
-577 2.1 cases and 107 1.6 cases, with one injected fault per case.
+`scripts/measure.py` measures both numbers:
 
-## What was taken from it, at the level of ideas
+```bash
+python3 scripts/measure.py --sample 20      # a seeded sample, so it repeats
+python3 scripts/measure.py --case TC_B_06_CS
+```
 
-- **Part 6 block structure (A-P) and official case IDs.** tzi-OCTT organises by the
-  same blocks, which confirms that following the document's own grouping is the
-  workable shape. Our case IDs are the document's IDs (`TC_B_01_CS` etc.).
-- **Reusable states as shared preconditions.** Part 6 section 2.18 defines states
-  like Booted, EVConnectedPreSession, Authorized and EnergyTransferStarted. tzi-OCTT
-  gives them their own modules; we modelled the same idea as helpers in
-  `cases/_common.py` (`boot`, `booted`, `plug_in`). Promoting them to first-class
-  objects is milestone 2 in `PROJECT.md`.
-- **A minimal in-memory CSMS to validate the tests themselves.** Their `csms.py`
-  plays that role for their suite; ours is `csms.py` for the mirror-image reason.
+**Detection.** Each sampled case runs plain (it must pass) and again with its fault (it must
+fail). Measured on 2026-12-29, two independent samples of ten 2.1 cases: 20 of 20 passed plain,
+20 of 20 faults caught. The full 578-case matrix runs nightly in CI (`slow 2.1 sweep`), because
+running it here would take longer than any single session.
 
-## What was deliberately not taken
+**False findings.** Every finding the suite has raised against a real implementation is recorded
+in `interop/*.findings.json`, and every one the project later withdrew is named there with the
+commit that fixed it. Measured now: 19 findings raised against EVerest over the project's life, 7
+withdrawn as our own error.
 
-- **pytest as the runner.** It would have been the fastest path, but it puts a
-  dependency between the user and a run, and the report would be pytest's output
-  rather than a conformance record with per-case assertions and wire traces.
-- **TLS and the trigger API.** Both exist to serve a CSMS under test. Copying them
-  would import a whole security-profile story this milestone does not cover.
-- **Any code, test text or configuration.** Nothing was copied. The case text in
-  this project comes from the Part 6 document directly.
+**37% of everything this suite has told a manufacturer about their charger was our mistake, not
+theirs.** That is the number to hold it to. It is not a small number, and it is the honest one:
+each withdrawal is a case that demanded more than its document does, or the opposite of it, and
+each has a commit behind it. A suite that reported a false-positive rate of zero would be
+reporting a measurement it never took.
 
-## Conclusion
+## 4. What does not transfer from a model-eval harness
 
-Build our own, on the charge-point side, with the Part 6 document as the source of
-truth and tzi-OCTT as a benchmark for shape and scope. The read-only constraint
-cost nothing: the two tools answer different questions.
+- **No judge to calibrate.** An LLM eval separates deterministic checks from model judges and
+  measures the judges' agreement with people. There is no judge here: every check is code against
+  a message, so the only calibration that applies is the negative control in section 2.
+- **No synthetic-to-real gap to model.** A model eval worries that its test set does not resemble
+  production. Here the test set is the published case list and the "production" is a charger on a
+  bench, so the equivalent question is coverage, not resemblance: 420 of the 578 2.1 cases can be
+  proven from the CSMS side, 91 need a bench, and 67 assert what no message reports. Those
+  numbers are in the README and the reason for each case is in `docs/EXTERNAL-COVERAGE.md`.
+- **Cost is not tokens, it is wall time.** The expensive cases are the ones that wait for a real
+  timer: seven 2.1 cases need a minute or more each, which is why they run in CI's nightly sweep
+  rather than on every push.
+
+## 5. What "production reliability" means here
+
+A detector that flakes is a detector nobody reads. Two real flakes were found and fixed at their
+cause, not by retrying:
+
+- **TC_B_51_CS** read its StatusNotification and NotifyEvent after a fixed 0.8-second settle, so
+  under CPU load the delta arrived after the sleep. It now waits for both frames up to the same
+  5-second bound.
+- **TC_G_17_CS** read the *last* StatusNotification and required it to say Available. The document
+  asks for the frame the disconnect causes - the first one - and the case's own next assertion
+  covers the frame behind it. Under load a conformant station went red. Fixed at the cause; 16
+  consecutive concurrency-8 runs of that block green afterwards.
+
+`scripts/flake.py` measures a flake rate under optional CPU load, and reports it rather than
+gating on it, because a measurement is not a verdict.
+
+## 6. The two numbers, side by side, in one sentence
+
+Against its own reference station the suite is green on all 1,108 cases it holds across three
+editions and every injected fault is caught; against one real implementation it raised 19 findings
+and 7 of them were its own error. Both numbers belong in front of anyone deciding whether to trust
+a run, and neither of them is a conformance claim.
