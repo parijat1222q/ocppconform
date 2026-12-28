@@ -78,3 +78,4 @@ nav:
 # naming them here keeps `mkdocs build --strict` from failing on an unlisted page.
 not_in_nav: |
   /releases/*
+  /READING-CI-LOGS*
