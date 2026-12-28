@@ -902,8 +902,13 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
     part6=f"{DOC} Table 32, TC_B_39_CS",
     purpose="A ReadOnly variable cannot be written, even with its instance named.",
     requirements="B05.FR.09",
+    # Corrected against the case's own document on 28 Dec 2025. OCPP 2.0.1 Part 6 - Test Cases,
+    # FINAL 2023-06-30, Table 32, tool validations for step 2: attributeStatus Rejected, and the
+    # component, variable and instance echoed back. The document asks for no reasonCode, so a
+    # station that refuses the write and says nothing about why is conformant here; this case
+    # demanded ReadOnly and would have failed it. The 2.1 twin was corrected first.
     assertions=(
-        "a ReadOnly variable is Rejected with reasonCode ReadOnly",
+        "a ReadOnly variable is Rejected, with reasonCode absent or ReadOnly",
         "the component, variable and instance are echoed back",
         "the value is unchanged",
     ),
@@ -918,6 +923,11 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_39_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    # What the station holds now, not what this suite thinks it should hold: the assertion is
+    # that a Rejected write leaves the value alone, and a literal here turns that into a claim
+    # about the station's own configuration. The 2.1 twin was corrected for this after EVerest's
+    # MessageTimeout of 60 failed a case whose station had correctly refused the write.
+    before = await _get(ctx, [("OCPPCommCtrlr", "MessageTimeout", "Default", "Actual")])
     request = {
         "setVariableData": [
             {
@@ -931,10 +941,11 @@ async def tc_b_39_cs(ctx: CaseContext) -> None:
     results = response.get("setVariableResult") or []
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal(
-        "a ReadOnly variable is Rejected with reasonCode ReadOnly",
-        (results[0].get("attributeStatus"), (results[0].get("attributeStatusInfo") or {}).get("reasonCode")),
-        ("Rejected", "ReadOnly"),
+    reason = (results[0].get("attributeStatusInfo") or {}).get("reasonCode")
+    ctx.check(
+        "a ReadOnly variable is Rejected, with reasonCode absent or ReadOnly",
+        results[0].get("attributeStatus") == "Rejected" and reason in (None, "ReadOnly"),
+        f"attributeStatus={results[0].get('attributeStatus')} reasonCode={reason}",
     )
     ctx.check_equal(
         "the component, variable and instance are echoed back",
@@ -942,7 +953,11 @@ async def tc_b_39_cs(ctx: CaseContext) -> None:
         ("OCPPCommCtrlr", "MessageTimeout", "Default"),
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "MessageTimeout", "Default", "Actual")])
-    ctx.check_equal("the value is unchanged", (got[0] if got else {}).get("attributeValue"), "30")
+    ctx.check_equal(
+        "the value is unchanged",
+        (got[0] if got else {}).get("attributeValue"),
+        (before[0] if before else {}).get("attributeValue"),
+    )
 
 
 # ---------------------------------------------------------------------------
