@@ -1619,15 +1619,30 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         await ctx.cp.plug_in(evse, 1)
         await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, evse, 1)
         await ctx.cp.start_energy_transfer(evse, 1)
-    ctx.check_equal("two transactions are running", len(ctx.cp.transactions), 2)
+    ctx.check_equal(
+        "two transactions are running",
+        len(ctx.cp.transactions),
+        2,
+        fr="Part 6 TC_B_41_CS, main scenario steps 3-10 (the reset has to wait for the "
+        "transactions on both EVSEs, so the case puts two in flight first)",
+    )
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal(
+        "ResetResponse status is Scheduled",
+        response.get("status"),
+        "Scheduled",
+        fr="Part 6 TC_B_41_CS, step 2 (the table lists no fields for this ResetResponse; the "
+        "Scheduled status is the one TC_B_21_CS step 2 names for an OnIdle reset the station cannot "
+        "carry out yet)",
+    )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 1, 1)
     ctx.check(
         "no reboot happens while a transaction is still running",
         await common.no_reboot(ctx, before),
         f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) while a transaction ran",
+        fr="Part 6 TC_B_41_CS, main scenario steps 3-10: the BootNotificationRequest is step 11, "
+        "after both transactions have ended",
     )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 2, 1)
     await ctx.settle(0.7)
@@ -1636,6 +1651,8 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         "after both transactions end the station reboots with reason ScheduledReset",
         reasons[-1] if reasons else None,
         "ScheduledReset",
+        fr="Part 6 TC_B_41_CS, main scenario step 11 (the BootNotificationRequest once both "
+        "transactions have ended); reason ScheduledReset as TC_B_21_CS step 7 validates it",
     )
     check_station_payloads(ctx, "tc_b_41_cs")
 
@@ -1881,7 +1898,13 @@ def _profile(slot: int, url: str, security_profile: int = 1) -> dict:
 async def tc_b_43_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("SetNetworkProfile", _profile(999, "ws://127.0.0.1:1/CP001"))
-    ctx.check_equal("SetNetworkProfileResponse status is Rejected for configurationSlot 999", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "SetNetworkProfileResponse status is Rejected for configurationSlot 999",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_B_43_CS, step 2 tool validation (SetNetworkProfileResponse status Rejected "
+        "for a configurationSlot the station does not have)",
+    )
     check_station_payloads(ctx, "tc_b_43_cs")
 
 
@@ -1911,13 +1934,19 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
     second = await ctx.csms.add_listener()
     before = ctx.csms.connection_count
     response = await ctx.send("SetNetworkProfile", _profile(slot, f"{second.url}/CP001"))
-    ctx.check_equal("SetNetworkProfileResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_45_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
+    )
     results = await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{slot},1", None)])
     status = (results[0] if results else {}).get("attributeStatus")
     ctx.check(
         "SetVariablesResponse attributeStatus is Accepted or RebootRequired",
         status in ("Accepted", "RebootRequired"),
         f"attributeStatus={status}",
+        fr="Part 6 TC_B_45_CS, step 4 tool validation (attributeStatus Accepted OR RebootRequired)",
     )
     try:
         session = await ctx.csms.wait_for_cp(timeout=8.0, after=before)
@@ -1927,9 +1956,16 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
         "the station connects to the new profile",
         session is not None and session.listener is not None and session.listener.port == second.port,
         f"session port={getattr(getattr(session, 'listener', None), 'port', None)}, expected {second.port}",
+        fr="Part 6 TC_B_45_CS, step 7 note (the station connects to the slot configured at step 1)",
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal(
+        "the boot on the new connection is accepted",
+        ctx.cp.registration_status,
+        "Accepted",
+        fr="Part 6 TC_B_45_CS, step 7 (the Booted reusable state: the station boots on the new "
+        "profile and the CSMS accepts it)",
+    )
     check_station_payloads(ctx, "tc_b_45_cs")
     # A case that opens a listener owns closing it. Closing this one also sends the station back
     # to the profile it started on, because the station is on it: a listener left open is state
