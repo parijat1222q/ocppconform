@@ -2155,7 +2155,12 @@ async def tc_b_46_cs(ctx: CaseContext) -> None:
     slot = await require_second_slot(ctx, "TC_B_46_CS")
     before = ctx.csms.connection_count
     response = await ctx.send("SetNetworkProfile", _profile(slot, "ws://127.0.0.1:1/CP001"))
-    ctx.check_equal("SetNetworkProfileResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_46_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
+    )
     await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{slot},1", None)])
 
     async def _wait_for(needle: str, timeout: float = 15.0) -> bool:
@@ -2172,15 +2177,24 @@ async def tc_b_46_cs(ctx: CaseContext) -> None:
         "the station tries the new profile more than once",
         len(attempts) >= 2,
         f"recorded attempts={attempts}",
+        fr="Part 6 TC_B_46_CS, steps 7-8 (the first connection attempt is not answered and the "
+        "station retries before it falls back)",
     )
     await _wait_for("fell back to the previous network profile")
     ctx.check(
         "the station falls back to the previous profile",
         any("fell back to the previous network profile" in event for event in ctx.cp.events),
         f"events={ctx.cp.events[-3:]}",
+        fr="Part 6 TC_B_46_CS, step 9 (the station switches back to the previous profile when the "
+        "new one cannot be reached)",
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the boot after the fallback is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal(
+        "the boot after the fallback is accepted",
+        ctx.cp.registration_status,
+        "Accepted",
+        fr="Part 6 TC_B_46_CS, step 9 (Execute Reusable State Booted on the previous profile)",
+    )
     check_station_payloads(ctx, "tc_b_46_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
@@ -2222,7 +2236,13 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     slot = await require_second_slot(ctx, "TC_B_47_CS", security_profile=2)
     response = await _install_csms_root(ctx, "root-ca-2.pem")
-    ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "InstallCertificate of the new root is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_47_CS, step 1-2 (the new CSMS root is installed before the profile that "
+        "needs it is configured)",
+    )
     second = await ctx.csms.add_listener(tls_options=ServerOptions())
     before = ctx.csms.connection_count
     await ctx.send("SetNetworkProfile", _profile(slot, f"{second.url}/CP001", security_profile=2))
@@ -2233,6 +2253,8 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
         "the connection with the new root fails and the station falls back",
         bool(failures) and any("fell back" in event for event in ctx.cp.events),
         f"events={ctx.cp.events[-4:]}",
+        fr="Part 6 TC_B_47_CS, steps 8-9 (the certificate is signed by the old CSMS root, the "
+        "handshake fails and the station switches back to the previous profile)",
     )
     try:
         await ctx.csms.wait_for_cp(timeout=8.0, after=before)
@@ -2248,6 +2270,8 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
         "GetInstalledCertificateIds still lists the old CSMS root",
         bool(serials),
         f"installed serials={serials}",
+        fr="Part 6 TC_B_47_CS, step 12 tool validation (GetInstalledCertificateIdsResponse status "
+        "Accepted, certificateHashDataChain contains the old CSMS root as CSMSRootCertificate)",
     )
     check_station_payloads(ctx, "tc_b_47_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
@@ -2300,6 +2324,8 @@ async def tc_b_49_cs(ctx: CaseContext) -> None:
         "the station falls back to the previous profile",
         any("fell back" in event for event in ctx.cp.events),
         f"events={ctx.cp.events[-4:]}",
+        fr="Part 6 TC_B_49_CS, steps 7-9 (the station tries the alternative profile, the attempt "
+        "is not accepted, and it switches back to the previous one)",
     )
     await ctx.csms.reopen_listener(primary)
     try:
@@ -2310,6 +2336,8 @@ async def tc_b_49_cs(ctx: CaseContext) -> None:
         "the station keeps retrying and reconnects once the CSMS is back",
         session is not None,
         "no reconnection within 10s",
+        fr="Part 6 TC_B_49_CS, step 11 (the station waits at least the configured interval before "
+        "it retries, and connects again once a CSMS answers)",
     )
     check_station_payloads(ctx, "tc_b_49_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
