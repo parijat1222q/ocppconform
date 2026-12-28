@@ -911,7 +911,9 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
         name="set_variables_readonly_accepted",
         description="Accepts a write to a ReadOnly variable.",
         expected_case="TC_B_39_CS",
-        expected_check="a ReadOnly variable is Rejected with reasonCode ReadOnly",
+        # The 2.0.1 and 2.1 twins share one fault definition, so the expected check is the part
+        # both cases' check names contain; verify.sh matches it as a substring.
+        expected_check="a ReadOnly variable is Rejected",
     ),
 )
 async def tc_b_39_cs(ctx: CaseContext) -> None:

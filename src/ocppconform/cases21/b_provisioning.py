@@ -1018,7 +1018,7 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
     purpose="A ReadOnly variable cannot be written, even with its instance named.",
     requirements="B05.FR.09",
     assertions=(
-        "a ReadOnly variable is Rejected with reasonCode ReadOnly",
+        "a ReadOnly variable is Rejected, with reasonCode absent or ReadOnly",
         "the component, variable and instance are echoed back",
         "the value is unchanged",
     ),
@@ -1026,7 +1026,7 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
         name="set_variables_readonly_accepted",
         description="Accepts a write to a ReadOnly variable.",
         expected_case="TC_B_39_CS",
-        expected_check="a ReadOnly variable is Rejected with reasonCode ReadOnly",
+        expected_check="a ReadOnly variable is Rejected",
     ),
 )
 async def tc_b_39_cs(ctx: CaseContext) -> None:
@@ -1050,21 +1050,33 @@ async def tc_b_39_cs(ctx: CaseContext) -> None:
     results = response.get("setVariableResult") or []
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal(
-        "a ReadOnly variable is Rejected with reasonCode ReadOnly",
-        (results[0].get("attributeStatus"), (results[0].get("attributeStatusInfo") or {}).get("reasonCode")),
-        ("Rejected", "ReadOnly"),
+    # Part 6 TC_B_39_CS step 2 tool validation, verbatim: "setVariableResult[0].attributeStatus =
+    # Rejected", plus the component, variable and instance echoed back. The table asks for no
+    # statusInfo, so demanding reasonCode ReadOnly was stricter than the document, and a station
+    # that refuses the write and names no reason - which EVerest does - was reported as failing a
+    # requirement it meets. Same shape as TC_B_11_CS.
+    status = results[0].get("attributeStatus")
+    reason = (results[0].get("attributeStatusInfo") or {}).get("reasonCode")
+    ctx.check(
+        "a ReadOnly variable is Rejected, with reasonCode absent or ReadOnly",
+        status == "Rejected" and reason in (None, "ReadOnly"),
+        f"attributeStatus={status!r}, reasonCode={reason!r}",
+        fr="Part 6 TC_B_39_CS, step 2 tool validation (attributeStatus Rejected; the table asks for no "
+        "statusInfo, so a named reasonCode is allowed but not required)",
     )
     ctx.check_equal(
         "the component, variable and instance are echoed back",
         (results[0].get("component", {}).get("name"), results[0].get("variable", {}).get("name"), results[0].get("variable", {}).get("instance")),
         ("OCPPCommCtrlr", "MessageTimeout", "Default"),
+        fr="Part 6 TC_B_39_CS, step 2 tool validation (component.name OCPPCommCtrlr, variable.name "
+        "MessageTimeout, variable.instance Default)",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "MessageTimeout", "Default", "Actual")])
     ctx.check_equal(
         "the value is unchanged",
         (got[0] if got else {}).get("attributeValue"),
         (before[0] if before else {}).get("attributeValue"),
+        fr="Part 6 TC_B_39_CS: the write is refused, so the station still holds the value it held",
     )
     check_station_payloads(ctx, "tc_b_39_cs")
 
