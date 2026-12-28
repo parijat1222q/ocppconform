@@ -25,10 +25,20 @@ fi
 # scripts/install-hooks.sh runs. This check is the one that holds in every environment, because it
 # sits in the only path a push leaves this clone by.
 gitdir=$(git rev-parse --git-dir)
-head=$(git rev-parse HEAD)
-if [ "$(sed -n '1p' "$gitdir/preflight.verdict" 2>/dev/null)" != "PREFLIGHT OK" ] \
-   || [ "$(sed -n '2p' "$gitdir/preflight.verdict" 2>/dev/null)" != "$head" ]; then
-  echo "nothing was pushed: no green preflight verdict for $head."
+tree_hash=$(git rev-parse "HEAD^{tree}")
+diff_hash=$( { git status --porcelain; git diff; } | sha256sum | cut -d' ' -f1)
+verdict=$(sed -n '1p' "$gitdir/preflight.verdict" 2>/dev/null)
+verdict_tree=$(sed -n '2p' "$gitdir/preflight.verdict" 2>/dev/null)
+verdict_diff=$(sed -n '3p' "$gitdir/preflight.verdict" 2>/dev/null)
+# The suite measures the working tree, so the verdict has to name the same tree and the same
+# uncommitted diff. A commit is not enough: a slice that ran on one tree and a slice that ran on a
+# modified one is not a clean sweep.
+if [ "$verdict" != "PREFLIGHT OK" ] \
+   || [ "$verdict_tree" != "tree $tree_hash" ] \
+   || [ "$verdict_diff" != "diff $diff_hash" ]; then
+  echo "nothing was pushed: no green preflight verdict for this tree."
+  echo "  verdict: ${verdict:-<none>} ${verdict_tree:-} ${verdict_diff:-}"
+  echo "  this tree: tree $tree_hash diff $diff_hash"
   exit 1
 fi
 

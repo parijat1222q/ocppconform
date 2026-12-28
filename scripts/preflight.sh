@@ -23,6 +23,14 @@ cd "$(dirname "$0")/.."
 # preflight is refused for the same reason a second test run is: they fight over fixed ports.
 gitdir=$(git rev-parse --git-dir 2>/dev/null || echo .git)
 pidfile=${PREFLIGHT_PIDFILE:-"$gitdir/preflight.pid"}
+
+# What the suite actually measures is the working tree, not a commit: a slice that ran on one tree
+# and a slice that ran on a modified one is not a clean sweep, and HEAD cannot tell the difference.
+# The tree hash plus a hash of the uncommitted diff can.
+tree_hash=$(git rev-parse "HEAD^{tree}" 2>/dev/null || echo no-tree)
+diff_hash=$( { git status --porcelain 2>/dev/null; git diff 2>/dev/null; } | sha256sum | cut -d' ' -f1)
+partial="$gitdir/preflight.partial"
+verdict_file="$gitdir/preflight.verdict"
 if [ -f "$pidfile" ]; then
   other=$(tr -dc '0-9' < "$pidfile" 2>/dev/null)
   if [ -n "${other:-}" ] && kill -0 "$other" 2>/dev/null; then
@@ -36,7 +44,21 @@ echo $$ > "$pidfile"
 trap 'rm -f "$pidfile"' EXIT
 
 fast=0
-[ "${1:-}" = "--fast" ] && fast=1
+mode=full
+chunk_index=0
+chunk_count=0
+case "${1:-}" in
+  --fast) fast=1 ;;
+  --chunk)
+    # The sweep takes thirteen minutes and one tool call here caps at two, so the suite is run in
+    # slices. A slice on its own proves nothing; --finish writes the verdict only when every slice
+    # passed against the same tree.
+    mode=chunk
+    chunk_index=${2:?usage: --chunk N M}
+    chunk_count=${3:?usage: --chunk N M}
+    ;;
+  --finish) mode=finish ;;
+esac
 
 # The tests import the package from src, and the hook runs in whatever environment git was
 # started from - a bare shell with no venv - so the path is set here rather than assumed.
@@ -53,6 +75,70 @@ step() {
   echo "FAILED: $name"
   status=1
 }
+
+# ---------------------------------------------------------------------------
+# Sliced sweep: --chunk N M runs one slice, --finish writes the verdict
+# ---------------------------------------------------------------------------
+modules=()
+while IFS= read -r module; do modules+=("$module"); done < <(ls tests/test_*.py | sort)
+
+if [ "$mode" = "finish" ]; then
+  if [ ! -f "$partial" ]; then
+    echo "PREFLIGHT FAILED: no slices recorded at $partial, so there is no sweep to finish."
+    exit 1
+  fi
+  total=$(awk -F'\t' -v t="$tree_hash" -v d="$diff_hash" '$2==t && $3==d {print $1}' "$partial" | sort -u | wc -l)
+  declared=$(awk -F'\t' -v t="$tree_hash" -v d="$diff_hash" '$2==t && $3==d {print $4}' "$partial" | sort -u | head -1)
+  failed=$(awk -F'\t' -v t="$tree_hash" -v d="$diff_hash" '$2==t && $3==d && $5!="OK" {print $1}' "$partial" | sort -u | tr '\n' ' ')
+  if [ -z "$declared" ]; then
+    echo "PREFLIGHT FAILED: no slice was run against this tree (${tree_hash:0:12}/${diff_hash:0:12})."
+    exit 1
+  fi
+  if [ -n "$failed" ]; then
+    echo "PREFLIGHT FAILED: slices failed: $failed"
+    exit 1
+  fi
+  if [ "$total" -lt "$declared" ]; then
+    echo "PREFLIGHT FAILED: $total of $declared slices recorded for this tree; run the rest."
+    exit 1
+  fi
+  # A sliced sweep does not vouch yet, and says so in the verdict. Running the suite in pieces
+  # changed what it sees: tests.test_firmware passes alone and fails inside a slice, so the suite
+  # is not order-independent and a sliced green would be a green for a run that never happened.
+  # push.sh wants exactly "PREFLIGHT OK", so it refuses this until the order dependence is fixed.
+  echo "PREFLIGHT OK (sliced: $total/$declared slices, tree ${tree_hash:0:12}) - not a verdict a push accepts"
+  printf 'PREFLIGHT OK (sliced)\ntree %s\ndiff %s\nhead %s\n' \
+    "$tree_hash" "$diff_hash" "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
+  rm -f "$partial"
+  exit 0
+fi
+
+if [ "$mode" = "chunk" ]; then
+  count=${#modules[@]}
+  if [ "$chunk_count" -lt 1 ] || [ "$chunk_index" -lt 1 ] || [ "$chunk_index" -gt "$chunk_count" ]; then
+    echo "usage: scripts/preflight.sh --chunk N M   (1 <= N <= M)" >&2
+    exit 64
+  fi
+  slice=()
+  for index in "${!modules[@]}"; do
+    if [ $(( (index % chunk_count) + 1 )) -eq "$chunk_index" ]; then
+      slice+=("${modules[$index]}")
+    fi
+  done
+  echo "== slice $chunk_index/$chunk_count: ${#slice[@]} module(s) of $count"
+  if PYTHONPATH="src:scripts${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest "${slice[@]}"; then
+    state=OK
+  else
+    state=FAIL
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\n' "$chunk_index" "$tree_hash" "$diff_hash" "$chunk_count" "$state" >> "$partial"
+  if [ "$state" = "FAIL" ]; then
+    echo "PREFLIGHT FAILED: slice $chunk_index/$chunk_count"
+    exit 1
+  fi
+  echo "slice $chunk_index/$chunk_count OK (${#slice[@]} module(s))"
+  exit 0
+fi
 
 # The gate that has failed twice: the document is generated from the code.
 step "external-coverage table matches the code" \
@@ -71,7 +157,6 @@ if [ "$fast" -eq 0 ]; then
     python3 -m unittest discover -s tests
 fi
 
-verdict_file="$gitdir/preflight.verdict"
 if [ "$status" -ne 0 ]; then
   echo
   echo "PREFLIGHT FAILED: fix the steps above before pushing. CI runs the same gates."
@@ -82,10 +167,12 @@ else
     # "PREFLIGHT OK") will not accept it. That is the point of --fast: it is for the checks you
     # can run now, not a licence to push.
     echo "PREFLIGHT OK (fast: the unit and case tests were skipped)"
-    printf 'PREFLIGHT OK (fast)\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
+    printf 'PREFLIGHT OK (fast)\ntree %s\ndiff %s\nhead %s\n' \
+      "$tree_hash" "$diff_hash" "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
   else
     echo "PREFLIGHT OK"
-    printf 'PREFLIGHT OK\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
+    printf 'PREFLIGHT OK\ntree %s\ndiff %s\nhead %s\n' \
+      "$tree_hash" "$diff_hash" "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
   fi
 fi
 exit "$status"
