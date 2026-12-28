@@ -130,7 +130,16 @@ def scan() -> list[tuple[str, str, str, int]]:
                 func = DEF.match(candidate)
                 if func:
                     func_name = func.group(1)
-            owner = case_id or (f"helper {func_name}()" if func_name else "unattributed")
+            # A helper is shared by several cases, and the decorator nearest above it belongs to
+            # whichever case happened to be written before it - which is how a check read by C_22,
+            # C_23 and C_24 was recorded against C_21. A helper is named as itself, and the cases
+            # that call it are found from its call sites.
+            helper = func_name.startswith("_")
+            owner = (
+                f"helper {func_name}()"
+                if helper and func_name
+                else case_id or (f"helper {func_name}()" if func_name else "unattributed")
+            )
             if len(args) < 2 or not is_absence(kind, args):
                 continue
             window = lines[max(0, line_no - 21): line_no - 1]

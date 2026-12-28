@@ -1034,6 +1034,11 @@ class ReferenceChargePoint:
         if self.registration_status == "Accepted":
             self._drop_queued(lambda item: item.action in ("StatusNotification", "NotifyEvent"))
         await self.flush_outbox()
+        if self.faults.on("starts_after_reconnect"):
+            # The deviation the offline cases read their window for: once it is back, the station
+            # starts the session it refused while it was offline, 0.6s later. Read at the moment
+            # the reconnect completed, the case saw nothing wrong.
+            self._spawn(self._start_after_reconnect(self._key()), name="cp-late-tx-start")
 
     def _drop_queued(self, predicate) -> int:
         kept = [item for item in list(self.outbox._items) if not predicate(item)]
@@ -2039,6 +2044,20 @@ class ReferenceChargePoint:
         await asyncio.sleep(delay)
         try:
             await self._send(action, payload)
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
+
+    async def _start_after_reconnect(self, key: tuple[int, int], delay: float = 0.6) -> None:
+        """Start the refused session once the station is back. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            _, token = self._auth_for(key)
+            if token:
+                self.auth_state[key] = ("Accepted", token)
+            # The trigger that would have started the session at the plug was consumed while the
+            # station was offline, so the deviation starts it the way a remote start would: what
+            # it models is "a transaction starts", not which triggerReason it carries.
+            await self._maybe_start(key, remote_start_id=0)
         except Exception:  # noqa: BLE001 - the case may have ended first
             pass
 

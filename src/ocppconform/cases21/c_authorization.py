@@ -810,6 +810,19 @@ async def _offline_local_list_start(ctx: CaseContext) -> None:
     await ctx.settle(1.5)
 
 
+# The deviation that proves the second window in _offline_list_refusal, which C_22, C_23 and C_24
+# read: back online, the station starts the session the local list refused, 0.6s later.
+register(
+    FaultSpec(
+        name="starts_after_reconnect",
+        description="Starts the refused session 0.6s after the station is back online.",
+        expected_case="TC_C_22_CS",
+        expected_check="no transaction starts after the reconnect either",
+        protocol="2.1",
+    )
+)
+
+
 @case21(
     id="TC_C_21_CS",
     block=BLOCK,
