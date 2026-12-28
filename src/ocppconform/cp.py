@@ -6105,12 +6105,14 @@ class ReferenceChargePoint:
         return {"status": "Accepted"}
 
     async def _send_notify_report_late(
-        self, request_id, report_base: str, delay: float = 0.6
+        self, request_id, report_base: str | None = None, delay: float = 0.6, entries=None
     ) -> None:
         """Send the report the station just refused, after a delay. A fault, not a behaviour."""
         await asyncio.sleep(delay)
+        if entries is None:
+            entries = self.device_model.report_data(report_base)
         try:
-            await self._send_notify_report(request_id, self.device_model.report_data(report_base))
+            await self._send_notify_report(request_id, entries)
         except Exception:  # noqa: BLE001 - the case may have ended first
             # The fault fires after the case has read its absence and the connection is gone.
             # A fault that crashes the station is not the deviation it models, so a send that
@@ -6145,6 +6147,14 @@ class ReferenceChargePoint:
             # EmptyResultSet and no NotifyReportRequest follows. Answering Accepted with an
             # empty report is what our own station did until EVerest, which answers
             # EmptyResultSet, showed the case was asserting the opposite of the document.
+            if self.faults.on("custom_report_late"):
+                # The deviation: answers EmptyResultSet and then sends the report anyway, 0.6s
+                # later. A case that reads its absence after a fixed sleep passes this station,
+                # which is the false pass the absence window in _custom_report closes.
+                self._spawn(
+                    self._send_notify_report_late(request_id, entries=[]),
+                    name="cp-late-notify-report",
+                )
             return {"status": "EmptyResultSet"}
         if self.faults.on("custom_report_omits_evse"):
             entries = [e for e in entries if e.key.component.evse_id is None]

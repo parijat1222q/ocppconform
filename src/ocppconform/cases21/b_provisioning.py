@@ -2217,12 +2217,17 @@ async def _custom_report(
     """
     seen = len(ctx.cp_calls("NotifyReport"))
     response = await ctx.send("GetReport", request)
-    await ctx.settle(0.4)
+    # "No report follows" is read over a deadline, not over a sleep. A fixed 0.4s settle and then
+    # an emptiness check passes any station that sends the report at 500ms, and no fault that
+    # fires at once can catch that: the false pass lives in the window, not in the answer.
+    quiet = await common.absent(ctx, "NotifyReport", since=seen) if empty else False
+    if not empty:
+        await ctx.settle(0.4)
     reports = [f.payload or {} for f in ctx.cp_calls("NotifyReport")[seen:]]
     entries = [entry for report in reports for entry in report.get("reportData") or []]
     if empty:
         ctx.check_equal(f"{label}: GetReportResponse.status is EmptyResultSet", response.get("status"), "EmptyResultSet")
-        ctx.check(f"{label}: no NotifyReportRequest follows", not reports, f"{len(reports)} NotifyReportRequest(s)")
+        ctx.check(f"{label}: no NotifyReportRequest follows", quiet, f"{len(reports)} NotifyReportRequest(s)")
     else:
         ctx.check_equal(f"{label}: GetReportResponse.status is Accepted", response.get("status"), "Accepted")
         ctx.check(f"{label}: a NotifyReportRequest follows", bool(reports), "no NotifyReportRequest on the wire")
@@ -2618,6 +2623,20 @@ async def tc_b_112_cs(ctx: CaseContext) -> None:
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
     await leave_slot_usable(ctx)
+
+
+# A second deviation for TC_B_18_CS: the selection matches nothing, the station answers
+# EmptyResultSet, and then it sends the report anyway 0.6s later. The case's own fault covers the
+# station that answers Accepted; this one is about the window the absence is read over.
+register(
+    FaultSpec(
+        name="custom_report_late",
+        description="Answers EmptyResultSet and then sends the report anyway, 0.6s later.",
+        expected_case="TC_B_18_CS",
+        expected_check="B18 problem: no NotifyReportRequest follows",
+        protocol="2.1",
+    )
+)
 
 
 @case21(
