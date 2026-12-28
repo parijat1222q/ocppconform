@@ -601,27 +601,45 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_C_122_CS, step 6 tool validation (triggerReason CostLimitReached, no "
         "transactionLimit, chargingState SuspendedEVSE)",
     )
-    # Left as an instant read, deliberately, and listed in the opaque absence ledger with this
-    # reason: the read follows a 70s settle, so it is 70s after the limit was set and not an instant
-    # at all. Converting it needs a real late raise to prove the window, and two attempts at one
-    # (72s and 4.5s after the cost limit was reached) produced no TransactionEvent carrying a raised
-    # limit - the station omits the limit once, which this case's own preceding check requires. An
-    # unproven conversion is worse than a documented exception, so it stays and the ledger keeps it.
-    raised = [
-        payload
-        for payload in ctx.payloads("TransactionEvent")
-        if payload.get("eventType") == "Updated"
-        and float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0) > 10.0
-    ]
+    # Read over a window, not at an instant. The limit was set 70 seconds before this point, and a
+    # station that raises it just after the settle would be invisible to a read taken once: the
+    # check is that the station does not raise the limit, and "does not" has to cover the moments
+    # after the case stopped waiting. The station's own fault `cost_limit_raised_late` raises it
+    # 1.5s after the suspension and this check fails on it; an instant read passes it, which is the
+    # false pass the window removes.
+
+    def raised_limit(payload: dict) -> bool:
+        if payload.get("eventType") != "Updated":
+            return False
+        limit = ((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost")
+        return float(limit or 0) > 10.0
+
+    mark = len(ctx.cp_calls("TransactionEvent"))
+    still_low = await common.absent(ctx, "TransactionEvent", since=mark, predicate=raised_limit)
     ctx.check(
         "TC_C_122: the station does not raise the limit",
-        not raised,
-        f"events with a raised limit={raised}",
+        still_low,
+        "a TransactionEvent carried a limit above the authorized 10.00",
         fr="Part 2 Specification, Edition 2 (2025-12-03), E16.FR.04: the Charging Station SHALL NOT "
         "send a TransactionEventRequest with a transactionInfo.transactionLimit that exceeds a limit "
         "that was previously set by CSMS",
     )
     check_station_payloads(ctx, "tc_c_122_cs_21")
+
+
+# The deviation that proves the window in TC_C_122_CS: the station raises the limit 1.5s after it
+# suspended for reaching it. The case's own fault keeps charging past the limit; this one raises the
+# limit afterwards, which is the shape an instant read after the settle cannot see.
+register(
+    FaultSpec(
+        name="cost_limit_raised_late",
+        description="Raises the transaction limit 1.5s after suspending for reaching it.",
+        expected_case="TC_C_122_CS",
+        expected_check="TC_C_122: the station does not raise the limit",
+        protocol="2.1",
+        station_switch="cost_limit_raised_late",
+    )
+)
 
 
 @case21(

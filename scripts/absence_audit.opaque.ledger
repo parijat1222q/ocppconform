@@ -2,4 +2,3 @@
 # so the check passes when the frame has not arrived yet. This list may only shrink.
 # One entry per line: <case id or helper> :: <check label>.
 
-TC_C_122_CS :: TC_C_122: the station does not raise the limit

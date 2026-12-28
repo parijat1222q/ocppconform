@@ -1977,6 +1977,19 @@ class ReferenceChargePoint:
             cost_details=cost_details,
         )
 
+    async def _raise_limit_late(self, transaction, delay: float = 1.5) -> None:
+        """The station raises the limit a moment after it suspended for reaching it.
+
+        A fault, not a behaviour: E16.FR.04 says the station never reports a limit above the one
+        the CSMS set. It exists so a case that asserts the absence can be proven to bite after its
+        settle window, rather than passing because it stopped looking.
+        """
+        await asyncio.sleep(delay)
+        if self.transactions.get((transaction.evse_id, transaction.connector_id)) is not transaction:
+            return
+        transaction.transaction_limit = {"maxCost": 15.0}
+        await self._tx_event(transaction, "Updated", "CostLimitReached", charging_state="SuspendedEVSE")
+
     async def _report_cost_late(self, transaction, delay: float = 2.5) -> None:
         """Report a cost of the station's own after the session ended. A fault, not a behaviour."""
         await asyncio.sleep(delay)
@@ -5581,6 +5594,10 @@ class ReferenceChargePoint:
         await self._tx_update(
             key, "CostLimitReached", "SuspendedEVSE", cost_details=self._cost_details(transaction)
         )
+        if self.faults.on("cost_limit_raised_late"):
+            # After the case's own 70s settle and its read: this is the raise an instant read cannot
+            # see, and the window the converted check holds open is what catches it.
+            await self._raise_limit_late(transaction, delay=11.5)
 
     def set_transaction_limit(
         self,
