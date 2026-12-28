@@ -771,19 +771,30 @@ async def stop_authorized(ctx: CaseContext, token: str | None = None) -> None:
 
 
 async def ev_disconnected(ctx: CaseContext) -> None:
-    """Reusable state EVDisconnected: the cable is removed."""
+    """Reusable state EVDisconnected: the cable is removed.
+
+    Part 6's EVDisconnected step 1 asks for the connector status the disconnect causes:
+    connectorStatus Available (Part 6 2023-06-30, Table 243, tool validations for step 1). It
+    is the first StatusNotification after the cable comes out that the document is talking
+    about, not the last one. A case that also changed the connector's availability - G_17 makes
+    it Unavailable and waits for the transaction to end - gets an Unavailable right behind the
+    Available, and on a loaded machine that second frame can land before this check reads the
+    list, which turned a conformant station into an intermittent failure at concurrency 8. The
+    frame that follows belongs to the case's own assertion, and G_17 asserts it.
+    """
+    before = len(_calls(ctx, "StatusNotification"))
     await ctx.cp.unplug()
 
     def reported_available() -> bool:
-        statuses = _calls(ctx, "StatusNotification")
-        return bool(statuses) and (statuses[-1].payload or {}).get("connectorStatus") == "Available"
+        statuses = _calls(ctx, "StatusNotification")[before:]
+        return bool(statuses) and (statuses[0].payload or {}).get("connectorStatus") == "Available"
 
     await ctx.wait_until(reported_available, timeout=REUSABLE_STATE_DEADLINE)
-    status = _calls(ctx, "StatusNotification")
+    statuses = _calls(ctx, "StatusNotification")[before:]
     ctx.check(
         "EVDisconnected: StatusNotificationRequest reports the connector Available",
-        bool(status) and (status[-1].payload or {}).get("connectorStatus") == "Available",
-        f"last status={(status[-1].payload if status else None)}",
+        bool(statuses) and (statuses[0].payload or {}).get("connectorStatus") == "Available",
+        f"first status after the disconnect={(statuses[0].payload if statuses else None)}",
     )
 
 
