@@ -1981,27 +1981,37 @@ async def tc_c_110_cs_21(ctx: CaseContext) -> None:
         "TC_C_110: the station settles the cancelled payment with the CSMS",
         bool(settlements),
         "no NotifySettlement was sent",
+        fr="Part 6 TC_C_110_CS, step 3 (the Charging Station sends a NotifySettlementRequest when the "
+        "EV driver stops the session at the station)",
     )
     if settlements:
         latest = settlements[-1]
         ctx.check_equal(
-            "TC_C_110: the settlement names the payment the terminal opened", latest.get("pspRef"), psp_ref
+            "TC_C_110: the settlement names the payment the terminal opened", latest.get("pspRef"), psp_ref,
+            fr="Part 6 TC_C_110_CS, step 3 tool validation (pspRef must be equal to the idToken from "
+            "the AuthorizeRequest)",
         )
         ctx.check_equal(
             "TC_C_110: the settlement is a cancellation and names no transaction",
             (latest.get("status"), latest.get("transactionId")),
             ("Canceled", None),
+            fr="Part 6 TC_C_110_CS, step 3 tool validation (transactionId must be omitted and status "
+            "must be Canceled)",
         )
         ctx.check(
             "TC_C_110: the settlement carries the time it was made",
             bool(latest.get("settlementTime")),
             f"payload={latest}",
+            fr="Part 6 TC_C_110_CS, step 3 tool validation (settlementTime must be near the current "
+            "time)",
         )
     records = list(ctx.cp.payments.values())
     ctx.check(
         "TC_C_110: the authorization amount is released",
         bool(records) and all(record.get("released") for record in records),
         f"payments={records}",
+        fr="Part 6 TC_C_110_CS, post-scenario validation (the authorization amount of 25.00 EUR is "
+        "released and the payment is cancelled)",
     )
     check_station_payloads(ctx, "tc_c_110_cs_21")
 
@@ -2137,6 +2147,8 @@ async def tc_c_109_cs_21(ctx: CaseContext) -> None:
         "TC_C_109: the terminal authorizes the card without asking the CSMS",
         no_authorize,
         f"authorize calls={len(ctx.cp_calls('Authorize'))}",
+        fr="Part 6 TC_C_109_CS, post-scenario validation (the Charging Station did NOT send an "
+        "AuthorizeRequest: the terminal authorizes with the payment provider directly)",
     )
     await ctx.cp.ev_connect_timeout()
     await ctx.settle(0.2)
@@ -2145,6 +2157,8 @@ async def tc_c_109_cs_21(ctx: CaseContext) -> None:
         "TC_C_109: the authorization amount is released when no EV connects",
         bool(records) and all(record.get("released") for record in records),
         f"payments={records}",
+        fr="Part 6 TC_C_109_CS, post-scenario validation (the authorization amount of 25.00 EUR is "
+        "released and the payment is cancelled when the EVConnectionTimeout occurs)",
     )
     events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
     not_started = await common.absent(
@@ -2154,12 +2168,16 @@ async def tc_c_109_cs_21(ctx: CaseContext) -> None:
         "TC_C_109: the station starts no transaction",
         not_started,
         f"events={[event.get('eventType') for event in events]}",
+        fr="Part 6 TC_C_109_CS, post-scenario validation (the Charging Station did NOT send a "
+        "TransactionEventRequest with eventType Started)",
     )
     no_settlement = await common.absent(ctx, "NotifySettlement")
     ctx.check(
         "TC_C_109: the station settles nothing with the CSMS",
         no_settlement,
         f"settlements={len(ctx.cp_calls('NotifySettlement'))}",
+        fr="Part 6 TC_C_109_CS, post-scenario validation (the Charging Station did NOT send a "
+        "NotifySettlementRequest)",
     )
     check_station_payloads(ctx, "tc_c_109_cs_21")
 
