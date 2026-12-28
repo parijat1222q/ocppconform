@@ -1931,11 +1931,15 @@ async def tc_c_105_cs_21(ctx: CaseContext) -> None:
         "TC_C_105: the refused amount is released",
         bool(records) and all(record.get("released") for record in records),
         f"payments={records}",
+        fr="Part 6 TC_C_105_CS, post-scenario validation (the authorization amount is released and "
+        "the payment is cancelled after the CSMS answered Invalid)",
     )
     ctx.check(
         "TC_C_105: the payment is cancelled",
         bool(records) and all(record.get("cancelled") for record in records),
         f"payments={records}",
+        fr="Part 6 TC_C_105_CS, post-scenario validation (the authorization amount is released and "
+        "the payment is cancelled)",
     )
     check_station_payloads(ctx, "tc_c_105_cs_21")
 
@@ -1957,15 +1961,29 @@ def _payment_case(case_id: str, number: int, cost_label: str) -> None:
         await ctx.cp.present_payment_token("4242", amount=25.0)
         await ctx.settle(0.3)
         event = _payment_started_event(ctx)
-        ctx.check(f"C{number}: a transaction starts after the payment authorization", bool(event), "no Started event with a token")
+        ctx.check(
+            f"C{number}: a transaction starts after the payment authorization",
+            bool(event),
+            "no Started event with a token",
+            fr="Part 6 TC_C_106_CS, tool validation on steps 1, 2 and 3 combined (the first "
+            "TransactionEventRequest carrying an idToken); C_107 validates the same event",
+        )
         if event:
             token = event.get("idToken") or {}
             details = token.get("additionalInfo") or [{}]
-            ctx.check_equal(f"C{number}: the token is a direct payment", token.get("type"), "DirectPayment")
+            ctx.check_equal(
+                f"C{number}: the token is a direct payment",
+                token.get("type"),
+                "DirectPayment",
+                fr="Part 6 TC_C_106_CS, tool validation on steps 1, 2 and 3 combined "
+                "(idToken.type must be DirectPayment)",
+            )
             ctx.check(
                 f"C{number}: the token names the card's last four digits",
                 details[0].get("type") == "CardLast4Digits" and bool(details[0].get("additionalIdToken")),
                 f"additionalInfo={details}",
+                fr="Part 6 TC_C_106_CS, tool validation on steps 1, 2 and 3 combined "
+                "(additionalInfo[0].additionalIdToken not omitted, its type CardLast4Digits)",
             )
             limit = (event.get("transactionInfo") or {}).get("transactionLimit") or {}
             ctx.check_equal(
@@ -1975,6 +1993,9 @@ def _payment_case(case_id: str, number: int, cost_label: str) -> None:
                 # amount the terminal authorized is the amount on the transaction".
                 limit.get("maxCost"),
                 25.0,
+                fr="Part 6 TC_C_106_CS, tool validation on steps 1, 2 and 3 combined "
+                "(transactionInfo.transactionLimit.maxCost must be 25.00 EUR, the amount the terminal "
+                "authorized)",
             )
         check_station_payloads(ctx, "body")
 
