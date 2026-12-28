@@ -411,7 +411,8 @@ def render_markdown(result: SuiteResult) -> str:
         for check in case.checks:
             mark = "x" if check.ok else " "
             detail = f" - {check.detail}" if check.detail else ""
-            lines.append(f"- [{mark}] {check.name}{detail}")
+            citation = f" ({check.fr})" if getattr(check, "fr", "") else ""
+            lines.append(f"- [{mark}] {check.name}{detail}{citation}")
         lines.append("")
         if case.frames:
             lines.append("Wire trace:")

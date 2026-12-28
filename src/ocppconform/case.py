@@ -21,9 +21,14 @@ class Check:
     name: str
     ok: bool
     detail: str = ""
+    #: The requirement this check tests, e.g. "B05.FR.09". A case declares the requirements it
+    #: covers; a check that names its own line is the difference between "this case is about
+    #: B05" and "this check is where B05.FR.09 is measured", and the second is what a
+    #: manufacturer reading a failure report needs.
+    fr: str = ""
 
     def to_dict(self) -> dict:
-        return {"name": self.name, "ok": self.ok, "detail": self.detail}
+        return {"name": self.name, "ok": self.ok, "detail": self.detail, "fr": self.fr}
 
 
 @dataclass
@@ -219,29 +224,29 @@ class CaseContext:
         self.suite_errors: list[str] = []
 
     # ------------------------------------------------------------- assertions
-    def check(self, name: str, ok: bool, detail: str = "") -> bool:
-        self.checks.append(Check(name=name, ok=bool(ok), detail=detail))
+    def check(self, name: str, ok: bool, detail: str = "", *, fr: str = "") -> bool:
+        self.checks.append(Check(name=name, ok=bool(ok), detail=detail, fr=fr))
         return bool(ok)
 
-    def check_equal(self, name: str, actual, expected) -> bool:
+    def check_equal(self, name: str, actual, expected, *, fr: str = "") -> bool:
         ok = actual == expected
-        return self.check(name, ok, "" if ok else f"expected {expected!r}, got {actual!r}")
+        return self.check(name, ok, "" if ok else f"expected {expected!r}, got {actual!r}", fr=fr)
 
-    def check_in(self, name: str, value, allowed) -> bool:
+    def check_in(self, name: str, value, allowed, *, fr: str = "") -> bool:
         ok = value in allowed
-        return self.check(name, ok, "" if ok else f"got {value!r}, allowed {list(allowed)!r}")
+        return self.check(name, ok, "" if ok else f"got {value!r}, allowed {list(allowed)!r}", fr=fr)
 
-    def check_field(self, name: str, payload: dict | None, path: str, expected) -> bool:
+    def check_field(self, name: str, payload: dict | None, path: str, expected, *, fr: str = "") -> bool:
         actual = _lookup(payload or {}, path)
-        return self.check_equal(name, actual, expected)
+        return self.check_equal(name, actual, expected, fr=fr)
 
-    def check_present(self, name: str, payload: dict | None, path: str) -> bool:
+    def check_present(self, name: str, payload: dict | None, path: str, *, fr: str = "") -> bool:
         value = _lookup(payload or {}, path)
-        return self.check(name, value not in (None, "", [], {}), f"{path} was {value!r}")
+        return self.check(name, value not in (None, "", [], {}), f"{path} was {value!r}", fr=fr)
 
-    def check_absent(self, name: str, payload: dict | None, path: str) -> bool:
+    def check_absent(self, name: str, payload: dict | None, path: str, *, fr: str = "") -> bool:
         value = _lookup(payload or {}, path)
-        return self.check(name, value is None, f"{path} was {value!r}")
+        return self.check(name, value is None, f"{path} was {value!r}", fr=fr)
 
     def check_schema(self, message_name: str, payload: dict, label: str | None = None) -> bool:
         errors = self.schemas.validate(message_name, payload)
