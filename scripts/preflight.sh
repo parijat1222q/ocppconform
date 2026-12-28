@@ -71,10 +71,13 @@ if [ "$fast" -eq 0 ]; then
     python3 -m unittest discover -s tests
 fi
 
+verdict_file="$gitdir/preflight.verdict"
 if [ "$status" -ne 0 ]; then
   echo
   echo "PREFLIGHT FAILED: fix the steps above before pushing. CI runs the same gates."
+  printf 'PREFLIGHT FAILED\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
 else
   echo "PREFLIGHT OK"
+  printf 'PREFLIGHT OK\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
 fi
 exit "$status"

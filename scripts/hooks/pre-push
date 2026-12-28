@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Refuse a push that no green preflight of this exact tree stands behind.
+#
+# preflight.sh writes .git/preflight.verdict when it finishes, with its verdict and the commit it
+# ran on. This hook compares that against the commit being pushed. It is fast, so it costs nothing
+# on a push that is allowed, and it cannot be forgotten: the alternative was remembering to run a
+# thirteen-minute sweep, which is the check that failed on 28 Dec when dd051aa went out red.
+#
+# --no-verify bypasses any hook. That is a deliberate escape hatch for a commit that is not case
+# code (a document, a comment), and using it has to be said in the report.
+set -u
+verdict_file=$(git rev-parse --git-dir)/preflight.verdict
+head=$(git rev-parse HEAD)
+blocked=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "${local_sha:-}" = "0000000000000000000000000000000000000000" ] && continue
+  if [ ! -f "$verdict_file" ]; then
+    echo "pre-push: no preflight verdict at $verdict_file." >&2
+    blocked=1
+    continue
+  fi
+  verdict=$(head -n 1 "$verdict_file")
+  sha=$(sed -n '2p' "$verdict_file")
+  if [ "${verdict:-}" != "PREFLIGHT OK" ] || [ "${sha:-}" != "$local_sha" ]; then
+    echo "pre-push: $verdict_file says '${verdict:-<empty>}' for ${sha:-<none>}, but this push is $local_sha." >&2
+    blocked=1
+  fi
+done
+if [ "$blocked" -ne 0 ]; then
+  cat >&2 <<'MSG'
+pre-push: refusing this push.
+
+Run the sweep for this exact tree first:
+
+  setsid nohup bash -c 'scripts/preflight.sh > /tmp/preflight.log 2>&1' &
+  scripts/preflight-status.sh /tmp/preflight.log     # 0 green, 1 red, 2 running, 3 dead, 4 frozen
+
+Then push. A push with no green verdict is how a stale generated document reached CI on 28 Dec.
+If this commit cannot affect the suite (docs only, and you have run the check it does affect),
+push with --no-verify and say so in the report.
+MSG
+  exit 1
+fi
+exit 0

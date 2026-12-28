@@ -16,6 +16,13 @@
 set -u
 
 log=${1:?usage: scripts/preflight-status.sh <log> [--pidfile PATH] [--stale-seconds N]}
+
+# A guard that is not installed is not a guard: say so on every call.
+hooks_path=$(git config --get core.hooksPath 2>/dev/null || true)
+if [ "${hooks_path:-}" != "scripts/hooks" ]; then
+  echo "WARNING: the pre-push hook is not installed (core.hooksPath=${hooks_path:-<unset>})."
+  echo "  A push is not gated by a preflight verdict. Run scripts/install-hooks.sh."
+fi
 shift
 
 gitdir=$(git rev-parse --git-dir 2>/dev/null || echo .git)

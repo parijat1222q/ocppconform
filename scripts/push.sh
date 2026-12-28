@@ -20,4 +20,16 @@ if ! ./scripts/preflight.sh; then
   exit 1
 fi
 
+# The hook cannot be relied on: this sandbox runs every git command with
+# -c core.hooksPath=/dev/null, so hooks never fire here, and a fresh clone has none until
+# scripts/install-hooks.sh runs. This check is the one that holds in every environment, because it
+# sits in the only path a push leaves this clone by.
+gitdir=$(git rev-parse --git-dir)
+head=$(git rev-parse HEAD)
+if [ "$(sed -n '1p' "$gitdir/preflight.verdict" 2>/dev/null)" != "PREFLIGHT OK" ] \
+   || [ "$(sed -n '2p' "$gitdir/preflight.verdict" 2>/dev/null)" != "$head" ]; then
+  echo "nothing was pushed: no green preflight verdict for $head."
+  exit 1
+fi
+
 exec git push "https://parijat1222q:${token}@github.com/parijat1222q/ocppconform.git" "$@"
