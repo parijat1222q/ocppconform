@@ -659,7 +659,13 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_C_123: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_C_123: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_C_123_CS, step 2 tool validation (SetDefaultTariffResponse status must be "
+        "Accepted)",
+    )
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxCost": 50.0}})
     await common.ev_connected_pre_session(ctx)
@@ -671,7 +677,14 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
             "evseId": ctx.cp.cfg.evse_id,
         },
     )
-    ctx.check_equal("TC_C_123: the remote start is accepted", started.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_C_123: the remote start is accepted",
+        started.get("status"),
+        "Accepted",
+        fr="Part 6 TC_C_123_CS, step 3 (Execute Reusable State AuthorizedPaymentTerminal (Remote), "
+        "whose main scenario B has the Test System send a RequestStartTransactionRequest and the "
+        "Charging Station answer with a RequestStartTransactionResponse)",
+    )
     await ctx.settle(0.6)
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.5)
@@ -684,6 +697,9 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
         "TC_C_123: the session starts with a direct payment token",
         bool(paid) and bool((paid[0].get("idToken") or {}).get("idToken")),
         f"payment events={paid[:1]}",
+        fr="Part 6 TC_C_123_CS, tool validation on steps 3, 4 and 5 combined (the first "
+        "TransactionEventRequest carries a DirectPayment idToken and "
+        "transactionInfo.transactionLimit.maxCost 50.00)",
     )
     limits = [
         float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0)
@@ -693,6 +709,8 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
         "TC_C_123: the limit the CSMS set is reported on the transaction",
         any(abs(value - 50.0) <= 0.01 for value in limits),
         f"limits={limits}",
+        fr="Part 6 TC_C_123_CS, tool validation on steps 3, 4 and 5 combined "
+        "(transactionInfo.transactionLimit.maxCost 50.00)",
     )
     check_station_payloads(ctx, "tc_c_123_cs_21")
 
