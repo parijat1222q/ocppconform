@@ -6,26 +6,26 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 160 separate cases: most rows below are one
+The hole is a handful of shared reads, not 159 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 181 of its 578 cases, and a 2.0.1 run
-does not run 117 of its 423.
+Edition 4 (2.1) external run does not run 180 of its 578 cases, and a 2.0.1 run
+does not run 116 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 160 cases stop
+Each is the same rule counted against the cases that edition registers: 159 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 181 unique case ids across both
+a coverage number unreadable. The two buckets are 180 unique case ids across both
 editions; 64 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
-| 1. Wire-derived substitute available | 9 |
+| 1. Wire-derived substitute available | 8 |
 | 2. Partly visible - a decision per case | 79 |
 | 3. Rig action only - an omission, not a limitation | 71 |
 | 4. Wire substitute and a rig action together | 1 |
@@ -146,7 +146,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_C_31_CS | Online authorization through local authorization list - Invalid & Accepted | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_33_CS | Store Authorization Data in the Authorization Cache - Update on AuthorizeResponse | C | `stop_local` | no substitute recorded for `stop_local` | 2 |  |
 | TC_C_34_CS | Store Authorization Data in the Authorization Cache - Update on TransactionResponse | C | `stop_local` | no substitute recorded for `stop_local` | 2 | external |
-| TC_C_39_CS | Authorization by GroupId - Success | C | `transaction_history` | TransactionEvent frames, full sequence per transactionId | 1 | external |
 | TC_C_40_CS | Authorization by GroupId - Success with Local Authorization List | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_43_CS | Authorization by GroupId - Invalid status with Local Authorization List | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_45_CS | Authorization by GroupId - Master pass - Not able to start transaction | C | `group_tokens` | the local list the run sent | 1 |  |

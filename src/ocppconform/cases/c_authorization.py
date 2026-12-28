@@ -837,7 +837,15 @@ async def _group_stop(ctx: CaseContext, *, cached: bool, label: str) -> None:
 async def tc_c_39_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _group_stop(ctx, cached=False, label="C39")
-    ctx.check("the first token starts the transaction", ctx.cp.transaction_history, "no transaction was started")
+    # The station's transaction history is its own list; a started transaction is on the wire as
+    # a TransactionEvent with eventType Started, which is the same fact read the way a CSMS reads
+    # it. Reading the frames also keeps the check honest against a real station, whose history no
+    # message reports.
+    ctx.check(
+        "the first token starts the transaction",
+        any(payload.get("eventType") == "Started" for payload in _tx(ctx)),
+        "no transaction was started",
+    )
 
 
 @_auth_case(
