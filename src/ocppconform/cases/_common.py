@@ -257,7 +257,12 @@ ABSENCE_WINDOW = 5.0
 
 
 async def absent(
-    ctx: CaseContext, action: str, *, since: int = 0, window: float = ABSENCE_WINDOW
+    ctx: CaseContext,
+    action: str,
+    *,
+    since: int = 0,
+    window: float = ABSENCE_WINDOW,
+    predicate=None,
 ) -> bool:
     """True when the station sends no further ``action`` during the window.
 
@@ -268,10 +273,22 @@ async def absent(
     ``since`` is the count of that action the case has already seen: a case asking "no further
     SignCertificateRequest" has one it wants to keep, and a check that counted from zero would
     fail on the message the case itself provoked.
+
+    ``predicate`` is for an absence that is narrower than the action: "no TransactionEvent of
+    eventType Ended" is not "no TransactionEvent at all", and a case waiting on the action alone
+    would fail on the TxResumed it just asked for.
     """
-    return not await ctx.wait_until(
-        lambda: len(ctx.cp_calls(action)) > since, timeout=window
-    )
+    if predicate is None:
+        return not await ctx.wait_until(
+            lambda: len(ctx.cp_calls(action)) > since, timeout=window
+        )
+
+    def seen() -> bool:
+        return any(
+            predicate(frame.payload or {}) for frame in ctx.cp_calls(action)[since:]
+        )
+
+    return not await ctx.wait_until(seen, timeout=window)
 
 
 def _retry_policy(ctx: CaseContext) -> tuple[float, float, int]:

@@ -3300,11 +3300,30 @@ async def _reset_and_resume(ctx: CaseContext, label: str, expected_state: str) -
     )
     ctx.check_equal(f"{label}: the transaction id did not change", info.get("transactionId"), transaction_id)
     ctx.check_equal(f"{label}: the charging state is {expected_state}", info.get("chargingState"), expected_state)
+    # The resume loop above waits for the TxResumed it expects, so this absence has to be read
+    # over its own window: a station that resumes and then ends the transaction at 0.6s would be
+    # invisible to a check read at the moment the resume arrived.
+    not_ended = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Ended"
+    )
     ctx.check(
         f"{label}: the transaction is not ended",
-        not any(p.get("eventType") == "Ended" for p in ctx.payloads("TransactionEvent")),
+        not_ended,
         "a TransactionEvent Ended was sent",
     )
+
+
+# The deviation that proves the window above: the station resumes the transaction and then ends
+# it 0.6s later. Read at the moment the resume arrived, the case saw nothing wrong.
+register(
+    FaultSpec(
+        name="resumption_ends_late",
+        description="Resumes the transaction and then ends it 0.6s later.",
+        expected_case="TC_B_102_CS",
+        expected_check="the transaction is not ended",
+        protocol="2.1",
+    )
+)
 
 
 @case21(

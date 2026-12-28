@@ -2,7 +2,6 @@
 # One entry per line: <case id> :: <check label>. Convert the check to common.absent() and
 # delete its line; a new unguarded absence check fails scripts/absence_audit.py --check.
 
-TC_B_101_CS :: {label}: the transaction is not ended
 TC_C_04_CS :: the station does not end the transaction
 TC_C_109_CS :: TC_C_109: the station settles nothing with the CSMS
 TC_C_109_CS :: TC_C_109: the terminal authorizes the card without asking the CSMS

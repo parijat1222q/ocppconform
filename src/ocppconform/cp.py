@@ -2034,6 +2034,14 @@ class ReferenceChargePoint:
             "transaction_ended": True,
         }
 
+    async def _end_transaction_late(self, key: tuple[int, int], delay: float = 0.6) -> None:
+        """End a transaction the station just resumed, after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._tx_stop(key, "AbnormalCondition", "Other", charging_state="Idle")
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
+
     async def _tx_stop(
         self,
         key: tuple[int, int],
@@ -5672,6 +5680,12 @@ class ReferenceChargePoint:
             if self.faults.on("resumption_never_reported"):
                 continue
             await self._tx_update(key, "TxResumed", charging_state=state)
+            if self.faults.on("resumption_ends_late"):
+                # The deviation: the transaction resumes and is ended again 0.6s later. A case
+                # that reads "not ended" at the moment the resume arrived passes this station.
+                self._spawn(
+                    self._end_transaction_late(key), name="cp-late-tx-ended"
+                )
 
     async def _on_change_availability(self, call: rpc.Call) -> dict:
         self._guard(call.action)
