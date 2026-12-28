@@ -77,7 +77,15 @@ if [ "$status" -ne 0 ]; then
   echo "PREFLIGHT FAILED: fix the steps above before pushing. CI runs the same gates."
   printf 'PREFLIGHT FAILED\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
 else
-  echo "PREFLIGHT OK"
-  printf 'PREFLIGHT OK\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
+  if [ "$fast" -eq 1 ]; then
+    # A fast run is not the sweep: it says so in the verdict, so push.sh (which wants exactly
+    # "PREFLIGHT OK") will not accept it. That is the point of --fast: it is for the checks you
+    # can run now, not a licence to push.
+    echo "PREFLIGHT OK (fast: the unit and case tests were skipped)"
+    printf 'PREFLIGHT OK (fast)\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
+  else
+    echo "PREFLIGHT OK"
+    printf 'PREFLIGHT OK\n%s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)" > "$verdict_file"
+  fi
 fi
 exit "$status"
