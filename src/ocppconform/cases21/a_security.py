@@ -1047,13 +1047,20 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         },
     }
     response = await ctx.send("SetNetworkProfile", profile)
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_19_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
+    )
     results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
     status = results[0].get("attributeStatus") if results else None
     ctx.check(
         "SetVariablesResponse.attributeStatus is Accepted or RebootRequired",
         status in ("Accepted", "RebootRequired"),
         f"attributeStatus={status}",
+        fr="Part 6 TC_A_19_CS, step 4 tool validation (setVariableResult[0].attributeStatus Accepted "
+        "OR RebootRequired)",
     )
     try:
         session = await ctx.csms.wait_for_cp(timeout=8.0, after=before)
@@ -1063,6 +1070,8 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "the charge point reconnects over TLS (security profile 2)",
         session is not None and session.tls is not None and session.tls.version in ("TLSv1.2", "TLSv1.3"),
         f"session TLS={getattr(getattr(session, 'tls', None), 'version', None)}",
+        fr="Part 6 TC_A_19_CS, step 6 with step 12's tool validation (the station resets onto the new "
+        "slot and reads back the higher security profile)",
     )
     await ctx.settle(0.4)
     profile_value = await common.get_variable(ctx, "SecurityCtrlr", "SecurityProfile")
@@ -1124,15 +1133,29 @@ async def tc_a_20_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_20_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted or "
+        "Rejected; this run's station accepts the profile and refuses the priority)",
+    )
     results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
     status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for the new priority", status, "Rejected")
+    ctx.check_equal(
+        "SetVariablesResponse.attributeStatus is Rejected for the new priority",
+        status,
+        "Rejected",
+        fr="Part 6 TC_A_20_CS, step 4 tool validation (setVariableResult[0].attributeStatus Rejected "
+        "for a priority that would move the station to a profile it cannot use)",
+    )
     await ctx.settle(0.4)
     ctx.check_equal(
         "the charge point keeps its current connection",
         ctx.csms.connection_count,
         before,
+        fr="Part 6 TC_A_20_CS, main scenario (the refused priority leaves the station on the "
+        "connection it already had)",
     )
     check_station_payloads(ctx, "tc_a_20_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
