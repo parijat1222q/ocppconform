@@ -468,8 +468,15 @@ async def tc_c_12_cs(ctx: CaseContext) -> None:
         "the station asks the CSMS again when its cache holds the token as invalid",
         len(ctx.cp_calls("Authorize")) > asked,
         "the station decided on the cached invalid entry",
+        fr="Part 6 TC_C_12_CS, step 1 note (the cache holds the token as invalid, the CSMS answers "
+        "Accepted, so the station has to ask rather than decide on the stale entry)",
     )
-    ctx.check("energy transfer is started", _started(ctx), "no TransactionEvent Started")
+    ctx.check(
+        "energy transfer is started",
+        _started(ctx),
+        "no TransactionEvent Started",
+        fr="Part 6 TC_C_12_CS, step 3 with the post-scenario validation (Energy transfer is started)",
+    )
     check_station_payloads(ctx, "tc_c_12_cs")
 
 
@@ -582,12 +589,20 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
         "a TransactionEventRequest with triggerReason Authorized is sent",
         any(event.get("triggerReason") == "Authorized" for event in events),
         f"triggerReasons={[event.get('triggerReason') for event in events]}",
+        fr="Part 6 TC_C_13_CS, step 1 (Execute Reusable State Authorized (Cached idToken), which is "
+        "where the Authorized trigger is sent)",
     )
     await ctx.cp.enter_parking_bay()
     await ctx.cp.plug_in()
     await ctx.cp.start_energy_transfer()
     await ctx.settle(0.4)
-    ctx.check("energy transfer is started once the cable is connected", _started(ctx), "no TransactionEvent Started")
+    ctx.check(
+        "energy transfer is started once the cable is connected",
+        _started(ctx),
+        "no TransactionEvent Started",
+        fr="Part 6 TC_C_13_CS, steps 2-3 with the post-scenario validation (EVConnectedPreSession, "
+        "then Energy transfer is started)",
+    )
     check_station_payloads(ctx, "tc_c_13_cs")
 
 
