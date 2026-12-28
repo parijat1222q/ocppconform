@@ -1163,16 +1163,23 @@ async def tc_e_115_cs_21(ctx: CaseContext) -> None:
         "TC_E_115: the transaction is reported ended after the restart",
         bool(ended),
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_115_CS, post-scenario validation (a TransactionEventRequest with eventType "
+        "Ended and triggerReason AbnormalCondition reports the transaction the power loss "
+        "interrupted)",
     )
     ctx.check_equal(
         "TC_E_115: the end names the power loss",
         ((ended[-1].get("transactionInfo") or {}) if ended else {}).get("stoppedReason"),
         "PowerLoss",
+        fr="Part 6 TC_E_115_CS, post-scenario validation (stoppedReason must be either PowerLoss "
+        "or Reboot; this station names the power loss)",
     )
     ctx.check(
         "TC_E_115: the station does not claim to have resumed it",
         not _resumed_events(ctx),
         f"resumed={_resumed_events(ctx)}",
+        fr="Part 6 TC_E_115_CS, post-scenario validation (with TxResumptionTimeout 0 the station "
+        "ends the interrupted transaction rather than resuming it)",
     )
     check_station_payloads(ctx, "tc_e_115_cs_21")
 
@@ -1960,18 +1967,30 @@ async def tc_f_100_cs_21(ctx: CaseContext) -> None:
         and (result.get("variable") or {}).get("name") == "CustomTriggers"
         and bool(offered.strip()),
         f"result={result}",
+        fr="Part 6 TC_F_100_CS, step 2 tool validation (getVariableResult[0] names "
+        "CustomizationCtrlr.CustomTriggers with its attributeValue not omitted)",
     )
     first = offered.split(",")[0].strip()
     served = await ctx.csms.call(
         "TriggerMessage", {"requestedMessage": "CustomTrigger", "customTrigger": first}
     )
-    ctx.check_equal("TC_F_100: a custom trigger it reported is served", served.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_F_100: a custom trigger it reported is served",
+        served.get("status"),
+        "Accepted",
+        fr="Part 6 TC_F_100_CS, step 4 tool validation (TriggerMessageResponse status must be "
+        "Accepted for a custom trigger the station reported)",
+    )
     await ctx.settle(0.4)
     unknown = await ctx.csms.call(
         "TriggerMessage", {"requestedMessage": "CustomTrigger", "customTrigger": "not-a-trigger-9f3a"}
     )
     ctx.check_equal(
-        "TC_F_100: a custom trigger it never reported is refused", unknown.get("status"), "NotImplemented"
+        "TC_F_100: a custom trigger it never reported is refused",
+        unknown.get("status"),
+        "NotImplemented",
+        fr="Part 6 TC_F_100_CS, step 6 tool validation (the station refuses a custom trigger it "
+        "never reported)",
     )
     check_station_payloads(ctx, "tc_f_100_cs_21")
 
@@ -2030,6 +2049,8 @@ async def tc_o_101_cs_21(ctx: CaseContext) -> None:
         "TC_O_101: the station takes the driver's language from the authorization",
         ctx.cp.driver_language.get(ctx.cp._key()),
         "de",
+        fr="Part 6 TC_O_101_CS, step 1 tool validation (the AuthorizeRequest names the configured "
+        "idToken, whose language is the driver's)",
     )
     answer = await ctx.csms.call(
         "SetDisplayMessage",
@@ -2042,12 +2063,21 @@ async def tc_o_101_cs_21(ctx: CaseContext) -> None:
             }
         },
     )
-    ctx.check_equal("TC_O_101: the message is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_O_101: the message is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_O_101_CS, step 4 (the SetDisplayMessageResponse accepts the message)",
+    )
     held = await _display_held(ctx)
     stored = held.get(101) or {}
     carried = stored.get("message") or {}
     content = (carried[0] if isinstance(carried, list) else carried).get("content")
     ctx.check_equal(
-        "TC_O_101: the message is shown in the driver's language", content, "ContentInCustomerLanguage1"
+        "TC_O_101: the message is shown in the driver's language",
+        content,
+        "ContentInCustomerLanguage1",
+        fr="Part 6 TC_O_101_CS, step 4 tool validation (the message content in the driver's language, "
+        "ContentInCustomerLanguage1, is what the display shows)",
     )
     check_station_payloads(ctx, "tc_o_101_cs_21")
