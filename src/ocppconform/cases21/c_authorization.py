@@ -2225,6 +2225,8 @@ async def tc_c_112_cs_21(ctx: CaseContext) -> None:
         "TC_C_112: the payment reaches the CSMS as a direct payment",
         bool(tokens) and tokens[0].get("type") == "DirectPayment",
         f"tokens={tokens}",
+        fr="Part 6 TC_C_112_CS, step 1 tool validation (AuthorizeRequest idToken must not be empty "
+        "and idToken.type must be DirectPayment)",
     )
     psp_ref = tokens[0].get("idToken") if tokens else None
     await ctx.cp.ev_connect_timeout()
@@ -2234,6 +2236,8 @@ async def tc_c_112_cs_21(ctx: CaseContext) -> None:
         "TC_C_112: the station settles the cancellation with the CSMS",
         bool(settlements),
         "no NotifySettlement was sent",
+        fr="Part 6 TC_C_112_CS, step 3 (the Charging Station sends a NotifySettlementRequest when "
+        "the EVConnectionTimeout occurs)",
     )
     if settlements:
         latest = settlements[-1]
@@ -2241,12 +2245,16 @@ async def tc_c_112_cs_21(ctx: CaseContext) -> None:
             "TC_C_112: the settlement names the payment and no transaction",
             (latest.get("pspRef"), latest.get("status"), latest.get("transactionId")),
             (psp_ref, "Canceled", None),
+            fr="Part 6 TC_C_112_CS, step 3 tool validation (transactionId must be omitted, pspRef must "
+            "be equal to the idToken from the AuthorizeRequest and status must be Canceled)",
         )
     records = list(ctx.cp.payments.values())
     ctx.check(
         "TC_C_112: the authorization amount is released",
         bool(records) and all(record.get("released") for record in records),
         f"payments={records}",
+        fr="Part 6 TC_C_112_CS, post-scenario validation (the authorization amount of 50.00 EUR is "
+        "released and the payment is cancelled)",
     )
     check_station_payloads(ctx, "tc_c_112_cs_21")
 
@@ -2367,16 +2375,22 @@ async def tc_c_127_cs_21(ctx: CaseContext) -> None:
         "TC_C_127: the session starts with a direct payment token",
         ((started.get("idToken") or {}).get("type")),
         "DirectPayment",
+        fr="Part 6 TC_C_127_CS, tool validation on steps 5, 6 and 7 combined (the first "
+        "TransactionEventRequest idToken must not be empty and idToken.type must be DirectPayment)",
     )
     ctx.check(
         "TC_C_127: the session names its transaction",
         bool((started.get("transactionInfo") or {}).get("transactionId")),
         f"event={started.get('transactionInfo')}",
+        fr="Part 6 TC_C_127_CS, tool validation on steps 5, 6 and 7 combined "
+        "(transactionInfo.transactionId must be the transactionId)",
     )
     ctx.check(
         "TC_C_127: the session carries no transaction limit",
         "transactionLimit" not in (started.get("transactionInfo") or {}),
         f"transactionInfo={started.get('transactionInfo')}",
+        fr="Part 6 TC_C_127_CS, tool validation on steps 5, 6 and 7 combined "
+        "(transactionInfo.transactionLimit must be omitted: the QR code carried no URL parameters)",
     )
     check_station_payloads(ctx, "tc_c_127_cs_21")
 
