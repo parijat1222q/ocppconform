@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from dataclasses import dataclass
 
 from . import rpc
 from .cp import ChargePointConfig
@@ -34,6 +35,32 @@ DISPLAY_REQUEST_ID_BASE = 900_000
 MONITORING_REPORT_TIMEOUT_S = 5.0
 #: The requestId the driver's own GetMonitoringReport starts from, clear of the cases' own.
 MONITORING_REQUEST_ID_BASE = 800_000
+
+
+@dataclass
+class ExternalMonitor:
+    """One monitor as the station reports it over the wire.
+
+    A case that reads the station's monitor table gets these instead. Everything the report
+    carries is here; `config` is not, because VariableMonitoringType has no such field in either
+    edition - the station's Custom/Preconfigured/HardWired bookkeeping never leaves the station.
+    Reading it raises with that reason rather than answering None, which a case would compare
+    against and pass.
+    """
+
+    id: int
+    severity: int | None
+    type: str | None
+    value: float | None
+    component: str
+    variable: str
+
+    @property
+    def config(self) -> str:
+        raise ActionUnavailable(
+            "the document's VariableMonitoringType carries no config field, so which monitors the "
+            "station considers Custom, Preconfigured or HardWired cannot be read from the CSMS side"
+        )
 
 
 class ActionUnavailable(RuntimeError):
@@ -926,6 +953,39 @@ class ExternalChargePoint:
                     "which monitors it holds"
                 )
             await asyncio.sleep(0.05)
+
+    async def monitors_for_variable(self, component: dict, variable: str) -> list[ExternalMonitor]:
+        """The monitors the station reports for one component and variable.
+
+        `component` is the document's component object, so a case that names an EVSE keeps
+        naming it; the report is asked for that pair rather than read in full and filtered here,
+        because a station is allowed to answer a narrower request with a narrower report.
+        """
+        reported = await self.monitoring_report(
+            component_variables=[{"component": component, "variable": {"name": variable}}]
+        )
+        monitors: list[ExternalMonitor] = []
+        for entry in reported:
+            named = entry.get("component") or {}
+            wanted = entry.get("variable") or {}
+            if named.get("name") != component.get("name"):
+                continue
+            if wanted.get("name") != variable:
+                continue
+            monitor_id = entry.get("id")
+            if not isinstance(monitor_id, int):
+                continue
+            monitors.append(
+                ExternalMonitor(
+                    id=monitor_id,
+                    severity=entry.get("severity"),
+                    type=entry.get("type"),
+                    value=entry.get("value"),
+                    component=str(named.get("name") or ""),
+                    variable=str(wanted.get("name") or ""),
+                )
+            )
+        return monitors
 
     async def set_variable_monitoring(self, entries: list[dict]) -> list[dict]:
         """Ask the station to install, change or replace monitors, and return its answers.

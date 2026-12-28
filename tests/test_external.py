@@ -1735,3 +1735,44 @@ class MonitoringWriteTest(unittest.TestCase):
         with self.assertRaises(external.ActionUnavailable) as caught:
             asyncio.run(self._driver(station).set_variable_monitoring([{"component": {}, "variable": {}}]))
         self.assertIn("SetVariableMonitoring", str(caught.exception))
+
+
+class MonitorsForVariableTest(unittest.TestCase):
+    """The monitor table a case reads, as the station reports it.
+
+    A case that asks for the monitors on one variable gets the report's entries for that
+    variable, wrapped so it can read id, severity, type and value. `config` is not in the
+    document's VariableMonitoringType at all, so reading it says so instead of answering None -
+    a case comparing None against Custom would pass a station it never asked.
+    """
+
+    def _driver(self, csms):
+        return external.ExternalChargePoint(ChargePointConfig(), csms)  # type: ignore[arg-type]
+
+    def test_the_report_is_wrapped_per_variable(self):
+        entry = {
+            "id": 3,
+            "severity": 8,
+            "type": "Threshold",
+            "value": 0.0,
+            "component": {"name": "EVSE", "evse": {"id": 1}},
+            "variable": {"name": "AvailabilityState"},
+        }
+        other = {"id": 4, "component": {"name": "EVSE"}, "variable": {"name": "Power"}}
+        csms = MonitoringReportStation((entry, other))
+        monitors = asyncio.run(
+            self._driver(csms).monitors_for_variable({"name": "EVSE", "evse": {"id": 1}}, "AvailabilityState")
+        )
+        self.assertEqual([3], [monitor.id for monitor in monitors])
+        self.assertEqual(8, monitors[0].severity)
+        self.assertEqual("Threshold", monitors[0].type)
+        self.assertEqual("EVSE", monitors[0].component)
+        self.assertEqual("AvailabilityState", monitors[0].variable)
+
+    def test_the_config_is_not_on_the_wire_and_says_so(self):
+        entry = {"id": 3, "component": {"name": "EVSE"}, "variable": {"name": "AvailabilityState"}}
+        csms = MonitoringReportStation((entry,))
+        monitor = asyncio.run(self._driver(csms).monitors_for_variable({"name": "EVSE"}, "AvailabilityState"))[0]
+        with self.assertRaises(external.ActionUnavailable) as caught:
+            monitor.config
+        self.assertIn("config", str(caught.exception))
