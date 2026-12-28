@@ -2371,7 +2371,13 @@ async def tc_b_50_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     old_root_serial = ctx.cp.roots[0].serial if ctx.cp.roots else None
     response = await _install_csms_root(ctx, "root-ca-2.pem")
-    ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "InstallCertificate of the new root is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_50_CS, Memory State (the new CSMS root is installed before the profile that "
+        "uses it is configured)",
+    )
     second = await ctx.csms.add_listener(
         tls_options=ServerOptions(cert="csms-server-unknown.pem", key="csms-server-unknown.key")
     )
@@ -2386,9 +2392,17 @@ async def tc_b_50_cs(ctx: CaseContext) -> None:
         "the station connects to the new profile",
         session is not None and session.listener is not None and session.listener.port == second.port,
         f"session port={getattr(getattr(session, 'listener', None), 'port', None)}, expected {second.port}",
+        fr="Part 6 TC_B_50_CS, main scenario steps 1-6 (the profile is configured, the station "
+        "resets and connects to it)",
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal(
+        "the boot on the new connection is accepted",
+        ctx.cp.registration_status,
+        "Accepted",
+        fr="Part 6 TC_B_50_CS, step 6 tool validation (ResetResponse status Accepted) with the boot "
+        "that follows it on the new profile",
+    )
     installed = await ctx.send("GetInstalledCertificateIds", {"certificateType": ["CSMSRootCertificate"]})
     serials = [
         entry.get("certificateHashData", {}).get("serialNumber")
@@ -2398,6 +2412,8 @@ async def tc_b_50_cs(ctx: CaseContext) -> None:
         "GetInstalledCertificateIds no longer lists the old CSMS root",
         old_root_serial is not None and str(old_root_serial).upper() not in serials,
         f"old serial={old_root_serial}, installed serials={serials}",
+        fr="Part 6 TC_B_50_CS, post-scenario validations (the old CSMS root is no longer installed "
+        "once the station has connected through the new one)",
     )
     check_station_payloads(ctx, "tc_b_50_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
@@ -2482,7 +2498,13 @@ async def _offline_status_case(ctx: CaseContext, *, beyond_threshold: bool) -> N
 async def tc_b_51_cs(ctx: CaseContext) -> None:
     await _offline_status_case(ctx, beyond_threshold=True)
     statuses = {(f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus") for f in ctx.cp_calls("StatusNotification")}
-    ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available")
+    ctx.check_equal(
+        "the other connector is reported Available",
+        statuses.get(2),
+        "Available",
+        fr="Part 6 TC_B_51_CS, step 4 tool validation (all other EVSE/Connector(s): "
+        "StatusNotificationRequest connectorStatus Available)",
+    )
     check_station_payloads(ctx, "tc_b_51_cs")
 
 
@@ -2540,7 +2562,13 @@ async def tc_b_52_cs(ctx: CaseContext) -> None:
 async def tc_b_53_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "FullInventory", request_id=13)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal(
+        "GetBaseReportResponse status is Accepted",
+        result["response"].get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_53_CS, step 2 tool validation (status Accepted; statusInfo absent or "
+        "statusInfo.reasonCode NoError)",
+    )
     _report_shape_checks(ctx, result, "FullInventory")
     reported = {
         (
@@ -2561,6 +2589,8 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
         "every mandatory variable of the implemented blocks is reported",
         not missing,
         f"missing: {missing[:8]}{'...' if len(missing) > 8 else ''}",
+        fr="Part 6 TC_B_53_CS, post-scenario validations (the components and variables required by "
+        "the specification are implemented and reported)",
     )
     with_unit = [
         entry
@@ -2571,6 +2601,8 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
         "mandatory integer variables carry their unit where the document names one",
         bool(with_unit),
         "no reported variable carried unit 's'",
+        fr="Part 6 TC_B_53_CS, post-scenario validations (the reported variables are implemented "
+        "correctly according to the specification, which is where the units are named)",
     )
     check_station_payloads(ctx, "tc_b_53_cs")
 
