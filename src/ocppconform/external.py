@@ -30,6 +30,10 @@ DISPLAY_REPORT_TIMEOUT_S = 5.0
 #: The first requestId the driver's own GetDisplayMessages uses. A case numbers its own from 1
 #: and the report is matched by requestId, so the driver's must start clear of the cases'.
 DISPLAY_REQUEST_ID_BASE = 900_000
+#: How long the driver waits for the NotifyMonitoringReport that answers its GetMonitoringReport.
+MONITORING_REPORT_TIMEOUT_S = 5.0
+#: The requestId the driver's own GetMonitoringReport starts from, clear of the cases' own.
+MONITORING_REQUEST_ID_BASE = 800_000
 
 
 class ActionUnavailable(RuntimeError):
@@ -121,6 +125,7 @@ class ExternalChargePoint:
         self.external = True
         #: How many display-message reports this run has asked for, so each requestId is its own.
         self._display_request_seq = 0
+        self._monitoring_request_seq = 0
         #: How many times a case asked the station whether the connector was authorised and
         #: the rig could not say, so the connection's last AuthorizeRequest answered instead.
         #: The runner reports the cases this happened in; a rig that does not report the
@@ -861,6 +866,71 @@ class ExternalChargePoint:
                     "which display messages it holds"
                 )
             await asyncio.sleep(0.05)
+
+    async def monitoring_report(
+        self, criteria: list[str] | None = None, component_variables: list[dict] | None = None
+    ) -> list[dict]:
+        """Ask the station which monitors it holds, and return what it reports.
+
+        A CSMS cannot read a station's monitor table. It sends GetMonitoringReport with the
+        criteria or the component/variable pairs it wants, the station answers with a status,
+        and it sends a NotifyMonitoringReport carrying the monitors that match. The document
+        lets a station split that report over several messages, each saying tbc while another
+        follows, so the parts are collected in seqNo order and the read ends at the part that
+        says it is the last.
+
+        An empty list means the station reported holding no monitor that matches, which is
+        what a case reads when it expects a monitor to have been refused. A station that
+        answers Accepted and then reports nothing has said nothing at all, and that raises:
+        an empty list must mean the station said so, not that it stayed quiet.
+        """
+        request_id = self._next_monitoring_request_id()
+        payload: dict = {"requestId": request_id}
+        if criteria:
+            payload["monitoringCriteria"] = list(criteria)
+        if component_variables:
+            payload["componentVariables"] = list(component_variables)
+        # The report is read from the trace, which carries every message the station sent
+        # whether or not a handler answered it.
+        mark = len(self.csms.trace.frames)
+        try:
+            response = await self.csms.call("GetMonitoringReport", payload, timeout=MONITORING_REPORT_TIMEOUT_S)
+        except rpc.CallErrorResponse as exc:
+            if exc.code in ("NotImplemented", "NotSupported"):
+                raise ActionUnavailable(
+                    "the station does not answer GetMonitoringReport, so the suite cannot ask it "
+                    f"which monitors it holds ({exc.code}: {exc.description})"
+                ) from exc
+            raise
+        if response.get("status") != "Accepted":
+            return []
+        deadline = asyncio.get_running_loop().time() + MONITORING_REPORT_TIMEOUT_S
+        parts: dict[int, list[dict]] = {}
+        while True:
+            for frame in self.csms.trace.frames[mark:]:
+                if frame.direction != "cp->csms" or frame.action != "NotifyMonitoringReport":
+                    continue
+                reported = frame.payload or {}
+                if reported.get("requestId") != request_id:
+                    continue
+                seq = reported.get("seqNo")
+                index = seq if isinstance(seq, int) else len(parts)
+                monitors = reported.get("monitor") or reported.get("monitors") or []
+                parts[index] = [m for m in monitors if isinstance(m, dict)]
+                if not reported.get("tbc"):
+                    return [monitor for key in sorted(parts) for monitor in parts[key]]
+            if asyncio.get_running_loop().time() >= deadline:
+                raise RuntimeError(
+                    "the station answered GetMonitoringReport Accepted and sent no complete "
+                    f"NotifyMonitoringReport for requestId {request_id}, so the suite cannot tell "
+                    "which monitors it holds"
+                )
+            await asyncio.sleep(0.05)
+
+    def _next_monitoring_request_id(self) -> int:
+        """A requestId no case uses, so the report the driver reads is the answer to its own."""
+        self._monitoring_request_seq += 1
+        return MONITORING_REQUEST_ID_BASE + self._monitoring_request_seq
 
     def _next_display_request_id(self) -> int:
         """A requestId no case uses, so the report the driver reads is the answer to its own."""

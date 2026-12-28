@@ -1571,3 +1571,92 @@ class PrimedAtIndexIsTheSuitesBookmarkTest(unittest.TestCase):
         from ocppconform import external
 
         self.assertNotIn("primed_at_index", external.ExternalChargePoint.STATION_INTERNAL)
+
+
+class MonitoringReportStation:
+    """A CSMS double that answers GetMonitoringReport and reports its monitors back."""
+
+    def __init__(self, monitors=(), *, status="Accepted", parts=1, silent=False) -> None:
+        self.session = FakeSession()
+        self.trace = FakeTrace()
+        self.sent: list[tuple[str, dict]] = []
+        self.monitors = list(monitors)
+        self.status = status
+        self.parts = parts
+        self.silent = silent
+
+    async def call(self, action, payload=None, timeout=None):
+        payload = payload or {}
+        self.sent.append((action, payload))
+        if action != "GetMonitoringReport":
+            return {}
+        if self.silent:
+            return {"status": self.status}
+        size = max(1, -(-len(self.monitors) // self.parts))
+        chunks = [self.monitors[i : i + size] for i in range(0, len(self.monitors), size)] or [[]]
+        for seq, chunk in enumerate(chunks):
+            self.trace.frames.append(
+                types.SimpleNamespace(
+                    index=len(self.trace.frames),
+                    t=0.0,
+                    at="",
+                    direction="cp->csms",
+                    kind="CALL",
+                    action="NotifyMonitoringReport",
+                    unique_id=f"notify-{payload['requestId']}-{seq}",
+                    payload={
+                        "requestId": payload["requestId"],
+                        "seqNo": seq,
+                        "tbc": seq < len(chunks) - 1,
+                        "monitor": chunk,
+                    },
+                )
+            )
+        return {"status": self.status}
+
+
+class MonitoringReportTest(unittest.TestCase):
+    """The monitor table a CSMS cannot read, asked for over the wire.
+
+    `GetMonitoringReport` plus `NotifyMonitoringReport` is the only way a CSMS learns which
+    monitors a station holds, and it is what the driver reads instead of the station's own
+    table. A report a station splits over several messages has to be joined, and a station
+    that answers Accepted and then says nothing has not reported holding no monitors.
+    """
+
+    def _driver(self, csms):
+        return external.ExternalChargePoint(ChargePointConfig(), csms)  # type: ignore[arg-type]
+
+    def test_the_report_is_what_the_station_sent(self):
+        monitor = {"id": 1, "component": {"name": "EVSE"}, "variable": {"name": "AvailabilityState"}}
+        csms = MonitoringReportStation((monitor,))
+        self.assertEqual([monitor], asyncio.run(self._driver(csms).monitoring_report()))
+        self.assertEqual("GetMonitoringReport", csms.sent[-1][0])
+
+    def test_a_split_report_is_joined_in_seq_order(self):
+        monitors = [{"id": n, "variable": {"name": "Power"}} for n in (1, 2, 3, 4)]
+        csms = MonitoringReportStation(monitors, parts=2)
+        reported = asyncio.run(self._driver(csms).monitoring_report())
+        self.assertEqual([m["id"] for m in monitors], [m["id"] for m in reported])
+
+    def test_the_criteria_and_components_are_the_cases(self):
+        csms = MonitoringReportStation(())
+        asyncio.run(
+            self._driver(csms).monitoring_report(
+                criteria=["Threshold"], component_variables=[{"component": {"name": "EVSE"}}]
+            )
+        )
+        sent = csms.sent[-1][1]
+        self.assertEqual(["Threshold"], sent["monitoringCriteria"])
+        self.assertEqual([{"component": {"name": "EVSE"}}], sent["componentVariables"])
+
+    def test_a_station_that_reports_nothing_has_not_said_it_holds_nothing(self):
+        csms = MonitoringReportStation(silent=True)
+        with mock.patch.object(external, "MONITORING_REPORT_TIMEOUT_S", 0.2):
+            with self.assertRaises(RuntimeError) as caught:
+                asyncio.run(self._driver(csms).monitoring_report())
+        self.assertIn("NotifyMonitoringReport", str(caught.exception))
+
+    def test_unknown_is_an_empty_report(self):
+        csms = MonitoringReportStation(status="Unknown")
+        self.assertEqual([], asyncio.run(self._driver(csms).monitoring_report()))
