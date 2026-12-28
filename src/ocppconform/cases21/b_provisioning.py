@@ -1090,25 +1090,41 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
         ctx.fail(f"{label}: a NotifyReportRequest follows", "no NotifyReportRequest on the wire")
         return
     ctx.check_schema("NotifyReportRequest", reports[0], label=f"{label}: NotifyReportRequest matches the 2.0.1 schema")
-    ctx.check_equal(f"{label}: the first NotifyReport has seqNo 0", reports[0].get("seqNo"), 0)
+    ctx.check_equal(
+        f"{label}: the first NotifyReport has seqNo 0",
+        reports[0].get("seqNo"),
+        0,
+        fr="Part 6 B07 base-report cases, step 3 tool validation (NotifyReportRequest seqNo = 0)",
+    )
     seq = [report.get("seqNo") for report in reports]
     ctx.check(
         f"{label}: seqNo increments by one across reports",
         seq == list(range(len(seq))),
         f"seqNo sequence={seq}",
+        fr="Part 6 B07 base-report cases, step 3 tool validation (while tbc = true, seqNo is "
+        "incremented by 1)",
     )
     ctx.check(
         f"{label}: only the last report has tbc false",
         all(report.get("tbc") is True for report in reports[:-1]) and reports[-1].get("tbc") is False,
         f"tbc values={[report.get('tbc') for report in reports]}",
+        fr="Part 6 B07 base-report cases, step 3 tool validation (another NotifyReportRequest is "
+        "expected while tbc = true, and none after the last one)",
     )
     entries = result["entries"]
-    ctx.check(f"{label}: the report carries variables", bool(entries), "reportData was empty")
+    ctx.check(
+        f"{label}: the report carries variables",
+        bool(entries),
+        "reportData was empty",
+        fr="Part 6 B07 base-report cases, post-scenario validations (all received variables are checked)",
+    )
     missing = [entry for entry in entries if not entry.get("variableCharacteristics")]
     ctx.check(
         f"{label}: every reported variable carries variableCharacteristics",
         not missing,
         f"{len(missing)} entries without characteristics",
+        fr="Part 6 B07 base-report cases, post-scenario validations (variableCharacteristics are "
+        "present for every received variable)",
     )
     listy = [
         entry
@@ -1120,6 +1136,8 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
         f"{label}: every list-typed variable carries valuesList",
         not no_values,
         f"{len(no_values)} list variables without valuesList",
+        fr="Part 6 B07 base-report cases, step 3 tool validation (if dataType is OptionList, "
+        "SequenceList or MemberList then valuesList must be provided)",
     )
 
 
@@ -1147,11 +1165,18 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
 async def tc_b_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "ConfigurationInventory", request_id=7)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal(
+        "GetBaseReportResponse status is Accepted",
+        result["response"].get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_12_CS, step 2 tool validation (status Accepted; statusInfo absent or "
+        "statusInfo.reasonCode NoError)",
+    )
     ctx.check_equal(
         "the NotifyReport carries the requestId of the request",
         (result["reports"][0] if result["reports"] else {}).get("requestId"),
         7,
+        fr="Part 6 TC_B_12_CS, step 3 tool validation (requestId is the one the request carried)",
     )
     _report_shape_checks(ctx, result, "ConfigurationInventory")
     mutabilities = {
@@ -1161,6 +1186,7 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
         "every reported variable is ReadWrite or WriteOnly",
         mutabilities <= {"ReadWrite", "WriteOnly"},
         f"mutability values={sorted(m for m in mutabilities if m)}",
+        fr="Part 6 TC_B_12_CS, post-scenario validations (mutability = ReadWrite or WriteOnly)",
     )
     check_station_payloads(ctx, "tc_b_12_cs")
 
@@ -1188,7 +1214,13 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
 async def tc_b_13_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "FullInventory", request_id=9)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal(
+        "GetBaseReportResponse status is Accepted",
+        result["response"].get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_13_CS, step 2 tool validation (status Accepted; statusInfo absent or "
+        "statusInfo.reasonCode NoError)",
+    )
     _report_shape_checks(ctx, result, "FullInventory")
     mutabilities = {
         (entry.get("variableAttribute") or [{}])[0].get("mutability") for entry in result["entries"]
@@ -1197,6 +1229,9 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
         "ReadOnly variables are included",
         "ReadOnly" in mutabilities,
         f"mutability values={sorted(m for m in mutabilities if m)}",
+        fr="Part 6 TC_B_13_CS, requirement B07.FR.08 with the post-scenario check of all received "
+        "variables: FullInventory reports the whole device model, so ReadOnly attributes are in it "
+        "(unlike ConfigurationInventory in TC_B_12_CS, which is writable variables only)",
     )
     check_station_payloads(ctx, "tc_b_13_cs")
 
@@ -1255,6 +1290,8 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
         "GetBaseReportResponse status is NotSupported for SummaryInventory",
         status,
         "NotSupported",
+        fr="Part 6 TC_B_15_CS, step 2 tool validation (status NotSupported; statusInfo absent or "
+        "statusInfo.reasonCode UnsupportedParam)",
     )
     # Read over a window rather than after a sleep: 0.3s of settle passed a station that sends
     # the report at 400ms, and the collector only holds what had arrived when the case looked.
@@ -1264,6 +1301,8 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
         silent,
         f"{len(ctx.cp_calls('NotifyReport'))} NotifyReportRequest(s) arrived after the "
         "NotSupported answer",
+        fr="Part 6 TC_B_15_CS, main scenario note (the Test System waits to make sure the station "
+        "does not send a NotifyReportRequest after NotSupported)",
     )
     check_station_payloads(ctx, "tc_b_15_cs")
 
