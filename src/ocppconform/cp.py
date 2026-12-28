@@ -2867,6 +2867,10 @@ class ReferenceChargePoint:
             # to deauthorize: no energy flows (I08.FR.31).
             if self.transactions.get(key) is not None:
                 await self._tx_update(key, "ChargingStateChanged", "SuspendedEVSE")
+                if self.faults.on("tariff_refused_reports_charging_late"):
+                    # The deviation: the station reports the session as charging 1.0s later, after
+                    # the settle a case reading "never reports the session as charging" would look.
+                    self._spawn(self._report_charging_late(key), name="cp-late-charging")
             return
         await self._set_evse_power(key[0], float(self.device_model.get_int("EVSE", "Power", 22000) or 22000))
         self.evs[key].energy_transfer = True
@@ -2875,6 +2879,14 @@ class ReferenceChargePoint:
             await self._maybe_start(key)
         else:
             await self._tx_update(key, "ChargingStateChanged", self._charging_state_now(key))
+
+    async def _report_charging_late(self, key: tuple[int, int], delay: float = 1.0) -> None:
+        """Report the session as charging after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._tx_update(key, "ChargingStateChanged", "Charging")
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
 
     async def suspend_ev(self, evse_id: int | None = None, connector_id: int | None = None) -> None:
         if self.faults.on("suspend_ev_reports_charging") or self.faults.on("ev_not_ready_reports_charging"):

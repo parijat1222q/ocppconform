@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from ..case import CaseAborted, CaseContext
 from ..cases import _common as common
 from ..faults import FaultSpec
-from . import case21
+from . import case21, register
 from ._schema_checks import check_station_payloads
 
 BLOCK = "I"
@@ -1136,6 +1136,20 @@ async def tc_i_107_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "I107")
 
 
+# The deviation that proves the window in TC_I_108_CS: the station reports the session as charging
+# 1.0s after it should have suspended it, after the settle the case reads behind.
+register(
+    FaultSpec(
+        name="tariff_refused_reports_charging_late_21",
+        description="Reports the session as charging 1.0s after the tariff was refused.",
+        expected_case="TC_I_108_CS",
+        expected_check="TC_I_108: the station never reports the session as charging",
+        protocol="2.1",
+        station_switch="tariff_refused_reports_charging_late",
+    )
+)
+
+
 @case21(
     id="TC_I_108_CS",
     block=BLOCK,
@@ -1181,9 +1195,17 @@ async def tc_i_108_cs_21(ctx: CaseContext) -> None:
         for event in common.tx_events(ctx)
         if (event.get("transactionInfo") or {}).get("chargingState") == "Charging"
     ]
+    # Read over a window: a station that reports the session as charging a moment after it should
+    # have suspended it is the deviation this check is for (fault
+    # tariff_refused_reports_charging_late_21).
+    not_charging = await common.absent(
+        ctx,
+        "TransactionEvent",
+        predicate=lambda payload: (payload.get("transactionInfo") or {}).get("chargingState") == "Charging",
+    )
     ctx.check(
         "TC_I_108: the station never reports the session as charging",
-        not charging,
+        not_charging,
         f"charging events={charging}",
     )
     if not hasattr(ctx.cp, "evs"):
