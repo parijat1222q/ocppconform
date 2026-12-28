@@ -2302,6 +2302,8 @@ async def tc_c_113_cs_21(ctx: CaseContext) -> None:
         "TC_C_113: the paid transaction starts with the amount the terminal authorized",
         ((first.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") == 50.0,
         f"event={first.get('transactionInfo')}",
+        fr="Part 6 TC_C_113_CS, step 1 tool validation (the first TransactionEventRequest carries "
+        "transactionInfo.transactionLimit.maxCost 50.00, the amount the terminal authorized)",
     )
     transaction_id = (first.get("transactionInfo") or {}).get("transactionId")
     await ctx.cp.ev_connect_timeout()
@@ -2314,12 +2316,16 @@ async def tc_c_113_cs_21(ctx: CaseContext) -> None:
             for event in events
         ),
         f"events={[(event.get('eventType'), event.get('triggerReason')) for event in events]}",
+        fr="Part 6 TC_C_113_CS, step 2 tool validation (a TransactionEventRequest with eventType "
+        "Ended and triggerReason EVConnectionTimeOut)",
     )
     settlements = [frame.payload or {} for frame in ctx.cp_calls("NotifySettlement")]
     ctx.check(
         "TC_C_113: the station settles the cancellation against the transaction",
         bool(settlements),
         "no NotifySettlement was sent",
+        fr="Part 6 TC_C_113_CS, step 4 (the Charging Station sends a NotifySettlementRequest for the "
+        "session the EVConnectionTimeout ended)",
     )
     if settlements:
         latest = settlements[-1]
@@ -2329,12 +2335,17 @@ async def tc_c_113_cs_21(ctx: CaseContext) -> None:
             and latest.get("status") == "Canceled"
             and latest.get("transactionId") == transaction_id,
             f"payload={latest} transaction={transaction_id}",
+            fr="Part 6 TC_C_113_CS, step 4 tool validation (transactionId must be the transaction's, "
+            "pspRef equal to the idToken from the TransactionEventRequest with triggerReason "
+            "Authorized or RemoteStart, status Canceled, settlementTime near the current time)",
         )
     records = list(ctx.cp.payments.values())
     ctx.check(
         "TC_C_113: the authorization amount is released",
         bool(records) and all(record.get("released") for record in records),
         f"payments={records}",
+        fr="Part 6 TC_C_113_CS, post-scenario validation (the authorization amount of 50.00 EUR is "
+        "released and the payment is cancelled)",
     )
     check_station_payloads(ctx, "tc_c_113_cs_21")
 
@@ -2431,18 +2442,29 @@ async def tc_c_128_cs_21(ctx: CaseContext) -> None:
         "TC_C_128: the session starts with the maximum time the code carried",
         ((started.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime"),
         300,
+        fr="Part 6 TC_C_128_CS, tool validation on steps 5, 6 and 7 combined (the first "
+        "TransactionEventRequest carries transactionInfo.transactionLimit.maxTime 300, the maximum "
+        "time the QR code carried)",
     )
     limit_sets = [
         event
         for event in events
         if event.get("triggerReason") == "LimitSet"
     ]
-    ctx.check("TC_C_128: the station reports the limit it set", bool(limit_sets), "no LimitSet event was sent")
+    ctx.check(
+        "TC_C_128: the station reports the limit it set",
+        bool(limit_sets),
+        "no LimitSet event was sent",
+        fr="Part 6 TC_C_128_CS, step 8 tool validation (a TransactionEventRequest with triggerReason "
+        "LimitSet)",
+    )
     if limit_sets:
         ctx.check_equal(
             "TC_C_128: the reported limit is the same maximum time",
             ((limit_sets[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime"),
             300,
+            fr="Part 6 TC_C_128_CS, step 8 tool validation (transactionInfo.transactionLimit.maxTime "
+            "must be 300)",
         )
     check_station_payloads(ctx, "tc_c_128_cs_21")
 
