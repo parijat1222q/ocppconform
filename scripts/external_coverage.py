@@ -179,6 +179,41 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "TC_D_10_CS": ("LocalAuthListCtrlr.Enabled, which GetVariables answers", "1"),
 }
 
+#: case id -> the kind its substitute really is, where the read it makes would otherwise classify
+#: it as convertible. A case is only as convertible as the weakest thing it asserts: TC_N_41_CS
+#: finds a preconfigured monitor by filtering on `config`, and VariableMonitoringType carries no
+#: config field, so the monitor table alone does not prove it.
+CASE_KINDS: dict[str, str] = {
+    "TC_N_41_CS": "partly",
+}
+
+#: kind -> what it means for a manufacturer. `wire` can be proven from the CSMS side today,
+#: `partly` asserts something no message reports, `rig` needs a physical action.
+KIND_MEANING = {
+    "wire": "substitution proves the same assertion",
+    "partly": "asserts something no message reports",
+    "rig": "needs a rig",
+}
+
+
+def case_kind(row: dict) -> str:
+    """How convertible this case is: the weakest of the kinds its reads carry."""
+    if row["id"] in CASE_KINDS:
+        return CASE_KINDS[row["id"]]
+    kinds = [ATTRIBUTES.get(name, (None, "?"))[1] for name in row["reads"]]
+    for kind in ("rig", "partly"):
+        if kind in kinds:
+            return kind
+    return "wire" if kinds and all(kind == "wire" for kind in kinds) else "partly"
+
+
+def split(rows: list[dict]) -> dict[str, int]:
+    """The count a reader needs before the work: how many are convertible and how many are not."""
+    out = {"wire": 0, "partly": 0, "rig": 0}
+    for row in rows:
+        out[case_kind(row)] += 1
+    return out
+
 #: case id -> (why a CSMS cannot run it, the line that decides it). These are limitations, not
 #: gaps: the assertion reads something no OCPP message reports, so the answer is a rig that can
 #: report it or nothing at all - never a weaker assertion.
@@ -749,6 +784,11 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"{len(rows)} cases skip in external mode")
     print(f"groups: {counts(rows)}")
+    kinds = split(rows)
+    print(
+        "split: "
+        + ", ".join(f"{kinds[kind]} {kind} ({KIND_MEANING[kind]})" for kind in ("wire", "partly", "rig"))
+    )
     print()
     print(table(rows))
     return 0
