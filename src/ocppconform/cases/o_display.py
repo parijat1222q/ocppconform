@@ -233,6 +233,7 @@ async def run_o_05_cs(ctx: CaseContext) -> None:
         "SetDisplayMessageResponse status is Accepted",
         "the station keeps the message with its transaction id",
         "the driver display shows the message",
+        "the message is gone once the transaction has ended",
     ),
     fault=FaultSpec(
         name="display_message_transaction_ignored",
@@ -257,6 +258,26 @@ async def run_o_06_cs(ctx: CaseContext) -> None:
         "O06: the driver display shows the message",
         ctx.cp.driver_display.get("message") == "Charging in progress",
         f"display={ctx.cp.driver_display}",
+    )
+    # Steps 3 to 6: the transaction ends and the cable comes out. The scenario's note after
+    # step 6 says the message is not displayed any more, and step 8's tool validation asks
+    # GetDisplayMessages for it to answer Unknown. Neither was checked here, so the case passed
+    # while testing only the first half of its own table.
+    await common.stop_authorized(ctx)
+    await common.ev_disconnected(ctx)
+    ctx.check(
+        "O06: the message is no longer displayed once the transaction has ended",
+        ctx.cp.driver_display.get("message") != "Charging in progress",
+        f"display={ctx.cp.driver_display}",
+        fr="Part 6 TC_O_06_CS, main scenario note after step 6 (the display message is not displayed any more)",
+    )
+    answer = await ctx.send("GetDisplayMessages", {"requestId": 106, "id": [6]})
+    ctx.check_equal(
+        "O06: GetDisplayMessages answers Unknown for the ended transaction's message",
+        answer.get("status"),
+        "Unknown",
+        fr="Part 6 TC_O_06_CS, step 8 tool validation (GetDisplayMessagesResponse status Unknown); "
+        "Part 2 O02.FR.02 (the message is removed from the list when its transaction ends)",
     )
 
 

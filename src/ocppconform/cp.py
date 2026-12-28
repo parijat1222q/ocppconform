@@ -2160,6 +2160,17 @@ class ReferenceChargePoint:
             meter_values=self._ended_meter_values(transaction),
         )
         await self._settle_transaction(transaction)
+        # O02.FR.02: a display message that names this transactionId is removed from the list
+        # when the transaction ends. TC_O_06_CS step 8 asks GetDisplayMessages for it afterwards
+        # and expects Unknown; the reference station kept the message, which is why the case
+        # could pass without ever reaching its second half.
+        if not self.faults.on("transaction_message_kept_after_end"):
+            for message_id, message in list(self.display_messages.items()):
+                if message.get("transactionId") == transaction.transaction_id:
+                    self.display_messages.pop(message_id, None)
+                    if self.driver_display.get("message") == (message.get("message") or {}).get("content"):
+                        self.driver_display.pop("message", None)
+                        self.driver_display.pop("message_source", None)
         self.transaction_history.append(transaction)
         self.transactions.pop(key, None)
         self.cost_state.pop(key, None)

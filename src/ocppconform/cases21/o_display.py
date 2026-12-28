@@ -139,6 +139,7 @@ async def tc_o_05_cs_21(ctx: CaseContext) -> None:
         'SetDisplayMessageResponse status is Accepted',
         'the station keeps the message with its transaction id',
         'the driver display shows the message',
+        'the message is gone once the transaction has ended',
     ),
     fault=FaultSpec(
         name='display_message_transaction_ignored_21',
