@@ -59,6 +59,10 @@ jobs:
       # A gate that is only run when someone remembers is not a gate.
       - name: The external-coverage table matches the code
         run: PYTHONPATH=src:scripts python3 scripts/external_coverage.py --check
+      # A check that names no requirement is a finding a manufacturer cannot act on. 2,539 of 2,937
+      # are in that state, so the rule is that the number never grows and a fix is recorded.
+      - name: No check is added without the requirement it tests
+        run: python scripts/citation_ratchet.py --check
       - name: A report renders from the installed command
         run: |
           ocppconform run --case TC_A_01_CS --out reports/ci --quiet
