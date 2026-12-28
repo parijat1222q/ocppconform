@@ -6,29 +6,29 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 182 separate cases: most rows below are one
+The hole is a handful of shared reads, not 168 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 203 of its 578 cases, and a 2.0.1 run
-does not run 138 of its 423.
+Edition 4 (2.1) external run does not run 189 of its 578 cases, and a 2.0.1 run
+does not run 124 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 182 cases stop
+Each is the same rule counted against the cases that edition registers: 168 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 203 unique case ids across both
+a coverage number unreadable. The two buckets are 189 unique case ids across both
 editions; 65 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
-| 1. Wire-derived substitute available | 36 |
+| 1. Wire-derived substitute available | 22 |
 | 2. Partly visible - a decision per case | 74 |
-| 3. Rig action only - an omission, not a limitation | 69 |
-| 4. Wire substitute and a rig action together | 3 |
+| 3. Rig action only - an omission, not a limitation | 70 |
+| 4. Wire substitute and a rig action together | 2 |
 
 A case that cannot run against a real station is a limitation, not a defect. The cases below
 are not asserting the wrong thing; they are asserting something a CSMS cannot see or do. The
@@ -227,28 +227,14 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_M_27_CS | Certificate Installation EV - Failed | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_M_28_CS | Certificate Update EV - Success | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_M_29_CS | Certificate Update EV - Failed | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
-| TC_N_01_CS | Get Monitoring Report - with monitoringCriteria | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_02_CS | Get Monitoring Report - with component/variable | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_03_CS | Get Monitoring Report - with component criteria and component/variable | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_06_CS | Set Monitoring Base - test removal custom monitors | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_08_CS | Set Variable Monitoring - one setMonitoringData element | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_10_CS | Set Variable Monitoring - Multiple monitors on the same component | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_15_CS | Set Variable Monitoring - Duplicate Variable type/severity combination | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_16_CS | Set Monitoring Level - Success | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_18_CS | Clear Monitoring - Success | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_21_CS | Alert Event - Caused by hardwired trigger | N | `monitors`, `set_evse_power` | GetMonitoringReport; rig action `external.py` does not mirror | 4 |  |
-| TC_N_22_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set equal or lower | N | `monitors`, `online` | GetMonitoringReport; the CSMS's own socket state | 1 |  |
-| TC_N_23_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set higher than severityLevel of the monitor | N | `monitors`, `online`, `outbox` | GetMonitoringReport; the CSMS's own socket state; not on the wire: the station's offline queue | 2 |  |
+| TC_N_21_CS | Alert Event - Caused by hardwired trigger | N | `set_evse_power` | rig action `external.py` does not mirror | 3 | external |
+| TC_N_22_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set equal or lower | N | `online` | the CSMS's own socket state | 1 | external |
+| TC_N_23_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set higher than severityLevel of the monitor | N | `online`, `outbox` | the CSMS's own socket state; not on the wire: the station's offline queue | 2 | external |
 | TC_N_26_CS | Retrieve Log Information - Diagnostics Log - Upload failed | N | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_N_36_CS | Retrieve Log Information - Second Request | N | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
-| TC_N_39_CS | Set Variable Monitoring - Component/Variable combination does NOT correspond | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_40_CS | Set Variable Monitoring - Replace Variable Monitor | N | `monitors` | GetMonitoringReport | 1 |  |
 | TC_N_41_CS | Set Variable Monitoring - Return to FactoryDefault | N | `monitors` | GetMonitoringReport | 1 |  |
 | TC_N_44_CS | Clear Monitoring - Rejected | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_48_CS | Alert Event - Variable monitoring on write only | N | `monitors` | GetMonitoringReport | 1 |  |
 | TC_N_52_CS | Set Variable Monitoring - Removing a VariableMonitor | N | `set_evse_power` | rig action `external.py` does not mirror | 3 | external |
-| TC_N_53_CS | Alert Event - Persistent over reboot | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_56_CS | Alert Event - Delta value NOT numeric exceeded | N | `monitors` | GetMonitoringReport | 1 |  |
 | TC_N_63_CS | Clear Customer Information - Clear and report - customerCertificate | N | `contract_certificate_hash_data`, `install_contract_certificate` | not on the wire: the contract certificate the station holds; rig action `external.py` does not mirror | 2 |  |
 | TC_O_06_CS | Set Display Message - Specific transaction - Success | O | `driver_display` | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire | 2 | external |
 | TC_O_101_CS | Set Display Message - Language preference of the EV Driver | O | `_key`, `driver_language` | `_key` is private on the station, so the case stops with a named skip: it indexes the station's own transaction state by a key a CSMS never sees; not on the wire: the language the station shows | 2 | external |

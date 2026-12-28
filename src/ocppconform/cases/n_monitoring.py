@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ..case import CaseContext, case
+from ..case import CaseAborted, CaseContext, case
 from ..device_model import Component
 from ..faults import FaultSpec
 from ..monitoring import CUSTOM, HARD_WIRED, PRECONFIGURED
@@ -61,12 +61,49 @@ def _n(case_id, title, purpose, requirements, assertions, fault, *, precondition
     )
 
 
-def _monitor(ctx: CaseContext, component: Component, variable: str, type: str, value: float, severity: int = 5, config: str = CUSTOM):
-    """Memory State: a monitor is present on a component and variable."""
+async def _monitor(ctx: CaseContext, component: Component, variable: str, type: str, value: float, severity: int = 5, config: str = CUSTOM):
+    """Memory State: a monitor is present on a component and variable.
+
+    Against a real station this is a message, not a table write: the monitor is installed with
+    SetVariableMonitoring and the station answers for it. The station's own table is the reference
+    station's bookkeeping, and a CSMS has no way to reach it.
+    """
+    if getattr(ctx.cp, "external", False):
+        entry = {
+            "component": component.to_json(),
+            "variable": {"name": variable},
+            "type": type,
+            "value": value,
+            "severity": severity,
+            "transaction": False,
+        }
+        results = await ctx.cp.set_variable_monitoring([entry])
+        status = (results[0] if results else {}).get("status")
+        if status != "Accepted":
+            raise CaseAborted(
+                f"the station did not install a {type} monitor on {component.name}.{variable}: "
+                f"{status or 'no result'}"
+            )
+        held = await ctx.cp.monitors_for_variable(entry["component"], variable)
+        return held[-1] if held else None
     return ctx.cp.monitors.add(component, variable, type, value, severity=severity, config=config)
 
 
-def _clear_monitors(ctx: CaseContext, component: Component, variable: str) -> None:
+async def _held(ctx: CaseContext, component: Component, variable: str):
+    """The monitors the station holds on one component and variable."""
+    if getattr(ctx.cp, "external", False):
+        named = component.to_json()
+        return await ctx.cp.monitors_for_variable(named, variable)
+    return ctx.cp.monitors.for_variable(component, variable)
+
+
+async def _clear_monitors(ctx: CaseContext, component: Component, variable: str) -> None:
+    if getattr(ctx.cp, "external", False):
+        named = component.to_json()
+        held = await ctx.cp.monitors_for_variable(named, variable)
+        if held:
+            await ctx.cp.clear_variable_monitoring([monitor.id for monitor in held])
+        return
     for monitor in ctx.cp.monitors.for_variable(component, variable):
         ctx.cp.monitors.remove(monitor.id)
 
@@ -131,10 +168,10 @@ def _components(reports: list[dict]) -> list[str]:
 async def run_n_01_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     power = Component("EVSE", ctx.cp.cfg.evse_id)
-    _monitor(ctx, power, "Power", "UpperThreshold", 20000, severity=4)
-    _monitor(ctx, power, "Power", "LowerThreshold", 100, severity=4)
-    _monitor(ctx, Component("ChargingStation"), "AvailabilityState", "Delta", 1, severity=5)
-    _monitor(ctx, power, "Power", "PeriodicClockAligned", 900, severity=6)
+    await _monitor(ctx, power, "Power", "UpperThreshold", 20000, severity=4)
+    await _monitor(ctx, power, "Power", "LowerThreshold", 100, severity=4)
+    await _monitor(ctx, Component("ChargingStation"), "AvailabilityState", "Delta", 1, severity=5)
+    await _monitor(ctx, power, "Power", "PeriodicClockAligned", 900, severity=6)
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
 
     first = await _report(ctx, 101, criteria=["ThresholdMonitoring"])
@@ -196,10 +233,10 @@ async def run_n_01_cs(ctx: CaseContext) -> None:
 async def run_n_02_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse_id = ctx.cp.cfg.evse_id
-    _monitor(ctx, Component("EVSE", evse_id), "Power", "UpperThreshold", 21000, severity=3)
+    await _monitor(ctx, Component("EVSE", evse_id), "Power", "UpperThreshold", 21000, severity=3)
     # A monitor outside the selection: ChargingStation.Power is not the variable the
     # request names, so a station that ignores the filter reports it and is caught.
-    _monitor(ctx, Component("Connector", evse_id, 1), AVAILABILITY, "Periodic", 60, severity=6)
+    await _monitor(ctx, Component("Connector", evse_id, 1), AVAILABILITY, "Periodic", 60, severity=6)
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     response = await _report(
         ctx,
@@ -261,7 +298,7 @@ async def run_n_02_cs(ctx: CaseContext) -> None:
 async def run_n_03_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse_id = ctx.cp.cfg.evse_id
-    _monitor(ctx, Component("Connector", evse_id, 1), AVAILABILITY, "Periodic", 60, severity=6)
+    await _monitor(ctx, Component("Connector", evse_id, 1), AVAILABILITY, "Periodic", 60, severity=6)
     selection = [
         {"component": {"name": "ChargingStation"}, "variable": {"name": AVAILABILITY}},
         {"component": {"name": "EVSE", "evse": {"id": evse_id}}, "variable": {"name": AVAILABILITY}},
@@ -381,8 +418,8 @@ async def run_n_05_cs(ctx: CaseContext) -> None:
 async def run_n_06_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     station = Component("ChargingStation")
-    _clear_monitors(ctx, station, AVAILABILITY)
-    _monitor(ctx, station, AVAILABILITY, "Delta", 1, severity=5, config=CUSTOM)
+    await _clear_monitors(ctx, station, AVAILABILITY)
+    await _monitor(ctx, station, AVAILABILITY, "Delta", 1, severity=5, config=CUSTOM)
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     before = await _report(ctx, 601, component_variables=[{"component": {"name": "ChargingStation"}, "variable": {"name": AVAILABILITY}}])
     ctx.check_equal("N06: the monitor is reported before the base changes", before.get("status"), "Accepted")
@@ -415,12 +452,12 @@ async def run_n_16_cs(ctx: CaseContext) -> None:
     # The station reports availability on the Connector component, so that is where the
     # monitor has to be for its events to be the ones the level filters.
     connector = Component("Connector", ctx.cp.cfg.evse_id, ctx.cp.cfg.connector_id)
-    _clear_monitors(ctx, connector, AVAILABILITY)
-    monitor = _monitor(ctx, connector, AVAILABILITY, "Delta", 1, severity=8)
+    await _clear_monitors(ctx, connector, AVAILABILITY)
+    monitor = await _monitor(ctx, connector, AVAILABILITY, "Delta", 1, severity=8)
     ctx.check(
         "N16: the monitor is active on the EVSE availability with severity 8",
-        monitor.severity == 8 and monitor in ctx.cp.monitors.for_variable(connector, AVAILABILITY),
-        f"monitors={[(m.id, m.severity) for m in ctx.cp.monitors.for_variable(connector, AVAILABILITY)]}",
+        monitor.severity == 8 and monitor in await _held(ctx, connector, AVAILABILITY),
+        f"monitors={[(m.id, m.severity) for m in await _held(ctx, connector, AVAILABILITY)]}",
     )
     response = await ctx.send("SetMonitoringLevel", {"severity": 7})
     ctx.check_equal("N16: SetMonitoringLevelResponse.status is Accepted", response.get("status"), "Accepted")
@@ -534,7 +571,7 @@ def _monitor_report(ctx: CaseContext, request_id: int, component: dict, variable
 async def run_n_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     results = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 8))
     ctx.check(
         "N08: the monitor is accepted with an id",
@@ -614,7 +651,7 @@ async def run_n_09_cs(ctx: CaseContext) -> None:
 async def run_n_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     results = await _set_monitors(
         ctx,
         _monitoring_data(component, AVAILABILITY, "Delta", 1, 5),
@@ -623,7 +660,7 @@ async def run_n_10_cs(ctx: CaseContext) -> None:
     ctx.check_equal("N10: both monitors are accepted", [result.get("status") for result in results], ["Accepted", "Accepted"])
     severities = sorted(
         monitor.severity
-        for monitor in ctx.cp.monitors.for_variable(Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+        for monitor in await _held(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     )
     ctx.check("N10: the station holds both severities", severities == [5, 9], f"severities={severities}")
 
@@ -753,7 +790,7 @@ async def run_n_13_cs(ctx: CaseContext) -> None:
 async def run_n_15_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     results = await _set_monitors(
         ctx,
         _monitoring_data(component, AVAILABILITY, "Delta", 1, 8),
@@ -789,7 +826,7 @@ async def run_n_15_cs(ctx: CaseContext) -> None:
 async def run_n_18_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 8))
     monitor_id = (installed[0] if installed else {}).get("id")
     response = await ctx.send("ClearVariableMonitoring", {"id": [monitor_id]})
@@ -847,11 +884,11 @@ async def run_n_19_cs(ctx: CaseContext) -> None:
 async def run_n_44_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = Component("EVSE", ctx.cp.cfg.evse_id)
-    _clear_monitors(ctx, component, "Power")
-    monitor = _monitor(ctx, component, "Power", "UpperThreshold", 21000, severity=3, config=HARD_WIRED)
+    await _clear_monitors(ctx, component, "Power")
+    monitor = await _monitor(ctx, component, "Power", "UpperThreshold", 21000, severity=3, config=HARD_WIRED)
     ctx.check(
         "N44: the station holds the hard-wired monitor",
-        monitor in ctx.cp.monitors.for_variable(component, "Power"),
+        monitor in await _held(ctx, component, "Power"),
         f"monitors={[(m.id, m.config) for m in ctx.cp.monitors.for_variable(component, 'Power')]}",
     )
     response = await ctx.send("ClearVariableMonitoring", {"id": [monitor.id]})
@@ -859,8 +896,8 @@ async def run_n_44_cs(ctx: CaseContext) -> None:
     ctx.check_equal("N44: ClearVariableMonitoring is rejected for it", (results[0] if results else {}).get("status"), "Rejected")
     ctx.check(
         "N44: the station still holds it",
-        monitor in ctx.cp.monitors.for_variable(component, "Power"),
-        f"monitors={[m.id for m in ctx.cp.monitors.for_variable(component, 'Power')]}",
+        monitor in await _held(ctx, component, "Power"),
+        f"monitors={[m.id for m in await _held(ctx, component, 'Power')]}",
     )
 
 
@@ -919,7 +956,7 @@ async def run_n_37_cs(ctx: CaseContext) -> None:
 async def run_n_39_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     non_numeric = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(non_numeric, AVAILABILITY, "Delta", 1, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
     ctx.check(
@@ -964,7 +1001,7 @@ async def run_n_39_cs(ctx: CaseContext) -> None:
 async def run_n_40_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
     replaced = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 4, id=monitor_id))
@@ -1017,7 +1054,7 @@ async def run_n_41_cs(ctx: CaseContext) -> None:
     response = await ctx.send("SetMonitoringBase", {"monitoringBase": "FactoryDefault"})
     ctx.check_equal("N41: SetMonitoringBaseResponse.status is Accepted", response.get("status"), "Accepted")
     restored = next(
-        (m for m in ctx.cp.monitors.for_variable(component, AVAILABILITY) if m.id == original.id),
+        (m for m in await _held(ctx, component, AVAILABILITY) if m.id == original.id),
         None,
     )
     ctx.check(
@@ -1276,7 +1313,7 @@ async def run_n_21_cs(ctx: CaseContext) -> None:
         f"types={[e.get('eventNotificationType') for e in own]}",
     )
     component = _evse_component(ctx)
-    hard = _monitor(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power", "UpperThreshold", 21000, severity=3, config=HARD_WIRED)
+    hard = await _monitor(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power", "UpperThreshold", 21000, severity=3, config=HARD_WIRED)
     seen = len(ctx.cp_calls("NotifyEvent"))
     await ctx.cp.set_evse_power(ctx.cp.cfg.evse_id, 23000.0)
     await ctx.settle(0.3)
@@ -1312,8 +1349,8 @@ async def run_n_21_cs(ctx: CaseContext) -> None:
 async def run_n_22_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse = Component("EVSE", ctx.cp.cfg.evse_id)
-    _clear_monitors(ctx, evse, AVAILABILITY)
-    _monitor(ctx, evse, AVAILABILITY, "Delta", 1, severity=5)
+    await _clear_monitors(ctx, evse, AVAILABILITY)
+    await _monitor(ctx, evse, AVAILABILITY, "Delta", 1, severity=5)
     listener = ctx.csms.listeners[0]
     before = ctx.csms.connection_count
     await ctx.csms.go_away(listener)
@@ -1475,7 +1512,7 @@ async def run_n_56_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await ctx.send("SetMonitoringLevel", {"severity": 8})
     evse = Component("EVSE", ctx.cp.cfg.evse_id)
-    _clear_monitors(ctx, evse, AVAILABILITY)
+    await _clear_monitors(ctx, evse, AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(_evse_component(ctx), AVAILABILITY, "Delta", 1, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
     ctx.check_equal(
@@ -1521,7 +1558,7 @@ async def run_n_56_cs(ctx: CaseContext) -> None:
 async def run_n_53_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
-    _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power")
+    await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power")
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "UpperThreshold", 21000, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
     ctx.check_equal("N53: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted")
@@ -1564,7 +1601,7 @@ async def run_n_53_cs(ctx: CaseContext) -> None:
 async def run_n_48_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = Component("SecurityCtrlr")
-    _monitor(ctx, component, "BasicAuthPassword", "Delta", 1, severity=5)
+    await _monitor(ctx, component, "BasicAuthPassword", "Delta", 1, severity=5)
     seen = len(ctx.cp_calls("NotifyEvent"))
     results = await common.set_variables(ctx, [("SecurityCtrlr", "BasicAuthPassword", "another-password-1")])
     ctx.check(
@@ -1613,8 +1650,8 @@ async def run_n_23_cs(ctx: CaseContext) -> None:
     evse = Component("EVSE", ctx.cp.cfg.evse_id)
     connector = Component("Connector", ctx.cp.cfg.evse_id, ctx.cp.cfg.connector_id)
     for component in (evse, connector):
-        _clear_monitors(ctx, component, AVAILABILITY)
-        _monitor(ctx, component, AVAILABILITY, "Delta", 1, severity=6)
+        await _clear_monitors(ctx, component, AVAILABILITY)
+        await _monitor(ctx, component, AVAILABILITY, "Delta", 1, severity=6)
     listener = ctx.csms.listeners[0]
     before = ctx.csms.connection_count
     queued_before = len(ctx.cp.outbox.history)
