@@ -562,7 +562,13 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_C_122: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_C_122: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_C_122_CS, step 2 tool validation (SetDefaultTariffResponse status must be "
+        "Accepted)",
+    )
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     await ctx.cp.present_payment_token("4242", amount=10.0)
     await common.ev_connected_pre_session(ctx)
@@ -576,6 +582,9 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
         "TC_C_122: the session starts with the authorized limit",
         bool(limits) and abs(limits[0] - 10.0) <= 0.01,
         f"limits={limits}",
+        fr="Part 6 TC_C_122_CS, tool validation on steps 3, 4 and 5 combined (the first "
+        "TransactionEventRequest carries a DirectPayment idToken and "
+        "transactionInfo.transactionLimit.maxCost 10.00)",
     )
     await ctx.settle(70.0)
     stopped = [
@@ -589,6 +598,8 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
         and (stopped[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
         and "transactionLimit" not in (stopped[-1].get("transactionInfo") or {}),
         f"cost-limit events={stopped}",
+        fr="Part 6 TC_C_122_CS, step 6 tool validation (triggerReason CostLimitReached, no "
+        "transactionLimit, chargingState SuspendedEVSE)",
     )
     # Left as an instant read, deliberately, and listed in the opaque absence ledger with this
     # reason: the read follows a 70s settle, so it is 70s after the limit was set and not an instant
@@ -1218,11 +1229,14 @@ async def tc_e_116_cs_21(ctx: CaseContext) -> None:
         "TC_E_116: the transaction is reported ended after the restart",
         bool(ended),
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_116_CS, post-scenario validation (the interrupted transaction is reported "
+        "ended once TxResumptionTimeout has expired)",
     )
     ctx.check_equal(
         "TC_E_116: the end names the power loss",
         ((ended[-1].get("transactionInfo") or {}) if ended else {}).get("stoppedReason"),
         "PowerLoss",
+        fr="Part 6 TC_E_116_CS, post-scenario validation (stoppedReason names the power loss)",
     )
     check_station_payloads(ctx, "tc_e_116_cs_21")
 
