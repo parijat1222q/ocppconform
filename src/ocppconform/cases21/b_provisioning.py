@@ -713,14 +713,26 @@ async def tc_b_09_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "600", "Actual")])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal("SetVariablesResponse attributeStatus is Accepted", results[0].get("attributeStatus"), "Accepted")
+    ctx.check_equal(
+        "SetVariablesResponse attributeStatus is Accepted",
+        results[0].get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 TC_B_09_CS, step 2 tool validation (setVariableResult[0].attributeStatus Accepted)",
+    )
     ctx.check_equal(
         "attributeType echoes Actual and the component and variable names come back",
         (results[0].get("attributeType"), results[0].get("component", {}).get("name"), results[0].get("variable", {}).get("name")),
         ("Actual", "OCPPCommCtrlr", "OfflineThreshold"),
+        fr="Part 6 TC_B_09_CS, step 2 tool validation (attributeType Actual, component.name "
+        "OCPPCommCtrlr, variable.name OfflineThreshold)",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
-    ctx.check_equal("GetVariables then returns the new value", (got[0] if got else {}).get("attributeValue"), "600")
+    ctx.check_equal(
+        "GetVariables then returns the new value",
+        (got[0] if got else {}).get("attributeValue"),
+        "600",
+        fr="Part 6 TC_B_09_CS, post-scenario: the value the case set is the value the station holds",
+    )
     check_station_payloads(ctx, "tc_b_09_cs")
 
 
@@ -752,11 +764,17 @@ async def tc_b_10_cs(ctx: CaseContext) -> None:
             ("AuthCtrlr", "LocalAuthorizeOffline", "false", "Actual"),
         ],
     )
-    ctx.check_equal("the response carries one result per entry", len(results), 2)
+    ctx.check_equal(
+        "the response carries one result per entry",
+        len(results),
+        2,
+        fr="Part 6 TC_B_10_CS, step 2 tool validation (one result per requested entry, in arbitrary order)",
+    )
     ctx.check(
         "both entries are Accepted",
         [r.get("attributeStatus") for r in results] == ["Accepted", "Accepted"],
         f"statuses={[r.get('attributeStatus') for r in results]}",
+        fr="Part 6 TC_B_10_CS, step 2 tool validation (attributeStatus Accepted for both entries)",
     )
     got = await _get(
         ctx,
@@ -767,7 +785,10 @@ async def tc_b_10_cs(ctx: CaseContext) -> None:
     )
     values = {r.get("variable", {}).get("name"): r.get("attributeValue") for r in got}
     ctx.check_equal(
-        "both new values read back", values, {"OfflineThreshold": "120", "LocalAuthorizeOffline": "false"}
+        "both new values read back",
+        values,
+        {"OfflineThreshold": "120", "LocalAuthorizeOffline": "false"},
+        fr="Part 6 TC_B_10_CS, post-scenario: the values the case set are the values the station holds",
     )
     check_station_payloads(ctx, "tc_b_10_cs")
 
