@@ -568,7 +568,13 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
     before = ctx.csms.connection_count
     results = await common.set_variables(ctx, [("SecurityCtrlr", "BasicAuthPassword", "short-pass")])
     status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for a 10-character password", status, "Rejected")
+    ctx.check_equal(
+        "SetVariablesResponse.attributeStatus is Rejected for a 10-character password",
+        status,
+        "Rejected",
+        fr="Part 6 TC_A_10_CS, step 2 tool validation (SetVariablesResponse status must be Rejected "
+        "for a password shorter than the 16 characters the document requires)",
+    )
 
     await ctx.send("Reset", {"type": "Immediate"})
     try:
@@ -579,6 +585,8 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
         "the charge point reconnects after a reset",
         session is not None,
         f"no reconnect within {REBOOT_WINDOW_S:g}s",
+        fr="Part 6 TC_A_10_CS, main scenario (the station is reset and connects again, which is "
+        "where the refused password would show if the station had taken it)",
     )
     if session is None:
         return
@@ -586,6 +594,8 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
         "the new connection still uses the password the station was configured with",
         session.basic_auth.password,
         old_password,
+        fr="Part 6 TC_A_10_CS, main scenario with step 2's Rejected: a refused write leaves the "
+        "password the station already had",
     )
     await ctx.settle(0.3)
     ctx.check_equal("the boot on that connection is accepted", ctx.cp.registration_status, "Accepted")
@@ -703,11 +713,19 @@ async def tc_a_11_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
     )
-    ctx.check_equal("CertificateSignedResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "CertificateSignedResponse.status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_11_CS, main scenario (the CSMS answers the station's SignCertificateRequest "
+        "with a CertificateSigned the station accepts; the table lists no tool validations)",
+    )
     ctx.check(
         "the certificate is stored as ChargingStationCertificate",
         any(cert.common_name == ctx.cp.cfg.identity for cert in ctx.cp.installed.get("ChargingStationCertificate", [])),
         f"installed={[c.common_name for c in ctx.cp.installed.get('ChargingStationCertificate', [])]}",
+        fr="Part 6 TC_A_11_CS, main scenario (the signed chain is installed under the "
+        "certificateType the CertificateSigned request named)",
     )
     check_station_payloads(ctx, "tc_a_11_cs")
 
