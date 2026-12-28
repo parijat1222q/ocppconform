@@ -90,7 +90,13 @@ def _settlements(ctx: CaseContext) -> list[dict]:
 async def tc_c_114_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     _set_payment("false", "false")(ctx)
-    ctx.check_equal("TC_C_114: the default tariff is accepted", await _fixed_fee_tariff(ctx), "Accepted")
+    ctx.check_equal(
+        "TC_C_114: the default tariff is accepted",
+        await _fixed_fee_tariff(ctx),
+        "Accepted",
+        fr="Part 6 TC_C_114_CS, step 2 tool validation (SetDefaultTariffResponse status must be "
+        "Accepted)",
+    )
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     await ctx.cp.present_payment_token("4242", amount=50.0)
     await common.ev_connected_pre_session(ctx)
@@ -129,6 +135,9 @@ async def tc_c_114_cs_21(ctx: CaseContext) -> None:
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
         and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"],
         f"totalCost={total}",
+        fr="Part 6 TC_C_114_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
+        "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
+        "fixed.taxRate.tax 21)",
     )
     settlements = _settlements(ctx)
     settlement = settlements[-1] if settlements else {}
@@ -142,6 +151,9 @@ async def tc_c_114_cs_21(ctx: CaseContext) -> None:
         and abs(float(settlement.get("settlementAmount") or 0) - 18.15) <= 0.01
         and bool(settlement.get("receiptUrl")),
         f"settlements={settlements}",
+        fr="Part 6 TC_C_114_CS, step 8 tool validation (transactionId, pspRef equal to the idToken of "
+        "the Authorized or RemoteStart event, status and settlementTime not omitted, "
+        "settlementAmount 18.15, receiptUrl not omitted)",
     )
     check_station_payloads(ctx, "tc_c_114_cs_21")
 
@@ -832,6 +844,9 @@ async def tc_c_111_cs_21(ctx: CaseContext) -> None:
         "TC_C_111: the terminal authorizes the card for the configured amount",
         status == "Accepted" and abs(float(record.get("amount") or 0) - 25.0) <= 0.01,
         f"status={status} record={record}",
+        fr="Part 6 TC_C_111_CS, configuration state and main-scenario note (PaymentCtrlr."
+        "AuthorizationAmount is 25.00 and the terminal requests authorization for that amount); "
+        "this is a configuration line, not a tool validation",
     )
     seen = len(_settlements(ctx))
     await ctx.cp.cancel_payment(notify=False)
@@ -841,6 +856,8 @@ async def tc_c_111_cs_21(ctx: CaseContext) -> None:
         "TC_C_111: the station gives the authorization back",
         bool(record.get("released")) and bool(record.get("cancelled")),
         f"record={record}",
+        fr="Part 6 TC_C_111_CS, post-scenario validation (the authorization amount of 25.00 EUR is "
+        "released and the payment is cancelled)",
     )
     # Read over a window: a terminal that settles the cancelled payment 0.6s later is the
     # deviation this case is for, and a check read after a fixed 0.3s settle passed it
@@ -850,6 +867,8 @@ async def tc_c_111_cs_21(ctx: CaseContext) -> None:
         "TC_C_111: the station reports no settlement of a payment no session used",
         not_settled,
         f"settlements={_settlements(ctx)}",
+        fr="Part 6 TC_C_111_CS, post-scenario validation (the Charging Station does not send any "
+        "NotifySettlementRequest)",
     )
     check_station_payloads(ctx, "tc_c_111_cs_21")
 
