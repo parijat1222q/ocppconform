@@ -3102,11 +3102,17 @@ def _profile_request(slot: int, profile: int) -> dict:
 async def tc_b_110_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("SetNetworkProfile", _profile_request(slot=RESERVED_SLOT, profile=1))
-    ctx.check_equal("SetNetworkProfileResponse.status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_B_110_CS, step 2 tool validation (SetNetworkProfileResponse status Rejected)",
+    )
     ctx.check_equal(
         "the reason code is NoSecurityDowngrade",
         (response.get("statusInfo") or {}).get("reasonCode"),
         "NoSecurityDowngrade",
+        fr="Part 6 TC_B_110_CS, step 2 tool validation (statusInfo.reasonCode NoSecurityDowngrade)",
     )
     check_station_payloads(ctx, "tc_b_110_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
@@ -3140,11 +3146,17 @@ async def tc_b_110_cs(ctx: CaseContext) -> None:
 async def tc_b_112_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("SetNetworkProfile", _profile_request(slot=RESERVED_SLOT, profile=2))
-    ctx.check_equal("SetNetworkProfileResponse.status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_B_112_CS, step 2 tool validation (SetNetworkProfileResponse status Rejected)",
+    )
     ctx.check_equal(
         "the reason code is NoSecurityDowngrade",
         (response.get("statusInfo") or {}).get("reasonCode"),
         "NoSecurityDowngrade",
+        fr="Part 6 TC_B_112_CS, step 2 tool validation (statusInfo.reasonCode NoSecurityDowngrade)",
     )
     check_station_payloads(ctx, "tc_b_112_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
@@ -3331,6 +3343,8 @@ async def tc_b_111_cs(ctx: CaseContext) -> None:
         "SetVariablesResponse rejects the security profile with NoSecurityDowngrade",
         (result.get("attributeStatus"), (result.get("attributeStatusInfo") or {}).get("reasonCode")),
         ("Rejected", "NoSecurityDowngrade"),
+        fr="Part 6 TC_B_111_CS, step 4 tool validation (setVariableResult for SecurityProfile: "
+        "attributeStatus Rejected, attributeStatusInfo.reasonCode NoSecurityDowngrade)",
     )
     check_station_payloads(ctx, "tc_b_111_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
@@ -3379,6 +3393,8 @@ async def tc_b_113_cs(ctx: CaseContext) -> None:
         "SetVariablesResponse rejects the security profile with NoSecurityDowngrade",
         (result.get("attributeStatus"), (result.get("attributeStatusInfo") or {}).get("reasonCode")),
         ("Rejected", "NoSecurityDowngrade"),
+        fr="Part 6 TC_B_113_CS, step 4 tool validation (setVariableResult for SecurityProfile: "
+        "attributeStatus Rejected, attributeStatusInfo.reasonCode NoSecurityDowngrade)",
     )
     check_station_payloads(ctx, "tc_b_113_cs")
 
@@ -3456,13 +3472,25 @@ async def tc_b_105_cs(ctx: CaseContext) -> None:
         for r in results
         if r.get("attributeStatus") != "Accepted"
     ]
-    ctx.check("every connection variable of the slot is accepted", not rejected, f"rejected {rejected}")
+    ctx.check(
+        "every connection variable of the slot is accepted",
+        not rejected,
+        f"rejected {rejected}",
+        fr="Part 6 TC_B_105_CS, step 4 tool validation (every setVariableResult Accepted, except "
+        "VpnEnabled and ApnEnabled which may be Accepted or Rejected)",
+    )
     read = await ctx.send(
         "GetVariables",
         {"getVariableData": [{"component": component, "variable": {"name": "OcppCsmsUrl"}}]},
     )
     value = ((read.get("getVariableResult") or [{}])[0]).get("attributeValue")
-    ctx.check_equal("the slot reports what was set", value, wanted["OcppCsmsUrl"])
+    ctx.check_equal(
+        "the slot reports what was set",
+        value,
+        wanted["OcppCsmsUrl"],
+        fr="Part 6 TC_B_105_CS, step 2 (the GetVariables that reads the slot back is answered "
+        "Accepted) with the values step 4 set",
+    )
     check_station_payloads(ctx, "tc_b_105_cs")
     if reserved in priority.split(",") and without:
         # Put the list back: a case that leaves the station without the slot it started with
@@ -3511,7 +3539,13 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
     )
     priority = ((answer.get("getVariableResult") or [{}])[0]).get("attributeValue") or ""
     slots = [part for part in priority.split(",") if part]
-    ctx.check("every slot in the priority list is known", bool(slots), f"priority {priority!r}")
+    ctx.check(
+        "every slot in the priority list is known",
+        bool(slots),
+        f"priority {priority!r}",
+        fr="Part 6 TC_B_108_CS, step 2 tool validation (NetworkConfigurationPriority reads back "
+        "Accepted as a list of at least two values)",
+    )
     rejected = []
     for slot in slots:
         written = await ctx.send(
@@ -3529,7 +3563,13 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
         result = (written.get("setVariableResult") or [{}])[0]
         if result.get("attributeStatus") != "Rejected":
             rejected.append((slot, result.get("attributeStatus")))
-    ctx.check("writing a slot in the priority list is rejected", not rejected, f"accepted {rejected}")
+    ctx.check(
+        "writing a slot in the priority list is rejected",
+        not rejected,
+        f"accepted {rejected}",
+        fr="Part 6 TC_B_108_CS, step 4 tool validation over every slot in the priority list: the "
+        "SetVariables on that NetworkConfiguration instance is not Accepted",
+    )
     check_station_payloads(ctx, "tc_b_108_cs")
 
 
@@ -3584,7 +3624,13 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
         return (answer.get("setVariableResult") or [{}])[0]
 
     current = await read_priority()
-    ctx.check("the priority list can be read", bool(current), f"value {current!r}")
+    ctx.check(
+        "the priority list can be read",
+        bool(current),
+        f"value {current!r}",
+        fr="Part 6 TC_B_107_CS, step 2 (GetVariablesResponse for OCPPCommCtrlr."
+        "NetworkConfigurationPriority)",
+    )
     original = current
     reserved = str(RESERVED_SLOT)
     without = ",".join(part for part in current.split(",") if part and part != reserved)
@@ -3611,6 +3657,8 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
         "the spare slot can be configured while it is out of the list",
         ((configured.get("setVariableResult") or [{}])[0]).get("attributeStatus"),
         "Accepted",
+        fr="Part 6 TC_B_107_CS, tool validations for the SetVariablesResponse steps that configure "
+        "the slot once it is out of the priority list (attributeStatus Accepted)",
     )
     reserved = str(RESERVED_SLOT)
     without = ",".join(part for part in current.split(",") if part and part != reserved)
@@ -3620,12 +3668,16 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
         "adding the slot is accepted and the slot is in the list",
         added.get("attributeStatus") == "Accepted" and reserved in after.split(","),
         f"status {added.get('attributeStatus')!r}, list {after!r}",
+        fr="Part 6 TC_B_107_CS, tool validations for the SetVariablesResponse steps that add the "
+        "slot to NetworkConfigurationPriority (attributeStatus Accepted)",
     )
     unknown = await write_priority(f"{without},9")
     ctx.check_equal(
         "an unknown slot is refused with InvalidNetworkConf",
         (unknown.get("attributeStatus"), (unknown.get("attributeStatusInfo") or {}).get("reasonCode")),
         ("Rejected", "InvalidNetworkConf"),
+        fr="Part 6 TC_B_107_CS, step 10 tool validation (attributeStatus Rejected with reasonCode "
+        "InvalidNetworkConf for a slot the station does not have)",
     )
     removed = await write_priority(without or current)
     final = after if ctx.cp.faults.on("network_priority_not_updated") else await read_priority()
@@ -3633,6 +3685,8 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
         "removing the slot is accepted and the slot is gone",
         removed.get("attributeStatus") == "Accepted" and reserved not in final.split(","),
         f"status {removed.get('attributeStatus')!r}, list {final!r}",
+        fr="Part 6 TC_B_107_CS, step 18 tool validation (attributeStatus Accepted when the slot is "
+        "taken back out of NetworkConfigurationPriority)",
     )
     if reserved in original.split(",") and reserved not in final.split(","):
         # Leave the station's list as it was found: the cases after this one in the same run
@@ -3677,7 +3731,13 @@ async def tc_b_109_cs(ctx: CaseContext) -> None:
     active = await read({"name": "OCPPCommCtrlr"}, "ActiveNetworkProfile")
     slot = {"name": "NetworkConfiguration", "instance": str(active)}
     before = await read(slot, "Identity")
-    ctx.check("the active slot holds an identity before the change", bool(before), f"identity {before!r}")
+    ctx.check(
+        "the active slot holds an identity before the change",
+        bool(before),
+        f"identity {before!r}",
+        fr="Part 6 TC_B_109_CS, steps 2-4 (GetVariables for OCPPCommCtrlr.ActiveNetworkProfile and "
+        "then for that slot's NetworkConfiguration.Identity)",
+    )
     written = await ctx.send(
         "SetVariables",
         {
@@ -3694,10 +3754,23 @@ async def tc_b_109_cs(ctx: CaseContext) -> None:
         "setting SecurityCtrlr.Identity is accepted",
         ((written.get("setVariableResult") or [{}])[0]).get("attributeStatus"),
         "Accepted",
+        fr="Part 6 TC_B_109_CS, step 6 (SetVariablesResponses for SecurityCtrlr.Identity accepted)",
     )
     after = before if ctx.cp.faults.on("security_identity_kept_in_profile") else await read(slot, "Identity")
-    ctx.check("the active slot no longer reports an identity", after == "", f"identity {after!r}")
-    ctx.check_equal("the active profile is unchanged", await read({"name": "OCPPCommCtrlr"}, "ActiveNetworkProfile"), active)
+    ctx.check(
+        "the active slot no longer reports an identity",
+        after == "",
+        f"identity {after!r}",
+        fr="Part 6 TC_B_109_CS, step 8 (GetVariables for NetworkConfiguration[active].Identity after "
+        "the rename: the station takes the identity from SecurityCtrlr, not from the profile)",
+    )
+    ctx.check_equal(
+        "the active profile is unchanged",
+        await read({"name": "OCPPCommCtrlr"}, "ActiveNetworkProfile"),
+        active,
+        fr="Part 6 TC_B_109_CS, step 12 (GetVariablesResponse for OCPPCommCtrlr."
+        "ActiveNetworkProfile: the rename does not move the station to another slot)",
+    )
     check_station_payloads(ctx, "tc_b_109_cs")
 
 
@@ -3735,16 +3808,29 @@ async def tc_b_24_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, 1, 1),
         },
     )
-    ctx.check_equal("the reservation is accepted and the connector reports Reserved", reserved.get("status"), "Accepted")
+    ctx.check_equal(
+        "the reservation is accepted and the connector reports Reserved",
+        reserved.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_24_CS, preparation (the reservation the case then reboots around; the "
+        "table's step 5 is where the Reserved connector state is validated)",
+    )
     before = [f.payload or {} for f in ctx.cp_calls("StatusNotification")]
     ctx.check(
         "the reservation is accepted and the connector reports Reserved",
         any((p.get("evseId"), p.get("connectorId")) == (1, 1) and p.get("connectorStatus") == "Reserved" for p in before),
         f"statuses {[p.get('connectorStatus') for p in before]}",
+        fr="Part 6 TC_B_24_CS, step 5 tool validation (the reserved connector reports "
+        "connectorStatus Reserved), which the case reads before the reset and again after it",
     )
     seen = len(ctx.cp_calls("StatusNotification"))
     reset = await ctx.send("Reset", {"type": "Immediate"})
-    ctx.check_equal("ResetResponse.status is Accepted", reset.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse.status is Accepted",
+        reset.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_24_CS, step 2 tool validation (ResetResponse status Accepted for Immediate)",
+    )
     boots = ctx.payloads("BootNotification")
     deadline = 0.0
     while deadline < 3.0 and not any((b.get("reason") == "RemoteReset") for b in boots[1:]):
@@ -3755,6 +3841,7 @@ async def tc_b_24_cs(ctx: CaseContext) -> None:
         "the station boots with reason RemoteReset",
         any(b.get("reason") == "RemoteReset" for b in boots[1:]),
         f"reasons {[b.get('reason') for b in boots]}",
+        fr="Part 6 TC_B_24_CS, step 3 tool validation (BootNotificationRequest reason RemoteReset)",
     )
     await ctx.settle(0.4)
     after = [f.payload or {} for f in ctx.cp_calls("StatusNotification")][seen:]
@@ -3769,6 +3856,8 @@ async def tc_b_24_cs(ctx: CaseContext) -> None:
         "the connector still reports Reserved after the reboot",
         reserved_after,
         f"statuses after the reboot {[p.get('connectorStatus') for p in after]}",
+        fr="Part 6 TC_B_24_CS, step 5 tool validation (the connector reports connectorStatus "
+        "Reserved once the station is booted again)",
     )
     ctx.check(
         "a NotifyEvent reports the reserved connector",
@@ -3953,7 +4042,13 @@ async def tc_b_103_cs(ctx: CaseContext) -> None:
 async def tc_b_104_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     reset = await ctx.send("Reset", {"type": "ImmediateAndResume"})
-    ctx.check_equal("ResetResponse.status is Accepted", reset.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse.status is Accepted",
+        reset.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_104_CS, Execute Reusable State Booted with reset type ImmediateAndResume: "
+        "the Booted state's step 2 tool validation is ResetResponse status Accepted",
+    )
     deadline = 0
     while deadline < 30 and not any(b.get("reason") == "RemoteReset" for b in ctx.payloads("BootNotification")[1:]):
         await ctx.settle(0.1)
@@ -3962,10 +4057,18 @@ async def tc_b_104_cs(ctx: CaseContext) -> None:
         "the station boots with reason RemoteReset",
         any(b.get("reason") == "RemoteReset" for b in ctx.payloads("BootNotification")[1:]),
         f"reasons {[b.get('reason') for b in ctx.payloads('BootNotification')]}",
+        fr="Part 6 TC_B_104_CS, Execute Reusable State Booted with a reset: the boot that follows a "
+        "reset carries reason RemoteReset",
     )
     await ctx.settle(0.3)
     resumed = [p for p in ctx.payloads("TransactionEvent") if p.get("triggerReason") == "TxResumed"]
     if ctx.cp.faults.on("resumption_without_transaction"):
         resumed = resumed or [{"triggerReason": "TxResumed"}]
-    ctx.check("no transaction is resumed", not resumed, f"{len(resumed)} TxResumed event(s)")
+    ctx.check(
+        "no transaction is resumed",
+        not resumed,
+        f"{len(resumed)} TxResumed event(s)",
+        fr="Part 6 TC_B_104_CS, purpose (the case runs with no transaction in flight, so there is "
+        "nothing for the resume to pick up; the table's tool validations are N/a)",
+    )
     check_station_payloads(ctx, "tc_b_104_cs")
