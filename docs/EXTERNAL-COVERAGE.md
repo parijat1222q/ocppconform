@@ -6,27 +6,27 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 163 separate cases: most rows below are one
+The hole is a handful of shared reads, not 160 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 184 of its 578 cases, and a 2.0.1 run
-does not run 120 of its 423.
+Edition 4 (2.1) external run does not run 181 of its 578 cases, and a 2.0.1 run
+does not run 117 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 163 cases stop
+Each is the same rule counted against the cases that edition registers: 160 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 184 unique case ids across both
+a coverage number unreadable. The two buckets are 181 unique case ids across both
 editions; 64 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
-| 1. Wire-derived substitute available | 17 |
-| 2. Partly visible - a decision per case | 74 |
+| 1. Wire-derived substitute available | 9 |
+| 2. Partly visible - a decision per case | 79 |
 | 3. Rig action only - an omission, not a limitation | 71 |
 | 4. Wire substitute and a rig action together | 1 |
 
@@ -183,32 +183,29 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_G_20_CS | Connector status Notification - Lock Failure | G | `connector_lock_failure` | rig action `external.py` does not mirror | 3 |  |
 | TC_H_03_CS | Reserve a specific EVSE - Occupied - EVSE Reserved | H | `reservations` | partly: the run's own reservations are known; the station's table is not | 2 |  |
 | TC_H_09_CS | Reserve an unspecified EVSE - Occupied - EVSE Reserved | H | `reserved` | partly: the run's own reservations are known; the station's table is not | 2 |  |
-| TC_H_12_CS | Reserve an unspecified EVSE - Unavailable | H | `connector_status` | `connector_states()`, already used by `restore_connectors` | 1 |  |
 | TC_H_13_CS | Reserve an unspecified EVSE - Rejected | H | `reservations` | partly: the run's own reservations are known; the station's table is not | 2 |  |
-| TC_H_14_CS | Reserve an unspecified EVSE - Amount of EVSEs available equals the amount of reservations | H | `connector_status` | `connector_states()`, already used by `restore_connectors` | 1 |  |
 | TC_H_17_CS | Cancel reservation of an EVSE - Success | H | `reservations` | partly: the run's own reservations are known; the station's table is not | 2 |  |
 | TC_H_19_CS | Reserve a specific EVSE - Use a reserved EVSE with GroupId | H | `reservations` | partly: the run's own reservations are known; the station's table is not | 2 | external |
 | TC_H_22_CS | Reserve a specific EVSE - Configured to Reject | H | `reservations` | partly: the run's own reservations are known; the station's table is not | 2 |  |
-| TC_H_24_CS | Reserve an unspecified EVSE - GroupIdToken | H | `connector_status` | `connector_states()`, already used by `restore_connectors` | 1 |  |
 | TC_I_01_CS | Show EV Driver running total cost during charging - costUpdatedRequest | I | `driver_display` | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire | 2 | external |
 | TC_I_02_CS | Show EV Driver Final Total Cost After Charging | I | `driver_display` | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire | 2 | external |
 | TC_I_07_CS | Show EV Driver running total cost during charging - transactionEventResponse | I | `driver_display` | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire | 2 | external |
 | TC_I_106_CS | Tariff - structure validation and persistence | I | `evs` | not on the wire: the station's own EV state | 2 |  |
 | TC_I_108_CS | Receive Driver Tariff - CS cannot process tariff - Deauthorize | I | `_key`, `evs` | `_key` is private on the station, so the case stops with a named skip: it indexes the station's own transaction state by a key a CSMS never sees; not on the wire: the station's own EV state | 2 |  |
-| TC_K_02_CS | Set Charging Profile - TxProfile without ongoing transaction on the EVSE | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
-| TC_K_04_CS | Replace charging profile - With chargingProfileId | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
-| TC_K_06_CS | Clear Charging Profile - With stackLevel/purpose combination | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
+| TC_K_02_CS | Set Charging Profile - TxProfile without ongoing transaction on the EVSE | K | `charging_profiles` | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept | 2 |  |
+| TC_K_04_CS | Replace charging profile - With chargingProfileId | K | `charging_profiles` | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept | 2 |  |
+| TC_K_06_CS | Clear Charging Profile - With stackLevel/purpose combination | K | `charging_profiles` | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept | 2 |  |
 | TC_K_102_CS | Set Charging Profile - limitAtSoc | K | `set_ev_soc` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_114_CS | Charging with load leveling based on High Level Communication - EV initiated renegotiation | K | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_115_CS | Charging with load leveling based on High Level Communication - DynamicControl | K | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_116_CS | Charging with load leveling based on High Level Communication - EV renegotiation | K | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_119_CS | Priority Charging - Requesting priority charging locally | K | `driver_display`, `request_priority_charging` | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire; rig action `external.py` does not mirror | 2 | external |
-| TC_K_11_CS | Set Charging Profile - Unable to set TxProfile on all EVSE at once | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 | external |
+| TC_K_11_CS | Set Charging Profile - Unable to set TxProfile on all EVSE at once | K | `charging_profiles` | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept | 2 | external |
 | TC_K_124_CS | EMS Control - External Charging Limit in report | K | `apply_external_limit` | rig action `external.py` does not mirror | 3 |  |
-| TC_K_125_CS | EMS Control - Dynamic charging profiles in report | K | `charging_profiles`, `faults` | GetChargingProfiles, or the SetChargingProfile calls the run sent; partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
+| TC_K_125_CS | EMS Control - Dynamic charging profiles in report | K | `charging_profiles`, `faults` | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept; partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_K_135_CS | Set Charging Profile - Unsupported feature - EvseSleep | K | `_tx_update`, `evse_sleep` | `_tx_update` is private on the station, so the case stops with a named skip: it drives the station's own transaction state machine, which no message can do; rig action `external.py` does not mirror | 2 | external |
 | TC_K_14_CS | Set Charging Profile - Unexisting EVSEid | K | `evs` | not on the wire: the station's own EV state | 2 |  |
-| TC_K_19_CS | Set Charging Profile - ChargingProfileKind is Recurring | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
+| TC_K_19_CS | Set Charging Profile - ChargingProfileKind is Recurring | K | `charging_profiles` | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept | 2 |  |
 | TC_K_47_CS | Get Composite Schedule - Unknown EVSEId | K | `evs` | not on the wire: the station's own EV state | 2 |  |
 | TC_K_52_CS | EMS Control - Set / Update External Charging Limit - ChargingStationExternalConstraints in report | K | `install_external_constraint` | rig action `external.py` does not mirror | 3 |  |
 | TC_K_53_CS | Charging with load leveling based on High Level Communication - Success | K | `notify_ev_charging_needs`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |

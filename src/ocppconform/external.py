@@ -895,6 +895,16 @@ class ExternalChargePoint:
             await asyncio.sleep(0.05)
 
     @property
+    def connector_status(self) -> dict[tuple[int, int], str]:
+        """Each connector's status, from the StatusNotification frames the station sent.
+
+        The reference station keeps its own table; a CSMS has the frames, and the last status
+        each connector reported is the same fact on both sides. `connector_states()` already
+        reads it that way for `restore_connectors`.
+        """
+        return self.connector_states()
+
+    @property
     def online(self) -> bool:
         """Whether the station is connected, as the CSMS sees it.
 

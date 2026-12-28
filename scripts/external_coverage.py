@@ -66,7 +66,14 @@ ATTRIBUTES: dict[str, tuple[str, str]] = {
     "auth_status": ("idTokenInfo in the AuthorizeResponse the run already saw", "wire"),
     "online": ("the CSMS's own socket state", "wire"),
     "connector_status": ("`connector_states()`, already used by `restore_connectors`", "wire"),
-    "charging_profiles": ("GetChargingProfiles, or the SetChargingProfile calls the run sent", "wire"),
+    # 2.0.1 has no GetChargingProfiles, and the run's own record of what it sent proves what the
+    # station was told, not what it kept: the cases that assert a profile is stored, or that
+    # nothing is stored, read the station's table and stay in the partly column.
+    "charging_profiles": (
+        "partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent "
+        "prove what the station was told, not what it kept",
+        "partly",
+    ),
     "installed": ("GetInstalledCertificateIds", "wire"),
     "monitors": ("GetMonitoringReport", "wire"),
     "events": ("the NotifyEvent frames the station sent", "wire"),
