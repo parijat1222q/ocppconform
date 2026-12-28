@@ -102,10 +102,10 @@
   {
    "case": "TC_B_104_CS",
    "verdict": "fail",
-   "requirement": "Part 6 Edition 2 TC_B_104_CS, requirement B13.FR.02: with no transaction running, an ImmediateAndResume reset is a plain reboot - ResetResponse.status is Accepted and the station boots with reason RemoteReset",
-   "evidence": "ResetResponse.status is not Accepted, and the station does not boot with reason RemoteReset; the boot reason it does report is 'PowerUp', which is the deviation TC_B_20_CS and TC_B_23_CS record for a reset in the same run. The case then skipped for its own reason, that it reads the station's own 'faults' which a CSMS cannot see, but both checks it made before skipping failed",
-   "expected": "ResetResponse.status Accepted for ImmediateAndResume with no transaction running, and a boot with reason RemoteReset",
-   "advice": "accept ImmediateAndResume when nothing is running (it is a plain reboot then), and report RemoteReset on the way back up - the boot reason gap is the same one TC_B_20_CS and TC_B_23_CS record"
+   "requirement": "Part 6 Edition 2 TC_B_104_CS executes Reusable State Booted with reset type ImmediateAndResume, whose step 2 tool validation is ResetResponse status Accepted",
+   "evidence": "ResetResponse.status is not Accepted. The Booted state's other validations are step 5 (StatusNotification plus NotifyEvent) and step 7 (SecurityEventNotification StartupOfTheDevice OR ResetOrReboot); none names a boot reason, so the reason PowerUp is not part of this finding",
+   "expected": "ResetResponse.status Accepted for ImmediateAndResume with no transaction running",
+   "advice": "the station refuses ImmediateAndResume. With ResumptionTimeout configured and no transaction running it is a plain reboot: accept the reset and reboot"
   }
  ],
  "allowed_skips": [

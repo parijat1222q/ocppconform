@@ -4033,7 +4033,6 @@ async def tc_b_103_cs(ctx: CaseContext) -> None:
     preconditions="the station resumes transactions",
     assertions=(
         "ResetResponse.status is Accepted",
-        "the station boots with reason RemoteReset",
         "no transaction is resumed",
     ),
     fault=FaultSpec(
@@ -4054,17 +4053,11 @@ async def tc_b_104_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_104_CS, Execute Reusable State Booted with reset type ImmediateAndResume: "
         "the Booted state's step 2 tool validation is ResetResponse status Accepted",
     )
-    deadline = 0
-    while deadline < 30 and not any(b.get("reason") == "RemoteReset" for b in ctx.payloads("BootNotification")[1:]):
-        await ctx.settle(0.1)
-        deadline += 1
-    ctx.check(
-        "the station boots with reason RemoteReset",
-        any(b.get("reason") == "RemoteReset" for b in ctx.payloads("BootNotification")[1:]),
-        f"reasons {[b.get('reason') for b in ctx.payloads('BootNotification')]}",
-        fr="Part 6 TC_B_104_CS, Execute Reusable State Booted with a reset: the boot that follows a "
-        "reset carries reason RemoteReset",
-    )
+    # No boot-reason check: the Booted state's tool validations are step 2 (ResetResponse status
+    # Accepted), step 5 (StatusNotification plus NotifyEvent) and step 7 (SecurityEventNotification
+    # StartupOfTheDevice OR ResetOrReboot). None of them names a boot reason. The check that used
+    # to be here cited one that does not exist, which is how TC_B_104_CS came to report a station
+    # for booting with PowerUp.
     await ctx.settle(0.3)
     resumed = [p for p in ctx.payloads("TransactionEvent") if p.get("triggerReason") == "TxResumed"]
     if ctx.cp.faults.on("resumption_without_transaction"):

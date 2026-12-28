@@ -23,7 +23,7 @@ asks for instead, and where to look. The evidence is the charger's own messages.
 | TC_N_01_CS | Part 6 Edition 2 TC_N_01_CS: the station has implemented device model monitoring and repo… | SetVariableMonitoring is answered Rejected for EVSE.Power and ChargingStation.Availabilit… |
 | TC_O_01_CS | Part 6 Edition 2 TC_O_01_CS: SetDisplayMessage is accepted, GetDisplayMessages is accepte… | the station sends no response to SetDisplayMessage or GetDisplayMessages at all |
 | TC_B_100_CS | Part 6 Edition 2 TC_B_100_CS, requirements B09.FR.01, B09.FR.08, B09.FR.09, B09.FR.11, B0… | SetNetworkProfileResponse.status is not Accepted - the station answers Rejected, which th… |
-| TC_B_104_CS | Part 6 Edition 2 TC_B_104_CS, requirement B13.FR.02: with no transaction running, an Imme… | ResetResponse.status is not Accepted, and the station does not boot with reason RemoteRes… |
+| TC_B_104_CS | Part 6 Edition 2 TC_B_104_CS executes Reusable State Booted with reset type ImmediateAndR… | ResetResponse.status is not Accepted. The Booted state's other validations are step 5 (St… |
 
 ## 1. TC_A_04_CS - TLS - server-side certificate - Valid certificate
 
@@ -147,13 +147,13 @@ asks for instead, and where to look. The evidence is the charger's own messages.
 
 ## 13. TC_B_104_CS - see the case
 
-**The requirement.** Part 6 Edition 2 TC_B_104_CS, requirement B13.FR.02: with no transaction running, an ImmediateAndResume reset is a plain reboot - ResetResponse.status is Accepted and the station boots with reason RemoteReset
+**The requirement.** Part 6 Edition 2 TC_B_104_CS executes Reusable State Booted with reset type ImmediateAndResume, whose step 2 tool validation is ResetResponse status Accepted
 
-**What the charger did.** ResetResponse.status is not Accepted, and the station does not boot with reason RemoteReset; the boot reason it does report is 'PowerUp', which is the deviation TC_B_20_CS and TC_B_23_CS record for a reset in the same run. The case then skipped for its own reason, that it reads the station's own 'faults' which a CSMS cannot see, but both checks it made before skipping failed
+**What the charger did.** ResetResponse.status is not Accepted. The Booted state's other validations are step 5 (StatusNotification plus NotifyEvent) and step 7 (SecurityEventNotification StartupOfTheDevice OR ResetOrReboot); none names a boot reason, so the reason PowerUp is not part of this finding
 
-**What the document asks for.** ResetResponse.status Accepted for ImmediateAndResume with no transaction running, and a boot with reason RemoteReset
+**What the document asks for.** ResetResponse.status Accepted for ImmediateAndResume with no transaction running
 
-**Where to look.** accept ImmediateAndResume when nothing is running (it is a plain reboot then), and report RemoteReset on the way back up - the boot reason gap is the same one TC_B_20_CS and TC_B_23_CS record.
+**Where to look.** the station refuses ImmediateAndResume. With ResumptionTimeout configured and no transaction running it is a plain reboot: accept the reset and reboot.
 
 ---
 
