@@ -1331,10 +1331,21 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_20_CS, step 2 tool validation (ResetResponse status Accepted)",
+    )
     rebooted = await common.rebooted(ctx, before)
     boots = ctx.cp_calls("BootNotification")
-    ctx.check("a BootNotificationRequest follows the reboot", rebooted and len(boots) > before, f"{len(boots)} boot(s)")
+    ctx.check(
+        "a BootNotificationRequest follows the reboot",
+        rebooted and len(boots) > before,
+        f"{len(boots)} boot(s)",
+        fr="Part 6 TC_B_20_CS, main scenario steps 2-3 (the station reboots and sends a "
+        "BootNotificationRequest)",
+    )
     if not rebooted:
         # Nothing to read step 5 from: the station never came back. Returning here keeps the
         # failure on the check the case is about instead of spending the case timeout waiting
@@ -1404,12 +1415,19 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
     events_before = len(ctx.cp_calls("TransactionEvent"))
     boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal(
+        "ResetResponse status is Scheduled",
+        response.get("status"),
+        "Scheduled",
+        fr="Part 6 TC_B_21_CS, step 2 tool validation (ResetResponse status Scheduled for OnIdle)",
+    )
     await ctx.settle(0.3)
     ctx.check_equal(
         "the transaction is not ended by the reset itself",
         len(ctx.cp_calls("TransactionEvent")),
         events_before,
+        fr="Part 6 TC_B_21_CS, steps 3-6 (the transaction ends through the StopAuthorized and "
+        "EVDisconnected reusable states after the reset, not through the reset itself)",
     )
     await common.stop_authorized(ctx)
     await common.rebooted(ctx, boots_before)
@@ -1418,12 +1436,15 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         "after the local stop the station reboots with reason ScheduledReset",
         reasons[-1] if reasons else None,
         "ScheduledReset",
+        fr="Part 6 TC_B_21_CS, step 7 tool validation (BootNotificationRequest reason ScheduledReset)",
     )
     statuses = [(f.payload or {}).get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
     ctx.check(
         "the connector is reported Occupied because the cable is still plugged in",
         "Occupied" in statuses[-3:],
         f"recent statuses={statuses[-3:]}",
+        fr="Part 6 TC_B_21_CS, step 9 tool validation (for the connector involved in the stopped "
+        "transaction, connectorStatus Occupied)",
     )
     check_station_payloads(ctx, "tc_b_21_cs")
 
@@ -1457,7 +1478,12 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("TransactionEvent"))
     boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "Immediate"})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_22_CS, step 2 tool validation (ResetResponse status Accepted for Immediate)",
+    )
     await common.rebooted(ctx, boots_before)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
@@ -1466,13 +1492,21 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         and ended[-1].get("triggerReason") == "ResetCommand"
         and (ended[-1].get("transactionInfo") or {}).get("stoppedReason") == "ImmediateReset",
         f"ended events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
+        fr="Part 6 TC_B_22_CS, step 3 tool validation (TransactionEventRequest eventType Ended, "
+        "triggerReason ResetCommand, transactionInfo.stoppedReason ImmediateReset)",
     )
     ctx.check(
         "the Ended event carries no idToken",
         bool(ended) and "idToken" not in ended[-1],
         f"idToken={ended[-1].get('idToken') if ended else None}",
+        fr="Part 6 TC_B_22_CS, step 3 tool validation (idToken must be omitted)",
     )
-    ctx.check_equal("the boot reason is RemoteReset", _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None, "RemoteReset")
+    ctx.check_equal(
+        "the boot reason is RemoteReset",
+        _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,
+        "RemoteReset",
+        fr="Part 6 TC_B_22_CS, step 5 tool validation (BootNotificationRequest reason RemoteReset)",
+    )
     statuses = {
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
         for f in ctx.cp_calls("StatusNotification")[-4:]
@@ -1481,6 +1515,8 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         "the connector that had the cable is reported Occupied, the others Available",
         statuses.get(1),
         "Occupied",
+        fr="Part 6 TC_B_22_CS, step 7 tool validation (connectorStatus Occupied for the connector "
+        "involved in the transaction, Available or Unavailable for the others)",
     )
     check_station_payloads(ctx, "tc_b_22_cs")
 
@@ -1515,9 +1551,19 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.3)
     boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_23_CS, step 2 tool validation (ResetResponse status Accepted for OnIdle)",
+    )
     await common.rebooted(ctx, boots_before)
-    ctx.check_equal("the boot reason is RemoteReset", _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None, "RemoteReset")
+    ctx.check_equal(
+        "the boot reason is RemoteReset",
+        _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,
+        "RemoteReset",
+        fr="Part 6 TC_B_23_CS, step 3 tool validation (BootNotificationRequest reason RemoteReset)",
+    )
     # The connector states follow the boot by a moment: wait for them rather than reading the list
     # the instant the BootNotification arrives.
     await ctx.wait_until(
@@ -1528,8 +1574,20 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
         for f in ctx.cp_calls("StatusNotification")
     }
-    ctx.check_equal("the unavailable connector is still reported Unavailable after the reboot", statuses.get(1), "Unavailable")
-    ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available")
+    ctx.check_equal(
+        "the unavailable connector is still reported Unavailable after the reboot",
+        statuses.get(1),
+        "Unavailable",
+        fr="Part 6 TC_B_23_CS, step 5 tool validation (connectorStatus Unavailable for the connector "
+        "that was set Inoperative before the reboot)",
+    )
+    ctx.check_equal(
+        "the other connector is reported Available",
+        statuses.get(2),
+        "Available",
+        fr="Part 6 TC_B_23_CS, step 5 tool validation (connectorStatus Available for the other "
+        "connectors)",
+    )
     check_station_payloads(ctx, "tc_b_23_cs")
 
 
