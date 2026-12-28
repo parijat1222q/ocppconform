@@ -106,7 +106,11 @@ CONTENT_ABSENCE = re.compile(r"\"[^\"]+\"\s+not\s+in|\'[^\']+\'\s+not\s+in")
 
 
 def is_absence(kind: str, args: list[str]) -> bool:
-    expression = " ".join(args[1:])
+    # Only the value expression, never the message or the citation: the failure message and the
+    # fr= text are prose, and prose that happens to contain a frame word and a "not" ("... the
+    # request is sent ... the limit is not reported") is not a check. Reading them together turned
+    # TC_E_102_CS's citation into a reported absence check the moment the citation was added.
+    expression = args[1] if len(args) > 1 else ""
     if not FRAME.search(expression):
         return False
     if CONTENT_ABSENCE.search(expression):

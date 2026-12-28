@@ -288,6 +288,25 @@ class TheOpaqueAbsenceTest(unittest.TestCase):
         self.assertEqual(len(self._scan(plain)), 1)
         self.assertEqual(len(self._scan(cited)), 1, "a citation must not change the answer")
 
+    def test_a_citation_that_reads_like_prose_is_not_the_check(self):
+        # The value is a plain comparison; the fr= text happens to contain a frame word ("is sent")
+        # and a "not" ("is not reported"). Reading the two together reported this check as an
+        # unguarded absence the moment its citation was added.
+        source = """
+            @case21(id="TC_X_13_CS")
+            async def tc_x_13_cs(ctx):
+                await ctx.settle(0.6)
+                limits = [p.get("transactionInfo", {}).get("transactionLimit") or {} for p in ctx.payloads("TransactionEvent")]
+                ctx.check(
+                    "a limit above the CSMS limit is not reported",
+                    all(float(limit.get("maxEnergy") or 0) <= 20000 for limit in limits),
+                    f"limits={limits}",
+                    fr="Part 6 TC_X_13_CS, step 11 tool validation (if a LimitSet event is sent, its maxEnergy must be 20000: a limit above the CSMS's is not reported)",
+                )
+        """
+        self.assertEqual(self._scan(source), [])
+
+
 
 if __name__ == "__main__":
     unittest.main()
