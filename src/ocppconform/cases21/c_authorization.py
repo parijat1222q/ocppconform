@@ -1209,8 +1209,16 @@ async def tc_c_31_cs(ctx: CaseContext) -> None:
         "the station asks the CSMS although its local list refuses",
         len(ctx.cp_calls("Authorize")) > seen,
         "the station decided on the local list entry",
+        fr="Part 6 TC_C_31_CS, purpose and step 1 (the local list holds the token as Invalid, and the "
+        "Authorized reusable state is executed with idTokenInfo.status Accepted, so the station asks "
+        "the CSMS rather than deciding on the list)",
     )
-    ctx.check("energy transfer is started", _started(ctx), "no TransactionEvent Started")
+    ctx.check(
+        "energy transfer is started",
+        _started(ctx),
+        "no TransactionEvent Started",
+        fr="Part 6 TC_C_31_CS, step 3 with the post-scenario validation (EnergyTransferStarted)",
+    )
     check_station_payloads(ctx, "tc_c_31_cs")
 
 
@@ -1278,11 +1286,15 @@ async def tc_c_40_cs(ctx: CaseContext) -> None:
         "the transaction stops with reason StopAuthorized",
         bool(stopped),
         f"triggerReasons={[event.get('triggerReason') for event in events]}",
+        fr="Part 6 TC_C_40_CS, step 4 tool validation (TransactionEventRequest with triggerReason "
+        "StopAuthorized)",
     )
     ctx.check(
         "no AuthorizeRequest is needed for a token the cache knows",
         len(ctx.cp_calls("Authorize")) == asked,
         f"{len(ctx.cp_calls('Authorize')) - asked} AuthorizeRequest(s)",
+        fr="Part 6 TC_C_40_CS, step 1 tool validation with the case's cache state: the group token is "
+        "known to the cache, so the Authorized event is sent without an AuthorizeRequest",
     )
     check_station_payloads(ctx, "tc_c_40_cs")
 
