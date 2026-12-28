@@ -894,6 +894,21 @@ class ExternalChargePoint:
                 )
             await asyncio.sleep(0.05)
 
+    @property
+    def online(self) -> bool:
+        """Whether the station is connected, as the CSMS sees it.
+
+        The reference station keeps an `online` flag of its own; a CSMS knows the same fact from
+        its socket - a session exists and its peer has not closed. Same fact, read the way the
+        side that has the socket can read it, which is what makes cases like K_100 ("the station
+        is offline") runnable against a real station instead of skipping for a flag it cannot see.
+        """
+        session = getattr(self.csms, "session", None)
+        if session is None:
+            return False
+        closed = getattr(getattr(session, "peer", None), "closed", None)
+        return not (closed is not None and closed.is_set())
+
     async def monitoring_report(
         self, criteria: list[str] | None = None, component_variables: list[dict] | None = None
     ) -> list[dict]:

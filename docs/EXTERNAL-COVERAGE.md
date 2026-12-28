@@ -6,29 +6,29 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 167 separate cases: most rows below are one
+The hole is a handful of shared reads, not 163 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 188 of its 578 cases, and a 2.0.1 run
-does not run 123 of its 423.
+Edition 4 (2.1) external run does not run 184 of its 578 cases, and a 2.0.1 run
+does not run 120 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 167 cases stop
+Each is the same rule counted against the cases that edition registers: 163 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 188 unique case ids across both
-editions; 65 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
+a coverage number unreadable. The two buckets are 184 unique case ids across both
+editions; 64 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
-| 1. Wire-derived substitute available | 21 |
+| 1. Wire-derived substitute available | 17 |
 | 2. Partly visible - a decision per case | 74 |
-| 3. Rig action only - an omission, not a limitation | 70 |
-| 4. Wire substitute and a rig action together | 2 |
+| 3. Rig action only - an omission, not a limitation | 71 |
+| 4. Wire substitute and a rig action together | 1 |
 
 A case that cannot run against a real station is a limitation, not a defect. The cases below
 are not asserting the wrong thing; they are asserting something a CSMS cannot see or do. The
@@ -111,7 +111,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_B_14_CS | Get Base Report - SummaryInventory | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_15_CS | Get Base Report - Not Supported base report | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_25_CS | Reset EVSE - Without ongoing transaction | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
-| TC_B_30_CS | Cold Boot Charging Station - Pending/Rejected - SecurityError | B | `online` | the CSMS's own socket state | 1 |  |
 | TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts - New CSMS Root | B | `roots` | no substitute recorded for `roots` | 2 |  |
 | TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS | B | `roots` | no substitute recorded for `roots` | 2 |  |
 | TC_C_105_CS | Payment terminal - authorization rejected | C | `payments`, `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
@@ -179,7 +178,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_E_115_CS | Resuming transaction after interruption - Powerloss - TxResumptionTimeout = 0 | E | `power_loss` | rig action `external.py` does not mirror | 3 | external |
 | TC_E_116_CS | Resuming transaction after interruption - Powerloss - TxResumptionTimeout expired | E | `power_loss` | rig action `external.py` does not mirror | 3 | external |
 | TC_E_11_CS | Start transaction options - DataSigned | E | `sign_data` | rig action `external.py` does not mirror | 3 |  |
-| TC_E_31_CS | Check Transaction status - Ended - with message in queue | E | `online` | the CSMS's own socket state | 1 | external |
 | TC_E_39_CS | Stop transaction options - Deauthorized - timeout | E | `tx_start_points` | rig action `external.py` does not mirror | 3 |  |
 | TC_E_46_CS | End of charging process 15118 | E | `ev_session_stop`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_G_20_CS | Connector status Notification - Lock Failure | G | `connector_lock_failure` | rig action `external.py` does not mirror | 3 |  |
@@ -200,7 +198,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_K_02_CS | Set Charging Profile - TxProfile without ongoing transaction on the EVSE | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
 | TC_K_04_CS | Replace charging profile - With chargingProfileId | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
 | TC_K_06_CS | Clear Charging Profile - With stackLevel/purpose combination | K | `charging_profiles` | GetChargingProfiles, or the SetChargingProfile calls the run sent | 1 |  |
-| TC_K_100_CS | Set Charging Profile - maxOfflineDuration | K | `online` | the CSMS's own socket state | 1 | external |
 | TC_K_102_CS | Set Charging Profile - limitAtSoc | K | `set_ev_soc` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_114_CS | Charging with load leveling based on High Level Communication - EV initiated renegotiation | K | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_115_CS | Charging with load leveling based on High Level Communication - DynamicControl | K | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
@@ -216,19 +213,18 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_K_52_CS | EMS Control - Set / Update External Charging Limit - ChargingStationExternalConstraints in report | K | `install_external_constraint` | rig action `external.py` does not mirror | 3 |  |
 | TC_K_53_CS | Charging with load leveling based on High Level Communication - Success | K | `notify_ev_charging_needs`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_K_54_CS | Charging with load leveling based on High Level Communication - No SASchedule (rejected) | K | `notify_ev_charging_needs`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
-| TC_K_56_CS | Charging with load leveling based on High Level Communication - Offline | K | `notify_ev_charging_needs`, `online`, `present_contract_certificate` | rig action `external.py` does not mirror; the CSMS's own socket state | 4 |  |
+| TC_K_56_CS | Charging with load leveling based on High Level Communication - Offline | K | `notify_ev_charging_needs`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_K_57_CS | Renegotiating a Charging Schedule - Initiated by EV | K | `notify_ev_charging_needs`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 | external |
 | TC_K_58_CS | Renegotiating a Charging Schedule - Initiated by CSMS | K | `present_contract_certificate` | rig action `external.py` does not mirror | 3 | external |
 | TC_M_100_CS | Certificate Installation EV - ISO 15118-20 | M | `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
-| TC_M_24_CS | Get Charging Station Certificate status - Success | M | `certificate_statuses`, `check_certificate_status`, `online` | not on the wire: the station's certificate status; the CSMS's own socket state | 2 |  |
-| TC_M_25_CS | Get Charging Station Certificate status - Rejected | M | `certificate_statuses`, `check_certificate_status`, `online` | not on the wire: the station's certificate status; the CSMS's own socket state | 2 |  |
+| TC_M_24_CS | Get Charging Station Certificate status - Success | M | `certificate_statuses`, `check_certificate_status` | not on the wire: the station's certificate status | 2 |  |
+| TC_M_25_CS | Get Charging Station Certificate status - Rejected | M | `certificate_statuses`, `check_certificate_status` | not on the wire: the station's certificate status | 2 |  |
 | TC_M_26_CS | Certificate Installation EV - ISO15118-2 - Success | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_M_27_CS | Certificate Installation EV - Failed | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_M_28_CS | Certificate Update EV - Success | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_M_29_CS | Certificate Update EV - Failed | M | `present_contract_certificate`, `request_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_N_21_CS | Alert Event - Caused by hardwired trigger | N | `set_evse_power` | rig action `external.py` does not mirror | 3 | external |
-| TC_N_22_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set equal or lower | N | `online` | the CSMS's own socket state | 1 | external |
-| TC_N_23_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set higher than severityLevel of the monitor | N | `online`, `outbox` | the CSMS's own socket state; not on the wire: the station's offline queue | 2 | external |
+| TC_N_23_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set higher than severityLevel of the monitor | N | `outbox` | not on the wire: the station's offline queue | 2 | external |
 | TC_N_26_CS | Retrieve Log Information - Diagnostics Log - Upload failed | N | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_N_36_CS | Retrieve Log Information - Second Request | N | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_N_41_CS | Set Variable Monitoring - Return to FactoryDefault | N | `monitors` | GetMonitoringReport | 1 |  |

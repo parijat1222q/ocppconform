@@ -1776,3 +1776,41 @@ class MonitorsForVariableTest(unittest.TestCase):
         with self.assertRaises(external.ActionUnavailable) as caught:
             monitor.config
         self.assertIn("config", str(caught.exception))
+
+
+class OnlineIsTheSocketTest(unittest.TestCase):
+    """A CSMS knows whether the station is connected from its own socket.
+
+    The reference station keeps an `online` flag inside the charge point; the driver read
+    nothing, so cases like K_100 skipped for a flag a CSMS cannot see. The fact is the same on
+    both sides - a session exists and its peer has not closed - and the socket is where the
+    CSMS can read it.
+    """
+
+    class Session:
+        def __init__(self, closed: bool = False) -> None:
+            self.peer = types.SimpleNamespace(closed=asyncio.Event())
+            if closed:
+                self.peer.closed.set()
+
+    class Station:
+        def __init__(self, session=None) -> None:
+            self.session = session
+            self.trace = FakeTrace()
+            self.sent: list[tuple[str, dict]] = []
+
+        async def call(self, action, payload=None, timeout=None):
+            self.sent.append((action, payload or {}))
+            return {}
+
+    def _driver(self, csms):
+        return external.ExternalChargePoint(ChargePointConfig(), csms)  # type: ignore[arg-type]
+
+    def test_no_session_is_offline(self):
+        self.assertFalse(self._driver(self.Station(None)).online)
+
+    def test_a_live_session_is_online(self):
+        self.assertTrue(self._driver(self.Station(self.Session())).online)
+
+    def test_a_closed_peer_is_offline(self):
+        self.assertFalse(self._driver(self.Station(self.Session(closed=True))).online)
