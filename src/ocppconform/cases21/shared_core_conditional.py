@@ -2179,7 +2179,7 @@ async def tc_n_31_cs_21(ctx: CaseContext) -> None:
     assertions=(
         'ClearCustomerInformationResponse status is Accepted',
         'the report carries data',
-        'a later GetCustomerInformation reports no data',
+        'a later CustomerInformation request reports no data',
     ),
     fault=FaultSpec(
         name='clear_keeps_data_21',
