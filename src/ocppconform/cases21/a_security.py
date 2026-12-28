@@ -1365,11 +1365,15 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
         "the first SignCertificateRequest is followed by a retry after CertSigningWaitMinimum",
         len(requests) >= 2,
         f"{len(requests)} SignCertificateRequest(s) seen",
+        fr="Part 6 TC_A_23_CS, step 5 tool validation (the station shall not resend the "
+        "SignCertificateRequest before CertSigningWaitMinimum has expired)",
     )
     ctx.check(
         "a third SignCertificateRequest follows the second wait",
         len(requests) >= 3,
         f"{len(requests)} SignCertificateRequest(s) seen, CertSigningRepeatTimes is 2",
+        fr="Part 6 TC_A_23_CS, step 8 tool validation with CertSigningRepeatTimes 2 (the station "
+        "sends another SignCertificateRequest after the doubled wait)",
     )
     if len(requests) >= 3:
         first_gap = requests[1].t - requests[0].t
@@ -1378,6 +1382,8 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
             "the second wait is twice the first",
             first_gap >= 0.9 and second_gap >= 1.8 and second_gap > first_gap * 1.5,
             f"first wait {first_gap:.2f}s, second wait {second_gap:.2f}s, CertSigningWaitMinimum is 1s",
+            fr="Part 6 TC_A_23_CS, step 8 tool validation (the station shall not resend before "
+            "CertSigningWaitMinimum times 2 has expired)",
         )
     chain = _signed_chain(ctx, "A23")
     if chain is None:
@@ -1385,10 +1391,16 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
     )
-    ctx.check_equal(
-        "CertificateSignedResponse.status is Accepted once the CSMS finally answers",
+    # The table's steps 12/14/16 allow Accepted or Rejected for the CertificateSignedResponse, so
+    # demanding Accepted here was stricter than the document: a station that refuses a chain it
+    # asked for is still answering within what the case validates. The retry schedule above is what
+    # this case is about.
+    ctx.check_in(
+        "CertificateSignedResponse.status is Accepted or Rejected once the CSMS finally answers",
         response.get("status"),
-        "Accepted",
+        ("Accepted", "Rejected"),
+        fr="Part 6 TC_A_23_CS, steps 12/14/16 tool validation (CertificateSignedResponse status "
+        "must be Accepted or Rejected)",
     )
     check_station_payloads(ctx, "tc_a_23_cs")
 
