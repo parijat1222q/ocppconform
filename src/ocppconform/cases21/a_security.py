@@ -104,17 +104,28 @@ async def tc_a_01_cs(ctx: CaseContext) -> None:
         "the upgrade request carries a Basic Authorization header",
         auth.present and auth.scheme_ok,
         f"Authorization header was {auth.raw!r}",
+        fr="Part 6 TC_A_01_CS, step 1 tool validation (the HTTP upgrade's Authorization header is "
+        "Basic, base64 of ChargingStationId and BasicAuthPassword)",
     )
-    ctx.check_equal("Authorization username equals the identity in the URL", auth.username, session.identity)
+    ctx.check_equal(
+        "Authorization username equals the identity in the URL",
+        auth.username,
+        session.identity,
+        fr="Part 6 TC_A_01_CS, step 1 tool validation (the ChargingStationId must equal the one at "
+        "the end of the connection URL)",
+    )
     ctx.check(
         "BasicAuthPassword is 16 to 40 characters",
         auth.password_length_ok,
         f"password length was {len(auth.password or '')}",
+        fr="Part 6 TC_A_01_CS, step 1 tool validation (BasicAuthPassword is 16 to 40 characters)",
     )
     ctx.check(
         "BasicAuthPassword uses only allowed characters",
         auth.charset_ok,
         "password contains characters outside the identifierString set",
+        fr="Part 6 TC_A_01_CS, step 1 tool validation (BasicAuthPassword may only contain "
+        "alpha-numeric characters and the special characters passwordString allows)",
     )
     check_station_payloads(ctx, "tc_a_01_cs")
 
@@ -210,6 +221,8 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
         "the WebSocket upgrade happens inside a TLS session",
         info is not None,
         f"the upgrade carried a TLS session, {info.version}" if info is not None else "the session is plain ws://",
+        fr="Part 6 TC_A_04_CS, step 2 (the Test System validates the TLS session before it sends the "
+        "server certificate, so the upgrade has to be inside one)",
     )
     if info is None:
         return
@@ -217,6 +230,8 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
         "the negotiated TLS version is 1.2 or above",
         info.version in ("TLSv1.2", "TLSv1.3"),
         f"negotiated {info.version}",
+        fr="Part 6 TC_A_04_CS, step 2 tool validation (the Charging Station must use TLS version 1.2 "
+        "or above)",
     )
     ctx.check(
         "the negotiated cipher suite is one the document requires",
@@ -274,18 +289,24 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
         "the first TLS handshake is refused because the server certificate is not trusted",
         any(kind == "InvalidCsmsCertificate" for _url, kind, _detail in refusals),
         f"recorded TLS failures={refusals}",
+        fr="Part 6 TC_A_05_CS, main scenario (the station meets a certificate signed by a root it "
+        "does not have and refuses that handshake)",
     )
     cert = ctx.csms.session.server_certificate if ctx.csms.session else None
     ctx.check(
         "the charge point retries and completes a TLS handshake against the trusted listener",
         cert is not None and cert.issuer_common_name == "ocppconform Test Root CA 1",
         f"final certificate issuer={getattr(cert, 'issuer_common_name', None)}",
+        fr="Part 6 TC_A_05_CS, main scenario (after the refusal the station connects to the CSMS "
+        "whose certificate it trusts)",
     )
     events = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check_in(
         "a SecurityEventNotification with type InvalidCsmsCertificate is sent",
         "InvalidCsmsCertificate",
         events,
+        fr="Part 6 TC_A_05_CS, step 10 tool validation (SecurityEventNotificationRequest type must "
+        "be InvalidCsmsCertificate)",
     )
     check_station_payloads(ctx, "tc_a_05_cs")
 
@@ -328,23 +349,31 @@ async def tc_a_06_cs(ctx: CaseContext) -> None:
         "the charge point offers TLS 1.2 or above in its ClientHello",
         bool(hellos) and hellos[0].offers_tls_12_or_above,
         f"offered versions={hellos[0].versions if hellos else None}",
+        fr="Part 6 TC_A_06_CS, step 4 tool validation (the station must use TLS version 1.2 or "
+        "above), read from the ClientHello it actually sent",
     )
     ctx.check(
         "the handshake against the legacy listener fails",
         any(kind == "InvalidTLSVersion" for _url, kind, _detail in ctx.cp.tls_failure_log),
         f"recorded TLS failures={ctx.cp.tls_failure_log}",
+        fr="Part 6 TC_A_06_CS, main scenario (the station meets a CSMS that only offers a TLS "
+        "version below 1.2 and the handshake fails)",
     )
     events = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check_in(
         "a SecurityEventNotification with type InvalidTLSVersion is sent",
         "InvalidTLSVersion",
         events,
+        fr="Part 6 TC_A_06_CS, step 16 tool validation (SecurityEventNotificationRequest type must "
+        "be InvalidTLSVersion)",
     )
     info = _session_tls(ctx)
     ctx.check(
         "the charge point retries and completes TLS against the modern listener",
         info is not None and info.version in ("TLSv1.2", "TLSv1.3"),
         f"final session TLS={getattr(info, 'version', None)}",
+        fr="Part 6 TC_A_06_CS, main scenario (the station then connects to the CSMS that offers TLS "
+        "1.2 or above)",
     )
     check_station_payloads(ctx, "tc_a_06_cs")
 
@@ -389,6 +418,8 @@ async def tc_a_07_cs(ctx: CaseContext) -> None:
         "the TLS handshake completes with a client certificate presented",
         cert is not None,
         "the CSMS received no client certificate",
+        fr="Part 6 TC_A_07_CS, step 4 tool validation (the Test System validates the client side "
+        "certificate before it finishes the handshake)",
     )
     if cert is None:
         return
@@ -396,13 +427,23 @@ async def tc_a_07_cs(ctx: CaseContext) -> None:
         "the client certificate commonName is the charging station serial number",
         cert.common_name,
         ctx.cp.cfg.identity,
+        fr="Part 6 TC_A_07_CS, step 4 tool validation (the subject field must contain a commonName "
+        "RDN holding the unique serial number of the Charging Station)",
     )
     ctx.check(
         "the client certificate key meets the strength the document asks for",
         key_is_strong(cert.key_type, cert.key_bits),
         f"key is {cert.key_type} {cert.key_bits} bits",
+        fr="Part 6 TC_A_07_CS, step 4 tool validation (RSA or DSA keys at least 2048 bits, "
+        "elliptic curve keys at least 224 bits)",
     )
-    ctx.check("the client certificate is inside its validity window", cert.valid_at(), f"valid until {cert.not_after}")
+    ctx.check(
+        "the client certificate is inside its validity window",
+        cert.valid_at(),
+        f"valid until {cert.not_after}",
+        fr="Part 6 TC_A_07_CS, step 4 tool validation (the certificate is validated before the "
+        "handshake finishes, which a certificate outside its window fails)",
+    )
     check_station_payloads(ctx, "tc_a_07_cs")
 
 
@@ -443,6 +484,8 @@ async def tc_a_09_cs(ctx: CaseContext) -> None:
         "SetVariablesResponse.attributeStatus is Accepted or RebootRequired",
         status in ("Accepted", "RebootRequired"),
         f"attributeStatus={status}",
+        fr="Part 6 TC_A_09_CS, step 2 tool validation (SetVariablesResponse status must be Accepted "
+        "or RebootRequired)",
     )
     if status == "RebootRequired":
         # A station that answers RebootRequired will not use the new password until it
@@ -460,11 +503,25 @@ async def tc_a_09_cs(ctx: CaseContext) -> None:
         "the charge point opens a new WebSocket upgrade",
         session is not None,
         f"no reconnect within {REBOOT_WINDOW_S:g}s",
+        fr="Part 6 TC_A_09_CS, main scenario (the station reconnects with the new password, which "
+        "means a fresh upgrade)",
     )
     if session is None:
         return
-    ctx.check_equal("the new upgrade authenticates with the new password", session.basic_auth.password, NEW_PASSWORD)
-    ctx.check_equal("the username is still the identity in the URL", session.basic_auth.username, session.identity)
+    ctx.check_equal(
+        "the new upgrade authenticates with the new password",
+        session.basic_auth.password,
+        NEW_PASSWORD,
+        fr="Part 6 TC_A_09_CS, main scenario (the new BasicAuthPassword is the one the station "
+        "authenticates with after the change)",
+    )
+    ctx.check_equal(
+        "the username is still the identity in the URL",
+        session.basic_auth.username,
+        session.identity,
+        fr="Part 6 TC_A_09_CS, main scenario with TC_A_01_CS step 1's rule: the username is the "
+        "ChargingStationId, which a password change does not alter",
+    )
     await ctx.settle(0.3)
     ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
     check_station_payloads(ctx, "tc_a_09_cs")
