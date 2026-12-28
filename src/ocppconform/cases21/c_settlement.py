@@ -1251,6 +1251,8 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
         "TC_E_107: the time limit the CSMS set is reported on the transaction",
         bool(first),
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_107_CS, step 1 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason LimitSet carrying maxTime 3600, maxEnergy and maxCost omitted)",
     )
     ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxTime": 5}})
     await ctx.cp.resume_evse()
@@ -1265,6 +1267,9 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
         "TC_E_107: the changed limit is reported again",
         bool(second),
         f"limits={[((payload.get('transactionInfo') or {}).get('transactionLimit')) for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_107_CS, step 5 tool validation (a further LimitSet event carries the changed "
+        "maxTime; the document's value is larger, this case uses 5 seconds so the limit is reached "
+        "inside the run)",
     )
     await ctx.settle(6.0)
     reached = [
@@ -1275,6 +1280,8 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
         bool(reached)
         and ((reached[-1].get("transactionInfo") or {}).get("chargingState")) == "SuspendedEVSE",
         f"reached={reached}",
+        fr="Part 6 TC_E_107_CS, the tool validation that follows step 5 (a TransactionEventRequest "
+        "with triggerReason TimeLimitReached and chargingState SuspendedEVSE)",
     )
     check_station_payloads(ctx, "tc_e_107_cs_21")
 
@@ -1398,6 +1405,9 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
         "TC_E_106: the energy limit the CSMS set is reported on the transaction",
         any(abs(value - 20000) <= 0.01 for value in limits),
         f"limits={limits}",
+        fr="Part 6 TC_E_106_CS, step 1 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason LimitSet or MeterValuePeriodic carrying maxEnergy 20000, maxTime and maxCost "
+        "omitted)",
     )
     ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxEnergy": 30}})
     await ctx.cp.resume_evse()
@@ -1410,6 +1420,9 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
         "TC_E_106: the shortened energy limit is reported",
         any(abs(value - 30) <= 0.01 for value in limits),
         f"limits={limits}",
+        fr="Part 6 TC_E_106_CS, step 5 tool validation (a LimitSet or MeterValuePeriodic event "
+        "carries the changed energy limit; the document's value is larger, this case uses 30 Wh so "
+        "the limit is reached inside the run)",
     )
     await ctx.settle(8.0)
     reached = [
@@ -1421,6 +1434,8 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
         and abs(float(((reached[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxEnergy") or 0) - 30)
         <= 0.01,
         f"reached={reached}",
+        fr="Part 6 TC_E_106_CS, the tool validation that follows step 5 (a TransactionEventRequest "
+        "with triggerReason EnergyLimitReached once the energy limit is spent)",
     )
     check_station_payloads(ctx, "tc_e_106_cs_21")
 
