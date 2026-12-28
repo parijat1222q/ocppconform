@@ -19,8 +19,8 @@ from .schema import SCHEMA16_DIR, SchemaStore
 from .csms16 import Csms16Config, MockCSMS16
 from .faults import FaultSpec, register
 
-DOCUMENT16 = "OCPP 1.6 Test case document OCTT, 2025-04"
-SOURCE16 = "https://openchargealliance.org/wp-content/uploads/2025/09/CompliancyTestTool-TestCaseDocument.pdf"
+DOCUMENT16 = "OCPP 1.6 Test case document OCTT, 2026-02"
+SOURCE16 = "https://openchargealliance.org/wp-content/uploads/2026/03/CompliancyTestTool-TestCaseDocument.pdf"
 
 #: 1.6 cases, in registration order.
 CASES16: list[Case] = []
@@ -58,17 +58,17 @@ class Case16Context:
         return self.files.add(name, image, content_type="application/octet-stream")
 
     # ---------------------------------------------------------------- checks
-    def check(self, name: str, ok: bool, detail: str = "") -> bool:
-        self.checks.append(Check(name=name, ok=bool(ok), detail=detail))
+    def check(self, name: str, ok: bool, detail: str = "", *, fr: str = "") -> bool:
+        self.checks.append(Check(name=name, ok=bool(ok), detail=detail, fr=fr))
         return bool(ok)
 
-    def check_equal(self, name: str, actual: Any, expected: Any) -> bool:
+    def check_equal(self, name: str, actual: Any, expected: Any, *, fr: str = "") -> bool:
         detail = "" if actual == expected else f"expected {expected!r}, got {actual!r}"
-        return self.check(name, actual == expected, detail)
+        return self.check(name, actual == expected, detail, fr=fr)
 
-    def check_in(self, name: str, actual: Any, allowed: tuple[Any, ...]) -> bool:
+    def check_in(self, name: str, actual: Any, allowed: tuple[Any, ...], *, fr: str = "") -> bool:
         detail = "" if actual in allowed else f"expected one of {allowed!r}, got {actual!r}"
-        return self.check(name, actual in allowed, detail)
+        return self.check(name, actual in allowed, detail, fr=fr)
 
     # ------------------------------------------------------------------ time
     async def settle(self, seconds: float) -> None:

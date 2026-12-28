@@ -50,6 +50,7 @@ CSMS_ACTIONS_16 = (
     "TriggerMessage",
     "UnlockConnector",
     "UpdateFirmware",
+    "SignedUpdateFirmware",
 )
 
 
@@ -737,6 +738,44 @@ class ReferenceChargePoint16:
             sent.append(await self.call("LogStatusNotification", {"status": "Uploaded", "requestId": 1}))
         return sent
 
+    async def signed_firmware_update(
+        self, location: str, signature: str = "", request_id: int | None = None
+    ) -> list[dict[str, Any]]:
+        """The security extension's secure update: SignedFirmwareStatusNotification, not the plain one.
+
+        Table 101 and Table 102 of the 1.6 document use SignedUpdateFirmware and
+        SignedFirmwareStatusNotification, whose status enum carries SignatureVerified and
+        InvalidSignature - the plain FirmwareStatusNotification enum has neither, so a station
+        reporting the signature check it made has no way to say so on that message.
+        """
+        import hashlib
+
+        expected = self.cfg.firmware_signature
+        actual = hashlib.sha256(self.cfg.firmware_bytes).hexdigest() if self.cfg.firmware_bytes else ""
+        valid = bool(signature) and bool(expected) and signature == expected == actual
+        if self.faults.on("accept_invalid_signature") or self.faults.on("install_with_wrong_digest"):
+            valid = True
+        if self.faults.on("reject_valid_signature"):
+            valid = False
+        statuses = ["Downloading", "Downloaded"]
+        if not valid:
+            statuses.append("InvalidSignature")
+        else:
+            statuses += ["SignatureVerified", "Installing", "Installed"]
+        sent = []
+        for status in statuses:
+            payload: dict[str, Any] = {"status": status}
+            if request_id is not None:
+                payload["requestId"] = request_id
+            sent.append(await self.call("SignedFirmwareStatusNotification", payload))
+            await asyncio.sleep(0.02)
+        if not valid:
+            self.record_security_event("InvalidFirmwareSignature", location)
+            return sent
+        for connector_id in self.cfg.connectors:
+            sent.append(await self.status_notification(connector_id, "Available"))
+        return sent
+
     async def secure_firmware_update(self, location: str, signature: str = "") -> list[dict[str, Any]]:
         """Firmware with a signature: the digest must match the one the station was configured with."""
         import hashlib
@@ -1123,6 +1162,23 @@ class ReferenceChargePoint16:
             self.firmware_update(str(payload.get("location", "")), str(payload.get("retrieveDate", "")))
         )
         return {}
+
+    async def _on_signed_update_firmware(self, call: rpc.Call) -> dict[str, Any]:
+        """SignedUpdateFirmware: the secure firmware update of the 1.6 security extension."""
+        payload = call.payload or {}
+        self.inbound.append({"action": call.action, "payload": payload})
+        firmware = payload.get("firmware") or {}
+        request_id = payload.get("requestId")
+        if not firmware.get("signingCertificate") or not firmware.get("signature"):
+            return {"status": "Rejected"}
+        asyncio.get_running_loop().create_task(
+            self.signed_firmware_update(
+                str(firmware.get("location", "")),
+                str(firmware.get("signature", "")),
+                request_id if isinstance(request_id, int) else None,
+            )
+        )
+        return {"status": "Accepted"}
 
     async def _on_trigger_message(self, call: rpc.Call) -> dict[str, Any]:
         payload = call.payload or {}

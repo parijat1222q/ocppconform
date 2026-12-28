@@ -1,0 +1,54 @@
+{
+    "$schema": "http://json-schema.org/draft-04/schema#",
+    "id": "urn:ocppconform:1.6security:2020:12:SignedUpdateFirmware",
+    "title": "SignedUpdateFirmware",
+    "type": "object",
+    "properties": {
+        "retries": {
+            "type": "integer"
+        },
+        "retryInterval": {
+            "type": "integer"
+        },
+        "requestId": {
+            "type": "integer"
+        },
+        "firmware": {
+            "type": "object",
+            "properties": {
+                "location": {
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "retrieveDateTime": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "installDateTime": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "signingCertificate": {
+                    "type": "string",
+                    "maxLength": 5500
+                },
+                "signature": {
+                    "type": "string",
+                    "maxLength": 800
+                }
+            },
+            "required": [
+                "location",
+                "retrieveDateTime",
+                "signingCertificate",
+                "signature"
+            ],
+            "additionalProperties": false
+        }
+    },
+    "required": [
+        "requestId",
+        "firmware"
+    ],
+    "additionalProperties": false
+}

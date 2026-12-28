@@ -3716,8 +3716,9 @@ async def tc_078_cs(ctx: Case16Context) -> None:
     requirements="1.6 §5.4 UpdateFirmware with a signature",
     preconditions="the station holds the digest of the firmware image",
     assertions=(
-        "the station reports Downloaded",
-        "the station reports Installed",
+        "SignedUpdateFirmwareResponse status is Accepted",
+        "SignedFirmwareStatusNotification runs Downloading, Downloaded, SignatureVerified, Installing, Installed",
+        "the station reports Available again after the update",
     ),
     notes="What is verified here is a SHA-256 digest match against the configured image, "
           "not a signature chain. The case says so rather than implying more.",
@@ -3725,7 +3726,8 @@ async def tc_078_cs(ctx: Case16Context) -> None:
         name="reject_valid_signature",
         description="Refuses firmware whose digest does match.",
         expected_case="TC_080_CS",
-        expected_check="the station reports Installed",
+        expected_check="SignedFirmwareStatusNotification runs Downloading, Downloaded, "
+                       "SignatureVerified, Installing, Installed",
     ),
     cp_config=lambda cfg: setattr(
         cfg, "firmware_signature", __import__("hashlib").sha256(cfg.firmware_bytes).hexdigest()
@@ -3734,11 +3736,52 @@ async def tc_078_cs(ctx: Case16Context) -> None:
 async def tc_080_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     signature = ctx.cp.cfg.firmware_signature
-    await ctx.cp.secure_firmware_update("http://example.invalid/fw.bin", signature)
-    await ctx.settle(0.1)
-    statuses = [call["payload"].get("status") for call in ctx.cp_calls("FirmwareStatusNotification")]
-    ctx.check("the station reports Downloaded", "Downloaded" in statuses, f"statuses {statuses}")
-    ctx.check("the station reports Installed", "Installed" in statuses, f"statuses {statuses}")
+    signing_certificate = (tls.CERT_DIR / "root-ca-1.pem").read_text(encoding="utf-8")
+    # Table 101 of the 1.6 document drives SignedUpdateFirmware and reads
+    # SignedFirmwareStatusNotification: steps 3 Downloading, 5 Downloaded, 7 SignatureVerified,
+    # 9 Installing, 17 Installed, and step 15 a StatusNotification Available. The note on steps 11
+    # to 17 lets those arrive in a different order, so the statuses are read in order rather than
+    # required to be adjacent.
+    answer = await ctx.send(
+        "SignedUpdateFirmware",
+        {
+            "requestId": 801,
+            "retries": 1,
+            "retryInterval": 0,
+            "firmware": {
+                "location": "http://example.invalid/fw.bin",
+                "retrieveDateTime": "2026-01-01T00:00:00Z",
+                "signingCertificate": signing_certificate,
+                "signature": signature,
+            },
+        },
+    )
+    ctx.check_equal(
+        "SignedUpdateFirmwareResponse status is Accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_080_CS, step 2 tool validation (SignedUpdateFirmware.conf status Accepted)",
+    )
+    await ctx.settle(0.3)
+    statuses = [call["payload"].get("status") for call in ctx.cp_calls("SignedFirmwareStatusNotification")]
+    expected = ["Downloading", "Downloaded", "SignatureVerified", "Installing", "Installed"]
+    cursor = 0
+    for status in statuses:
+        if cursor < len(expected) and status == expected[cursor]:
+            cursor += 1
+    ctx.check(
+        "SignedFirmwareStatusNotification runs Downloading, Downloaded, SignatureVerified, Installing, Installed",
+        cursor == len(expected),
+        f"statuses {statuses}",
+        fr="Part 6 TC_080_CS, steps 3, 5, 7, 9 and 17 tool validations (SignedFirmwareStatusNotification status)",
+    )
+    connector = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
+    ctx.check(
+        "the station reports Available again after the update",
+        "Available" in connector,
+        f"statuses {connector}",
+        fr="Part 6 TC_080_CS, step 15 tool validation (StatusNotification status Available)",
+    )
 
 
 @case16(
@@ -3749,7 +3792,7 @@ async def tc_080_cs(ctx: Case16Context) -> None:
     requirements="1.6 §5.4 UpdateFirmware with a signature",
     preconditions="the station holds a different digest for the image",
     assertions=(
-        "the station reports DownloadFailed",
+        "SignedFirmwareStatusNotification runs Downloading, Downloaded then InvalidSignature",
         "the station never reports Installed",
         "the station records the invalid signature as a security event",
     ),
@@ -3757,7 +3800,7 @@ async def tc_080_cs(ctx: Case16Context) -> None:
         name="install_with_wrong_digest",
         description="Installs firmware whose digest does not match.",
         expected_case="TC_081_CS",
-        expected_check="the station reports DownloadFailed",
+        expected_check="SignedFirmwareStatusNotification runs Downloading, Downloaded then InvalidSignature",
     ),
     cp_config=lambda cfg: setattr(
         cfg, "firmware_signature", __import__("hashlib").sha256(cfg.firmware_bytes).hexdigest()
@@ -3765,10 +3808,38 @@ async def tc_080_cs(ctx: Case16Context) -> None:
 )
 async def tc_081_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
-    await ctx.cp.secure_firmware_update("http://example.invalid/fw.bin", "0" * 64)
-    await ctx.settle(0.1)
-    statuses = [call["payload"].get("status") for call in ctx.cp_calls("FirmwareStatusNotification")]
-    ctx.check("the station reports DownloadFailed", "DownloadFailed" in statuses, f"statuses {statuses}")
+    signing_certificate = (tls.CERT_DIR / "root-ca-1.pem").read_text(encoding="utf-8")
+    # Table 102: step 3 Downloading, step 5 Downloaded, step 7 InvalidSignature, and a
+    # SecurityEventNotification for the signature. The case used to assert DownloadFailed on the
+    # plain FirmwareStatusNotification, which is the download failing, not the signature - and
+    # that message has no InvalidSignature status at all.
+    await ctx.send(
+        "SignedUpdateFirmware",
+        {
+            "requestId": 811,
+            "retries": 1,
+            "retryInterval": 0,
+            "firmware": {
+                "location": "http://example.invalid/fw.bin",
+                "retrieveDateTime": "2026-01-01T00:00:00Z",
+                "signingCertificate": signing_certificate,
+                "signature": "0" * 64,
+            },
+        },
+    )
+    await ctx.settle(0.3)
+    statuses = [call["payload"].get("status") for call in ctx.cp_calls("SignedFirmwareStatusNotification")]
+    expected = ["Downloading", "Downloaded", "InvalidSignature"]
+    cursor = 0
+    for status in statuses:
+        if cursor < len(expected) and status == expected[cursor]:
+            cursor += 1
+    ctx.check(
+        "SignedFirmwareStatusNotification runs Downloading, Downloaded then InvalidSignature",
+        cursor == len(expected),
+        f"statuses {statuses}",
+        fr="Part 6 TC_081_CS, steps 3, 5 and 7 tool validations (SignedFirmwareStatusNotification status)",
+    )
     ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}")
     events = [event for event in ctx.cp.security_events if event["type"] == "InvalidFirmwareSignature"]
     ctx.check("the station records the invalid signature as a security event", bool(events),

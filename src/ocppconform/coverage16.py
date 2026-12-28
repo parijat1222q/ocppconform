@@ -18,7 +18,7 @@ from pathlib import Path
 INVENTORY_PATH = Path(__file__).parent / "part16_inventory.json"
 
 DOCUMENT = "OCPP 1.6 Test case document OCTT, 2026-02"
-SOURCE = "https://openchargealliance.org/wp-content/uploads/2025/09/CompliancyTestTool-TestCaseDocument.pdf"
+SOURCE = "https://openchargealliance.org/wp-content/uploads/2026/03/CompliancyTestTool-TestCaseDocument.pdf"
 
 
 @dataclass

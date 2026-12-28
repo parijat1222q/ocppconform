@@ -1,6 +1,6 @@
 # Coverage: charge-point cases of OCPP 1.6 Test case document OCTT, 2026-02
 
-Source: https://openchargealliance.org/wp-content/uploads/2025/09/CompliancyTestTool-TestCaseDocument.pdf
+Source: https://openchargealliance.org/wp-content/uploads/2026/03/CompliancyTestTool-TestCaseDocument.pdf
 
 107 charge-point cases in the document: 107 implemented, 0 excluded, 0 not implemented.
 
