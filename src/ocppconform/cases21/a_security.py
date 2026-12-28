@@ -1206,14 +1206,29 @@ async def tc_a_21_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_21_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
+    )
     results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
     status = results[0].get("attributeStatus") if results else None
     ctx.check_equal(
-        "SetVariablesResponse.attributeStatus is Rejected for the security profile 3 slot", status, "Rejected"
+        "SetVariablesResponse.attributeStatus is Rejected for the security profile 3 slot",
+        status,
+        "Rejected",
+        fr="Part 6 TC_A_21_CS, step 4 tool validation (setVariableResult[0].attributeStatus Rejected "
+        "for a priority that would move the station onto a profile it cannot complete)",
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before)
+    ctx.check_equal(
+        "the charge point keeps its current connection",
+        ctx.csms.connection_count,
+        before,
+        fr="Part 6 TC_A_21_CS, main scenario (the refused priority leaves the station on the "
+        "connection it already had)",
+    )
     check_station_payloads(ctx, "tc_a_21_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
