@@ -1978,7 +1978,17 @@ async def _offline_status_case(ctx: CaseContext, *, beyond_threshold: bool) -> N
         await ctx.csms.wait_for_cp(timeout=8.0, after=before)
     except Exception:  # noqa: BLE001
         pass
-    await ctx.settle(0.8)
+    # Wait for the two frames this case is about instead of for a fixed 0.8s. Under load the
+    # NotifyEvent delta can arrive after the sleep, which is how
+    # test_b51_edition4_loosens_the_other_connector_and_names_the_evse failed inside a full run
+    # and passed alone: the check was measuring the machine, not the station.
+    await ctx.wait_until(
+        lambda: any(
+            (f.payload or {}).get("connectorStatus") == "Occupied" for f in ctx.cp_calls("StatusNotification")
+        )
+        and any(event.get("actualValue") == "Occupied" for event in _notify_events(ctx)),
+        timeout=common.ABSENCE_WINDOW,
+    )
     statuses = [f.payload or {} for f in ctx.cp_calls("StatusNotification")]
     occupied = [
         payload
