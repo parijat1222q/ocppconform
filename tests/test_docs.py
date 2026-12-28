@@ -204,3 +204,75 @@ class SiteStructureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ManufacturerReportTest(unittest.TestCase):
+    """The report a manufacturer acts on: what failed, the line it breaks, what to change.
+
+    The suite's own run report answers "which cases failed", which is not the question a charger
+    maker has. This one is built from the same evidence and answers the question they do have,
+    with the requirement line quoted so the reader can check it rather than trust us.
+    """
+
+    def _run(self) -> dict:
+        return {
+            "cases": [
+                {
+                    "id": "TC_G_17_CS",
+                    "title": "Change Availability Connector - With ongoing transaction",
+                    "status": "fail",
+                    "checks": [
+                        {"name": "G17: ChangeAvailabilityResponse status is Scheduled", "ok": True,
+                         "detail": "", "fr": "Part 6 Table 175"},
+                        {"name": "the connector is reported Unavailable once the transaction has ended",
+                         "ok": False, "detail": "statuses=[(1, 1, 'Available')]",
+                         "fr": "Part 6 2023-06-30 Table 175, step 9"},
+                    ],
+                },
+                {"id": "TC_A_01_CS", "title": "ok", "status": "passed", "checks": []},
+                {"id": "TC_B_47_CS", "title": "skipped", "status": "skipped", "checks": []},
+            ]
+        }
+
+    def test_a_failure_names_the_requirement_and_the_evidence(self) -> None:
+        from ocppconform import manufacturer
+
+        failures, counts = manufacturer.from_run(self._run())
+        self.assertEqual(["TC_G_17_CS"], [failure.case for failure in failures])
+        failure = failures[0]
+        self.assertEqual("Part 6 2023-06-30 Table 175, step 9", failure.requirement)
+        self.assertIn("statuses=[(1, 1, 'Available')]", failure.observed)
+        self.assertEqual(1, counts["failed"])
+        self.assertEqual(1, counts["passed"])
+        self.assertEqual(1, counts["skipped"])
+
+    def test_the_report_says_it_is_not_a_conformance_claim(self) -> None:
+        from ocppconform import manufacturer
+
+        failures, counts = manufacturer.from_run(self._run())
+        text = manufacturer.render_markdown(failures, counts, target="a charger", source="a run")
+        self.assertIn("not a", text)
+        self.assertIn("conformance claim", text)
+        self.assertIn("The requirement.", text)
+        self.assertIn("Where to look.", text)
+
+    def test_a_findings_file_renders_with_its_own_evidence(self) -> None:
+        from ocppconform import manufacturer
+
+        payload = {
+            "target": "a charger",
+            "observed_in": "interop run 1",
+            "findings": [
+                {
+                    "case": "TC_A_04_CS",
+                    "verdict": "fail",
+                    "requirement": "Part 6 step 9",
+                    "evidence": "no NotifyEventRequest at all",
+                }
+            ],
+        }
+        failures, counts = manufacturer.from_findings(payload)
+        text = manufacturer.render_markdown(failures, counts, target="a charger", source="interop run 1")
+        self.assertIn("no NotifyEventRequest at all", text)
+        self.assertIn("Part 6 step 9", text)
+        self.assertEqual(1, counts["findings"])

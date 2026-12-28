@@ -18,6 +18,7 @@ from pathlib import Path
 from . import OCPP_VERSION, __version__
 from . import ci as ci_mod
 from . import config as config_mod
+from . import manufacturer as manufacturer_mod
 from .ports import RunInProgress, one_run_at_a_time
 from . import coverage as coverage_mod
 from . import meterkeys, packs
@@ -893,6 +894,32 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
     return exit_code
 
 
+async def _cmd_report(args: argparse.Namespace) -> int:
+    """The manufacturer's report: one section per failure, in the terms they can act on."""
+    if not args.run and not args.findings:
+        print("report needs --run DIR or --findings PATH", file=sys.stderr)
+        return 2
+    if args.findings:
+        payload = manufacturer_mod.load(args.findings)
+        failures, counts = manufacturer_mod.from_findings(payload)
+        target = args.target or payload.get("target", "the charger under test")
+        source = payload.get("observed_in", args.findings)
+    else:
+        document = ci_mod.load_document(Path(args.run) / "suite.json")
+        failures, counts = manufacturer_mod.from_run(document)
+        target = args.target or "the charger under test"
+        source = f"the run in {args.run}"
+    text = manufacturer_mod.render_markdown(failures, counts, target=target, source=source)
+    if args.out:
+        target_path = Path(args.out)
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_text(text, encoding="utf-8")
+        print(f"report: {target_path}")
+    else:
+        print(text, end="")
+    return 0 if not failures else 1
+
+
 async def _cmd_compare(args: argparse.Namespace) -> int:
     comparison = ci_mod.compare_documents(
         ci_mod.load_document(args.baseline), ci_mod.load_document(args.current)
@@ -1557,6 +1584,19 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_parser.add_argument("current", metavar="CURRENT.json")
     cmp_parser.add_argument("--out", default=None, metavar="PATH", help="write the comparison as JSON")
 
+    report_parser = sub.add_parser(
+        "report",
+        help="write the report a manufacturer acts on: what failed, the requirement, what to change",
+    )
+    report_parser.add_argument("--run", default=None, metavar="DIR",
+                               help="a run's report directory (reads its suite.json)")
+    report_parser.add_argument("--findings", default=None, metavar="PATH",
+                               help="a curated interop findings file, which carries its own evidence")
+    report_parser.add_argument("--out", default=None, metavar="PATH",
+                               help="where to write the report (default: stdout)")
+    report_parser.add_argument("--target", default=None, metavar="NAME",
+                               help="what was tested, for the title (default: from the findings file)")
+
     declare_parser = sub.add_parser(
         "declare",
         help="write a product family declaration from a passing run: which member was tested, which are covered",
@@ -1770,6 +1810,7 @@ def main(argv: list[str] | None = None) -> int:
         "pics": _cmd_pics,
         "ci": _cmd_ci,
         "compare": _cmd_compare,
+        "report": _cmd_report,
         "verify": _cmd_verify,
         "declare": _cmd_declare,
         "list": _cmd_list,
