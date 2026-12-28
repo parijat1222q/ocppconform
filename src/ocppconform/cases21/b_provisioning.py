@@ -1784,17 +1784,27 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
             "precondition not met: the station does not support resetting an individual EVSE, so "
             "there is no accepted EVSE reset for this case to measure; TC_B_28_CS covers Rejected"
         )
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_25_CS, step 2 tool validation (ResetResponse status Accepted for an EVSE "
+        "reset the station supports)",
+    )
     ctx.check(
         "no BootNotificationRequest follows: only the EVSE restarted",
         await common.no_reboot(ctx, before),
         f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after the EVSE reset",
+        fr="Part 6 TC_B_25_CS, main scenario note (the configured evseId reboots; the station "
+        "itself stays booted, so no BootNotificationRequest follows)",
     )
     status = ctx.cp_calls("StatusNotification")
     ctx.check_equal(
         "the EVSE connectors are reported Available",
         (status[-1].payload or {}).get("connectorStatus") if status else None,
         "Available",
+        fr="Part 6 TC_B_25_CS, main scenario note (the EVSE reboots, so its connectors come back "
+        "and report their state)",
     )
     check_station_payloads(ctx, "tc_b_25_cs")
 
@@ -2786,13 +2796,21 @@ async def tc_b_19_cs(ctx: CaseContext) -> None:
             "precondition not met: the station accepts the Active component criterion, so it has no "
             "criterion it does not support for this case to send"
         )
-    ctx.check_equal("GetReportResponse.status is NotSupported", response.get("status"), "NotSupported")
+    ctx.check_equal(
+        "GetReportResponse.status is NotSupported",
+        response.get("status"),
+        "NotSupported",
+        fr="Part 6 TC_B_19_CS, step 2 tool validation (status NotSupported; statusInfo absent or "
+        "reasonCode UnsupportedParam or InvalidValue)",
+    )
     # The same false pass TC_B_15_CS had: a 0.4s settle and a check read from what had arrived by
     # then. The absence is read over a window instead.
     ctx.check(
         "no NotifyReportRequest follows",
         await common.absent(ctx, "NotifyReport"),
         f"{len(ctx.cp_calls('NotifyReport'))} NotifyReportRequest(s)",
+        fr="Part 6 TC_B_19_CS, step 2 (NotSupported is the answer; a NotifyReportRequest would mean "
+        "the station treated the criterion it does not support as supported)",
     )
     check_station_payloads(ctx, "tc_b_19_cs")
 
@@ -3067,6 +3085,8 @@ async def tc_b_18_cs(ctx: CaseContext) -> None:
         "the selection of an available component returns a value",
         bool(available["entries"]),
         f"{len(available['entries'])} entries",
+        fr="Part 6 TC_B_18_CS, step 3 tool validation (reportData.component.name EVSE, "
+        "component.evse.id 1, variable AvailabilityState for the selected component)",
     )
     problem = await _custom_report(
         ctx, {"requestId": 29, "componentCriteria": ["Problem"], **selected}, "B18 problem", empty=True
@@ -3075,11 +3095,15 @@ async def tc_b_18_cs(ctx: CaseContext) -> None:
         "the selection of a component with a problem returns nothing",
         not problem["entries"],
         f"{len(problem['entries'])} entries",
+        fr="Part 6 TC_B_18_CS, step 1 with componentCriteria Problem: a component that has no "
+        "problem matches no entry, so the report carries none",
     )
     ctx.check(
         "no report entry is outside the selection",
         _names(available["entries"]) <= {("EVSE", "AvailabilityState", None)},
         f"reported {sorted(_names(available['entries']), key=str)}",
+        fr="Part 6 TC_B_18_CS, step 1 (the request names one component and one variable; the report "
+        "covers that selection)",
     )
     check_station_payloads(ctx, "tc_b_18_cs")
 
