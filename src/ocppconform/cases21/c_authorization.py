@@ -74,17 +74,23 @@ async def _refused_token(ctx: CaseContext, label: str, token: str, status: str) 
         f"{label}: the station asks the CSMS about the token it was given",
         any(t.get("idToken") == token for t in sent),
         f"tokens {[t.get('idToken') for t in sent]}",
+        fr="Part 6 TC_C_02_CS, step 1 tool validation (the AuthorizeRequest carries the configured "
+        "invalid idToken and its type); C_05, C_06 and C_07 validate the same request with their own "
+        "configured token",
     )
     # "No transaction starts" is read over its own window: a station that starts one at 0.6s
     # would be invisible to a check read at the moment the Authorize answer arrived.
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
-    # Uncited, and the reason is in the case: C_09, C_10 and C_11 end at "Execute Reusable State
-    # Authorized" with tool validations and post-scenario validations both N/a, so their tables say
-    # nothing about a transaction not starting. C12.FR.05 covers the AuthorizeRequest above but not
-    # this, and the reusable state's own definition is not a requirement line we can quote.
-    ctx.check(f"{label}: no transaction starts", not_started, "a TransactionEvent Started was sent")
+    ctx.check(
+        f"{label}: no transaction starts",
+        not_started,
+        "a TransactionEvent Started was sent",
+        fr="Part 6 TC_C_02_CS, main scenario note (the Charging Station SHALL NOT send a "
+        "TransactionEventRequest after the AuthorizeRequest of step 1); C_05, C_06 and C_07 assert "
+        "the same with their own refusal status",
+    )
 
 
 # The deviation that proves the window in TC_C_04_CS: a different token ends the transaction, but
@@ -790,6 +796,10 @@ async def _cached_refusal(ctx: CaseContext, label: str, cached_status: str, csms
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
+    # Uncited, and the reason is in the case: C_09, C_10 and C_11 end at "Execute Reusable State
+    # Authorized" with tool validations and post-scenario validations both N/a, so their tables say
+    # nothing about a transaction not starting. C12.FR.05 covers the AuthorizeRequest above but not
+    # this, and the reusable state's own definition is not a requirement line we can quote.
     ctx.check(f"{label}: no transaction starts", not_started, "a TransactionEvent Started was sent")
 
 
