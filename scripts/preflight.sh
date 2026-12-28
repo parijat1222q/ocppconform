@@ -17,6 +17,24 @@
 set -u
 cd "$(dirname "$0")/.."
 
+# The pid file is what makes "is it running?" answerable: scripts/preflight-status.sh reads it
+# with the log's mtime and a verdict line, because `pgrep -f preflight.sh` matches the shell that
+# runs it and reported a dead preflight as running for three quarters of an hour. A second
+# preflight is refused for the same reason a second test run is: they fight over fixed ports.
+gitdir=$(git rev-parse --git-dir 2>/dev/null || echo .git)
+pidfile=${PREFLIGHT_PIDFILE:-"$gitdir/preflight.pid"}
+if [ -f "$pidfile" ]; then
+  other=$(tr -dc '0-9' < "$pidfile" 2>/dev/null)
+  if [ -n "${other:-}" ] && kill -0 "$other" 2>/dev/null; then
+    echo "PREFLIGHT FAILED: another preflight is already running (pid $other)."
+    echo "  One at a time: two runs fight over the fixed ports. Check it with"
+    echo "  scripts/preflight-status.sh <its log> rather than starting a second one."
+    exit 1
+  fi
+fi
+echo $$ > "$pidfile"
+trap 'rm -f "$pidfile"' EXIT
+
 fast=0
 [ "${1:-}" = "--fast" ] && fast=1
 
@@ -49,6 +67,8 @@ fi
 
 if [ "$status" -ne 0 ]; then
   echo
-  echo "preflight failed: fix the steps above before pushing. CI runs the same gates."
+  echo "PREFLIGHT FAILED: fix the steps above before pushing. CI runs the same gates."
+else
+  echo "PREFLIGHT OK"
 fi
 exit "$status"
