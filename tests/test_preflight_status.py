@@ -151,5 +151,30 @@ class PreflightPidFileTest(unittest.TestCase):
         self.assertFalse(self.pidfile.exists(), "the pid file must not outlive the run")
 
 
+class PreflightGateShapeTest(unittest.TestCase):
+    """A gate whose exit status is read through a pipe is a gate that cannot fail.
+
+    The coverage check "passed" locally on 28 Dec because it was run as
+    `python3 scripts/external_coverage.py --check | tail -5; echo $?` - the status printed was
+    tail's, not the gate's. The same command inside CI failed, and the difference was the pipe.
+    preflight.sh must therefore run every gate directly, never through a pipe, so a gate added
+    tomorrow cannot inherit that bug.
+    """
+
+    def test_every_gate_runs_without_a_pipe(self):
+        script = (ROOT / "scripts" / "preflight.sh").read_text().splitlines()
+        offenders = []
+        for index, line in enumerate(script):
+            if not line.strip().startswith("step "):
+                continue
+            # The command may continue on the next line.
+            invocation = line
+            if invocation.rstrip().endswith("\\"):
+                invocation += " " + script[index + 1]
+            if "|" in invocation:
+                offenders.append(f"{index + 1}: {invocation.strip()}")
+        self.assertEqual(offenders, [], "a gate piped into another command reports that command's status")
+
+
 if __name__ == "__main__":
     unittest.main()
