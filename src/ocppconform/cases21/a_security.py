@@ -1277,11 +1277,8 @@ async def tc_a_21_cs(ctx: CaseContext) -> None:
     ),
 )
 async def tc_a_22_cs(ctx: CaseContext) -> None:
-    # Known open divergence, recorded here so it is visible rather than forgotten: the 2.0.1 twin
-    # of this case still asserts SetNetworkProfileResponse Accepted plus a rejected priority write,
-    # which is what this case asserted until it was corrected against the 2.1 table on 28 Dec 2026.
-    # Only the 2.1 Part 6 document is held here, so the twin is left alone - the same treatment
-    # TC_B_39_CS's twin got - and the two cases now disagree on purpose.
+    # Corrected against the 2.1 table on 28 Dec 2025; the 2.0.1 twin was corrected the same day
+    # against its own document (Part 6 2023-06-30, Table 15), so the two now agree.
     await common.booted(ctx)
     # The 2.0.1 case carries this guard; the twin did not, and ran against a profile-1 station
     # where the case is not applicable at all: a profile-1 network profile is not a downgrade

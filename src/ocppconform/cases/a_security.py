@@ -1305,21 +1305,26 @@ async def tc_a_21_cs(ctx: CaseContext) -> None:
     purpose="A security profile downgrade is refused.",
     requirements="B09.FR.04",
     preconditions="security profile 2 active, second slot configured for security profile 1",
-    # Known open divergence: the 2.1 twin now asserts step 2's Rejected, which is what Part 6
-    # Edition 2 (2025-12-03) asks for. This case still asserts Accepted and is left as it is
-    # because only the 2.1 document is held here - the same treatment TC_B_39_CS's twin got.
-    assertions=(
-        "SetNetworkProfileResponse.status is Accepted",
-        "SetVariablesResponse.attributeStatus is Rejected for a lower security profile",
-        "the charge point keeps its current connection",
-    ),
+    # Corrected against the case's own document on 28 Dec 2025. OCPP 2.0.1 Part 6 - Test Cases,
+    # FINAL 2023-06-30, Table 15, tool validations, step 2: "Message SetNetworkProfileResponse -
+    # status Rejected". The scenario is one SetNetworkProfile pointing at a lower security
+    # profile; it has no SetVariables step, so the priority write this case used to send was not
+    # part of the case at all. The 2.1 twin was corrected first, against Part 6 Edition 2
+    # (2025-12-03), and the two now agree.
+    assertions=("SetNetworkProfileResponse.status is Rejected",),
     csms_tls=ServerOptions(),
-    configure=lambda config: replace(config, security_profile=2),
+    # The station has to refuse the downgrade for this case to be about anything: the document
+    # asks the station to reject a profile that lowers its security, so the reference station is
+    # configured the way the document requires rather than the way it shipped.
+    configure=lambda config: replace(
+        config, security_profile=2, allow_security_profile_downgrade=False
+    ),
     fault=FaultSpec(
         name="allow_downgrade",
-        description="Accepts a NetworkConfigurationPriority that points at a lower security profile.",
+        description="Accepts a network profile that downgrades the connection to security profile 1.",
         expected_case="TC_A_22_CS",
-        expected_check="SetVariablesResponse.attributeStatus is Rejected for a lower security profile",
+        expected_check="SetNetworkProfileResponse.status is Rejected",
+        station_switch="network_profile_downgrade_to_profile1_accepted",
     ),
 )
 async def tc_a_22_cs(ctx: CaseContext) -> None:
@@ -1352,10 +1357,7 @@ async def tc_a_22_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
-    results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
-    status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for a lower security profile", status, "Rejected")
+    ctx.check_equal("SetNetworkProfileResponse.status is Rejected", response.get("status"), "Rejected")
     await ctx.settle(0.4)
     ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before)
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
