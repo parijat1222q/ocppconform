@@ -417,9 +417,10 @@ async def run_d_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _seed(ctx, 5, [TOKEN_A])
     await common.configure(ctx, [("LocalAuthListCtrlr", "Enabled", "false")])
-    ctx.check(
-        "D10: setup: the local list is disabled",
-        not ctx.cp.auth.local_list.enabled,
-        f"enabled={ctx.cp.auth.local_list.enabled}",
-    )
+    # The station's own local-list table is not readable from the CSMS side, but the setting is:
+    # LocalAuthListCtrlr.Enabled is what GetVariables answers, and it is the same value this check
+    # was reading out of the reference station. So the check reads it the way a CSMS reads it and
+    # runs against a real station too, rather than skipping for a table it never had to see.
+    disabled = (await common.get_variable(ctx, "LocalAuthListCtrlr", "Enabled")).get("attributeValue")
+    ctx.check("D10: setup: the local list is disabled", str(disabled).lower() == "false", f"Enabled={disabled}")
     ctx.check_equal("D10: GetLocalListVersion returns 0 while the local list is disabled", await _version(ctx), 0)
