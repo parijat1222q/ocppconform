@@ -2657,6 +2657,8 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
         "the first reconnection waits at least RetryBackOffWaitMinimum",
         first_gap >= 0.9,
         f"reconnected after {first_gap:.2f}s, minimum is 1s",
+        fr="Part 6 TC_B_57_CS, step 2 tool validation (the reconnection time is at least the "
+        "configured RetryBackOffWaitMinimum)",
     )
     # Now the CSMS disappears: the next attempt is refused and the wait grows.
     before = ctx.csms.connection_count
@@ -2674,6 +2676,8 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
         "after a refused attempt the next reconnection waits longer",
         second_gap >= first_gap * 2.5,
         f"second reconnection took {second_gap:.2f}s versus {first_gap:.2f}s",
+        fr="Part 6 TC_B_57_CS, step 7 tool validation (the reconnection time is at least 2 times "
+        "the reconnection time from step 2)",
     )
     for _ in range(60):
         if ctx.cp.registration_status == "Accepted":
@@ -2683,6 +2687,8 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
         "the station reconnects once the CSMS accepts again",
         session is not None and ctx.cp.registration_status == "Accepted",
         f"session={session is not None}, registration={ctx.cp.registration_status}",
+        fr="Part 6 TC_B_57_CS, main scenario (the backoff keeps growing only while the attempts "
+        "fail; once the CSMS answers, the station is connected and booted again)",
     )
     check_station_payloads(ctx, "tc_b_57_cs")
 
@@ -3239,7 +3245,12 @@ def _slot_config(config, slots=(1, RESERVED_SLOT)):
 async def tc_b_100_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("SetNetworkProfile", _profile_request(slot=RESERVED_SLOT, profile=2))
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_100_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
+    )
     if ctx.cp.faults.on("network_slot_not_reported"):
         ctx.check("the slot reports the URL, identity and security profile it was given", False, "the slot was left unchanged")
         ctx.check("the password is not readable back", True)
@@ -3258,12 +3269,16 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
         "the slot reports the URL, identity and security profile it was given",
         (values.get("OcppCsmsUrl"), values.get("Identity"), values.get("SecurityProfile")),
         ("wss://csms.example.org/CP001", "CP001", "2"),
+        fr="Part 6 TC_B_100_CS, step 5 note 2 (the values of component NetworkConfiguration for the "
+        "slot just configured are what this case reads) with step 4's Accepted GetBaseReport",
     )
     password = next((r for r in results if (r.get("variable") or {}).get("name") == "BasicAuthPassword"), {})
     ctx.check(
         "the password is not readable back",
         password.get("attributeValue") in (None, "") or password.get("attributeStatus") != "Accepted",
         f"BasicAuthPassword answered {password.get('attributeStatus')} {password.get('attributeValue')!r}",
+        fr="Part 6 TC_B_100_CS, step 5 with the OCPP 2.1 variable definition: BasicAuthPassword is "
+        "WriteOnly, so GetVariables cannot return it",
     )
     check_station_payloads(ctx, "tc_b_100_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
@@ -3785,11 +3800,19 @@ async def tc_b_24_cs(ctx: CaseContext) -> None:
 async def tc_b_101_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     reset = await ctx.send("Reset", {"type": "ImmediateAndResume"})
-    ctx.check_equal("ResetResponse.status is Rejected", reset.get("status"), "Rejected")
+    ctx.check_equal(
+        "ResetResponse.status is Rejected",
+        reset.get("status"),
+        "Rejected",
+        fr="Part 6 TC_B_101_CS, step 2 tool validation (ResetResponse status Rejected for "
+        "ImmediateAndResume)",
+    )
     ctx.check(
         "the transaction keeps running",
         not any((p.get("eventType") == "Ended") for p in ctx.payloads("TransactionEvent")),
         "the station ended a transaction it was told to resume",
+        fr="Part 6 TC_B_101_CS, main scenario (the reset is refused, so nothing follows it and the "
+        "running transaction is untouched)",
     )
     check_station_payloads(ctx, "tc_b_101_cs")
 
