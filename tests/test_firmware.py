@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -74,15 +75,34 @@ class FirmwareBlockTest(unittest.TestCase):
 
 class FirmwareInTheReportTest(unittest.TestCase):
     def run_suite(self, out: Path, *extra: str) -> subprocess.CompletedProcess:
+        """Run one case, waiting out another run that still holds the fixed ports.
+
+        These two tests were the reason a sliced preflight could not be trusted: inside a slice of
+        the discovery they failed with "another run is already running in this container ... and it
+        holds the suite's fixed ports", because a run spawned by an earlier test in the same slice
+        had not exited yet. That is the port lock doing its job - a second run really cannot use
+        those ports - but it made these tests depend on what ran before them, and a test that
+        depends on its neighbours is a test whose green means less than it looks.
+
+        Waiting is the honest fix here: the lock is about concurrent runs, not about a run that is
+        finishing. A genuinely stuck run still fails the test, after the bound.
+        """
         env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
-        return subprocess.run(
-            [sys.executable, "-m", "ocppconform", "run", "--case", "TC_A_01_CS", "--out", str(out), *extra],
-            cwd=str(ROOT),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
+        deadline = time.time() + 60.0
+        while True:
+            completed = subprocess.run(
+                [sys.executable, "-m", "ocppconform", "run", "--case", "TC_A_01_CS", "--out", str(out), *extra],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            if "already running in this container" not in (completed.stderr or ""):
+                return completed
+            if time.time() > deadline:
+                return completed
+            time.sleep(0.5)
 
     def test_the_hash_of_the_image_the_run_was_given_reaches_the_report(self):
         image = Path(tempfile.mkdtemp()) / "cp-firmware.bin"
