@@ -658,6 +658,17 @@ def document(rows: list[dict]) -> str:
     limitations = "\n".join(
         f"| {case_id} | {why} | `{line}` |" for case_id, (why, line) in sorted(LIMITATIONS.items())
     )
+    partly_counts: dict[str, int] = {}
+    for row in rows:
+        if case_kind(row) != "partly":
+            continue
+        for name in row["reads"]:
+            if ATTRIBUTES.get(name, (None, ""))[1] == "partly":
+                partly_counts[name] = partly_counts.get(name, 0) + 1
+    partly_rows = "\n".join(
+        f"| `{name}` | {count} | {ATTRIBUTES[name][0]} |"
+        for name, count in sorted(partly_counts.items(), key=lambda item: (-item[1], item[0]))
+    )
     return f"""# Coverage: what external mode can test
 
 External mode runs the suite against a charge point that is already connected, so the suite
@@ -688,6 +699,13 @@ here: the station's privacy is not what stops them, and counting the two togethe
 a coverage number unreadable. The two buckets are {len(not_run)} unique case ids across both
 editions; {only_21} of those exist only in 2.1 and {only_20} only in 2.0.1, so the per-edition
 counts do not add up to the union.
+
+The "partly" rows, by the read that makes them partly - a table no message reports, or the
+suite's own state rather than the station's:
+
+| Read | Cases | Why a substitute cannot prove it |
+| --- | --- | --- |
+{partly_rows}
 
 | Group | Cases |
 | --- | --- |

@@ -29,6 +29,25 @@ a coverage number unreadable. The two buckets are 179 unique case ids across bot
 editions; 64 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
+The "partly" rows, by the read that makes them partly - a table no message reports, or the
+suite's own state rather than the station's:
+
+| Read | Cases | Why a substitute cannot prove it |
+| --- | --- | --- |
+| `auth` | 20 | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not |
+| `driver_display` | 15 | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire |
+| `faults` | 10 | partly: the fault set is the suite's own injection state, not something a CSMS reads |
+| `charging_profiles` | 6 | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept |
+| `reservations` | 5 | partly: the run's own reservations are known; the station's table is not |
+| `display_state` | 3 | partly: same as driver_display |
+| `evs` | 3 | not on the wire: the station's own EV state |
+| `certificate_statuses` | 2 | not on the wire: the station's certificate status |
+| `check_certificate_status` | 2 | not on the wire: the station's certificate status |
+| `group_tokens` | 2 | partly: the station's own token-to-group map, which no message reports; the local list the run sent is what the station was told, not what it kept |
+| `roots` | 2 | partly: GetInstalledCertificateIds returns the serial and issuer hashes of the installed roots, not the certificates, and the driver has no live view of the store to answer a synchronous read |
+| `outbox` | 1 | not on the wire: the station's offline queue |
+| `reserved` | 1 | partly: the run's own reservations are known; the station's table is not |
+
 | Group | Cases |
 | --- | --- |
 | 1. Wire-derived substitute available | 1 |
