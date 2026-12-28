@@ -10,4 +10,3 @@ TC_C_124_CS :: TC_C_124: the station reports no cost of its own
 TC_C_43_CS :: the transaction keeps running
 TC_I_108_CS :: TC_I_108: the station never reports the session as charging
 TC_N_105_CS :: N105: no periodic event reports the monitor while its stream is open
-helper _offline_list_refusal() :: {label}: no transaction starts while the station is offline

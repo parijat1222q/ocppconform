@@ -938,9 +938,15 @@ async def _offline_list_refusal(ctx: CaseContext, label: str, status: str) -> No
     await ctx.cp.plug_in()
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
     await ctx.settle(0.4)
+    # No frame can reach the CSMS while it is away, so the wire half of this check could not fail
+    # here: `not _started(ctx)` was a read of an empty list by construction, and it passed any
+    # station that started the transaction offline and queued the TransactionEvent. What this
+    # check can see at this point is the station's own state, and the wire absence is read after
+    # the reconnect below over ABSENCE_WINDOW, counting every TransactionEvent of the case - which
+    # is where a queued Started lands.
     ctx.check(
         f"{label}: no transaction starts while the station is offline",
-        not _started(ctx) and ctx.cp.transaction is None,
+        ctx.cp.transaction is None,
         f"transaction={ctx.cp.transaction} events={[e.get('eventType') for e in ctx.payloads('TransactionEvent')]}",
     )
     await ctx.csms.come_back(listener)
