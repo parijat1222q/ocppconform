@@ -218,6 +218,20 @@ def _periodic_monitor_case(case_id: str, title: str, monitor_type: str, value: i
     return body
 
 
+# The deviation that proves the window in TC_N_105_CS: the station reports the monitored variable as
+# a periodic event 3.5s after it opened the stream that is supposed to carry it.
+register(
+    FaultSpec(
+        name="periodic_event_while_stream_open_late_21",
+        description="Reports a monitored variable as a periodic event 3.5s after opening its stream.",
+        expected_case="TC_N_105_CS",
+        expected_check="N105: no periodic event reports the monitor while its stream is open",
+        protocol="2.1",
+        station_switch="periodic_event_while_stream_open_late",
+    )
+)
+
+
 @case21(
     id="TC_N_105_CS",
     block=BLOCK,
@@ -283,9 +297,26 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         for data in (event.get("eventData") or [])
         if data.get("trigger") == "Periodic" and data.get("variableMonitoringId") == monitor_id
     ]
+    # Read over a window: a station that reports the value as a periodic event a few seconds after
+    # opening the stream is the deviation this check is for (fault
+    # periodic_event_while_stream_open_late_21).
+    not_periodic = await common.absent(
+        ctx,
+        "NotifyEvent",
+        predicate=lambda payload: any(
+            data.get("trigger") == "Periodic" and data.get("variableMonitoringId") == monitor_id
+            for data in (payload.get("eventData") or [])
+        ),
+    )
+    periodic = [
+        event
+        for event in ctx.payloads("NotifyEvent")
+        for data in (event.get("eventData") or [])
+        if data.get("trigger") == "Periodic" and data.get("variableMonitoringId") == monitor_id
+    ]
     ctx.check(
         "N105: no periodic event reports the monitor while its stream is open",
-        not periodic,
+        not_periodic,
         f"periodic events={len(periodic)}",
     )
     # The CSMS re-sets the monitor without a stream: the station closes it and reports the value

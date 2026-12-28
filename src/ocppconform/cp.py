@@ -5194,6 +5194,38 @@ class ReferenceChargePoint:
             # (Errata 2026-11 6.2.54-6.2.55, pages 749-754).
             stream["open"] = True
             self._spawn(self._stream_ticker(monitor_id), name=f"cp-stream-{monitor_id}")
+            if self.faults.on("periodic_event_while_stream_open_late"):
+                # The deviation: the monitor's values travel in the stream, and the station also
+                # reports them as periodic events 3.5s later - after the settle a case reading "no
+                # periodic event" would look, and inside the absence window.
+                self._spawn(self._periodic_event_late(monitor_id), name="cp-late-periodic")
+
+    async def _periodic_event_late(self, monitor_id: int, delay: float = 3.5) -> None:
+        """Report a monitored variable as a periodic event after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._send(
+                "NotifyEvent",
+                {
+                    "generatedAt": utc_now(),
+                    "seqNo": 0,
+                    "tbc": False,
+                    "eventData": [
+                        {
+                            "eventId": self._next_event_id(),
+                            "timestamp": utc_now(),
+                            "trigger": "Periodic",
+                            "eventNotificationType": "HardWiredNotification",
+                            "actualValue": "1",
+                            "variableMonitoringId": monitor_id,
+                            "component": {"name": "EVSE", "evse": {"id": 1}},
+                            "variable": {"name": "AvailabilityState"},
+                        }
+                    ],
+                },
+            )
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
 
     async def _stream_ticker(self, monitor_id: int) -> None:
         """Send the stream's values every interval, until the stream is closed (N14.FR.03)."""
