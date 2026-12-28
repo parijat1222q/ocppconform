@@ -74,7 +74,33 @@ ATTRIBUTES: dict[str, tuple[str, str]] = {
         "prove what the station was told, not what it kept",
         "partly",
     ),
-    "installed": ("GetInstalledCertificateIds", "wire"),
+    # GetInstalledCertificateIds answers with hash data - serialNumber and the issuer hashes - not
+    # with the certificate the case holds, and the driver keeps no live view of the store to answer
+    # a synchronous read from. So the serial is on the wire and the certificate is not: partly.
+    "roots": (
+        "partly: GetInstalledCertificateIds returns the serial and issuer hashes of the installed "
+        "roots, not the certificates, and the driver has no live view of the store to answer a "
+        "synchronous read",
+        "partly",
+    ),
+    "own_certificate": (
+        "rig: the certificate the station itself presents, which no message reports",
+        "rig",
+    ),
+    "stop_local": (
+        "rig: a stop at the station itself - the same idToken presented again, or a stop button",
+        "rig",
+    ),
+    "_key": ("rig: the station's own transaction key (EVSE, connector)", "rig"),
+    "_tx_update": ("rig: the station's own transaction state machine", "rig"),
+    # GetInstalledCertificateIds answers for roots and V2G chains, but it has no
+    # ChargingStationCertificate type: which station certificate is installed never leaves the
+    # station, so the cases that read it are a rig answer, not a substitution.
+    "installed": (
+        "rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station "
+        "certificate is installed cannot be read from the CSMS side",
+        "rig",
+    ),
     "monitors": ("GetMonitoringReport", "wire"),
     "events": ("the NotifyEvent frames the station sent", "wire"),
     # The five display cases that read this ask the station now: the driver sends
@@ -86,7 +112,13 @@ ATTRIBUTES: dict[str, tuple[str, str]] = {
         "report it sends back (`reported_display_messages`)",
         "wire",
     ),
-    "group_tokens": ("the local list the run sent", "wire"),
+    # The cases read the station's own map of token to group. The local list the run sent is a
+    # different fact: it says what the station was told, not what it kept.
+    "group_tokens": (
+        "partly: the station's own token-to-group map, which no message reports; the local list "
+        "the run sent is what the station was told, not what it kept",
+        "partly",
+    ),
     "driver_display": ("partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire", "partly"),
     "display_state": ("partly: same as driver_display", "partly"),
     "visible_display_messages": ("partly: same as driver_display", "partly"),

@@ -25,10 +25,9 @@ counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
-| 1. Wire-derived substitute available | 8 |
-| 2. Partly visible - a decision per case | 79 |
-| 3. Rig action only - an omission, not a limitation | 71 |
-| 4. Wire substitute and a rig action together | 1 |
+| 1. Wire-derived substitute available | 2 |
+| 2. Partly visible - a decision per case | 78 |
+| 3. Rig action only - an omission, not a limitation | 79 |
 
 A case that cannot run against a real station is a limitation, not a defect. The cases below
 are not asserting the wrong thing; they are asserting something a CSMS cannot see or do. The
@@ -99,11 +98,11 @@ attribute's judgement without anybody filling a blank by hand.
 
 | Case | Title | Block | Reads | Substitute | Group | Branch |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC_A_112_CS | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate -20 | A | `installed` | GetInstalledCertificateIds | 1 |  |
-| TC_A_11_CS | Update Charging Station Certificate by request of CSMS - Success | A | `installed` | GetInstalledCertificateIds | 1 |  |
-| TC_A_12_CS | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate | A | `installed` | GetInstalledCertificateIds | 1 |  |
-| TC_A_15_CS | Update Charging Station Certificate by request of CSMS - SignCertificateRequest Rejected | A | `installed` | GetInstalledCertificateIds | 1 |  |
-| TC_A_FR25_CS | Update Charging Station Certificate by request of CSMS - renewed certificate discarded | A | `installed`, `own_certificate` | GetInstalledCertificateIds; no substitute recorded for `own_certificate` | 2 |  |
+| TC_A_112_CS | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate -20 | A | `installed` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side | 3 |  |
+| TC_A_11_CS | Update Charging Station Certificate by request of CSMS - Success | A | `installed` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side | 3 |  |
+| TC_A_12_CS | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate | A | `installed` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side | 3 |  |
+| TC_A_15_CS | Update Charging Station Certificate by request of CSMS - SignCertificateRequest Rejected | A | `installed` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side | 3 |  |
+| TC_A_FR25_CS | Update Charging Station Certificate by request of CSMS - renewed certificate discarded | A | `installed`, `own_certificate` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side; rig: the certificate the station itself presents, which no message reports | 3 |  |
 | TC_B_100_CS | Set new NetworkConnectionProfile - Identity and password | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_104_CS | Reset ImmediateAndResume - Without ongoing transaction | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_107_CS | Set new NetworkConnectionProfile - Add and remove slot from NetworkConfigurationPriority | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
@@ -111,8 +110,8 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_B_14_CS | Get Base Report - SummaryInventory | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_15_CS | Get Base Report - Not Supported base report | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_25_CS | Reset EVSE - Without ongoing transaction | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
-| TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts - New CSMS Root | B | `roots` | no substitute recorded for `roots` | 2 |  |
-| TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS | B | `roots` | no substitute recorded for `roots` | 2 |  |
+| TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts - New CSMS Root | B | `roots` | partly: GetInstalledCertificateIds returns the serial and issuer hashes of the installed roots, not the certificates, and the driver has no live view of the store to answer a synchronous read | 2 |  |
+| TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS | B | `roots` | partly: GetInstalledCertificateIds returns the serial and issuer hashes of the installed roots, not the certificates, and the driver has no live view of the store to answer a synchronous read | 2 |  |
 | TC_C_105_CS | Payment terminal - authorization rejected | C | `payments`, `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_106_CS | Payment terminal - authorization starts a transaction | C | `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_107_CS | Payment terminal - authorization starts a transaction | C | `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
@@ -133,7 +132,7 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_C_128_CS | Ad hoc payment - QR code with a maximum time | C | `present_qr_payment` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_129_CS | Ad hoc payment - QR code with a maximum cost | C | `present_qr_payment` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_130_CS | Ad hoc payment - QR code with a maximum energy | C | `present_qr_payment` | rig action `external.py` does not mirror | 3 |  |
-| TC_C_14_CS | Authorization through authorization cache - GroupID equal to MasterPassGroupId | C | `group_tokens` | the local list the run sent | 1 | external |
+| TC_C_14_CS | Authorization through authorization cache - GroupID equal to MasterPassGroupId | C | `group_tokens` | partly: the station's own token-to-group map, which no message reports; the local list the run sent is what the station was told, not what it kept | 2 | external |
 | TC_C_21_CS | Offline authorization through local authorization list - Accepted | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_22_CS | Offline authorization through local authorization list - Invalid | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_23_CS | Offline authorization through local authorization list - Blocked | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
@@ -144,18 +143,18 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_C_29_CS | Online authorization through local authorization list - Blocked | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_30_CS | Online authorization through local authorization list - Expired | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_31_CS | Online authorization through local authorization list - Invalid & Accepted | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
-| TC_C_33_CS | Store Authorization Data in the Authorization Cache - Update on AuthorizeResponse | C | `stop_local` | no substitute recorded for `stop_local` | 2 |  |
-| TC_C_34_CS | Store Authorization Data in the Authorization Cache - Update on TransactionResponse | C | `stop_local` | no substitute recorded for `stop_local` | 2 | external |
+| TC_C_33_CS | Store Authorization Data in the Authorization Cache - Update on AuthorizeResponse | C | `stop_local` | rig: a stop at the station itself - the same idToken presented again, or a stop button | 3 |  |
+| TC_C_34_CS | Store Authorization Data in the Authorization Cache - Update on TransactionResponse | C | `stop_local` | rig: a stop at the station itself - the same idToken presented again, or a stop button | 3 | external |
 | TC_C_40_CS | Authorization by GroupId - Success with Local Authorization List | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_43_CS | Authorization by GroupId - Invalid status with Local Authorization List | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
-| TC_C_45_CS | Authorization by GroupId - Master pass - Not able to start transaction | C | `group_tokens` | the local list the run sent | 1 |  |
-| TC_C_46_CS | Store Authorization Data in the Authorization Cache - AuthCacheLifeTime | C | `auth`, `stop_local` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not; no substitute recorded for `stop_local` | 2 |  |
+| TC_C_45_CS | Authorization by GroupId - Master pass - Not able to start transaction | C | `group_tokens` | partly: the station's own token-to-group map, which no message reports; the local list the run sent is what the station was told, not what it kept | 2 |  |
+| TC_C_46_CS | Store Authorization Data in the Authorization Cache - AuthCacheLifeTime | C | `auth`, `stop_local` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not; rig: a stop at the station itself - the same idToken presented again, or a stop button | 2 |  |
 | TC_C_47_CS | Stop Transaction with a Master Pass - All transactions | C | `master_pass_stop` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_48_CS | Stop Transaction with a Master Pass - Specific transaction | C | `master_pass_stop` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_49_CS | Stop Transaction with a Master Pass - Without UI | C | `master_pass_stop` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_50_CS | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Accepted | C | `install_contract_certificate`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 | external |
 | TC_C_51_CS | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Rejected | C | `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
-| TC_C_52_CS | Authorization using Contract Certificates 15118 - Online - Central contract certificate validation - Accepted | C | `installed`, `present_contract_certificate` | GetInstalledCertificateIds; rig action `external.py` does not mirror | 4 | external |
+| TC_C_52_CS | Authorization using Contract Certificates 15118 - Online - Central contract certificate validation - Accepted | C | `installed`, `present_contract_certificate` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side; rig action `external.py` does not mirror | 3 | external |
 | TC_C_53_CS | Authorization using Contract Certificates 15118 - Online - Central contract validation fails | C | `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_54_CS | Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is true | C | `auth`, `present_contract_certificate` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not; rig action `external.py` does not mirror | 2 |  |
 | TC_C_55_CS | Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is false | C | `auth`, `present_contract_certificate` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not; rig action `external.py` does not mirror | 2 |  |
