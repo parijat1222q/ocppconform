@@ -16,7 +16,7 @@ asks for instead, and where to look. The evidence is the charger's own messages.
 | TC_A_14_CS | Part 6 Edition 2 TC_A_14_CS: the same trigger is accepted, the CSMS answers CertificateSi… | TriggerMessageResponse.status is Rejected and no SignCertificateRequest reaches the CSMS |
 | TC_A_20_CS | Part 2 B09.FR.06: 'A Charging Station SHALL support at least two configuration slots for… | NetworkConfigurationPriority is '1', so the station declares one slot and rejects a profi… |
 | TC_B_16_CS | Part 6 Edition 2 TC_B_16_CS step 3 and its tool validations: the NotifyReportRequest that… | run 52088724877: the report carried every component and variable in the device model - Al… |
-| TC_B_20_CS | Part 6 Edition 2 TC_B_20_CS: after an accepted Reset the station boots with reason Remote… | run 52101007363: BootNotification reason 'PowerUp' where the table requires RemoteReset,… |
+| TC_B_20_CS | Part 6 Edition 2 TC_B_20_CS, step 5 tool validations: after an accepted Reset the station… | run 52101007363: 2 StatusNotification(s) Available with 0 NotifyEvent delta(s) for step 5… |
 | TC_B_23_CS | Part 6 Edition 2 TC_B_23_CS: after an accepted Reset the station boots with reason Remote… | run 52101007363: BootNotification reason 'PowerUp' after a Reset, and the connector made… |
 | TC_B_54_CS | Part 6 Edition 2 TC_B_54_CS, requirements B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.11, B08… | the case's check "every instance of the variable is reported" fails: the station leaves i… |
 | TC_B_56_CS | Part 6 Edition 2 TC_B_56_CS, requirements B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.11, B08… | the case's check "the variable is reported for every EVSE" fails: the station reports som… |
@@ -77,13 +77,13 @@ asks for instead, and where to look. The evidence is the charger's own messages.
 
 ## 6. TC_B_20_CS - Reset Charging Station - Without ongoing transaction - OnIdle
 
-**The requirement.** Part 6 Edition 2 TC_B_20_CS: after an accepted Reset the station boots with reason RemoteReset
+**The requirement.** Part 6 Edition 2 TC_B_20_CS, step 5 tool validations: after an accepted Reset the station notifies the CSMS about the current state of all connectors with a StatusNotificationRequest connectorStatus Available AND a NotifyEventRequest with eventData[0].trigger Delta, actualValue 'Available', component.name 'Connector', variable.name 'AvailabilityState'
 
-**What the charger did.** run 52101007363: BootNotification reason 'PowerUp' where the table requires RemoteReset, and 2 StatusNotification(s) Available with 0 NotifyEvent delta(s) for step 5, where the same step requires a NotifyEventRequest with eventData[0] trigger Delta, actualValue 'Available', component Connector, variable AvailabilityState - the same gap TC_A_04_CS records at boot
+**What the charger did.** run 52101007363: 2 StatusNotification(s) Available with 0 NotifyEvent delta(s) for step 5, where the step requires the NotifyEventRequest as well - the same gap TC_A_04_CS records at boot. The BootNotification reason is not part of this case: its tool validations are step 2 and step 5, and only TC_B_22_CS, TC_B_23_CS and TC_B_24_CS name reason RemoteReset
 
-**What the document asks for.** BootNotificationRequest reason RemoteReset after an accepted Reset, and a NotifyEventRequest with trigger Delta and actualValue 'Available' for the connector
+**What the document asks for.** a NotifyEventRequest with eventData[0].trigger Delta and actualValue 'Available' for each connector, alongside the StatusNotificationRequest
 
-**Where to look.** the station boots with PowerUp after a Reset. Carry the reason through the restart: RemoteReset for a CSMS-initiated reset, and emit the AvailabilityState delta when the connector comes back.
+**Where to look.** the station reports connector state by StatusNotification alone after the reset. Emit the AvailabilityState delta with trigger Delta when the connector comes back, as it does at boot in TC_A_04_CS.
 
 ## 7. TC_B_23_CS - Reset Charging Station - Unavailable persists reset
 

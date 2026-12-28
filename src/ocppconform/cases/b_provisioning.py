@@ -1249,7 +1249,6 @@ async def _wait_for_scheduled_reset(ctx: CaseContext, timeout: float) -> bool:
     assertions=(
         "ResetResponse status is Accepted",
         "a BootNotificationRequest follows the reboot",
-        "the boot reason is RemoteReset",
         "every connector is reported Available with a NotifyEvent delta",
     ),
     fault=FaultSpec(
@@ -1267,7 +1266,9 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.6)
     boots = ctx.cp_calls("BootNotification")
     ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)")
-    ctx.check_equal("the boot reason is RemoteReset", (boots[-1].payload or {}).get("reason") if boots else None, "RemoteReset")
+    # No boot-reason check here: Table 36's tool validations are step 2 (ResetResponse Accepted)
+    # and step 5 (StatusNotification plus NotifyEvent). Tables 38 and 39 name "reason RemoteReset"
+    # at their own steps; Table 36 does not.
     status = ctx.cp_calls("StatusNotification")
     ctx.check(
         "every connector is reported Available with a NotifyEvent delta",
@@ -1428,7 +1429,12 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         bool(ended) and "idToken" not in ended[-1],
         f"idToken={ended[-1].get('idToken') if ended else None}",
     )
-    ctx.check_equal("the boot reason is RemoteReset", _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None, "RemoteReset")
+    ctx.check_equal(
+        "the boot reason is RemoteReset",
+        _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,
+        "RemoteReset",
+        fr="Part 6 Table 38 TC_B_22_CS, step 5 tool validation (BootNotificationRequest reason RemoteReset)",
+    )
     # Step 7 of Table 38 asks for both halves: the connector with the cable Occupied and
     # the other connectors Available. The statuses are the ones reported after the reset.
     statuses = {
@@ -1499,7 +1505,12 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
     await ctx.settle(0.6)
-    ctx.check_equal("the boot reason is RemoteReset", _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None, "RemoteReset")
+    ctx.check_equal(
+        "the boot reason is RemoteReset",
+        _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,
+        "RemoteReset",
+        fr="Part 6 Table 39 TC_B_23_CS, step 3 tool validation (BootNotificationRequest reason RemoteReset)",
+    )
     statuses = {
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
         for f in ctx.cp_calls("StatusNotification")[statuses_before:]

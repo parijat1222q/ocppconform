@@ -1401,7 +1401,6 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
     assertions=(
         "ResetResponse status is Accepted",
         "a BootNotificationRequest follows the reboot",
-        "the boot reason is RemoteReset",
         "every connector is reported Available with a NotifyEvent delta",
     ),
     fault=FaultSpec(
@@ -1436,7 +1435,10 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
         # for connector states behind a boot that never happened.
         check_station_payloads(ctx, "tc_b_20_cs")
         return
-    ctx.check_equal("the boot reason is RemoteReset", (boots[-1].payload or {}).get("reason") if boots else None, "RemoteReset")
+    # No boot-reason check here: this case's tool validations are step 2 (ResetResponse Accepted)
+    # and step 5 (StatusNotification plus NotifyEvent). TC_B_22_CS, TC_B_23_CS and TC_B_24_CS name
+    # "reason RemoteReset" at their own steps; TC_B_20_CS does not, and a station that boots with
+    # PowerUp after an OnIdle reset breaks nothing this case is written for.
 
     # Step 5 follows step 3 on the wire, and the station sends the connector state a moment after
     # the boot: reading the status list the instant the BootNotification arrives is what made this
