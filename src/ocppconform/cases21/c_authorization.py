@@ -515,8 +515,15 @@ async def _seed_cache_memory(ctx: CaseContext, token: str, status: str) -> None:
     ctx.cp.auth.cache.store(AuthEntry(id_token=token, status=status))
 
 
-async def _offline_invalid_case(ctx: CaseContext, *, stop_on_invalid: bool, label: str) -> None:
+async def _offline_invalid_case(
+    ctx: CaseContext, *, stop_on_invalid: bool, label: str, suspend: bool = True
+) -> None:
     """The charge runs offline, and on reconnect the CSMS calls its token invalid."""
+    if not suspend and not stop_on_invalid:
+        # Part 6 Edition 4 (TC_C_15_CS, step 3) forbids SuspendedEVSE when MaxEnergyOnInvalidId is
+        # set, where Edition 3 required it. One station cannot do both, so the edition is a station
+        # setting; this case validates Edition 4's behaviour.
+        ctx.cp.cfg = replace(ctx.cp.cfg, suspend_on_invalid_id=False)
     await common.booted(ctx)
     await _seed_cache_memory(ctx, ctx.cp.cfg.valid_id_token, "Accepted")
     listener = ctx.csms.listeners[0]
@@ -556,7 +563,7 @@ async def _offline_invalid_case(ctx: CaseContext, *, stop_on_invalid: bool, labe
             fr="Part 6 TC_C_18_CS, step 5 tool validation (a TransactionEventRequest with "
             "triggerReason Deauthorized once the CSMS calls the token invalid)",
         )
-    else:
+    elif suspend:
         suspended = [
             event
             for event in events
@@ -566,6 +573,26 @@ async def _offline_invalid_case(ctx: CaseContext, *, stop_on_invalid: bool, labe
             f"{label}: the transaction is suspended instead of ended",
             bool(suspended) and ctx.cp.transaction is not None,
             f"chargingStates={[(e.get('transactionInfo') or {}).get('chargingState') for e in events]}",
+            fr="Part 6 TC_C_17_CS, step 2 tool validation (a TransactionEventRequest with "
+            "transactionInfo.chargingState SuspendedEVSE: with no energy limit the flow stops)",
+        )
+    else:
+        # C_15 differs from C_17 and the tables say so: with MaxEnergyOnInvalidId set the station
+        # keeps the transaction and limits the energy, so step 3 expects no Deauthorized and no
+        # SuspendedEVSE. A check that demanded a suspension here asserted the opposite of its own
+        # table and would have failed a conformant station.
+        ctx.check(
+            f"{label}: the transaction keeps running and is not suspended",
+            ctx.cp.transaction is not None
+            and not any(event.get("triggerReason") == "Deauthorized" for event in events)
+            and not any(
+                (event.get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
+                for event in events
+            ),
+            f"events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
+            fr="Part 6 TC_C_15_CS, step 3 tool validation (no TransactionEventRequest with "
+            "triggerReason Deauthorized, and none with transactionInfo.chargingState SuspendedEVSE: "
+            "with MaxEnergyOnInvalidId the station keeps the transaction and limits the energy)",
         )
 
 
@@ -622,24 +649,25 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Authorization through authorization cache - StopTxOnInvalidId = false, MaxEnergyOnInvalidId > 0",
     purpose="The token was accepted from the cache; the CSMS now calls it invalid. With StopTxOnInvalidId "
-            "false the transaction is suspended, not ended.",
+            "false and MaxEnergyOnInvalidId set, the transaction keeps running and only its energy is "
+            "limited: the table expects no Deauthorized and no SuspendedEVSE at this point.",
     requirements="C12.FR.02, C12.FR.04",
     preconditions="the token is in the cache, the charge runs offline, the CSMS answers Invalid on reconnect",
     assertions=(
         "the queued events are marked offline",
-        "the transaction is suspended instead of ended",
+        "the transaction keeps running and is not suspended",
     ),
     fault=FaultSpec(
-        name="no_suspend_after_offline_invalid_21",
-        description="Ends the transaction instead of suspending it when StopTxOnInvalidId is false.",
+        name="invalid_deauthorizes_with_energy_limit_21",
+        description="Deauthorizes the transaction although StopTxOnInvalidId is false and an energy limit is set.",
         expected_case="TC_C_15_CS",
-        expected_check="C15: the transaction is suspended instead of ended",
-        station_switch="no_suspend_after_offline_invalid",
+        expected_check="C15: the transaction keeps running and is not suspended",
+        station_switch="invalid_deauthorizes_with_energy_limit",
     ),
     configure=_offline_config(False, 500),
 )
 async def tc_c_15_cs(ctx: CaseContext) -> None:
-    await _offline_invalid_case(ctx, stop_on_invalid=False, label="C15")
+    await _offline_invalid_case(ctx, stop_on_invalid=False, suspend=False, label="C15")
     check_station_payloads(ctx, "tc_c_15_cs")
 
 

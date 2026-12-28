@@ -1941,7 +1941,12 @@ class ReferenceChargePoint:
         if status and status != "Accepted" and token and payload.get("eventType") != "Ended" and transaction is not None:
             # The CSMS has just called a running transaction's token invalid.
             key = (transaction.evse_id, transaction.connector_id)
-            if self.device_model.get_bool("TxCtrlr", "StopTxOnInvalidId"):
+            if self.faults.on("invalid_deauthorizes_with_energy_limit"):
+                # The deviation: the station deauthorizes a running transaction although
+                # StopTxOnInvalidId is false and MaxEnergyOnInvalidId is set, where Part 6 Edition 4
+                # (TC_C_15_CS, step 3) says it keeps running with the energy limited.
+                self._spawn(self._deauthorize(key), name=f"deauthorize-{key}")
+            elif self.device_model.get_bool("TxCtrlr", "StopTxOnInvalidId"):
                 self._spawn(self._deauthorize(key), name=f"deauthorize-{key}")
             elif self.cfg.suspend_on_invalid_id:
                 self._spawn(self._suspend_after_invalid(key), name=f"suspend-{key}")
