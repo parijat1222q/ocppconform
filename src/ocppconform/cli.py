@@ -1139,7 +1139,13 @@ async def _run_fault(name: str, args: argparse.Namespace):
         result = await runner.run(cases)
         return name, spec, result
     cases = find([spec.expected_case]) if args.scope == "expected" else all_cases()
-    runner = SuiteRunner(faults=build([name]), case_timeout=args.case_timeout)
+    # A case that only the Edition 4 list carries has no Edition 3 branch to run: its body would
+    # take the edition-3 path of a case the edition-3 document does not contain. Run each case
+    # under the edition whose list holds it, so the fault is proved against the right document.
+    edition = 3
+    if spec.expected_case not in coverage_mod.edition_ids(3) and spec.expected_case in coverage_mod.edition_ids(4):
+        edition = 4
+    runner = SuiteRunner(faults=build([name]), case_timeout=args.case_timeout, part6_edition=edition)
     if getattr(args, "external", None):
         result = await runner.run_external(
             cases, args.external, connect_timeout=args.wait,
