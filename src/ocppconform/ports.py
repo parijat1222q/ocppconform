@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import atexit
 import os
+import pathlib
 import socket
 import tempfile
 import time
@@ -43,13 +44,26 @@ class RunInProgress(RuntimeError):
 
 
 def _alive(pid: int) -> bool:
+    """Is that pid a running process, rather than a zombie that has already exited?
+
+    ``os.kill(pid, 0)`` succeeds for a zombie: the pid is still taken until its parent reaps it.
+    A test suite spawns runs and, when one of them is killed or exits without being reaped, its
+    zombie holds this lock for as long as the test process lives - so every later run in the same
+    process is refused with "another run is already running" although nothing is running at all.
+    That is what made a sliced preflight fail in tests that pass on their own, and it is a false
+    collision: the ports are free.
+    """
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
         return True
-    return True
+    try:
+        state = pathlib.Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1][:1]
+    except (OSError, IndexError):
+        return True
+    return state != "Z"
 
 
 def _holder() -> tuple[int, str, str]:
