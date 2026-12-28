@@ -536,6 +536,7 @@ async def _offline_invalid_case(
     await ctx.cp.start_energy_transfer()
     await ctx.settle(0.3)
     ctx.csms.set_default("TransactionEvent", {"idTokenInfo": {"status": "Invalid"}})
+    seen = len(ctx.payloads("TransactionEvent"))
     await ctx.csms.come_back(listener)
     try:
         await ctx.csms.wait_for_cp(timeout=10.0, after=before)
@@ -581,14 +582,19 @@ async def _offline_invalid_case(
         # keeps the transaction and limits the energy, so step 3 expects no Deauthorized and no
         # SuspendedEVSE. A check that demanded a suspension here asserted the opposite of its own
         # table and would have failed a conformant station.
+        #
+        # Both absences are read over a window: a station that deauthorizes or suspends a moment
+        # after the reconnect is the deviation, and an instant read here passed it.
+        not_stopped = await common.absent(
+            ctx,
+            "TransactionEvent",
+            since=seen,
+            predicate=lambda payload: payload.get("triggerReason") == "Deauthorized"
+            or (payload.get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE",
+        )
         ctx.check(
             f"{label}: the transaction keeps running and is not suspended",
-            ctx.cp.transaction is not None
-            and not any(event.get("triggerReason") == "Deauthorized" for event in events)
-            and not any(
-                (event.get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
-                for event in events
-            ),
+            ctx.cp.transaction is not None and not_stopped,
             f"events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
             fr="Part 6 TC_C_15_CS, step 3 tool validation (no TransactionEventRequest with "
             "triggerReason Deauthorized, and none with transactionInfo.chargingState SuspendedEVSE: "
@@ -642,6 +648,20 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
         "then Energy transfer is started)",
     )
     check_station_payloads(ctx, "tc_c_13_cs")
+
+
+# The deviation that proves the window in TC_C_15_CS: the station deauthorizes 1.5s after the CSMS
+# called the token invalid, after the settle an instant read would look.
+register(
+    FaultSpec(
+        name="invalid_deauthorizes_late_21",
+        description="Deauthorizes the transaction 1.5s after the CSMS called its token invalid.",
+        expected_case="TC_C_15_CS",
+        expected_check="C15: the transaction keeps running and is not suspended",
+        protocol="2.1",
+        station_switch="invalid_deauthorizes_late",
+    )
+)
 
 
 @case21(

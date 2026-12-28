@@ -1941,7 +1941,12 @@ class ReferenceChargePoint:
         if status and status != "Accepted" and token and payload.get("eventType") != "Ended" and transaction is not None:
             # The CSMS has just called a running transaction's token invalid.
             key = (transaction.evse_id, transaction.connector_id)
-            if self.faults.on("invalid_deauthorizes_with_energy_limit"):
+            if self.faults.on("invalid_deauthorizes_late"):
+                # The deviation: the station deauthorizes the transaction 1.5s after the CSMS called
+                # the token invalid - after the settle an instant read would look, inside the
+                # absence window.
+                self._spawn(self._deauthorize_late(key), name=f"deauthorize-late-{key}")
+            elif self.faults.on("invalid_deauthorizes_with_energy_limit"):
                 # The deviation: the station deauthorizes a running transaction although
                 # StopTxOnInvalidId is false and MaxEnergyOnInvalidId is set, where Part 6 Edition 4
                 # (TC_C_15_CS, step 3) says it keeps running with the energy limited.
@@ -4253,6 +4258,14 @@ class ReferenceChargePoint:
             return
         transaction.deauthorized = True
         await self._tx_stop(key, "Deauthorized", "DeAuthorized", charging_state="EVConnected")
+
+    async def _deauthorize_late(self, key: tuple[int, int], delay: float = 1.5) -> None:
+        """Deauthorize a running transaction after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._deauthorize(key)
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
 
     async def _suspend_after_invalid(self, key: tuple[int, int]) -> None:
         """StopTxOnInvalidId is false: stop the energy flow, keep the transaction."""
