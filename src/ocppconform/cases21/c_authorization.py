@@ -679,14 +679,17 @@ async def _cached_refusal(ctx: CaseContext, label: str, cached_status: str, csms
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": csms_status}})
     seen = len(ctx.cp_calls("Authorize"))
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    await ctx.settle(0.4)
+    await ctx.wait_until(lambda: len(ctx.cp_calls("Authorize")) > seen, timeout=common.ABSENCE_WINDOW)
     sent = _tokens(ctx, seen)
     ctx.check(
         f"{label}: the station asks the CSMS although its cache holds a refusal",
         bool(sent),
         "the station decided on the cached entry",
     )
-    ctx.check(f"{label}: no transaction starts", not _started(ctx), "a TransactionEvent Started was sent")
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
+    ctx.check(f"{label}: no transaction starts", not_started, "a TransactionEvent Started was sent")
 
 
 @case21(
@@ -883,7 +886,10 @@ async def _offline_list_refusal(ctx: CaseContext, label: str, status: str) -> No
     except Exception:  # noqa: BLE001
         pass
     await ctx.settle(1.2)
-    ctx.check(f"{label}: no transaction starts after the reconnect either", not _started(ctx),
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
+    ctx.check(f"{label}: no transaction starts after the reconnect either", not_started,
               "a TransactionEvent Started was sent")
 
 
@@ -974,7 +980,10 @@ async def tc_c_25_cs(ctx: CaseContext) -> None:
     except Exception:  # noqa: BLE001
         pass
     await ctx.settle(1.2)
-    ctx.check("C25: no transaction starts after the reconnect either", not _started(ctx),
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
+    ctx.check("C25: no transaction starts after the reconnect either", not_started,
               "a TransactionEvent Started was sent")
     check_station_payloads(ctx, "tc_c_25_cs")
 
@@ -1261,13 +1270,18 @@ async def tc_c_58_cs(ctx: CaseContext) -> None:
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     asked = len(ctx.cp_calls("Authorize"))
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    await ctx.settle(0.4)
+    # Both absences are read over their own window: a station that asks the CSMS or starts a
+    # transaction 0.6s after the token was presented was invisible to the old 0.4s sleep.
+    no_authorize = await common.absent(ctx, "Authorize", since=asked)
     ctx.check(
         "no AuthorizeRequest is sent",
-        len(ctx.cp_calls("Authorize")) == asked,
+        no_authorize,
         f"{len(ctx.cp_calls('Authorize')) - asked} AuthorizeRequest(s)",
     )
-    ctx.check("no transaction starts", not _started(ctx), "a TransactionEvent Started was sent")
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
+    ctx.check("no transaction starts", not_started, "a TransactionEvent Started was sent")
     check_station_payloads(ctx, "tc_c_58_cs")
 
 

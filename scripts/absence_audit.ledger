@@ -4,10 +4,6 @@
 
 TC_C_109_CS :: TC_C_109: the station settles nothing with the CSMS
 TC_C_109_CS :: TC_C_109: the terminal authorizes the card without asking the CSMS
-TC_C_18_CS :: {label}: no transaction starts
-TC_C_21_CS :: {label}: no transaction starts after the reconnect either
-TC_C_25_CS :: C25: no transaction starts after the reconnect either
-TC_C_58_CS :: no transaction starts
 TC_N_106_CS :: N106: the station never sends the stream the CSMS refused
 TC_N_108_CS :: TC_N_108: no stream message follows the close
 TC_S_102_CS :: TC_S_102: the station reports no swap

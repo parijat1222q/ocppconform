@@ -2038,6 +2038,13 @@ class ReferenceChargePoint:
         """Start a transaction the station just refused, after a delay. A fault, not a behaviour."""
         await asyncio.sleep(delay)
         try:
+            # A station that starts the session it should not, but only once it can reach the
+            # CSMS, is the deviation the offline cases are looking for: waiting here means the
+            # start lands after the reconnect, which is exactly the window they read.
+            for _ in range(80):
+                if self.online:
+                    break
+                await asyncio.sleep(0.05)
             # The fault starts the session the CSMS just refused, so the authorization the start
             # path consults is set to Accepted for the token that was refused.
             status, token = self._auth_for(key)
