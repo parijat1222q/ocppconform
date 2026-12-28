@@ -240,11 +240,16 @@ async def tc_c_115_cs_21(ctx: CaseContext) -> None:
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
         and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"],
         f"totalCost={total}",
+        fr="Part 6 TC_C_115_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
+        "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
+        "fixed.taxRate.tax 21)",
     )
     ctx.check(
         "TC_C_115: the station sends no settlement of its own",
         not settlements,
         f"settlements={settlements}",
+        fr="Part 6 TC_C_115_CS, post-scenario validation (the Charging Station does not send any "
+        "NotifySettlementRequest as the settlement is handled by the CSMS)",
     )
     check_station_payloads(ctx, "tc_c_115_cs_21")
 
@@ -284,6 +289,9 @@ async def tc_c_116_cs_21(ctx: CaseContext) -> None:
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
         and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"],
         f"totalCost={total}",
+        fr="Part 6 TC_C_116_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
+        "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
+        "fixed.taxRate.tax 21)",
     )
     settlement = settlements[-1] if settlements else {}
     ctx.check(
@@ -294,6 +302,9 @@ async def tc_c_116_cs_21(ctx: CaseContext) -> None:
         and abs(float(settlement.get("settlementAmount") or 0) - 18.15) <= 0.01
         and "receiptUrl" not in settlement,
         f"settlements={settlements}",
+        fr="Part 6 TC_C_116_CS, step 8 tool validation (transactionId, pspRef, status and "
+        "settlementTime not omitted, settlementAmount 18.15, receiptUrl must be omitted because the "
+        "CSMS provides the receipt)",
     )
     check_station_payloads(ctx, "tc_c_116_cs_21")
 
