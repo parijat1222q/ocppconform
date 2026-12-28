@@ -1660,3 +1660,78 @@ class MonitoringReportTest(unittest.TestCase):
     def test_unknown_is_an_empty_report(self):
         csms = MonitoringReportStation(status="Unknown")
         self.assertEqual([], asyncio.run(self._driver(csms).monitoring_report()))
+
+
+class MonitoringWriteTest(unittest.TestCase):
+    """Installing and removing monitors is a message, not a table write.
+
+    The station's own monitor table is not visible to a CSMS, but it is writable: the driver
+    asks with SetVariableMonitoring and ClearVariableMonitoring and reports the station's own
+    answers, one status per element. The field names are the editions' own - `setMonitoringData`
+    and `setMonitoringResult`, the ids under `id` - so nothing is translated on the way out.
+    """
+
+    class Station:
+        def __init__(self, *, status="Accepted", clear_status="Accepted", call_error=None):
+            self.session = FakeSession()
+            self.trace = FakeTrace()
+            self.sent: list[tuple[str, dict]] = []
+            self.status = status
+            self.clear_status = clear_status
+            self.call_error = call_error
+
+        async def call(self, action, payload=None, timeout=None):
+            payload = payload or {}
+            self.sent.append((action, payload))
+            if self.call_error is not None:
+                raise rpc.CallErrorResponse(*self.call_error)
+            if action == "SetVariableMonitoring":
+                return {
+                    "setMonitoringResult": [
+                        {"id": 7, "status": self.status, "component": entry.get("component", {})}
+                        for entry in payload.get("setMonitoringData") or []
+                    ]
+                }
+            if action == "ClearVariableMonitoring":
+                return {
+                    "clearMonitoringResult": [
+                        {"id": monitor_id, "status": self.clear_status} for monitor_id in payload.get("id") or []
+                    ]
+                }
+            return {}
+
+    def _driver(self, csms):
+        return external.ExternalChargePoint(ChargePointConfig(), csms)  # type: ignore[arg-type]
+
+    def test_a_monitor_is_installed_with_the_editions_own_fields(self):
+        station = self.Station()
+        entry = {
+            "component": {"name": "EVSE", "evse": {"id": 1}},
+            "variable": {"name": "AvailabilityState"},
+            "type": "Threshold",
+            "severity": 3,
+            "value": 0,
+        }
+        results = asyncio.run(self._driver(station).set_variable_monitoring([entry]))
+        self.assertEqual("SetVariableMonitoring", station.sent[-1][0])
+        self.assertEqual([entry], station.sent[-1][1]["setMonitoringData"])
+        self.assertEqual("Accepted", results[0]["status"])
+
+    def test_the_stations_refusal_is_reported_not_overridden(self):
+        station = self.Station(status="Rejected")
+        results = asyncio.run(self._driver(station).set_variable_monitoring([{"component": {}, "variable": {}}]))
+        self.assertEqual("Rejected", results[0]["status"])
+
+    def test_removal_sends_the_ids_and_reports_each_answer(self):
+        station = self.Station(clear_status="NotFound")
+        results = asyncio.run(self._driver(station).clear_variable_monitoring([7, 8]))
+        self.assertEqual("ClearVariableMonitoring", station.sent[-1][0])
+        self.assertEqual([7, 8], station.sent[-1][1]["id"])
+        self.assertEqual([7, 8], [result["id"] for result in results])
+        self.assertTrue(all(result["status"] == "NotFound" for result in results))
+
+    def test_a_station_without_the_action_is_unavailable_not_silent(self):
+        station = self.Station(call_error=("NotImplemented", "not in this edition", {}))
+        with self.assertRaises(external.ActionUnavailable) as caught:
+            asyncio.run(self._driver(station).set_variable_monitoring([{"component": {}, "variable": {}}]))
+        self.assertIn("SetVariableMonitoring", str(caught.exception))

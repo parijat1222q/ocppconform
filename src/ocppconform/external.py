@@ -927,6 +927,48 @@ class ExternalChargePoint:
                 )
             await asyncio.sleep(0.05)
 
+    async def set_variable_monitoring(self, entries: list[dict]) -> list[dict]:
+        """Ask the station to install, change or replace monitors, and return its answers.
+
+        The CSMS-side equivalent of writing the station's own monitor table: one element per
+        monitor, each answered with a status of its own. The request and result field names are
+        `setMonitoringData` and `setMonitoringResult` in both editions (OCPP 2.0.1 Part 6's N
+        cases send them, and EVerest's libocpp declares them), so the driver uses them as they
+        are rather than translating between editions.
+        """
+        try:
+            answer = await self.csms.call(
+                "SetVariableMonitoring", {"setMonitoringData": list(entries)}, timeout=MONITORING_REPORT_TIMEOUT_S
+            )
+        except rpc.CallErrorResponse as exc:
+            if exc.code in ("NotImplemented", "NotSupported"):
+                raise ActionUnavailable(
+                    "the station does not answer SetVariableMonitoring, so the suite cannot ask it "
+                    f"to install a monitor ({exc.code}: {exc.description})"
+                ) from exc
+            raise
+        return list((answer or {}).get("setMonitoringResult") or [])
+
+    async def clear_variable_monitoring(self, monitor_ids: list[int]) -> list[dict]:
+        """Ask the station to remove monitors by id, and return its answers.
+
+        The request carries the ids under `id` and the answer comes back as
+        `clearMonitoringResult`, one element per id. A station that does not hold an id says so
+        in its status; the driver reports what the station said rather than deciding for it.
+        """
+        try:
+            answer = await self.csms.call(
+                "ClearVariableMonitoring", {"id": list(monitor_ids)}, timeout=MONITORING_REPORT_TIMEOUT_S
+            )
+        except rpc.CallErrorResponse as exc:
+            if exc.code in ("NotImplemented", "NotSupported"):
+                raise ActionUnavailable(
+                    "the station does not answer ClearVariableMonitoring, so the suite cannot ask it "
+                    f"to remove a monitor ({exc.code}: {exc.description})"
+                ) from exc
+            raise
+        return list((answer or {}).get("clearMonitoringResult") or [])
+
     def _next_monitoring_request_id(self) -> int:
         """A requestId no case uses, so the report the driver reads is the answer to its own."""
         self._monitoring_request_seq += 1
