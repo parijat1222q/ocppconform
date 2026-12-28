@@ -533,6 +533,12 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
         and "transactionLimit" not in (stopped[-1].get("transactionInfo") or {}),
         f"cost-limit events={stopped}",
     )
+    # Left as an instant read, deliberately, and listed in the opaque absence ledger with this
+    # reason: the read follows a 70s settle, so it is 70s after the limit was set and not an instant
+    # at all. Converting it needs a real late raise to prove the window, and two attempts at one
+    # (72s and 4.5s after the cost limit was reached) produced no TransactionEvent carrying a raised
+    # limit - the station omits the limit once, which this case's own preceding check requires. An
+    # unproven conversion is worse than a documented exception, so it stays and the ledger keeps it.
     raised = [
         payload
         for payload in ctx.payloads("TransactionEvent")
