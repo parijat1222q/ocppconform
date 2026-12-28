@@ -10,6 +10,12 @@ The hole is a handful of shared reads, not 158 separate cases: most rows below a
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
+What each row is worth is decided per read, not per case: `wire` means a message proves the same
+assertion, `partly` means the case asserts something no message reports, `rig` means the case
+needs a physical action. `scripts/external_coverage.py` prints the split; `docs/BENCH.md` turns
+the rig rows into the list of actions a bench has to be able to perform, so a manufacturer can
+read what a charger needs rather than a count.
+
 The number to read is per edition, because the two editions do not register the same cases: an
 Edition 4 (2.1) external run does not run 179 of its 578 cases, and a 2.0.1 run
 does not run 115 of its 423.
