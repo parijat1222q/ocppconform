@@ -465,7 +465,13 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_C_121: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_C_121: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_C_121_CS, step 2 tool validation (SetDefaultTariffResponse status must be "
+        "Accepted)",
+    )
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     await ctx.cp.present_payment_token("4242", amount=10.0)
     await common.ev_connected_pre_session(ctx)
@@ -479,6 +485,8 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
         "TC_C_121: the session starts with the authorized limit",
         bool(limits) and abs(limits[0] - 10.0) <= 0.01,
         f"limits={limits}",
+        fr="Part 6 TC_C_121_CS, tool validation on steps 3, 4 and 5 combined (the first "
+        "TransactionEventRequest carries transactionInfo.transactionLimit.maxCost 10.00)",
     )
     await ctx.settle(110.0)
     raised = [
@@ -491,11 +499,15 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
         "TC_C_121: the limit is raised before the session outgrows it",
         any(abs(value - 15.0) <= 0.01 for value in raised),
         f"raised limits={raised}",
+        fr="Part 6 TC_C_121_CS, step 6 tool validation (an Updated TransactionEventRequest with "
+        "transactionInfo.transactionLimit.maxCost 15.00)",
     )
     ctx.check(
         "TC_C_121: the limit is raised again as the session grows",
         any(abs(value - 20.0) <= 0.01 for value in raised),
         f"raised limits={raised}",
+        fr="Part 6 TC_C_121_CS, step 8 tool validation (an Updated TransactionEventRequest with "
+        "transactionInfo.transactionLimit.maxCost 20.00)",
     )
     check_station_payloads(ctx, "tc_c_121_cs_21")
 
