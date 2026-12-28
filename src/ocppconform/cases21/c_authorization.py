@@ -537,6 +537,11 @@ async def _offline_invalid_case(ctx: CaseContext, *, stop_on_invalid: bool, labe
         f"{label}: the queued events are marked offline",
         bool(offline_events),
         f"events={[(e.get('triggerReason'), e.get('offline')) for e in events]}",
+        # The helper's check, so the helper carries the citation: the offline flag on queued
+        # TransactionEventRequests is what the C_15-C_18 tables validate, and attributing it to
+        # whichever case decorator sits above it is how C_21 was once credited with C_22's work.
+        fr="Part 6 TC_C_18_CS, step 3 tool validation (the queued TransactionEventRequests carry "
+        "offline true); the same offline flag is what C_15/C_16/C_17 assert",
     )
     if stop_on_invalid:
         deauthorized = [event for event in events if event.get("triggerReason") == "Deauthorized"]
@@ -544,6 +549,8 @@ async def _offline_invalid_case(ctx: CaseContext, *, stop_on_invalid: bool, labe
             f"{label}: the transaction is deauthorized",
             bool(deauthorized),
             f"triggerReasons={[e.get('triggerReason') for e in events]}",
+            fr="Part 6 TC_C_18_CS, step 5 tool validation (a TransactionEventRequest with "
+            "triggerReason Deauthorized once the CSMS calls the token invalid)",
         )
     else:
         suspended = [
@@ -899,6 +906,8 @@ async def tc_c_21_cs(ctx: CaseContext) -> None:
         "the charge starts while the station is offline",
         ctx.cp.transaction is not None,
         f"transaction={ctx.cp.transaction} errors={ctx.cp.errors[-2:]}",
+        fr="Part 6 TC_C_21_CS, main scenario (the charge runs while the station has no connection, "
+        "which is why its events are queued)",
     )
     await ctx.csms.come_back(listener)
     try:
@@ -911,6 +920,8 @@ async def tc_c_21_cs(ctx: CaseContext) -> None:
         "the queued events are marked offline",
         any(event.get("offline") is True for event in events),
         f"events={[(e.get('triggerReason'), e.get('offline')) for e in events]}",
+        fr="Part 6 TC_C_21_CS, step 1 tool validation (the TransactionEventRequests before the "
+        "StopAuthorize have offline true)",
     )
     check_station_payloads(ctx, "tc_c_21_cs")
 
