@@ -1466,6 +1466,9 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
         and "maxTime" not in ((limit_events[-1].get("transactionInfo") or {}).get("transactionLimit") or {})
         and "maxEnergy" not in ((limit_events[-1].get("transactionInfo") or {}).get("transactionLimit") or {}),
         f"limit events={limit_events}",
+        fr="Part 6 TC_E_101_CS, step 1 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason LimitSet carrying transactionLimit.maxCost 45.30 and neither maxEnergy nor "
+        "maxTime)",
     )
     await ctx.csms.call(
         "CostUpdated", {"totalCost": 44.30, "transactionId": transaction.transaction_id}
@@ -1484,6 +1487,8 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
         bool(between)
         and not [p for p in ctx.payloads("TransactionEvent") if p.get("triggerReason") == "CostLimitReached"],
         f"events={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_101_CS, step 5 tool validation (an Updated TransactionEventRequest whose "
+        "triggerReason is not LimitSet and whose transactionInfo carries no transactionLimit)",
     )
     await ctx.cp.resume_evse()
     await ctx.settle(0.3)
@@ -1500,6 +1505,8 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
         and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
         and "transactionLimit" not in (reached[-1].get("transactionInfo") or {}),
         f"reached={reached}",
+        fr="Part 6 TC_E_101_CS, step 9 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason CostLimitReached, no transactionLimit, and chargingState SuspendedEVSE)",
     )
     check_station_payloads(ctx, "tc_e_101_cs_21")
 
@@ -1655,6 +1662,8 @@ async def tc_e_102_cs_21(ctx: CaseContext) -> None:
             for limit in reported()
         ),
         f"limits={reported()}",
+        fr="Part 6 TC_E_102_CS, step 3 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason LimitSet carrying maxEnergy 20000 and maxTime 3600, maxCost omitted)",
     )
     ctx.cp.set_transaction_limit(max_energy=10000)
     await ctx.settle(0.6)
@@ -1665,6 +1674,8 @@ async def tc_e_102_cs_21(ctx: CaseContext) -> None:
             for limit in reported()
         ),
         f"limits={reported()}",
+        fr="Part 6 TC_E_102_CS, step 9 tool validation (a LimitSet event carrying maxEnergy 10000 "
+        "with the CSMS maxTime 3600)",
     )
     ctx.cp.set_transaction_limit(max_energy=40000)
     await ctx.settle(0.6)
@@ -1672,6 +1683,8 @@ async def tc_e_102_cs_21(ctx: CaseContext) -> None:
         "TC_E_102: a limit above the CSMS limit is not reported",
         all(float(limit.get("maxEnergy") or 0) <= 20000 for limit in reported()),
         f"limits={reported()}",
+        fr="Part 6 TC_E_102_CS, step 11 tool validation (if a LimitSet event is sent, its maxEnergy "
+        "must be 20000: a limit above the CSMS's is not reported)",
     )
     check_station_payloads(ctx, "tc_e_102_cs_21")
 
@@ -1810,6 +1823,8 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
         "TC_E_103: the cost limit the CSMS set is reported on the transaction",
         any(abs(float(limit.get("maxCost") or 0) - 0.20) <= 0.01 for limit in limits),
         f"limits={limits}",
+        fr="Part 6 TC_E_103_CS, step 4 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason LimitSet carrying maxCost 0.20, maxEnergy and maxTime omitted)",
     )
     await ctx.collect(["TransactionEvent"], 12.0)
     totals = [
@@ -1821,6 +1836,8 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
         "TC_E_103: the running cost is reported below the limit",
         any(0.0 < value < 0.20 for value in totals),
         f"running totals={totals}",
+        fr="Part 6 TC_E_103_CS, step 6 tool validation (an Updated TransactionEventRequest whose "
+        "transactionInfo carries no transactionLimit while the cost is below the limit)",
     )
     reached = [
         payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "CostLimitReached"
@@ -1829,6 +1846,8 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
         "TC_E_103: the session reports the cost limit being reached",
         bool(reached) and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE",
         f"reached={reached}",
+        fr="Part 6 TC_E_103_CS, step 8 tool validation (triggerReason CostLimitReached with no "
+        "transactionLimit and chargingState SuspendedEVSE)",
     )
     ctx.check(
         "TC_E_103: the final report carries the cost of the session",
@@ -1836,6 +1855,8 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
         and ((reached[-1].get("costDetails") or {}).get("totalCost") or {}).get("currency") == "EUR"
         and ((reached[-1].get("costDetails") or {}).get("totalCost") or {}).get("typeOfCost") == "NormalCost",
         f"cost details={reached[-1].get('costDetails') if reached else None}",
+        fr="Part 6 TC_E_103_CS, step 8 tool validation (costDetails.totalCost.currency EUR and "
+        "costDetails.totalCost.typeOfCost NormalCost)",
     )
     check_station_payloads(ctx, "tc_e_103_cs_21")
 
