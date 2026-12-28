@@ -1834,7 +1834,13 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal(
+        "ResetResponse status is Scheduled",
+        response.get("status"),
+        "Scheduled",
+        fr="Part 6 TC_B_26_CS, step 2 tool validation (ResetResponse status Scheduled for an OnIdle "
+        "EVSE reset while a transaction runs)",
+    )
     await ctx.settle(0.4)
     await common.stop_authorized(ctx)
     await ctx.settle(0.5)
@@ -1842,11 +1848,15 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
         "the EVSE restarts only after the transaction has ended",
         ctx.cp.transaction is None,
         "a transaction is still running",
+        fr="Part 6 TC_B_26_CS, main scenario steps 3-6 (the transaction ends through the "
+        "StopAuthorized and EVDisconnected reusable states before the EVSE restarts)",
     )
     ctx.check(
         "the station does not reboot",
         await common.no_reboot(ctx, before),
         f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after the EVSE reset",
+        fr="Part 6 TC_B_26_CS, main scenario (an EVSE reset restarts that EVSE only; nothing in the "
+        "table sends a BootNotificationRequest)",
     )
     check_station_payloads(ctx, "tc_b_26_cs")
 
@@ -1876,7 +1886,13 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("TransactionEvent"))
     boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "Immediate", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_27_CS, step 2 tool validation (ResetResponse status Accepted for an "
+        "Immediate EVSE reset)",
+    )
     await ctx.settle(0.5)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
@@ -1885,11 +1901,14 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         and ended[-1].get("triggerReason") == "ResetCommand"
         and (ended[-1].get("transactionInfo") or {}).get("stoppedReason") == "ImmediateReset",
         f"ended={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
+        fr="Part 6 TC_B_27_CS, step 3 tool validation (TransactionEventRequest eventType Ended, "
+        "triggerReason ResetCommand, transactionInfo.stoppedReason ImmediateReset)",
     )
     ctx.check(
         "the station does not reboot",
         await common.no_reboot(ctx, boots_before),
         f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the EVSE reset",
+        fr="Part 6 TC_B_27_CS, main scenario note (the EVSE reboots, not the station)",
     )
     check_station_payloads(ctx, "tc_b_27_cs")
 
@@ -1918,11 +1937,19 @@ async def tc_b_28_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     boots_before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "ResetResponse status is Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_B_28_CS, step 2 tool validation (ResetResponse status Rejected for an EVSE "
+        "reset the station does not support)",
+    )
     ctx.check(
         "the station does not reboot",
         await common.no_reboot(ctx, boots_before),
         f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the rejected reset",
+        fr="Part 6 TC_B_28_CS, main scenario (the only station message is the ResetResponse; a "
+        "rejected reset restarts nothing)",
     )
     check_station_payloads(ctx, "tc_b_28_cs")
 
@@ -1951,9 +1978,21 @@ async def tc_b_29_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "ResetResponse status is Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_B_29_CS, step 2 tool validation (ResetResponse status Rejected for an EVSE "
+        "reset that would interrupt a transaction)",
+    )
     await ctx.settle(0.3)
-    ctx.check("the transaction keeps running", ctx.cp.transaction is not None, "the transaction was ended")
+    ctx.check(
+        "the transaction keeps running",
+        ctx.cp.transaction is not None,
+        "the transaction was ended",
+        fr="Part 6 TC_B_29_CS, main scenario (the reset is refused and nothing else follows, so the "
+        "transaction it would have interrupted is still running)",
+    )
     check_station_payloads(ctx, "tc_b_29_cs")
 
 
