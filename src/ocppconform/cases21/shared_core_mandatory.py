@@ -1086,18 +1086,53 @@ async def tc_l_07_cs_21(ctx: CaseContext) -> None:
     purpose='The scheduled download path still ends in a full install.',
     requirements="L01.FR.01, L01.FR.10, L01.FR.12, L01.FR.20",
     assertions=(
-        'the status notifications include DownloadScheduled and InstallRebooting',
+        'the status notifications end with InstallVerificationFailed or InstallationFailed',
+        'the connector reports Unavailable before the install and Available before the failure',
     ),
     fault=FaultSpec(
-        name='firmware_scheduled_path_broken_21',
-        description='Loses the scheduled download path.',
+        name='firmware_hides_verification_failure_21',
+        description='Reports Installed although the firmware failed verification.',
         expected_case='TC_L_08_CS',
-        expected_check="L08: the firmware status notifications follow ['DownloadScheduled', 'Downloading', 'Downloaded', 'SignatureVerified', 'Installing', 'InstallRebooting']",
-        station_switch='firmware_scheduled_path_broken',
+        expected_check="L08: the firmware status notifications follow ['Downloading', 'Downloaded', 'SignatureVerified', 'Installing', 'InstallVerificationFailed']",
+        station_switch='firmware_hides_verification_failure',
     ),
 )
 async def tc_l_08_cs_21(ctx: CaseContext) -> None:
-    await l_firmware.tc_l_08_cs(ctx)
+    # Table 196 of Part 6 Edition 2 (2025-12-03), step by step: step 2 UpdateFirmwareResponse
+    # Accepted, step 3 Downloading, step 5 Downloaded, step 7 SignatureVerified, step 9 the
+    # connector Unavailable, step 12 Installing, step 14 the connector Available again, step 16
+    # InstallVerificationFailed or InstallationFailed. Edition 2 has no DownloadScheduled and no
+    # InstallRebooting here; those are the 2.0.1 Edition 3 Table 196 sequence at its steps 3 and
+    # 13, which is what this case used to assert by delegating to the 2.0.1 body.
+    await l_firmware.common.booted(ctx)
+    l_firmware._force(ctx, "firmware_install_verification_failed")
+    if not await l_firmware._run(
+        ctx,
+        ["Downloading", "Downloaded", "SignatureVerified", "Installing", "InstallVerificationFailed"],
+        label="L08",
+    ):
+        return
+    connector = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
+    ctx.check(
+        "L08: the connector reports Unavailable before the install",
+        "Unavailable" in connector,
+        f"statuses={connector}",
+        fr="Part 6 TC_L_08_CS, step 9 tool validation (StatusNotificationRequest connectorStatus Unavailable)",
+    )
+    last_unavailable = max((index for index, value in enumerate(connector) if value == "Unavailable"), default=-1)
+    ctx.check(
+        "L08: the connector reports Available again before the failure",
+        last_unavailable >= 0 and "Available" in connector[last_unavailable + 1 :],
+        f"statuses={connector}",
+        fr="Part 6 TC_L_08_CS, step 14 tool validation (StatusNotificationRequest connectorStatus Available)",
+    )
+    statuses = l_firmware._statuses(ctx)
+    ctx.check(
+        "L08: the status notifications end with InstallVerificationFailed or InstallationFailed",
+        bool(statuses) and statuses[-1] in ("InstallVerificationFailed", "InstallationFailed"),
+        f"statuses={statuses}",
+        fr="Part 6 TC_L_08_CS, step 16 tool validation (InstallVerificationFailed or InstallationFailed)",
+    )
     check_station_payloads(ctx, "tc_l_08_cs_21")
 
 @case21(

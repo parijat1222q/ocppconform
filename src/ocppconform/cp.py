@@ -4622,7 +4622,9 @@ class ReferenceChargePoint:
             plan.append("InstallScheduled")
         plan.append("Installing")
         if self.faults.on("firmware_install_verification_failed"):
-            plan.append("InstallVerificationFailed")
+            # The fault reports the install as successful although verification failed: the
+            # station says Installed, which is the defect TC_L_08_CS (2.1) is written to catch.
+            plan.append("Installed" if self.faults.on("firmware_hides_verification_failure") else "InstallVerificationFailed")
             return plan
         no_reboot = self.faults.on("firmware_no_reboot") and not self.faults.on("firmware_reboots_when_it_should_not")
         plan.append("Installed" if no_reboot else "InstallRebooting")
