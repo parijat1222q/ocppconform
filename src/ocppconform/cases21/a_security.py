@@ -824,7 +824,11 @@ async def tc_a_fr25_cs(ctx: CaseContext) -> None:
         "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
     )
     ctx.check_equal(
-        "the first chain is accepted and becomes the certificate in use", first.get("status"), "Accepted"
+        "the first chain is accepted and becomes the certificate in use",
+        first.get("status"),
+        "Accepted",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A03.FR.08 (on a valid certificate the station responds Accepted and switches to the "
+        "new certificate)",
     )
     in_use = list(ctx.cp.installed.get("ChargingStationCertificate", []))
     if not in_use:
@@ -843,6 +847,9 @@ async def tc_a_fr25_cs(ctx: CaseContext) -> None:
         "the renewed chain is rejected: CertificateSignedResponse.status is Rejected",
         response.get("status"),
         "Rejected",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A02.FR.06 (the station verifies the signed certificate against its validity period, "
+        "its properties and the operator certificate hierarchy) with A03.FR.07 (a certificate that "
+        "is not valid is answered Rejected)",
     )
     frames = ctx.cp_calls("SecurityEventNotification")[seen:]
     types = [(f.payload or {}).get("type") for f in frames]
@@ -865,12 +872,17 @@ async def tc_a_fr25_cs(ctx: CaseContext) -> None:
             "that notification carries a timestamp inside the run",
             stamp is not None and started - timedelta(seconds=5) <= stamp <= now + timedelta(seconds=5),
             f"timestamp={stamp} run started {started.isoformat()}",
+            fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A03.FR.25 (the station sends "
+            "a SecurityEventNotification DiscardedRenewedClientCertificate when it discards the "
+            "renewed certificate; the event's own timestamp is the moment of the discard)",
         )
     after = list(ctx.cp.installed.get("ChargingStationCertificate", []))
     ctx.check(
         "the discarded renewal did not replace the certificate the station was using",
         after == in_use and ctx.cp.own_certificate is in_use[-1],
         f"installed before={len(in_use)} after={len(after)}",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A03.FR.10 (the station discards the client certificate that is NOT in use), so the "
+        "discarded renewal leaves the certificate in use unchanged",
     )
     check_station_payloads(ctx, "tc_a_fr25_cs")
 
@@ -1443,7 +1455,13 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
 async def tc_a_112_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     trigger = await ctx.send("TriggerMessage", {"requestedMessage": "SignV2G20Certificate"})
-    ctx.check_equal("A112: TriggerMessageResponse.status is Accepted", trigger.get("status"), "Accepted")
+    ctx.check_equal(
+        "A112: TriggerMessageResponse.status is Accepted",
+        trigger.get("status"),
+        "Accepted",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, F06.FR.05 (the TriggerMessageResponse indicates whether the station will send the "
+        "requested message by returning Accepted or Rejected)",
+    )
     await ctx.settle(0.4)
 
     requests = ctx.cp_calls("SignCertificate")
@@ -1451,6 +1469,9 @@ async def tc_a_112_cs(ctx: CaseContext) -> None:
         "A112: a SignCertificateRequest follows with certificateType V2G20Certificate",
         bool(requests) and (requests[-1].payload or {}).get("certificateType") == "V2G20Certificate",
         f"certificateTypes={[(f.payload or {}).get('certificateType') for f in requests]}",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A02.FR.22 (a TriggerMessage for a V2G certificate makes the station send a "
+        "SignCertificateRequest for a V2G certificate) with A02.FR.13 (the certificateType field "
+        "names the certificate the update was triggered for)",
     )
     if not requests:
         return
@@ -1459,24 +1480,39 @@ async def tc_a_112_cs(ctx: CaseContext) -> None:
         "A112: the request carries a requestId",
         payload.get("requestId") not in (None, "", 0),
         f"requestId={payload.get('requestId')!r}",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A02.FR.24 (the Charging Station SHOULD add a requestId to SignCertificateRequest to "
+        "match the request to the resulting CertificateSignedRequest)",
     )
     try:
         x509.csr_in(payload.get("csr") or "")
     except x509.X509Error as exc:
         ctx.fail("A112: the csr field holds a PEM certificate signing request", str(exc))
         return
-    ctx.check("A112: the csr field holds a PEM certificate signing request", True)
+    ctx.check(
+        "A112: the csr field holds a PEM certificate signing request",
+        True,
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A02.FR.03 (the station sends the public key as a Certificate Signing Request per "
+        "RFC 2986, PEM encoded, in the SignCertificateRequest)",
+    )
 
     chain = (tls.CERT_DIR / "chain-valid.pem").read_text(encoding="utf-8")
     signed = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "V2G20Certificate"}
     )
-    ctx.check_equal("A112: CertificateSignedResponse.status is Accepted", signed.get("status"), "Accepted")
+    ctx.check_equal(
+        "A112: CertificateSignedResponse.status is Accepted",
+        signed.get("status"),
+        "Accepted",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A02.FR.06 with A03.FR.08 (the station verifies the signed certificate, and if it is "
+        "valid it responds with status Accepted)",
+    )
     installed = ctx.cp.installed.get("V2G20Certificate") or []
     ctx.check(
         "A112: the station keeps the renewed certificate as a V2G20Certificate",
         bool(installed),
         f"V2G20Certificate={[cert.common_name for cert in installed]}",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A03.FR.08 (on a valid certificate the station switches to it), the certificate being "
+        "the one the request named",
     )
     check_station_payloads(ctx, "tc_a_112_cs")
 
