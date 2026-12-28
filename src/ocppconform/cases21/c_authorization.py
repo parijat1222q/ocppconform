@@ -2169,6 +2169,8 @@ async def tc_c_108_cs_21(ctx: CaseContext) -> None:
         "TC_C_108: the station keeps the refusal for the first number",
         ctx.cp.vat_results.get(invalid_number),
         "Rejected",
+        fr="Part 6 TC_C_108_CS, step 2 (the VatNumberValidationResponse carries status Rejected for "
+        "the first number, and the station keeps that answer)",
     )
     ctx.csms.override_next(
         "VatNumberValidation",
@@ -2180,6 +2182,8 @@ async def tc_c_108_cs_21(ctx: CaseContext) -> None:
         "TC_C_108: the station keeps the acceptance for the second number",
         ctx.cp.vat_results.get(valid_number),
         "Accepted",
+        fr="Part 6 TC_C_108_CS, step 4 (the VatNumberValidationResponse carries status Accepted for "
+        "the second number, and the station keeps that answer)",
     )
     check_station_payloads(ctx, "tc_c_108_cs_21")
 
