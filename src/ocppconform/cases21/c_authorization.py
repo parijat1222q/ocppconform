@@ -1336,11 +1336,18 @@ async def tc_c_43_cs(ctx: CaseContext) -> None:
         "the station asks the CSMS about the refused token",
         len(ctx.cp_calls("Authorize")) > asked,
         "the station decided on the local list entry",
+        fr="Part 6 TC_C_43_CS, step 4 tool validation (an AuthorizeRequest for the refused token is "
+        "sent instead of a decision on the local list entry)",
     )
     events = ctx.payloads("TransactionEvent")
     stopped = [event for event in events if event.get("eventType") == "Ended" or event.get("triggerReason") == "StopAuthorized"]
-    ctx.check("the transaction keeps running", not stopped and ctx.cp.transaction is not None,
-              f"events={[event.get('triggerReason') for event in events]} transaction={ctx.cp.transaction}")
+    ctx.check(
+        "the transaction keeps running",
+        not stopped and ctx.cp.transaction is not None,
+        f"events={[event.get('triggerReason') for event in events]} transaction={ctx.cp.transaction}",
+        fr="Part 6 TC_C_43_CS, step 1 (the group token the list refuses does not stop the running "
+        "transaction; the CSMS is asked about it instead)",
+    )
     check_station_payloads(ctx, "tc_c_43_cs")
 
 
@@ -1386,11 +1393,18 @@ async def tc_c_58_cs(ctx: CaseContext) -> None:
         "no AuthorizeRequest is sent",
         no_authorize,
         f"{len(ctx.cp_calls('Authorize')) - asked} AuthorizeRequest(s)",
+        fr="Part 6 TC_C_58_CS, step 3 tool validation (the Charging Station does NOT send an "
+        "AuthorizeRequest and the authorization is refused)",
     )
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
-    ctx.check("no transaction starts", not_started, "a TransactionEvent Started was sent")
+    ctx.check(
+        "no transaction starts",
+        not_started,
+        "a TransactionEvent Started was sent",
+        fr="Part 6 TC_C_58_CS, step 3 (the authorization is refused, so no transaction starts)",
+    )
     check_station_payloads(ctx, "tc_c_58_cs")
 
 
