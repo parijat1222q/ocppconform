@@ -1851,9 +1851,12 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_26_CS, main scenario steps 3-6 (the transaction ends through the "
         "StopAuthorized and EVDisconnected reusable states before the EVSE restarts)",
     )
+    # The guard in a name above the check, as B_27 has it: the absence audit reads the guard from
+    # the lines before a check, and a guard inside the arguments is one it cannot see.
+    stayed_put = await common.no_reboot(ctx, before)
     ctx.check(
         "the station does not reboot",
-        await common.no_reboot(ctx, before),
+        stayed_put,
         f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after the EVSE reset",
         fr="Part 6 TC_B_26_CS, main scenario (an EVSE reset restarts that EVSE only; nothing in the "
         "table sends a BootNotificationRequest)",
