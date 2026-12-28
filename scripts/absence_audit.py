@@ -98,9 +98,18 @@ def calls(text: str):
         yield text.count("\n", 0, match.start()) + 1, match.group(1) or "", args
 
 
+#: A quoted key tested against a received object - `"chargingPeriods" not in report[0]` - is a
+#: statement about the content of a message that has already arrived, not about a frame that might
+#: arrive late. There is no window that could make it a false pass, so it is not what this audit is
+#: for. Without this, TC_I_120_CS's totalUsage check was reported as an unguarded absence check.
+CONTENT_ABSENCE = re.compile(r"\"[^\"]+\"\s+not\s+in|\'[^\']+\'\s+not\s+in")
+
+
 def is_absence(kind: str, args: list[str]) -> bool:
     expression = " ".join(args[1:])
     if not FRAME.search(expression):
+        return False
+    if CONTENT_ABSENCE.search(expression):
         return False
     if kind == "_equal":
         expected = args[2].strip() if len(args) > 2 else ""
@@ -122,14 +131,16 @@ def scan() -> list[tuple[str, str, str, int]]:
         lines = text.splitlines()
         case_id = ""
         func_name = ""
+        func_start = 0
         for line_no, kind, args in calls(text):
-            for candidate in lines[max(0, line_no - 2000): line_no]:
+            for index, candidate in enumerate(lines[max(0, line_no - 2000): line_no]):
                 match = CASE_ID.search(candidate)
                 if match:
                     case_id = match.group(1)
                 func = DEF.match(candidate)
                 if func:
                     func_name = func.group(1)
+                    func_start = max(0, line_no - 2000) + index
             # A helper is shared by several cases, and the decorator nearest above it belongs to
             # whichever case happened to be written before it - which is how a check read by C_22,
             # C_23 and C_24 was recorded against C_21. A helper is named as itself, and the cases
@@ -142,7 +153,13 @@ def scan() -> list[tuple[str, str, str, int]]:
             )
             if len(args) < 2 or not is_absence(kind, args):
                 continue
-            window = lines[max(0, line_no - 21): line_no - 1]
+            # The guard is looked for from the start of the enclosing function, not in the twenty
+            # lines above the check. A fixed window made the answer depend on how many lines sat
+            # between the guard and the check: adding a citation to the check above moved a guarded
+            # absence check out of its window and reported it as unguarded, which happened twice on
+            # 28 Dec 2026 (TC_B_27_CS and the C_15-C_18 offline helper). A guard earlier in the same
+            # function is still the bound this check's absence was read over.
+            window = lines[func_start: line_no - 1]
             if any(GUARD.search(previous) for previous in window):
                 continue
             if not any("ctx.settle(" in previous for previous in window):

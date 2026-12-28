@@ -94,5 +94,86 @@ class AbsenceAuditTest(unittest.TestCase):
         self.assertEqual(found, [], "a check that asserts something arrived is not an absence check")
 
 
+class TheAuditDoesNotDependOnLineNumbersTest(unittest.TestCase):
+    """A citation that adds lines above a check must not change the audit's answer.
+
+    The scan used to look for a check's guard in the twenty lines above it, so adding a citation to
+    the check above moved a guarded absence check out of its window and reported it as unguarded.
+    That happened twice on 28 Dec 2026 - TC_B_27_CS and the C_15-C_18 offline helper - and both
+    times the code was right and the audit was wrong. The guard is now looked for from the start of
+    the enclosing function, and this test is what keeps it that way.
+    """
+
+    def _scan_source(self, body: str):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = pathlib.Path(tmp) / "x.py"
+            module.write_text(textwrap.dedent(body))
+            original = audit.CASES21
+            audit.CASES21 = pathlib.Path(tmp)
+            try:
+                return audit.scan()
+            finally:
+                audit.CASES21 = original
+
+    def test_a_citation_above_the_check_does_not_make_it_a_finding(self):
+        guarded = """
+            @case21(id="TC_X_03_CS")
+            async def tc_x_03_cs(ctx):
+                quiet = await common.absent(ctx, "NotifyReport")
+                await ctx.settle(0.3)
+                ctx.check("no NotifyReportRequest follows", quiet, "a report arrived")
+        """
+        cited = """
+            @case21(id="TC_X_03_CS")
+            async def tc_x_03_cs(ctx):
+                quiet = await common.absent(ctx, "NotifyReport")
+                await ctx.settle(0.3)
+                ctx.check(
+                    "no NotifyReportRequest follows",
+                    quiet,
+                    "a report arrived",
+                    fr="Part 6 TC_X_03_CS, step 2 tool validation (no report follows)",
+                )
+        """
+        self.assertEqual(self._scan_source(guarded), [])
+        self.assertEqual(self._scan_source(cited), [], "a citation must not turn a guard into a finding")
+
+    def test_the_guard_counts_anywhere_in_the_enclosing_function(self):
+        long_body = """
+            @case21(id="TC_X_04_CS")
+            async def tc_x_04_cs(ctx):
+                quiet = await common.absent(ctx, "NotifyReport")
+        """ + "".join(f"        ctx.note(\"filler {index}\")\n" for index in range(40)) + """
+                await ctx.settle(0.3)
+                ctx.check("no NotifyReportRequest follows", quiet, "a report arrived")
+        """
+        self.assertEqual(self._scan_source(long_body), [])
+
+    def test_an_unguarded_absence_check_is_still_found(self):
+        unguarded = """
+            @case21(id="TC_X_05_CS")
+            async def tc_x_05_cs(ctx):
+                await ctx.settle(0.3)
+                reports = [f.payload or {} for f in ctx.cp_calls("NotifyReport")]
+                ctx.check("no NotifyReportRequest follows", not reports, "a report arrived")
+        """
+        found = self._scan_source(unguarded)
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(found[0][0], "TC_X_05_CS")
+
+    def test_a_key_missing_from_a_received_message_is_not_a_wire_absence(self):
+        # TC_I_120_CS asserts that a running report carries no chargingPeriods. The message has
+        # already arrived, so there is no window that could make it a false pass: it is content,
+        # not a frame that might turn up late.
+        content = """
+            @case21(id="TC_X_06_CS")
+            async def tc_x_06_cs(ctx):
+                await ctx.settle(0.3)
+                reports = [f.payload or {} for f in ctx.cp_calls("NotifyReport")]
+                ctx.check("the running report carries no chargingPeriods", "chargingPeriods" not in reports[0], "present")
+        """
+        self.assertEqual(self._scan_source(content), [])
+
+
 if __name__ == "__main__":
     unittest.main()
