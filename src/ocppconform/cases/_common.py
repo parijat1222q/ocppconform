@@ -103,9 +103,16 @@ async def boot(
         raise CaseAborted("charge point did not send a BootNotificationRequest")
     first = calls[-1]
     ctx.check_schema(
-        "BootNotificationRequest", first.payload or {}, label="Booted: BootNotificationRequest matches the 2.0.1 schema"
+        "BootNotificationRequest",
+        first.payload or {},
+        label="Booted: BootNotificationRequest matches the 2.0.1 schema",
     )
-    ctx.check_equal("Booted: BootNotificationResponse status is Accepted", ctx.cp.registration_status, expect)
+    ctx.check_equal(
+        "Booted: BootNotificationResponse status is Accepted",
+        ctx.cp.registration_status,
+        expect,
+        fr="Part 6 reusable state Booted, step 4",
+    )
     if expect != "Accepted" or ctx.cp.registration_status != "Accepted":
         return {"status": ctx.cp.registration_status}
     status_calls = _calls(ctx, "StatusNotification")
@@ -151,6 +158,8 @@ async def boot(
         and all(status == "Available" for status in first_status.values()),
         f"{len(after_boot)} StatusNotificationRequest(s) after the boot for {len(ctx.cp.cfg.connectors)} connector(s); "
         f"first status per connector: {sorted(str(s) for s in first_status.values())}",
+        fr="Part 6 reusable state Booted, step 5 (StatusNotificationRequest connectorStatus Available, "
+        "evseId and connectorId not 0)",
     )
     events = [f.payload or {} for f in _calls(ctx, "NotifyEvent")]
     # Part 6 Edition 2 (2025-12-03), TC_A_04_CS step 9 - "The Charging Station notifies the CSMS
@@ -180,6 +189,8 @@ async def boot(
             bool(availability),
             "no NotifyEvent with trigger Delta, component Connector, variable "
             "AvailabilityState and actualValue Available",
+            fr="Part 6 reusable state Booted, step 5 (NotifyEventRequest eventData[0] trigger Delta, "
+            "actualValue Available, component Connector, variable AvailabilityState)",
         )
     else:
         ctx.note(
@@ -191,6 +202,7 @@ async def boot(
         "Booted: SecurityEventNotification type is StartupOfTheDevice or ResetOrReboot",
         any(kind in SECURITY_STARTUP_EVENTS for kind in security_types),
         f"types={security_types}",
+        fr="Part 6 reusable state Booted, step 7",
     )
     await drain(ctx)
     return {"status": ctx.cp.registration_status}

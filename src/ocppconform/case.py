@@ -248,11 +248,13 @@ class CaseContext:
         value = _lookup(payload or {}, path)
         return self.check(name, value is None, f"{path} was {value!r}", fr=fr)
 
-    def check_schema(self, message_name: str, payload: dict, label: str | None = None) -> bool:
+    def check_schema(self, message_name: str, payload: dict, label: str | None = None, *, fr: str = "") -> bool:
         errors = self.schemas.validate(message_name, payload)
         detail = "" if not errors else "; ".join(errors[:4])
         self.schema_checked.add((message_name, self.payload_fingerprint(payload)))
-        return self.check(label or f"{message_name} matches the {self.schemas.version} schema", not errors, detail)
+        return self.check(
+            label or f"{message_name} matches the {self.schemas.version} schema", not errors, detail, fr=fr
+        )
 
     @staticmethod
     def payload_fingerprint(payload) -> str:
