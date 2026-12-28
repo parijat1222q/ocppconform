@@ -735,9 +735,9 @@ async def _cached_refusal(ctx: CaseContext, label: str, cached_status: str, csms
         f"{label}: the station asks the CSMS although its cache holds a refusal",
         bool(sent),
         "the station decided on the cached entry",
-        fr="Part 2 specification, C12.FR.05 (when an identifier is presented that is stored in the "
-        "Authorization Cache with a status other than Accepted, and the Charging Station is online, "
-        "it SHALL send an AuthorizeRequest to the CSMS)",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, C12.FR.05 (when an identifier is "
+        "presented that is stored in the Authorization Cache with a status other than Accepted, and "
+        "the Charging Station is online, it SHALL send an AuthorizeRequest to the CSMS)",
     )
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
