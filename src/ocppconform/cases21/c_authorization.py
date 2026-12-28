@@ -1305,6 +1305,20 @@ async def tc_c_40_cs(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_c_40_cs")
 
 
+# The deviation that proves the window in TC_C_43_CS: the same stop, 0.6s after the token. The
+# case's own fault stops at once.
+register(
+    FaultSpec(
+        name="invalid_group_token_stops_late_21",
+        description="Stops the running charge 0.6s after a same-group token the CSMS refused.",
+        expected_case="TC_C_43_CS",
+        expected_check="the transaction keeps running",
+        protocol="2.1",
+        station_switch="invalid_group_token_stops_late",
+    )
+)
+
+
 @case21(
     id="TC_C_43_CS",
     block=BLOCK,
@@ -1336,6 +1350,7 @@ async def tc_c_43_cs(ctx: CaseContext) -> None:
         {"idTokenInfo": {"status": "Invalid", "groupIdToken": {"idToken": "GROUP-1", "type": ctx.cp.cfg.id_token_type}}},
     )
     asked = len(ctx.cp_calls("Authorize"))
+    seen = len(ctx.payloads("TransactionEvent"))
     await ctx.cp.present_token(GROUP_TOKEN)
     await ctx.settle(0.5)
     ctx.check(
@@ -1345,11 +1360,20 @@ async def tc_c_43_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_C_43_CS, step 4 tool validation (an AuthorizeRequest for the refused token is "
         "sent instead of a decision on the local list entry)",
     )
+    # Read over a window rather than at the moment the token was presented: a station that ends
+    # the charge 0.6s later is the deviation this case exists to catch, and a check read after a
+    # fixed 0.5s settle passed it (fault invalid_group_token_stops_late_21).
+    not_stopped = await common.absent(
+        ctx,
+        "TransactionEvent",
+        since=seen,
+        predicate=lambda payload: payload.get("eventType") == "Ended"
+        or payload.get("triggerReason") == "StopAuthorized",
+    )
     events = ctx.payloads("TransactionEvent")
-    stopped = [event for event in events if event.get("eventType") == "Ended" or event.get("triggerReason") == "StopAuthorized"]
     ctx.check(
         "the transaction keeps running",
-        not stopped and ctx.cp.transaction is not None,
+        not_stopped and ctx.cp.transaction is not None,
         f"events={[event.get('triggerReason') for event in events]} transaction={ctx.cp.transaction}",
         fr="Part 6 TC_C_43_CS, step 1 (the group token the list refuses does not stop the running "
         "transaction; the CSMS is asked about it instead)",

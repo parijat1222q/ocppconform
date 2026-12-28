@@ -2081,6 +2081,14 @@ class ReferenceChargePoint:
         except Exception:  # noqa: BLE001 - the case may have ended first
             pass
 
+    async def _stop_group_token_late(self, key: tuple[int, int], delay: float = 0.6) -> None:
+        """Stop the charge on a refused same-group token, after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._tx_stop(key, "StopAuthorized", "Local", charging_state="EVConnected")
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
+
     async def _end_transaction_late(self, key: tuple[int, int], delay: float = 0.6) -> None:
         """End a transaction the station just resumed, after a delay. A fault, not a behaviour."""
         await asyncio.sleep(delay)
@@ -3461,6 +3469,11 @@ class ReferenceChargePoint:
             if status == "Accepted" and transaction.id_token in (None, token):
                 await self._tx_stop(key, "StopAuthorized", "Local", charging_state="EVConnected")
                 return status
+        if status != "Accepted" and transaction is not None and self.faults.on("invalid_group_token_stops_late"):
+            # The same deviation as invalid_group_token_stops, 0.6s later than a case reading after
+            # a fixed sleep is looking: the false pass the absence window closes.
+            self._spawn(self._stop_group_token_late(key), name="cp-late-tx-ended")
+            return status
         if status != "Accepted" and transaction is not None and (
             self.faults.on("invalid_group_token_stops") or self.faults.on("cached_invalid_group_stops")
         ):
