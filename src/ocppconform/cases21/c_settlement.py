@@ -617,6 +617,9 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
         "TC_C_122: the station does not raise the limit",
         not raised,
         f"events with a raised limit={raised}",
+        fr="Part 2 Specification, Edition 2 (2025-12-03), E16.FR.04: the Charging Station SHALL NOT "
+        "send a TransactionEventRequest with a transactionInfo.transactionLimit that exceeds a limit "
+        "that was previously set by CSMS",
     )
     check_station_payloads(ctx, "tc_c_122_cs_21")
 

@@ -973,7 +973,15 @@ async def tc_c_45_cs(ctx: CaseContext) -> None:
         if (event.get("transactionInfo") or {}).get("chargingState") == "Charging"
         or event.get("triggerReason") == "ChargingStateChanged"
     ]
-    ctx.check("no transaction starts on the master pass", not charging and ctx.cp.transaction is None, f"events={charging}")
+    ctx.check(
+        "no transaction starts on the master pass",
+        not charging and ctx.cp.transaction is None,
+        f"events={charging}",
+        fr="Part 6 (2023-06-30) Table 82, TC_C_45_CS: the note under step 2 says the Charging Station "
+        "will not authorize the transaction and send a TransactionEventRequest (with TxStartPoint "
+        "Authorized), and step 4 has the Charging Station NOT send a TransactionEventRequest with "
+        "chargingState Charging and triggerReason ChargingStateChanged",
+    )
 
 
 async def _master_pass_stops(ctx: CaseContext, *, evse: int | None, label: str) -> None:
