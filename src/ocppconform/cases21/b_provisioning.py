@@ -466,21 +466,44 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
         "the value the case asserts is established first: SetVariables is Accepted",
         (set_results[0].get("attributeStatus") if set_results else None),
         "Accepted",
+        fr="Part 6 TC_B_06_CS, preparation: the case sets the value it is about to assert",
     )
     results = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
     result = results[0]
-    ctx.check_equal("attributeStatus is Accepted", result.get("attributeStatus"), "Accepted")
-    ctx.check_equal("attributeType echoes Actual", result.get("attributeType"), "Actual")
-    ctx.check_equal("attributeValue is 300", result.get("attributeValue"), "300")
-    ctx.check_equal("component and variable names are echoed", (result.get("component", {}).get("name"), result.get("variable", {}).get("name")), ("OCPPCommCtrlr", "OfflineThreshold"))
+    ctx.check_equal(
+        "attributeStatus is Accepted",
+        result.get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 TC_B_06_CS, step 2 tool validation (attributeStatus Accepted)",
+    )
+    ctx.check_equal(
+        "attributeType echoes Actual",
+        result.get("attributeType"),
+        "Actual",
+        fr="Part 6 TC_B_06_CS, step 2 tool validation (attributeType Actual)",
+    )
+    ctx.check_equal(
+        "attributeValue is 300",
+        result.get("attributeValue"),
+        "300",
+        fr="Part 6 TC_B_06_CS, step 2 tool validation (attributeValue '300')",
+    )
+    ctx.check_equal(
+        "component and variable names are echoed",
+        (result.get("component", {}).get("name"), result.get("variable", {}).get("name")),
+        ("OCPPCommCtrlr", "OfflineThreshold"),
+        fr="Part 6 TC_B_06_CS, step 2 tool validation (component.name OCPPCommCtrlr, "
+        "variable.name OfflineThreshold)",
+    )
     if isinstance(original, str) and original != "300":
         restored = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", original, "Actual")])
         ctx.check_equal(
             "the value the station was configured with is put back",
             (restored[0].get("attributeStatus") if restored else None),
             "Accepted",
+            fr="Part 6 TC_B_06_CS, preparation: the case restores the value it found",
         )
     check_station_payloads(ctx, "tc_b_06_cs")
 
@@ -533,6 +556,7 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
         "the values the case asserts are established first: both SetVariables are Accepted",
         [result.get("attributeStatus") for result in set_results],
         ["Accepted", "Accepted"],
+        fr="Part 6 TC_B_07_CS, preparation: the case sets the values it is about to assert",
     )
     results = await _get(
         ctx,
@@ -541,15 +565,26 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
             ("AuthCtrlr", "LocalAuthorizeOffline", None, "Actual"),
         ],
     )
-    ctx.check_equal("the response carries one result per requested variable", len(results), 2)
+    ctx.check_equal(
+        "the response carries one result per requested variable",
+        len(results),
+        2,
+        fr="Part 6 TC_B_07_CS, step 2 tool validation (one GetVariableResult per requested variable)",
+    )
     statuses = [result.get("attributeStatus") for result in results]
     ctx.check(
         "both results are Accepted",
         statuses == ["Accepted", "Accepted"],
         f"attributeStatus values={statuses}",
+        fr="Part 6 TC_B_07_CS, step 2 tool validation (attributeStatus Accepted)",
     )
     values = {result.get("variable", {}).get("name"): result.get("attributeValue") for result in results}
-    ctx.check_equal("OfflineThreshold reads 300 and LocalAuthorizeOffline reads true", values, wanted)
+    ctx.check_equal(
+        "OfflineThreshold reads 300 and LocalAuthorizeOffline reads true",
+        values,
+        wanted,
+        fr="Part 6 TC_B_07_CS, step 2 tool validation (attributeValue '300' and 'true')",
+    )
     restore = [
         (component, variable, originals[variable], "Actual")
         for component, variable in variables
@@ -561,6 +596,7 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
             "the values the station was configured with are put back",
             [result.get("attributeStatus") for result in restored],
             ["Accepted"] * len(restore),
+            fr="Part 6 TC_B_07_CS, preparation: the case restores the values it found",
         )
     check_station_payloads(ctx, "tc_b_07_cs")
 
