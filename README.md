@@ -15,6 +15,25 @@ PICS-driven case selection is built in.
 All three documents, 1,108 charge-point cases in all, each with an injected fault
 that proves the case would notice a station getting it wrong.
 
+## What it proves, in numbers
+
+- **1,108 cases: 578 for 2.1, 423 for 2.0.1, 107 for 1.6.** Every one passes against the
+  suite's own reference charge point, and every case's injected fault makes its case fail -
+  the fault matrix runs each fault and checks it is caught.
+- **Against a real charger, external mode proves 420 of the 578 2.1 cases.** Of the other
+  158: 91 need a bench that can do something physical (plug a cable, cut power, present a
+  contract certificate, tap a card - `docs/BENCH.md` lists all sixteen actions and the cases
+  that need them), and 67 assert something no OCPP message reports, such as what the
+  authorisation cache holds or what the display shows.
+- **Against one real implementation, EVerest 2026.10.1, the suite raised 19 findings over
+  its life and 7 of them were our mistakes, not the station's.** Each of those seven was a
+  case that demanded more than its document does, or the opposite of it, and each is
+  recorded in the interop findings file with the commit that fixed it. That is the error
+  rate to hold us to: roughly one wrong finding in three.
+- **It is not a conformance claim.** The suite is not an OCA test lab and does not issue
+  certificates. What it gives you is the published cases, run against your charger, with the
+  frames, before you spend money in a lab.
+
 Documentation, including a five-minute quickstart that ends in a real failure:
 **https://parijat1222q.github.io/ocppconform/**
 
@@ -125,10 +144,10 @@ project, including the failures it exists to catch, is in
   counted as passes. Some of that state has no message at all: no OCPP message asks a
   station which charging-station certificate it has installed - `GetInstalledCertificateIds`
   carries roots and V2G chains only - so the cases that want it skip for good, not for want
-  of a substitute. Against a real station most skips are this: in a measured
-  stretch of 118 cases, 35 skipped for it - 19 read the station's own `auth`, 6 its
-  transaction store, 4 its installed certificates, 2 its root certificates and 4 other
-  internals.
+  of a substitute. The current count is above: 158 of the 578 2.1 cases skip in external
+  mode, 91 of them for a physical action and 67 because what they assert is a table no
+  message reports. `docs/EXTERNAL-COVERAGE.md` carries the row for every one of them, with
+  the read and the reason.
 - **External mode covers 2.0.1, 2.1 and 1.6, with 1.6 unproven against hardware.** The 1.6
   driver skips every case that needs the reference station's own state and names the reason;
   it has been run against a station that dials in over a socket, not against a lab unit. A
