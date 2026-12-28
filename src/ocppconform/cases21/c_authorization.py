@@ -1747,6 +1747,8 @@ async def tc_c_103_cs_21(ctx: CaseContext) -> None:
         "TC_C_103: the card is presented as a contactless card",
         bool(prepaid) and prepaid[0].get("type") in ("ISO14443", "ISO15693"),
         f"token={prepaid}",
+        fr="Part 6 TC_C_103_CS, step 1 tool validation (AuthorizeRequest idToken.type must be "
+        "ISO14443 or ISO15693 for a prepaid card)",
     )
     events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
     started = [event for event in events if event.get("eventType") == "Started"]
@@ -1757,18 +1759,24 @@ async def tc_c_103_cs_21(ctx: CaseContext) -> None:
         and named[0].get("idToken") == PREPAID_TOKEN
         and named[0].get("type") == (prepaid[0].get("type") if prepaid else None),
         f"started={named}",
+        fr="Part 6 TC_C_103_CS, step 3 tool validation (eventType Updated or Started, idToken.idToken "
+        "the prepaid card id, idToken.type the same as step 1)",
     )
     limits = [tx.transaction_limit or {} for tx in ctx.cp.transactions.values()]
     ctx.check(
         "TC_C_103: the station applies the cost limit the CSMS set",
         any(abs(float(limit.get("maxCost", 0)) - 123.32) < 0.001 for limit in limits),
         f"limits={limits}",
+        fr="Part 6 TC_C_103_CS, step 4 (the TransactionEventResponse carries "
+        "transactionLimit.maxCost 123.32, which the station applies to the transaction)",
     )
     ctx.check(
         "TC_C_103: the station starts charging",
         any((event.get("transactionInfo") or {}).get("chargingState") == "Charging" for event in events)
         or any(tx.charging_state == "Charging" for tx in ctx.cp.transactions.values()),
         f"events={[(event.get('eventType'), (event.get('transactionInfo') or {}).get('chargingState')) for event in events]}",
+        fr="Part 6 TC_C_103_CS, post-scenario validation "
+        "(transactionInfo.chargingState must transition to Charging)",
     )
     check_station_payloads(ctx, "tc_c_103_cs_21")
 
@@ -2573,14 +2581,25 @@ def _qr_limit_case(case_id: str, number: int, key: str, value, kwargs: dict, lab
             f"C{number}: the session starts with the {label} the code carried",
             ((started.get("transactionInfo") or {}).get("transactionLimit") or {}).get(key),
             value,
+            fr="Part 6 TC_C_129_CS, tool validation on steps 5, 6 and 7 combined (the first "
+            "TransactionEventRequest carries transactionInfo.transactionLimit.maxCost 50.00, the "
+            "value the QR code carried); C_130 validates the same with maxEnergy",
         )
         limit_sets = [event for event in events if event.get("triggerReason") == "LimitSet"]
-        ctx.check(f"C{number}: the station reports the limit it set", bool(limit_sets), "no LimitSet event was sent")
+        ctx.check(
+            f"C{number}: the station reports the limit it set",
+            bool(limit_sets),
+            "no LimitSet event was sent",
+            fr="Part 6 TC_C_129_CS, step 8 tool validation (a TransactionEventRequest with "
+            "triggerReason LimitSet)",
+        )
         if limit_sets:
             ctx.check_equal(
                 f"C{number}: the reported limit is the same {label}",
                 ((limit_sets[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get(key),
                 value,
+                fr="Part 6 TC_C_129_CS, step 8 tool validation "
+                "(transactionInfo.transactionLimit.maxCost must be 50.00)",
             )
         check_station_payloads(ctx, "body")
 
