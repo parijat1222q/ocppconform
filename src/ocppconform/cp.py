@@ -2034,6 +2034,19 @@ class ReferenceChargePoint:
             "transaction_ended": True,
         }
 
+    async def _start_late(self, key: tuple[int, int], delay: float = 0.6) -> None:
+        """Start a transaction the station just refused, after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            # The fault starts the session the CSMS just refused, so the authorization the start
+            # path consults is set to Accepted for the token that was refused.
+            status, token = self._auth_for(key)
+            if token:
+                self.auth_state[key] = ("Accepted", token)
+            await self._maybe_start(key)
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
+
     async def _end_transaction_late(self, key: tuple[int, int], delay: float = 0.6) -> None:
         """End a transaction the station just resumed, after a delay. A fault, not a behaviour."""
         await asyncio.sleep(delay)
@@ -3327,6 +3340,11 @@ class ReferenceChargePoint:
             await self._maybe_start(key)
             return status
         status = await self._authorize(key, token)
+        if status != "Accepted" and self.faults.on("starts_on_refused_token_late"):
+            # The deviation: the CSMS refused the token and the station starts a transaction
+            # anyway, 0.6s later. A case that reads "no transaction starts" after a fixed sleep
+            # passes this station, which is the false pass the absence window closes.
+            self._spawn(self._start_late(key), name="cp-late-tx-start")
         if status == "NoCredit" and self.faults.on("no_credit_card_starts_transaction"):
             status = "Accepted"
             self.auth_state[key] = ("Accepted", token)
@@ -3337,6 +3355,12 @@ class ReferenceChargePoint:
         if transaction is not None and status == "Accepted" and transaction.id_token not in (None, token):
             group = self.group_tokens.get(token)
             same_group = group is not None and self.group_tokens.get(transaction.id_token) == group
+            if self.faults.on("stops_on_other_token_late"):
+                # The deviation: a different token ends the transaction, but 0.6s later than a
+                # case that reads "the station does not end the transaction" after a fixed sleep
+                # is looking. The same false pass, moved into the window.
+                self._spawn(self._end_transaction_late(key), name="cp-late-tx-ended")
+                return status
             if (same_group and not self.faults.on("group_stop_ignored")) or self.faults.on("stop_on_any_token"):
                 await self._tx_stop(key, "StopAuthorized", "Local", charging_state="EVConnected")
                 return status

@@ -16,7 +16,7 @@ from dataclasses import replace
 from ..authstore import AuthEntry
 from ..cases import _common as common
 from ..case import CaseAborted, CaseContext
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import case21
 from ._schema_checks import check_station_payloads
 
@@ -68,14 +68,32 @@ async def _refused_token(ctx: CaseContext, label: str, token: str, status: str) 
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": status}})
     seen = len(ctx.cp_calls("Authorize"))
     await ctx.cp.present_token(token)
-    await ctx.settle(0.4)
+    await ctx.wait_until(lambda: len(ctx.cp_calls("Authorize")) > seen, timeout=common.ABSENCE_WINDOW)
     sent = _tokens(ctx, seen)
     ctx.check(
         f"{label}: the station asks the CSMS about the token it was given",
         any(t.get("idToken") == token for t in sent),
         f"tokens {[t.get('idToken') for t in sent]}",
     )
-    ctx.check(f"{label}: no transaction starts", not _started(ctx), "a TransactionEvent Started was sent")
+    # "No transaction starts" is read over its own window: a station that starts one at 0.6s
+    # would be invisible to a check read at the moment the Authorize answer arrived.
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
+    ctx.check(f"{label}: no transaction starts", not_started, "a TransactionEvent Started was sent")
+
+
+# The deviation that proves the window in TC_C_04_CS: a different token ends the transaction, but
+# 0.6s later. The case's own fault ends it at once.
+register(
+    FaultSpec(
+        name="stops_on_other_token_late",
+        description="Ends the transaction 0.6s after a different token is presented.",
+        expected_case="TC_C_04_CS",
+        expected_check="the station does not end the transaction",
+        protocol="2.1",
+    )
+)
 
 
 @case21(
@@ -104,14 +122,30 @@ async def tc_c_04_cs(ctx: CaseContext) -> None:
     # The other token is valid; it simply did not start this transaction.
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     await ctx.cp.present_token(OTHER_TOKEN)
-    await ctx.settle(0.4)
+    # Read over a window rather than at the moment the token was presented: a station that ends
+    # the transaction a moment later is exactly the deviation this case is for.
+    not_ended = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Ended"
+    )
     events = ctx.payloads("TransactionEvent")
-    ended = [p for p in events if p.get("eventType") == "Ended"]
-    ctx.check("the station does not end the transaction", not ended, "a TransactionEvent Ended was sent")
+    ctx.check("the station does not end the transaction", not_ended, "a TransactionEvent Ended was sent")
     ongoing = [p for p in events if p.get("eventType") in ("Started", "Updated")]
     last_id = ((ongoing[-1].get("transactionInfo") or {}).get("transactionId")) if ongoing else None
     ctx.check_equal("the transaction keeps its id", last_id, transaction_id)
     check_station_payloads(ctx, "tc_c_04_cs")
+
+
+# The deviation that proves the window in _refused_token: the CSMS refuses the token and the
+# station starts a transaction anyway, 0.6s later. The case's own fault starts it at once.
+register(
+    FaultSpec(
+        name="starts_on_refused_token_late",
+        description="Starts a transaction 0.6s after the CSMS refused the token.",
+        expected_case="TC_C_02_CS",
+        expected_check="no transaction starts",
+        protocol="2.1",
+    )
+)
 
 
 @case21(
