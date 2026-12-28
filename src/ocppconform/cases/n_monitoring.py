@@ -886,10 +886,15 @@ async def run_n_44_cs(ctx: CaseContext) -> None:
     component = Component("EVSE", ctx.cp.cfg.evse_id)
     await _clear_monitors(ctx, component, "Power")
     monitor = await _monitor(ctx, component, "Power", "UpperThreshold", 21000, severity=3, config=HARD_WIRED)
+    # The check reads the station's monitors the way a CSMS does; the detail string used to read the
+    # station's own table, and an f-string is evaluated whether or not the check fails, so in
+    # external mode this case raised on a diagnostic it never needed. A monitor's config is not on
+    # the wire anyway, so the detail names the ids the report carried.
+    held = await _held(ctx, component, "Power")
     ctx.check(
         "N44: the station holds the hard-wired monitor",
-        monitor in await _held(ctx, component, "Power"),
-        f"monitors={[(m.id, m.config) for m in ctx.cp.monitors.for_variable(component, 'Power')]}",
+        monitor in held,
+        f"monitors={[m.id for m in held]}",
     )
     response = await ctx.send("ClearVariableMonitoring", {"id": [monitor.id]})
     results = response.get("clearMonitoringResult") or []

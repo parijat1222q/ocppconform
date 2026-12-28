@@ -6,26 +6,26 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 159 separate cases: most rows below are one
+The hole is a handful of shared reads, not 158 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 180 of its 578 cases, and a 2.0.1 run
-does not run 116 of its 423.
+Edition 4 (2.1) external run does not run 179 of its 578 cases, and a 2.0.1 run
+does not run 115 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 159 cases stop
+Each is the same rule counted against the cases that edition registers: 158 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 180 unique case ids across both
+a coverage number unreadable. The two buckets are 179 unique case ids across both
 editions; 64 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 | Group | Cases |
 | --- | --- |
-| 1. Wire-derived substitute available | 2 |
+| 1. Wire-derived substitute available | 1 |
 | 2. Partly visible - a decision per case | 78 |
 | 3. Rig action only - an omission, not a limitation | 79 |
 
@@ -223,7 +223,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_N_26_CS | Retrieve Log Information - Diagnostics Log - Upload failed | N | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_N_36_CS | Retrieve Log Information - Second Request | N | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_N_41_CS | Set Variable Monitoring - Return to FactoryDefault | N | `monitors` | GetMonitoringReport | 1 |  |
-| TC_N_44_CS | Clear Monitoring - Rejected | N | `monitors` | GetMonitoringReport | 1 |  |
 | TC_N_52_CS | Set Variable Monitoring - Removing a VariableMonitor | N | `set_evse_power` | rig action `external.py` does not mirror | 3 | external |
 | TC_N_63_CS | Clear Customer Information - Clear and report - customerCertificate | N | `contract_certificate_hash_data`, `install_contract_certificate` | not on the wire: the contract certificate the station holds; rig action `external.py` does not mirror | 2 |  |
 | TC_O_06_CS | Set Display Message - Specific transaction - Success | O | `driver_display` | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire | 2 | external |
