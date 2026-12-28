@@ -640,6 +640,20 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_c_123_cs_21")
 
 
+# The deviation that proves the window in TC_C_124_CS: the station reports a cost of its own 2.5s
+# after the session ended, after the settle the case reads behind.
+register(
+    FaultSpec(
+        name="cost_details_reported_late_21",
+        description="Reports a cost of its own 2.5s after the session ended.",
+        expected_case="TC_C_124_CS",
+        expected_check="TC_C_124: the station reports no cost of its own",
+        protocol="2.1",
+        station_switch="cost_details_reported_late",
+    )
+)
+
+
 @case21(
     id="TC_C_124_CS",
     block=BLOCK,
@@ -727,10 +741,16 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
     await ctx.settle(0.5)
     await common.ev_disconnected(ctx)
     await ctx.settle(0.4)
+    # Read over a window, not at the instant the settle ends: a station that prices the session
+    # itself and reports it a moment later is the deviation this check is for
+    # (fault cost_details_reported_late_21).
+    not_costed = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: "costDetails" in payload
+    )
     with_cost = [payload for payload in ctx.payloads("TransactionEvent") if "costDetails" in payload]
     ctx.check(
         "TC_C_124: the station reports no cost of its own",
-        not with_cost,
+        not_costed,
         f"events with cost details={with_cost}",
     )
     check_station_payloads(ctx, "tc_c_124_cs_21")

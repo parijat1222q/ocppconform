@@ -5,6 +5,5 @@
 TC_C_104_CS :: TC_C_104: no energy is offered to the EV
 TC_C_104_CS :: TC_C_104: no transaction starts
 TC_C_122_CS :: TC_C_122: the station does not raise the limit
-TC_C_124_CS :: TC_C_124: the station reports no cost of its own
 TC_I_108_CS :: TC_I_108: the station never reports the session as charging
 TC_N_105_CS :: N105: no periodic event reports the monitor while its stream is open

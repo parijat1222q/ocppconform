@@ -1967,6 +1967,20 @@ class ReferenceChargePoint:
             cost_details=cost_details,
         )
 
+    async def _report_cost_late(self, transaction, delay: float = 2.5) -> None:
+        """Report a cost of the station's own after the session ended. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._tx_event(
+                transaction,
+                "Updated",
+                "Other",
+                charging_state="Idle",
+                cost_details=self._cost_details(transaction, final=True),
+            )
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
+
     async def _report_transaction_limit(self, transaction) -> None:
         await self._tx_event(transaction, "Updated", "LimitSet")
 
@@ -2135,6 +2149,10 @@ class ReferenceChargePoint:
         status = "Occupied" if self.evs[key].connected else "Available"
         if self.connector_status.get(key) != status:
             await self.status_notification(key[0], key[1], status)
+        if self.faults.on("cost_details_reported_late"):
+            # The deviation: the station prices the session itself and reports it 2.5s after it
+            # ended, after the settle a case reading "no cost of its own" would look at.
+            self._spawn(self._report_cost_late(transaction), name="cp-late-cost")
 
     # ---------------------------------------------------------- meter values
     def _ended_meter_values(self, transaction: Transaction) -> list[dict] | None:
