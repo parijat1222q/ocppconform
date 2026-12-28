@@ -764,12 +764,20 @@ async def tc_a_14_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
     )
-    ctx.check_equal("CertificateSignedResponse.status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "CertificateSignedResponse.status is Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_A_14_CS, step 6 tool validation (CertificateSignedResponse status must be "
+        "Rejected for a chain the station does not trust)",
+    )
     events = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check_in(
         "a SecurityEventNotification with type InvalidChargingStationCertificate is sent",
         "InvalidChargingStationCertificate",
         events,
+        fr="Part 6 TC_A_14_CS, step 7 tool validation (SecurityEventNotificationRequest type must "
+        "be InvalidChargingStationCertificate)",
     )
     check_station_payloads(ctx, "tc_a_14_cs")
 
@@ -905,15 +913,22 @@ async def tc_a_15_cs(ctx: CaseContext) -> None:
     # A window, not a sleep: 1.4s of settle passed a station that sends its second request at
     # 1.6s, and what the case is asserting is that none follows at all.
     before = len(ctx.cp_calls("SignCertificate"))
+    # The read in a name above the check: the absence audit reads the guard from the lines before
+    # a check, and a guard inside the arguments is one it cannot see.
+    silent = await common.absent(ctx, "SignCertificate", since=before)
     ctx.check(
         "no further SignCertificateRequest is sent after the CSMS rejects the CSR",
-        await common.absent(ctx, "SignCertificate", since=before),
+        silent,
         f"{len(ctx.cp_calls('SignCertificate')) - before} further SignCertificateRequest(s)",
+        fr="Part 6 TC_A_15_CS, main scenario (the CSMS rejects the CSR and the station does not ask "
+        "again on its own)",
     )
     ctx.check(
         "no certificate is installed",
         not ctx.cp.installed.get("ChargingStationCertificate"),
         f"installed={[c.common_name for c in ctx.cp.installed.get('ChargingStationCertificate', [])]}",
+        fr="Part 6 TC_A_15_CS, main scenario (a rejected CSR means no CertificateSigned follows, so "
+        "nothing is installed)",
     )
     check_station_payloads(ctx, "tc_a_15_cs")
 
