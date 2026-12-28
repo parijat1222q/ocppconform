@@ -1701,6 +1701,20 @@ async def tc_c_103_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_c_103_cs_21")
 
 
+# The deviation that proves the window in TC_C_104_CS: the station starts the session on a prepaid
+# card the CSMS answered NoCredit, 0.6s later - after the settle the case reads behind.
+register(
+    FaultSpec(
+        name="no_credit_card_starts_transaction_late_21",
+        description="Starts a transaction 0.6s after the CSMS answered NoCredit for a prepaid card.",
+        expected_case="TC_C_104_CS",
+        expected_check="TC_C_104: no transaction starts",
+        protocol="2.1",
+        station_switch="starts_on_refused_token_late",
+    )
+)
+
+
 @case21(
     id="TC_C_104_CS",
     block=BLOCK,
@@ -1756,18 +1770,29 @@ async def tc_c_104_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_C_104_CS, step 1 tool validation (idToken.type is ISO14443 or ISO15693 for a "
         "prepaid card)",
     )
+    # Both absences are read over a window rather than at the instant the settle ends: a station
+    # that starts the session 0.6s after NoCredit is the deviation this case is for (fault
+    # no_credit_card_starts_transaction_late_21).
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
     events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
     ctx.check(
         "TC_C_104: no transaction starts",
-        not any(event.get("eventType") == "Started" for event in events),
+        not_started,
         f"events={[event.get('eventType') for event in events]}",
         fr="Part 6 TC_C_104_CS, main scenario (the CSMS answers NoCredit, so no transaction starts "
         "for the prepaid card)",
     )
+    not_charging = await common.absent(
+        ctx,
+        "TransactionEvent",
+        predicate=lambda payload: (payload.get("transactionInfo") or {}).get("chargingState") == "Charging",
+    )
+    events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
     ctx.check(
         "TC_C_104: no energy is offered to the EV",
-        not any((event.get("transactionInfo") or {}).get("chargingState") == "Charging" for event in events)
-        and not ctx.cp.transactions,
+        not_charging and not ctx.cp.transactions,
         f"transactions={list(ctx.cp.transactions)}",
     )
     check_station_payloads(ctx, "tc_c_104_cs_21")
