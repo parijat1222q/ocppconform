@@ -58,6 +58,12 @@ step() {
 step "external-coverage table matches the code" \
   python3 scripts/external_coverage.py --check
 
+# The absence checks that still read after a fixed sleep are listed in a ledger that may only
+# shrink. A new one fails here rather than being counted by hand in a report, which is how "42"
+# and then "44" happened: a number nobody could reproduce.
+step "absence audit matches the ledger" \
+  python3 scripts/absence_audit.py --check
+
 if [ "$fast" -eq 0 ]; then
   # Exactly what CI's step 5 runs, in the same way: the whole tests directory, discovered, not a
   # list somebody maintains. A module added tomorrow is covered without editing this file.
