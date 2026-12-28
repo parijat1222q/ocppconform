@@ -1904,9 +1904,14 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_27_CS, step 3 tool validation (TransactionEventRequest eventType Ended, "
         "triggerReason ResetCommand, transactionInfo.stoppedReason ImmediateReset)",
     )
+    # Read the absence over no_reboot's window and hold the answer in a name, so the guard is
+    # visible above the check rather than buried inside its arguments: the absence audit reads the
+    # guard from the lines before a check, and a guard it cannot see is a guard it reports as
+    # missing. no_reboot answers True when the station stayed put.
+    stayed_put = await common.no_reboot(ctx, boots_before)
     ctx.check(
         "the station does not reboot",
-        await common.no_reboot(ctx, boots_before),
+        stayed_put,
         f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the EVSE reset",
         fr="Part 6 TC_B_27_CS, main scenario note (the EVSE reboots, not the station)",
     )
