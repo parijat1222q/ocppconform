@@ -1,6 +1,6 @@
 {
   "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
-  "observed_in": "interop run 52184148872 on 45be4b2, 2026-12-28, the widened 57-case list; run 52166242040 on 7ce6dd7 and 52134499752 on 2108e22 before it",
+  "observed_in": "interop run 52196905566 on 420e070, 2026-12-28, the widened 57-case list; run 52184148872 on 45be4b2, run 52166242040 on 7ce6dd7 and run 52134499752 on 2108e22 before it",
   "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS were entries here and are gone: each was a defect in our case, fixed in c372ac3 and dfec50f, and run 52088724877 shows them passing or skipping for a precondition that does not hold. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
   "findings": [
     {
@@ -80,6 +80,18 @@
       "verdict": "fail",
       "requirement": "Part 6 Edition 2 TC_O_01_CS: SetDisplayMessage is accepted, GetDisplayMessages is accepted, and NotifyDisplayMessages carries the message with its priority and content",
       "evidence": "the station sends no response to SetDisplayMessage or GetDisplayMessages at all"
+    },
+    {
+      "case": "TC_B_100_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_100_CS, requirements B09.FR.01, B09.FR.08, B09.FR.09, B09.FR.11, B09.FR.12: a network connection profile written to a configured slot is accepted, and that slot then reports the URL, identity and security profile it was given",
+      "evidence": "SetNetworkProfileResponse.status is not Accepted - the station answers Rejected, which the same run records in TC_B_45_CS, B_46, B_47 and B_49: it declares one network configuration slot (NetworkConfigurationPriority '1') and takes no profile for any other. The case then skipped for its own reason, that it reads the station's own 'faults' which a CSMS cannot see, but the check it failed before skipping is the station's own answer and is the same defect TC_A_20_CS records against B09.FR.06"
+    },
+    {
+      "case": "TC_B_104_CS",
+      "verdict": "fail",
+      "requirement": "Part 6 Edition 2 TC_B_104_CS, requirement B13.FR.02: with no transaction running, an ImmediateAndResume reset is a plain reboot - ResetResponse.status is Accepted and the station boots with reason RemoteReset",
+      "evidence": "ResetResponse.status is not Accepted, and the station does not boot with reason RemoteReset; the boot reason it does report is 'PowerUp', which is the deviation TC_B_20_CS and TC_B_23_CS record for a reset in the same run. The case then skipped for its own reason, that it reads the station's own 'faults' which a CSMS cannot see, but both checks it made before skipping failed"
     }
   ],
   "allowed_skips": [
@@ -96,20 +108,12 @@
       "reason": "external mode: asserts on the CSMS's answer to a boot the suite triggers, and this station booted before the case started"
     },
     {
-      "case": "TC_B_100_CS",
-      "reason": "external mode: the case reads the station's own 'faults', which lives inside the charge point and is not visible to a CSMS. The checks it made before skipping are not evidence about the station"
-    },
-    {
       "case": "TC_B_102_CS",
       "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
     },
     {
       "case": "TC_B_103_CS",
       "reason": "driving into a parking bay is a physical action, and this run has no action API to perform it: start the station's rig and pass --actions URL"
-    },
-    {
-      "case": "TC_B_104_CS",
-      "reason": "external mode: the case reads the station's own 'faults', which lives inside the charge point and is not visible to a CSMS. The checks it made before skipping are not evidence about the station"
     },
     {
       "case": "TC_B_14_CS",
