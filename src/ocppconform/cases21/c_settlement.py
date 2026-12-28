@@ -992,6 +992,8 @@ async def tc_e_112_cs_21(ctx: CaseContext) -> None:
         "TC_E_112: the connector is reported occupied after the restart",
         "Occupied" in statuses,
         f"statuses={statuses}",
+        fr="Part 6 TC_E_112_CS, step 3 tool validation (StatusNotificationRequest with connectorStatus "
+        "Occupied for the configured connector, Available for the others)",
     )
     resumed = [payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "TxResumed"]
     ctx.check(
@@ -999,11 +1001,15 @@ async def tc_e_112_cs_21(ctx: CaseContext) -> None:
         bool(resumed)
         and (resumed[-1].get("transactionInfo") or {}).get("transactionId") == transaction_id,
         f"resumed={resumed}",
+        fr="Part 6 TC_E_112_CS, step 13 tool validation (a TransactionEventRequest with eventType "
+        "Updated and triggerReason TxResumed for the transaction that was running)",
     )
     ctx.check_equal(
         "TC_E_112: energy transfer is not resumed",
         ((resumed[-1].get("transactionInfo") or {}) if resumed else {}).get("chargingState"),
         "SuspendedEVSE",
+        fr="Part 6 TC_E_112_CS, step 13 tool validation "
+        "(transactionInfo.chargingState SuspendedEVSE on the TxResumed event)",
     )
     check_station_payloads(ctx, "tc_e_112_cs_21")
 
@@ -1039,6 +1045,8 @@ async def tc_e_113_cs_21(ctx: CaseContext) -> None:
         "TC_E_113: the connector is reported occupied after the restart",
         "Occupied" in statuses,
         f"statuses={statuses}",
+        fr="Part 6 TC_E_113_CS, step 3 tool validation (StatusNotificationRequest with connectorStatus "
+        "Occupied for the configured connector, Available for the others)",
     )
     resumed = [payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "TxResumed"]
     ctx.check(
@@ -1046,11 +1054,15 @@ async def tc_e_113_cs_21(ctx: CaseContext) -> None:
         bool(resumed)
         and (resumed[-1].get("transactionInfo") or {}).get("transactionId") == transaction_id,
         f"resumed={resumed}",
+        fr="Part 6 TC_E_113_CS, step 13 tool validation (a TransactionEventRequest with eventType "
+        "Updated and triggerReason TxResumed for the transaction that was running)",
     )
     ctx.check_equal(
         "TC_E_113: energy transfer is resumed",
         ((resumed[-1].get("transactionInfo") or {}) if resumed else {}).get("chargingState"),
         "Charging",
+        fr="Part 6 TC_E_113_CS, step 13 tool validation (the TxResumed event's "
+        "transactionInfo.chargingState reports the transfer as running again)",
     )
     check_station_payloads(ctx, "tc_e_113_cs_21")
 
@@ -1107,11 +1119,15 @@ async def tc_e_114_cs_21(ctx: CaseContext) -> None:
         "TC_E_114: the station boots after the restart",
         any(payload.get("reason") == "PowerUp" for payload in ctx.payloads("BootNotification")),
         f"boot reasons={[payload.get('reason') for payload in ctx.payloads('BootNotification')]}",
+        fr="Part 6 TC_E_114_CS, post-scenario validation (the Charging Station boots normally after "
+        "the restart)",
     )
     ctx.check(
         "TC_E_114: the station does not claim to have resumed the transaction",
         not _resumed_events(ctx),
         f"resumed={_resumed_events(ctx)}",
+        fr="Part 6 TC_E_114_CS, post-scenario validation (no Transaction related message with "
+        "triggerReason TxResumed is sent, since resuming is not supported)",
     )
     check_station_payloads(ctx, "tc_e_114_cs_21")
 
