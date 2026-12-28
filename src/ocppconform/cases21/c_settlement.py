@@ -1586,7 +1586,13 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_E_108: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_E_108: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_E_108_CS, step 2 tool validation (SetDefaultTariffResponse status must be "
+        "Accepted)",
+    )
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
     transaction = ctx.cp.transaction
@@ -1603,6 +1609,8 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         bool(running)
         and ((running[0].get("costDetails") or {}).get("totalCost") or {}).get("typeOfCost") == "NormalCost",
         f"running={running[:1]}",
+        fr="Part 6 TC_E_108_CS, step 4 tool validation (triggerReason RunningCost with no "
+        "transactionLimit, costDetails currency EUR and typeOfCost NormalCost)",
     )
     ctx.cp.set_transaction_limit(0.10)
     await ctx.settle(0.6)
@@ -1615,6 +1623,8 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         and abs(float(((limits[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0) - 0.10)
         <= 0.01,
         f"limit events={limits}",
+        fr="Part 6 TC_E_108_CS, step 6 tool validation (triggerReason LimitSet with maxCost 2.00 in "
+        "the document; this case sets 0.10 so the limit is reached inside the run)",
     )
     await ctx.collect(["TransactionEvent"], 12.0)
     totals = [
@@ -1626,6 +1636,8 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         "TC_E_108: the running cost stays below the limit until it is reached",
         any(0.0 < value < 0.10 for value in totals),
         f"running totals={totals}",
+        fr="Part 6 TC_E_108_CS, step 8 tool validation (a RunningCost event whose total exclTax and "
+        "inclTax are below the limit, with currency EUR and typeOfCost NormalCost)",
     )
     reached = [
         payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "CostLimitReached"
@@ -1634,6 +1646,8 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         "TC_E_108: the session reports the cost limit being reached",
         bool(reached) and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE",
         f"reached={reached}",
+        fr="Part 6 TC_E_108_CS, the tool validation that follows step 8 (a TransactionEventRequest "
+        "with triggerReason CostLimitReached and chargingState SuspendedEVSE)",
     )
     check_station_payloads(ctx, "tc_e_108_cs_21")
 
