@@ -412,15 +412,28 @@ async def tc_b_30_cs(ctx: CaseContext) -> None:
         await ctx.cp.cold_boot()
     else:
         await ctx.cp.boot("PowerUp")
-    ctx.check_equal("the boot response is Rejected", ctx.cp.registration_status, "Rejected")
+    ctx.check_equal(
+        "the boot response is Rejected",
+        ctx.cp.registration_status,
+        "Rejected",
+        fr="Part 6 TC_B_30_CS, main scenario step 2 (BootNotificationResponse status Rejected)",
+    )
     response = await ctx.send("GetBaseReport", {"requestId": 1, "reportBase": "FullInventory"})
-    ctx.check_equal("GetBaseReport is answered with CALLERROR SecurityError", response.get("__error__"), "SecurityError")
+    ctx.check_equal(
+        "GetBaseReport is answered with CALLERROR SecurityError",
+        response.get("__error__"),
+        "SecurityError",
+        fr="Part 6 TC_B_30_CS, main scenario step 4 (CALLERROR SecurityError for a non-BootNotification "
+        "CALL while the boot is Rejected)",
+    )
     results = [f for f in ctx.frames() if f.kind == "CALLRESULT" and f.direction == "csms->cp"]
     calls = ctx.csms_calls("GetBaseReport")
     ctx.check(
         "no CALLRESULT is sent for that request",
         bool(calls) and not any(f.unique_id == calls[0].unique_id for f in results),
         f"CALLRESULT ids={[f.unique_id for f in results]}",
+        fr="Part 6 TC_B_30_CS, main scenario step 4 (the answer to the request is a CALLERROR, not a "
+        "CALLRESULT; the table's tool validations are N/a)",
     )
     check_station_payloads(ctx, "tc_b_30_cs")
 
@@ -624,8 +637,18 @@ async def tc_b_32_cs(ctx: CaseContext) -> None:
     results = await _get(ctx, [("UnknownComponent", "OfflineThreshold", None, None)])
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
-    ctx.check_equal("attributeStatus is UnknownComponent", results[0].get("attributeStatus"), "UnknownComponent")
-    ctx.check_equal("the unknown component name is echoed back", results[0].get("component", {}).get("name"), "UnknownComponent")
+    ctx.check_equal(
+        "attributeStatus is UnknownComponent",
+        results[0].get("attributeStatus"),
+        "UnknownComponent",
+        fr="Part 6 TC_B_32_CS, step 2 tool validation (getVariableResult[0].attributeStatus UnknownComponent)",
+    )
+    ctx.check_equal(
+        "the unknown component name is echoed back",
+        results[0].get("component", {}).get("name"),
+        "UnknownComponent",
+        fr="Part 6 TC_B_32_CS, step 2 tool validation (component.name echoes the unknown name sent)",
+    )
     check_station_payloads(ctx, "tc_b_32_cs")
 
 
@@ -652,8 +675,18 @@ async def tc_b_33_cs(ctx: CaseContext) -> None:
     results = await _get(ctx, [("OCPPCommCtrlr", "UnknownVariable", None, None)])
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
-    ctx.check_equal("attributeStatus is UnknownVariable", results[0].get("attributeStatus"), "UnknownVariable")
-    ctx.check_equal("the variable name is echoed back", results[0].get("variable", {}).get("name"), "UnknownVariable")
+    ctx.check_equal(
+        "attributeStatus is UnknownVariable",
+        results[0].get("attributeStatus"),
+        "UnknownVariable",
+        fr="Part 6 TC_B_33_CS, step 2 tool validation (getVariableResult[0].attributeStatus UnknownVariable)",
+    )
+    ctx.check_equal(
+        "the variable name is echoed back",
+        results[0].get("variable", {}).get("name"),
+        "UnknownVariable",
+        fr="Part 6 TC_B_33_CS, step 2 tool validation (variable.name echoes the unknown name sent)",
+    )
     check_station_payloads(ctx, "tc_b_33_cs")
 
 
@@ -684,8 +717,15 @@ async def tc_b_34_cs(ctx: CaseContext) -> None:
         "attributeStatus is NotSupportedAttributeType for attributeType Target",
         results[0].get("attributeStatus"),
         "NotSupportedAttributeType",
+        fr="Part 6 TC_B_34_CS, step 2 tool validation (attributeStatus NotSupportedAttributeType for "
+        "attributeType Target)",
     )
-    ctx.check_equal("the requested attributeType is echoed back", results[0].get("attributeType"), "Target")
+    ctx.check_equal(
+        "the requested attributeType is echoed back",
+        results[0].get("attributeType"),
+        "Target",
+        fr="Part 6 TC_B_34_CS, step 2 tool validation (attributeType Target)",
+    )
     check_station_payloads(ctx, "tc_b_34_cs")
 
 
@@ -813,8 +853,18 @@ async def tc_b_35_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("UnknownComponent", "OfflineThreshold", "300", None)])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal("attributeStatus is UnknownComponent", results[0].get("attributeStatus"), "UnknownComponent")
-    ctx.check_equal("the component name is echoed back", results[0].get("component", {}).get("name"), "UnknownComponent")
+    ctx.check_equal(
+        "attributeStatus is UnknownComponent",
+        results[0].get("attributeStatus"),
+        "UnknownComponent",
+        fr="Part 6 TC_B_35_CS, step 2 tool validation (setVariableResult[0].attributeStatus UnknownComponent)",
+    )
+    ctx.check_equal(
+        "the component name is echoed back",
+        results[0].get("component", {}).get("name"),
+        "UnknownComponent",
+        fr="Part 6 TC_B_35_CS, step 2 tool validation (component.name echoes the unknown name sent)",
+    )
     check_station_payloads(ctx, "tc_b_35_cs")
 
 
@@ -838,8 +888,18 @@ async def tc_b_36_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("OCPPCommCtrlr", "UnknownVariable", "300", None)])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal("attributeStatus is UnknownVariable", results[0].get("attributeStatus"), "UnknownVariable")
-    ctx.check_equal("the variable name is echoed back", results[0].get("variable", {}).get("name"), "UnknownVariable")
+    ctx.check_equal(
+        "attributeStatus is UnknownVariable",
+        results[0].get("attributeStatus"),
+        "UnknownVariable",
+        fr="Part 6 TC_B_36_CS, step 2 tool validation (setVariableResult[0].attributeStatus UnknownVariable)",
+    )
+    ctx.check_equal(
+        "the variable name is echoed back",
+        results[0].get("variable", {}).get("name"),
+        "UnknownVariable",
+        fr="Part 6 TC_B_36_CS, step 2 tool validation (variable.name echoes the unknown name sent)",
+    )
     check_station_payloads(ctx, "tc_b_36_cs")
 
 
@@ -869,8 +929,15 @@ async def tc_b_37_cs(ctx: CaseContext) -> None:
         "attributeStatus is NotSupportedAttributeType for attributeType Target",
         results[0].get("attributeStatus"),
         "NotSupportedAttributeType",
+        fr="Part 6 TC_B_37_CS, step 2 tool validation (attributeStatus NotSupportedAttributeType for "
+        "attributeType Target)",
     )
-    ctx.check_equal("the requested attributeType is echoed back", results[0].get("attributeType"), "Target")
+    ctx.check_equal(
+        "the requested attributeType is echoed back",
+        results[0].get("attributeType"),
+        "Target",
+        fr="Part 6 TC_B_37_CS, step 2 tool validation (attributeType Target)",
+    )
     check_station_payloads(ctx, "tc_b_37_cs")
 
 
