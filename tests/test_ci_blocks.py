@@ -23,17 +23,37 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
 
+def document_ids(protocol: str) -> set[str]:
+    """The case ids the published document holds, which is the set the matrix loops are for.
+
+    The registry is not that set. A case pack adds its own cases and faults to it at run time,
+    and the pack tests do exactly that before this module's tests run - a pack fault with an
+    invented block letter would then read as a block the nightly matrix never runs, which is
+    true of the pack and not of the document.
+    """
+    from ocppconform import coverage, coverage16, coverage21
+
+    if protocol == "2.1":
+        return {row["id"] for row in coverage21.inventory()}
+    if protocol == "1.6":
+        return {row["id"] for row in coverage16.inventory()}
+    return coverage.edition_ids(3) | coverage.edition_ids(4)
+
+
 def faulted_blocks(protocol: str) -> set[str]:
-    """The block letters of every case that carries a fault, for one protocol's whole registry."""
+    """The block letters of the document's cases that carry a fault."""
     from ocppconform import cases16, runner21  # noqa: F401 - imported for their registration
     from ocppconform.faults import CATALOGUE, PROTOCOLS
 
     import ocppconform.cases  # noqa: F401 - the 2.0.1 registry
 
     runner21.register_all()
+    in_document = document_ids(protocol)
     blocks: set[str] = set()
     for name, spec in CATALOGUE.items():
         if protocol not in PROTOCOLS.get(name, set()):
+            continue
+        if spec.expected_case not in in_document:
             continue
         parts = spec.expected_case.split("_")
         if len(parts) > 1:
@@ -71,6 +91,29 @@ class CiBlockCoverageTest(unittest.TestCase):
                     [],
                     f"{protocol} cases with a fault sit in blocks the CI matrix never runs: {missing}",
                 )
+
+    def test_a_case_packs_fault_is_not_a_block_of_the_document(self) -> None:
+        """Proved with the shape that broke this test in CI: a registered fault outside the list.
+
+        The pack tests register a fault for an invented case before this module runs, so the
+        registry holds a block the document does not have. The test must read the document.
+        """
+        from ocppconform.faults import CATALOGUE, PROTOCOLS, FaultSpec, register
+
+        before = faulted_blocks("2.1")
+        spec = FaultSpec(
+            name="pack_demo_fault_for_this_test",
+            description="a pack case outside the 2.1 document",
+            expected_case="TC_Z_99_CS",
+            expected_check="nothing",
+            protocol="2.1",
+        )
+        register(spec)
+        try:
+            self.assertEqual(faulted_blocks("2.1"), before)
+        finally:
+            CATALOGUE.pop(spec.name, None)
+            PROTOCOLS.pop(spec.name, None)
 
     def test_the_loops_do_not_name_blocks_with_no_case(self) -> None:
         """A stale letter is a step that runs nothing and reports success for it."""

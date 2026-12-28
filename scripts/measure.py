@@ -99,14 +99,26 @@ def cases_with_faults(protocol: str, edition: int) -> list[tuple[str, str, str]]
         check=False,
     )
     catalogue, coverage = _package(protocol)
-    wanted_ids = coverage.edition_ids(edition) if protocol == "2.0.1" else None
+    # The document's own list, not the registry: a case pack adds cases and faults at run time,
+    # and measuring a pack's case as if it were the document's would put a number on the wrong
+    # thing. For 2.0.1 the list is the target edition's.
+    if protocol == "2.0.1":
+        wanted_ids = coverage.edition_ids(edition)
+    elif protocol == "2.1":
+        from ocppconform import coverage21
+
+        wanted_ids = {row["id"] for row in coverage21.inventory()}
+    else:
+        from ocppconform import coverage16
+
+        wanted_ids = {row["id"] for row in coverage16.inventory()}
     pairs: list[tuple[str, str, str]] = []
     for line in out.stdout.splitlines():
         match = re.match(r"\s*(\S+)\s+->\s+(TC_\S+)\s", line)
         if not match:
             continue
         name, case = match.group(1), match.group(2)
-        if wanted_ids is not None and case not in wanted_ids:
+        if case not in wanted_ids:
             continue
         spec = catalogue.get(name)
         if spec is None or not spec.expected_check:
