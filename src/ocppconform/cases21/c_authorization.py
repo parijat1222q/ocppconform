@@ -551,13 +551,14 @@ async def _offline_invalid_case(
     await ctx.settle(1.5)
     events = [payload for payload in ctx.payloads("TransactionEvent")]
     offline_events = [event for event in events if event.get("offline") is True]
+    # The helper's check, so the helper carries the citation: the offline flag on queued
+    # TransactionEventRequests is what the C_15-C_18 tables validate, and attributing it to whichever
+    # case decorator sits above it is how C_21 was once credited with C_22's work. The comment sits
+    # above the call rather than inside its arguments, where the citation scan could not see it.
     ctx.check(
         f"{label}: the queued events are marked offline",
         bool(offline_events),
         f"events={[(e.get('triggerReason'), e.get('offline')) for e in events]}",
-        # The helper's check, so the helper carries the citation: the offline flag on queued
-        # TransactionEventRequests is what the C_15-C_18 tables validate, and attributing it to
-        # whichever case decorator sits above it is how C_21 was once credited with C_22's work.
         fr="Part 6 TC_C_18_CS, step 3 tool validation (the queued TransactionEventRequests carry "
         "offline true); the same offline flag is what C_15/C_16/C_17 assert",
     )
@@ -1874,6 +1875,8 @@ async def tc_c_104_cs_21(ctx: CaseContext) -> None:
         "TC_C_104: no energy is offered to the EV",
         not_charging and not ctx.cp.transactions,
         f"transactions={list(ctx.cp.transactions)}",
+        fr="Part 6 TC_C_104_CS, post-scenario validation (the Charging Station must not offer energy "
+        "to the EV)",
     )
     check_station_payloads(ctx, "tc_c_104_cs_21")
 
