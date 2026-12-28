@@ -2354,7 +2354,6 @@ async def run_d_06_cs_21(ctx: CaseContext) -> None:
     preconditions='the station implements the Local Authorization List and stores it in non-volatile memory',
     assertions=(
         'ResetResponse.status is Accepted',
-        'the station boots with reason RemoteReset',
         'GetLocalListVersion still reports the version the list had before the reboot',
         'the entries are still in the list after the reboot',
     ),
@@ -2368,7 +2367,12 @@ async def run_d_06_cs_21(ctx: CaseContext) -> None:
     configure=_TWINS['TC_D_07_CS'].configure,
 )
 async def run_d_07_cs_21(ctx: CaseContext) -> None:
-    await d_local_list.run_d_07_cs(ctx)
+    # No boot-reason check here: Table 66 of Part 6 Edition 2 validates step 2's
+    # GetLocalListVersionResponse versionNumber and nothing else, and the Booted state it takes
+    # as a prerequisite validates the ResetResponse status and the connector reports, never a
+    # reason. The boot reason is the 2.0.1 Edition 4 case's requirement, and this twin is not
+    # that case.
+    await d_local_list.run_d_07_cs(ctx, require_remote_reset=False)
     check_station_payloads(ctx, "run_d_07_cs_21")
 
 @case21(

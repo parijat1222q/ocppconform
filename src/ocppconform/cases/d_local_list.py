@@ -340,7 +340,15 @@ async def run_d_06_cs(ctx: CaseContext) -> None:
     ),
     preconditions="the station implements the Local Authorization List and stores it in non-volatile memory",
 )
-async def run_d_07_cs(ctx: CaseContext) -> None:
+async def run_d_07_cs(ctx: CaseContext, require_remote_reset: bool = True) -> None:
+    """Send a list, reboot, and read the list back.
+
+    ``require_remote_reset`` is for the 2.0.1 Edition 4 case, whose text this body was written
+    from. The 2.1 Edition 2 case (Table 66) validates only step 2's GetLocalListVersionResponse
+    versionNumber and takes the reboot from the Booted state, whose tool validations name the
+    ResetResponse status and the connector reports but never a boot reason, so the 2.1 twin turns
+    the reason check off rather than demanding something its document does not ask.
+    """
     await common.booted(ctx)
     await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     boots = ctx.payloads("BootNotification")
@@ -351,11 +359,12 @@ async def run_d_07_cs(ctx: CaseContext) -> None:
         await ctx.settle(0.1)
         deadline += 0.1
         boots = ctx.payloads("BootNotification")
-    ctx.check(
-        "D07: the station boots with reason RemoteReset",
-        any(b.get("reason") == "RemoteReset" for b in boots[1:]),
-        f"reasons {[b.get('reason') for b in boots]}",
-    )
+    if require_remote_reset:
+        ctx.check(
+            "D07: the station boots with reason RemoteReset",
+            any(b.get("reason") == "RemoteReset" for b in boots[1:]),
+            f"reasons {[b.get('reason') for b in boots]}",
+        )
     await ctx.settle(0.4)
     ctx.check_equal(
         "D07: GetLocalListVersion still reports the version the list had before the reboot", await _version(ctx), 5
