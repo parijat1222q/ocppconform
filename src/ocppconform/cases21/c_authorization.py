@@ -80,6 +80,10 @@ async def _refused_token(ctx: CaseContext, label: str, token: str, status: str) 
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
+    # Uncited, and the reason is in the case: C_09, C_10 and C_11 end at "Execute Reusable State
+    # Authorized" with tool validations and post-scenario validations both N/a, so their tables say
+    # nothing about a transaction not starting. C12.FR.05 covers the AuthorizeRequest above but not
+    # this, and the reusable state's own definition is not a requirement line we can quote.
     ctx.check(f"{label}: no transaction starts", not_started, "a TransactionEvent Started was sent")
 
 
@@ -731,6 +735,9 @@ async def _cached_refusal(ctx: CaseContext, label: str, cached_status: str, csms
         f"{label}: the station asks the CSMS although its cache holds a refusal",
         bool(sent),
         "the station decided on the cached entry",
+        fr="Part 2 specification, C12.FR.05 (when an identifier is presented that is stored in the "
+        "Authorization Cache with a status other than Accepted, and the Charging Station is online, "
+        "it SHALL send an AuthorizeRequest to the CSMS)",
     )
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
