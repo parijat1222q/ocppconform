@@ -766,6 +766,9 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
         "TC_C_124: the session starts with a direct payment token",
         bool(paid) and bool((paid[0].get("idToken") or {}).get("idToken")),
         f"payment events={paid[:1]}",
+        fr="Part 6 TC_C_124_CS, tool validation on steps 3, 4 and 5 combined (the first "
+        "TransactionEventRequest carries a DirectPayment idToken and "
+        "transactionInfo.transactionLimit.maxCost 50.00)",
     )
     limit_events = [
         payload
@@ -778,6 +781,8 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
         "TC_C_124: the limit the CSMS set is reported on the transaction",
         bool(limit_events),
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_C_124_CS, step 6 tool validation (triggerReason LimitSet with "
+        "transactionInfo.transactionLimit.maxCost 50.00)",
     )
     transaction = ctx.cp.transaction
     if transaction is None:
@@ -797,6 +802,9 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
         "TC_C_124: the station reports no cost of its own",
         not_costed,
         f"events with cost details={with_cost}",
+        fr="Part 6 TC_C_124_CS, configuration state (TariffCostCtrlr.Enabled[Cost] is false: the "
+        "station does not calculate cost, so it reports none of its own); a configuration line, not "
+        "a tool validation",
     )
     check_station_payloads(ctx, "tc_c_124_cs_21")
 
