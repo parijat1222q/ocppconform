@@ -1,7 +1,7 @@
 {
  "target": "EVerest 2026.10.1 (libocpp, OCPPmulti module, security profile 2, identity CP001)",
  "observed_in": "interop run 52196905566 on 420e070, 2026-12-28, the widened 57-case list; run 52184148872 on 45be4b2, run 52166242040 on 7ce6dd7 and run 52134499752 on 2108e22 before it",
- "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS were entries here and are gone: each was a defect in our case, fixed in c372ac3 and dfec50f, and run 52088724877 shows them passing or skipping for a precondition that does not hold. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
+ "note": "One entry per case EVerest is known to fail, with the requirement it violates and the station's own answer as the evidence. Seven entries have been withdrawn over the project's life because each was a defect in our case rather than in the station: TC_B_07_CS, TC_B_15_CS, TC_B_18_CS and TC_B_28_CS (fixed in c372ac3 and dfec50f), then TC_B_11_CS, TC_B_39_CS (cf0a4a7) and TC_A_22_CS (e695cfa) - each demanded more than its document does, or the opposite of it. Nineteen findings have been raised in all, so seven of nineteen were our error. The cascade errors of runs 18 and 19 are deliberately absent - a crash is not a finding.",
  "findings": [
   {
    "case": "TC_A_04_CS",
