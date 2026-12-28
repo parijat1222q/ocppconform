@@ -7,9 +7,12 @@ import asyncio
 import errno
 import hashlib
 import json
+import os
+import shutil
 import sys
 import time
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import OCPP_VERSION, __version__
@@ -220,6 +223,80 @@ def _print_case(result: CaseResult) -> None:
         print(f"        error: {result.error}")
 
 
+#: How many per-invocation run directories to keep. Each one is small (the reports plus the
+#: invocation record), and a run's evidence is worth more than the disk it takes.
+KEEP_RUN_DIRS = 200
+
+
+def _run_dir(out_dir: Path) -> Path:
+    """A fresh directory for one invocation, never an existing one.
+
+    The canonical ``suite.json``/``suite.md`` are overwritten by every run, so an error text that
+    only ever lived there was gone the moment the next run started - which is how one unexplained
+    case error was lost. Each invocation now keeps its own copy under ``<out>/runs/``.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    base = out_dir / "runs" / f"{stamp}-{os.getpid()}"
+    path = base
+    suffix = 0
+    while True:
+        try:
+            path.mkdir(parents=True)
+            return path
+        except FileExistsError:
+            suffix += 1
+            path = Path(f"{base}-{suffix}")
+
+
+def _prune_run_dirs(out_dir: Path, keep: int = KEEP_RUN_DIRS) -> None:
+    runs = out_dir / "runs"
+    if not runs.is_dir():
+        return
+    dirs = sorted((p for p in runs.iterdir() if p.is_dir()), key=lambda p: p.name)
+    for old in dirs[:-keep] if len(dirs) > keep else []:
+        shutil.rmtree(old, ignore_errors=True)
+
+
+def _keep_run(result: SuiteResult, out_dir: Path, written: list[Path]) -> Path:
+    """Copy this invocation's reports and its errors into a directory of their own."""
+    run_dir = _run_dir(out_dir)
+    for path in written:
+        shutil.copy2(path, run_dir / path.name)
+    errors = [
+        {"case": case.case.id, "status": case.status, "error": case.error,
+         "checks": len(case.checks), "checks_held": sum(1 for c in case.checks if c.ok)}
+        for case in result.cases
+        if case.error or case.status == "error"
+    ]
+    (run_dir / "errors.json").write_text(json.dumps(errors, indent=2) + "\n", encoding="utf-8")
+    (run_dir / "invocation.json").write_text(
+        json.dumps(
+            {
+                "argv": sys.argv,
+                "cwd": os.getcwd(),
+                "started_at": datetime.now(timezone.utc).isoformat(),
+                "duration_s": result.duration_s,
+                "mode": result.mode,
+                "target": result.target,
+                "summary": result.summary,
+                "reports": [path.name for path in written],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    if errors:
+        lines = [
+            f"{entry['case']}: {entry['status']} after {entry['checks_held']}/{entry['checks']} checks held"
+            f"\n  {entry['error']}"
+            for entry in errors
+        ]
+        (run_dir / "errors.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _prune_run_dirs(out_dir)
+    return run_dir
+
+
 def _write_reports(result: SuiteResult, out_dir: Path, formats: list[str], stem: str) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -229,6 +306,8 @@ def _write_reports(result: SuiteResult, out_dir: Path, formats: list[str], stem:
         written.append(write_markdown(result, out_dir / f"{stem}.md"))
     if "html" in formats:
         written.append(write_html(result, out_dir / f"{stem}.html"))
+    run_dir = _keep_run(result, out_dir, written)
+    written.append(run_dir / "invocation.json")
     return written
 
 
