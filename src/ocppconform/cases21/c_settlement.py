@@ -176,6 +176,9 @@ async def _paid_session(
         and float(((paid[0].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0)
         == 50.0,
         f"paid events={paid[:1]}",
+        fr="Part 6 TC_C_114_CS, tool validation on steps 3, 4 and 5 combined (the first "
+        "TransactionEventRequest carries a DirectPayment idToken and "
+        "transactionInfo.transactionLimit.maxCost 50.00); the sibling cases validate the same event",
     )
     await ctx.settle(2.0)
     transaction = ctx.cp.transaction
