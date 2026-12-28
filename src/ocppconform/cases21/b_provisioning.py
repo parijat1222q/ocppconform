@@ -2645,11 +2645,19 @@ def _names(entries: list[dict]) -> set[tuple[str, str, str | None]]:
 async def tc_b_14_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "SummaryInventory", request_id=21)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal(
+        "GetBaseReportResponse status is Accepted",
+        result["response"].get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_14_CS, step 2 tool validation (status Accepted; statusInfo absent or "
+        "statusInfo.reasonCode NoError)",
+    )
     ctx.check(
         "the SummaryInventory report carries report data",
         bool(result["entries"]) and not ctx.cp.faults.on("summary_inventory_reported_empty"),
         f"{len(result['entries'])} entries",
+        fr="Part 6 TC_B_14_CS, step 3 tool validation (NotifyReportRequest with requestId, "
+        "generatedAt and seqNo 0) and the post-scenario check of all received variables",
     )
     check_station_payloads(ctx, "tc_b_14_cs")
 
@@ -2685,11 +2693,15 @@ async def tc_b_16_cs(ctx: CaseContext) -> None:
         "only components whose Enabled variable is true are reported",
         {name for name, variable, _ in reported if variable == "Enabled"} == {name for name, _, _ in enabled},
         f"reported {sorted(reported, key=str)}",
+        fr="Part 6 TC_B_16_CS, step 3 tool validation (reportData.variable.name Enabled, "
+        "variableAttribute.value 'true')",
     )
     ctx.check(
         "every enabled component is reported",
         {name for name, _, _ in enabled} <= {name for name, _, _ in reported},
         f"enabled {sorted(enabled, key=str)}",
+        fr="Part 6 TC_B_16_CS, step 3 tool validation with the componentCriteria Enabled request of "
+        "step 1: the report covers every component whose Enabled is true",
     )
     check_station_payloads(ctx, "tc_b_16_cs")
 
@@ -2728,11 +2740,15 @@ async def tc_b_17_cs(ctx: CaseContext) -> None:
         "the report carries AvailabilityState of EVSE 1",
         any(name == "EVSE" and variable == "AvailabilityState" for name, variable, _ in reported),
         f"reported {sorted(reported, key=str)}",
+        fr="Part 6 TC_B_17_CS, step 3 tool validation (reportData.component.name EVSE, "
+        "component.evse.id 1, reportData.variable.name AvailabilityState)",
     )
     ctx.check(
         "the report carries only what was asked for",
         reported == {("EVSE", "AvailabilityState", None)},
         f"reported {sorted(reported, key=str)}",
+        fr="Part 6 TC_B_17_CS, step 1 request (a single componentVariable entry) with step 3's tool "
+        "validation of exactly that component and variable",
     )
     check_station_payloads(ctx, "tc_b_17_cs")
 
