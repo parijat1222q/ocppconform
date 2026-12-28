@@ -1244,20 +1244,32 @@ async def tc_a_21_cs(ctx: CaseContext) -> None:
     requirements="B09.FR.04",
     preconditions="security profile 2 active, second slot configured for security profile 1",
     assertions=(
-        "SetNetworkProfileResponse.status is Accepted",
-        "SetVariablesResponse.attributeStatus is Rejected for a lower security profile",
-        "the charge point keeps its current connection",
+        "SetNetworkProfileResponse.status is Rejected",
     ),
     csms_tls=ServerOptions(),
-    configure=lambda config: replace(config, security_profile=2),
+    # The station has to refuse the downgrade for this case to be about anything: Part 6 asks the
+    # station to reject a profile that lowers its security, so the reference station is configured
+    # the way the document requires rather than the way it shipped.
+    configure=lambda config: replace(
+        config, security_profile=2, allow_security_profile_downgrade=False
+    ),
     fault=FaultSpec(
-        name="allow_downgrade",
-        description="Accepts a NetworkConfigurationPriority that points at a lower security profile.",
+        # Its own name, not the 2.0.1 case's: the two cases now assert different things, and the
+        # fault registry allows one definition per name. The station switch is what makes the
+        # reference station accept the downgrade, so the fault still proves this case.
+        name="allow_downgrade_21",
+        description="Accepts a network profile that downgrades the connection to security profile 1.",
         expected_case="TC_A_22_CS",
-        expected_check="SetVariablesResponse.attributeStatus is Rejected for a lower security profile",
+        expected_check="SetNetworkProfileResponse.status is Rejected",
+        station_switch="network_profile_downgrade_to_profile1_accepted",
     ),
 )
 async def tc_a_22_cs(ctx: CaseContext) -> None:
+    # Known open divergence, recorded here so it is visible rather than forgotten: the 2.0.1 twin
+    # of this case still asserts SetNetworkProfileResponse Accepted plus a rejected priority write,
+    # which is what this case asserted until it was corrected against the 2.1 table on 28 Dec 2026.
+    # Only the 2.1 Part 6 document is held here, so the twin is left alone - the same treatment
+    # TC_B_39_CS's twin got - and the two cases now disagree on purpose.
     await common.booted(ctx)
     # The 2.0.1 case carries this guard; the twin did not, and ran against a profile-1 station
     # where the case is not applicable at all: a profile-1 network profile is not a downgrade
@@ -1288,12 +1300,20 @@ async def tc_a_22_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
-    results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
-    status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for a lower security profile", status, "Rejected")
-    await ctx.settle(0.4)
-    ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before)
+    # Part 6 TC_A_22_CS step 2 tool validation, verbatim: "Message SetNetworkProfileResponse -
+    # status Rejected", for a SetNetworkProfile whose connectionData.securityProfile is 1 while
+    # the station is on 2. The case used to assert Accepted here and then assert that a
+    # NetworkConfigurationPriority write was rejected, which is the opposite of the document: a
+    # station that refuses the downgrade - the behaviour this case exists to require - failed it,
+    # and a station that accepts a downgrade passed it. The priority write is not a step of this
+    # case at all; the table is steps 1-2 with the post-scenario N/a.
+    ctx.check_equal(
+        "SetNetworkProfileResponse.status is Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 TC_A_22_CS, step 2 tool validation (SetNetworkProfileResponse status Rejected for "
+        "a profile that lowers the security profile to 1)",
+    )
     check_station_payloads(ctx, "tc_a_22_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.

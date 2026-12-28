@@ -1305,6 +1305,9 @@ async def tc_a_21_cs(ctx: CaseContext) -> None:
     purpose="A security profile downgrade is refused.",
     requirements="B09.FR.04",
     preconditions="security profile 2 active, second slot configured for security profile 1",
+    # Known open divergence: the 2.1 twin now asserts step 2's Rejected, which is what Part 6
+    # Edition 2 (2025-12-03) asks for. This case still asserts Accepted and is left as it is
+    # because only the 2.1 document is held here - the same treatment TC_B_39_CS's twin got.
     assertions=(
         "SetNetworkProfileResponse.status is Accepted",
         "SetVariablesResponse.attributeStatus is Rejected for a lower security profile",
