@@ -842,10 +842,18 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "abc", "Actual")])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal(
+    # Part 6 TC_B_11_CS step 2 tool validation, verbatim: "attributeStatusInfo is absent or
+    # attributeStatusInfo.reasonCode = InvalidValue (not required)". The case demanded the
+    # reasonCode, which is stricter than the document, and a station that answers Rejected with
+    # no statusInfo - which EVerest does - was reported as failing a requirement it meets.
+    status = results[0].get("attributeStatus")
+    reason = (results[0].get("attributeStatusInfo") or {}).get("reasonCode")
+    ctx.check(
         "an integer variable set to 'abc' is Rejected with reasonCode InvalidValue",
-        (results[0].get("attributeStatus"), (results[0].get("attributeStatusInfo") or {}).get("reasonCode")),
-        ("Rejected", "InvalidValue"),
+        status == "Rejected" and reason in (None, "InvalidValue"),
+        f"attributeStatus={status!r}, reasonCode={reason!r}",
+        fr="Part 6 TC_B_11_CS, step 2 (attributeStatus Rejected; attributeStatusInfo absent or "
+        "attributeStatusInfo.reasonCode InvalidValue, not required)",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     previous = (got[0] if got else {}).get("attributeValue")
@@ -858,16 +866,25 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
             "'300'. An earlier case in the same connection set it, and a CSMS cannot put the station's "
             "device model back to its defaults."
         )
-    ctx.check_equal("the old integer value survives", previous, "300")
+    ctx.check_equal(
+        "the old integer value survives",
+        previous,
+        "300",
+        fr="Part 6 TC_B_11_CS, step 1-2: the rejected write leaves the variable at its previous value",
+    )
     boolean = await _set(ctx, [("AuthCtrlr", "AuthorizeRemoteStart", "not-a-boolean", "Actual")])
     ctx.check_equal(
         "a boolean variable set to 'not-a-boolean' is Rejected",
         (boolean[0] if boolean else {}).get("attributeStatus"),
         "Rejected",
+        fr="Part 6 TC_B_11_CS, step 6 (AuthCtrlr.AuthorizeRemoteStart, attributeStatus Rejected)",
     )
     good = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "301", "Actual")])
     ctx.check_equal(
-        "a value of the right type is still Accepted", (good[0] if good else {}).get("attributeStatus"), "Accepted"
+        "a value of the right type is still Accepted",
+        (good[0] if good else {}).get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 TC_B_11_CS, step 1-2: a value the variable's type accepts is Accepted",
     )
     check_station_payloads(ctx, "tc_b_11_cs")
 

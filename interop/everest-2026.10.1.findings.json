@@ -28,12 +28,6 @@
       "evidence": "NetworkConfigurationPriority is '1', so the station declares one slot and rejects a profile for any other, which leaves the case no second slot it may write"
     },
     {
-      "case": "TC_B_11_CS",
-      "verdict": "fail",
-      "requirement": "Part 6 Edition 2 TC_B_11_CS: a variable set to a value of the wrong type is answered Rejected with statusInfo.reasonCode InvalidValue",
-      "evidence": "SetVariablesResponse carries attributeStatus Rejected with no attributeStatusInfo, so no reasonCode is given"
-    },
-    {
       "case": "TC_B_16_CS",
       "verdict": "fail",
       "requirement": "Part 6 Edition 2 TC_B_16_CS step 3 and its tool validations: the NotifyReportRequest that answers componentCriteria { Enabled } carries reportData for the components whose Enabled variable is true, with variable.name 'Enabled' and variableAttribute.value 'true'",
