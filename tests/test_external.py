@@ -1539,3 +1539,35 @@ class SchemaEditionTest(unittest.TestCase):
         runner = runner21.SuiteRunner21()
         self.assertEqual(runner.schemas.directory.name, "schemas21")
         self.assertEqual(runner.schemas.version, "2.1")
+
+
+class PrimedAtIndexIsTheSuitesBookmarkTest(unittest.TestCase):
+    """The cache-priming mark is the suite's own bookmark, so external mode defines it.
+
+    `_authorize_calls` reads `ctx.cp.primed_at_index` to tell the Authorize the priming caused
+    from the one the case's step causes. The reference station only has that attribute once
+    `_prime_cache` has written it, and the read carries a -1 default for the case where it has
+    not. ExternalChargePoint raised StationInternal instead - a skip for a read the station
+    never had to serve - which is why twelve cases that prime the cache skipped in external
+    mode. Defined as a class attribute it answers exactly what the reference station answers:
+    -1 before priming, the frame index after.
+    """
+
+    def test_unprimed_reads_minus_one_and_does_not_skip(self) -> None:
+        from ocppconform import external
+
+        station = external.ExternalChargePoint(ChargePointConfig(), FakeCSMS())  # type: ignore[arg-type]
+        self.assertEqual(-1, station.primed_at_index)
+        self.assertEqual(-1, getattr(station, "primed_at_index", -1))
+
+    def test_priming_sets_it_and_the_setting_reads_back(self) -> None:
+        from ocppconform import external
+
+        station = external.ExternalChargePoint(ChargePointConfig(), FakeCSMS())  # type: ignore[arg-type]
+        station.primed_at_index = 7
+        self.assertEqual(7, getattr(station, "primed_at_index", -1))
+
+    def test_the_mark_is_not_listed_as_station_state(self) -> None:
+        from ocppconform import external
+
+        self.assertNotIn("primed_at_index", external.ExternalChargePoint.STATION_INTERNAL)

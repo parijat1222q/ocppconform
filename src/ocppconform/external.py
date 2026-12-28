@@ -153,6 +153,14 @@ class ExternalChargePoint:
             extra_variables=getattr(config, "extra_variables", ()),
         )
 
+    #: Where in the frame log the suite finished priming the station's cache. This is the
+    #: suite's own bookmark, not station state: `_prime_cache` writes it and `_authorize_calls`
+    #: reads it to tell the Authorize the priming caused from the one the case's own step
+    #: causes. It is defined here so a case that reads it in external mode gets the same
+    #: answer it gets from the reference station (unset means -1, count every frame), instead
+    #: of a skip for a read the station never had to serve.
+    primed_at_index: int = -1
+
     #: Station state a CSMS cannot see. A case that reads one of these gets a skip that
     #: names it, instead of an AttributeError that reads like the suite falling over. Each
     #: name is a real member of the reference charge point, so a case that uses it is a case
