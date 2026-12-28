@@ -226,14 +226,14 @@ async def tc_o_09_cs_21(ctx: CaseContext) -> None:
     purpose='A message for a transaction the station is not running is refused.',
     requirements='O02.FR.01',
     assertions=(
-        'SetDisplayMessageResponse status is Rejected',
+        'SetDisplayMessageResponse status is UnknownTransaction',
         'the station holds no such message',
     ),
     fault=FaultSpec(
         name='display_message_unknown_transaction_accepted_21',
         description='Accepts a display message for a transaction it is not running.',
         expected_case='TC_O_10_CS',
-        expected_check='O10: SetDisplayMessageResponse status is Rejected',
+        expected_check='O10: SetDisplayMessageResponse status is UnknownTransaction',
         station_switch='display_message_unknown_transaction_accepted',
     ),
 )

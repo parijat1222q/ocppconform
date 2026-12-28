@@ -8158,9 +8158,13 @@ class ReferenceChargePoint:
         if transaction_id is not None:
             running = {transaction.transaction_id for transaction in self.transactions.values()}
             if transaction_id not in running and not self.faults.on("display_message_unknown_transaction_accepted"):
-                # O02.FR.01: a message for a transaction the station does not run is refused.
+                # O02.FR.01: a message for a transaction the station does not run is refused, and
+                # the enum has the status for it: Table 231's step 2 tool validation is
+                # SetDisplayMessageResponse status UnknownTransaction, not Rejected with a reason
+                # code. The station used to answer the latter, and TC_O_10_CS checked Rejected, so
+                # the pair agreed with each other and not with the document.
                 return {
-                    "status": "Rejected",
+                    "status": "UnknownTransaction",
                     "statusInfo": {"reasonCode": "UnknownTransaction", "additionalInfo": transaction_id},
                 }
         if self.faults.on("display_message_transaction_ignored"):

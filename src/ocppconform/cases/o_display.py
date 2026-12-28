@@ -393,12 +393,12 @@ async def run_o_09_cs(ctx: CaseContext) -> None:
     part6=f"{DOC} Table 231, TC_O_10_CS",
     purpose="A message for a transaction the station is not running is refused.",
     requirements="O02.FR.01",
-    assertions=("SetDisplayMessageResponse status is Rejected", "the station holds no such message"),
+    assertions=("SetDisplayMessageResponse status is UnknownTransaction", "the station holds no such message"),
     fault=FaultSpec(
         name="display_message_unknown_transaction_accepted",
         description="Accepts a display message for a transaction it is not running.",
         expected_case="TC_O_10_CS",
-        expected_check="O10: SetDisplayMessageResponse status is Rejected",
+        expected_check="O10: SetDisplayMessageResponse status is UnknownTransaction",
     ),
 )
 async def run_o_10_cs(ctx: CaseContext) -> None:
@@ -406,7 +406,15 @@ async def run_o_10_cs(ctx: CaseContext) -> None:
     message = _message(10, _normal_priority(ctx), "Not yours")
     message["transactionId"] = "unknown-transaction-10"
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("O10: SetDisplayMessageResponse status is Rejected", response.get("status"), "Rejected")
+    # Table 231 step 2's tool validation is status UnknownTransaction, not Rejected: the station
+    # answers with the reason it refuses, and a conformant station answering UnknownTransaction
+    # used to fail this case.
+    ctx.check_equal(
+        "O10: SetDisplayMessageResponse status is UnknownTransaction",
+        response.get("status"),
+        "UnknownTransaction",
+        fr="Part 6 TC_O_10_CS, step 2 tool validation (SetDisplayMessageResponse status UnknownTransaction)",
+    )
     held = await _held(ctx)
     ctx.check("O10: the station holds no such message", 10 not in held, f"held={sorted(held)}")
 
