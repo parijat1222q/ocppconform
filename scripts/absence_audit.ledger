@@ -2,8 +2,3 @@
 # One entry per line: <case id> :: <check label>. Convert the check to common.absent() and
 # delete its line; a new unguarded absence check fails scripts/absence_audit.py --check.
 
-TC_C_109_CS :: TC_C_109: the station settles nothing with the CSMS
-TC_C_109_CS :: TC_C_109: the terminal authorizes the card without asking the CSMS
-TC_N_106_CS :: N106: the station never sends the stream the CSMS refused
-TC_N_108_CS :: TC_N_108: no stream message follows the close
-TC_S_102_CS :: TC_S_102: the station reports no swap

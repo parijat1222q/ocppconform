@@ -350,9 +350,9 @@ class Session:
                 ]
                 or [{"status": "NotFound", "id": 0}]
             }
-        if call.action in ("NotifyDisplayMessages", "NotifyCustomerInformation"):
-            # Both are messages a station is entitled to send, and the CSMS answers them with
-            # an empty CALLRESULT. Refusing either with NotImplemented would fail a conformant
+        if call.action in ("NotifyDisplayMessages", "NotifyCustomerInformation", "BatterySwap"):
+            # All three are messages a station is entitled to send, and the CSMS answers them
+            # with an empty CALLRESULT. Refusing any with NotImplemented would fail a conformant
             # station for a message the document requires the CSMS to accept.
             return {}
         return rpc.CallErrorResponse("NotImplemented", f"Action {call.action} is not implemented")

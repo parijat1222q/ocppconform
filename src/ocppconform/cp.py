@@ -2034,6 +2034,14 @@ class ReferenceChargePoint:
             "transaction_ended": True,
         }
 
+    async def _send_late(self, action: str, payload: dict, delay: float = 0.6) -> None:
+        """Send a message the station should not send, after a delay. A fault, not a behaviour."""
+        await asyncio.sleep(delay)
+        try:
+            await self._send(action, payload)
+        except Exception:  # noqa: BLE001 - the case may have ended first
+            pass
+
     async def _start_late(self, key: tuple[int, int], delay: float = 0.6) -> None:
         """Start a transaction the station just refused, after a delay. A fault, not a behaviour."""
         await asyncio.sleep(delay)
@@ -3127,6 +3135,22 @@ class ReferenceChargePoint:
         if (
             not self.cfg.battery_swapping or self.battery_batteries <= 0
         ) and not self.faults.on("battery_swap_accepted_without_battery"):
+            if self.faults.on("battery_swap_reported_late"):
+                # The deviation: the swap was refused and the station reports one anyway.
+                self._spawn(
+                    self._send_late(
+                        "BatterySwap",
+                        {
+                            "eventType": "BatteryIn",
+                            "requestId": payload.get("requestId"),
+                            "idToken": payload.get("idToken"),
+                            "batteryData": [
+                                {"evseId": self.cfg.evse_id, "serialNumber": "BAT-0001", "soC": 100.0, "soH": 100.0}
+                            ],
+                        },
+                    ),
+                    name="cp-late-battery-swap",
+                )
             return {"status": "Rejected", "statusInfo": {"reasonCode": "NoBatteryAvailable"}}
         request_id = payload.get("requestId")
         self.battery_swaps[request_id] = {
@@ -3139,9 +3163,22 @@ class ReferenceChargePoint:
                 self._send(
                     "BatterySwap",
                     {
+                        # BatterySwapRequestType requires eventType, and every battery entry
+                        # carries its serial number, state of charge and state of health. The
+                        # old payload had batteryId and no eventType, which is not the schema:
+                        # a fault that reported a late swap is what put this path under a
+                        # schema check for the first time.
+                        "eventType": "BatteryIn",
                         "requestId": request_id,
                         "idToken": payload.get("idToken"),
-                        "batteryData": [{"evseId": self.cfg.evse_id, "batteryId": self.battery_swaps[request_id]["battery"]}],
+                        "batteryData": [
+                            {
+                                "evseId": self.cfg.evse_id,
+                                "serialNumber": self.battery_swaps[request_id]["battery"],
+                                "soC": 100.0,
+                                "soH": 100.0,
+                            }
+                        ],
                     },
                 ),
                 name="cp-battery-swap",
@@ -3305,6 +3342,27 @@ class ReferenceChargePoint:
         if direct:
             # The terminal authorizes with the payment provider itself; the CSMS is not asked.
             self.payments[token]["authorized"] = True
+            if self.faults.on("payment_asks_csms_late"):
+                self._spawn(
+                    self._send_late(
+                        "Authorize",
+                        {"idToken": {"idToken": token, "type": "DirectPayment"}},
+                    ),
+                    name="cp-late-authorize",
+                )
+            if self.faults.on("payment_settles_late"):
+                self._spawn(
+                    self._send_late(
+                        "NotifySettlement",
+                        {
+                            "pspRef": token,
+                            "status": "Settled",
+                            "settlementAmount": amount,
+                            "settlementTime": utc_now(),
+                        },
+                    ),
+                    name="cp-late-settlement",
+                )
             return "Accepted"
         response = await self._send(
             "Authorize",
@@ -5047,6 +5105,16 @@ class ReferenceChargePoint:
                 }
             },
         )
+        if (response or {}).get("status") != "Accepted" and self.faults.on("stream_sent_after_refusal"):
+            # The deviation: the CSMS refused the stream and the station sends one anyway, 0.6s
+            # later. A case that reads "no stream" after a fixed sleep passes this station.
+            self._spawn(
+                self._send_late(
+                    "NotifyPeriodicEventStream",
+                    {"id": monitor_id, "pending": 0, "basetime": utc_now(), "data": [{"t": 0, "v": "1"}]},
+                ),
+                name="cp-late-stream",
+            )
         if (response or {}).get("status") == "Accepted" and stream.get("interval"):
             # The values travel in the stream now, so the monitor stops reporting them as
             # periodic events; a rejected open leaves it reporting them the ordinary way
@@ -5093,6 +5161,15 @@ class ReferenceChargePoint:
         if self.faults.on("periodic_event_stream_not_closed"):
             return
         await self._send("ClosePeriodicEventStream", {"id": monitor_id})
+        if self.faults.on("stream_message_after_close"):
+            # The deviation: one more sample on a stream the station has just closed.
+            self._spawn(
+                self._send_late(
+                    "NotifyPeriodicEventStream",
+                    {"id": monitor_id, "pending": 0, "basetime": utc_now(), "data": [{"t": 0, "v": "1"}]},
+                ),
+                name="cp-late-stream",
+            )
 
     def _signal_curve_installed(self) -> bool:
         """Is there a local frequency profile that carries a signal to follow (Q08.FR.11)?"""

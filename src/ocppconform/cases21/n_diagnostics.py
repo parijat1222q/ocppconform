@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from ..case import CaseContext
 from ..cases import _common as common
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import case21
 from ._schema_checks import check_station_payloads
 
@@ -320,6 +320,19 @@ def _stream_monitor(ctx: CaseContext, value: float, *, interval: int, values: in
         "periodicEventStream": {"interval": interval, "values": values},
     }
 
+# The deviation that proves N_106's window: the CSMS refused the stream and the station sends one
+# anyway, 0.6s later.
+register(
+    FaultSpec(
+        name="stream_sent_after_refusal",
+        description="Sends a stream message 0.6s after the CSMS refused the stream.",
+        expected_case="TC_N_106_CS",
+        expected_check="N106: the station never sends the stream the CSMS refused",
+        protocol="2.1",
+    )
+)
+
+
 @case21(
     id="TC_N_106_CS",
     block=BLOCK,
@@ -384,9 +397,10 @@ async def tc_n_106_cs_21(ctx: CaseContext) -> None:
         bool(periodic) and periodic[0].get("actualValue") is not None,
         f"periodic events={len(periodic)}",
     )
+    no_stream = await common.absent(ctx, "NotifyPeriodicEventStream")
     ctx.check(
         "N106: the station never sends the stream the CSMS refused",
-        not ctx.cp_calls("NotifyPeriodicEventStream"),
+        no_stream,
         f"NotifyPeriodicEventStreams={len(ctx.cp_calls('NotifyPeriodicEventStream'))}",
     )
     check_station_payloads(ctx, "tc_n_106_cs_21")

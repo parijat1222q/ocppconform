@@ -1877,6 +1877,28 @@ async def tc_c_108_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_c_108_cs_21")
 
 
+# The two deviations that prove TC_C_109's windows: the station asks the CSMS about a card the
+# terminal already authorized, and it settles the payment it should leave alone, each 0.6s late.
+register(
+    FaultSpec(
+        name="payment_asks_csms_late",
+        description="Asks the CSMS about a card the terminal authorized, 0.6s later.",
+        expected_case="TC_C_109_CS",
+        expected_check="TC_C_109: the terminal authorizes the card without asking the CSMS",
+        protocol="2.1",
+    )
+)
+register(
+    FaultSpec(
+        name="payment_settles_late",
+        description="Settles a payment the terminal handled, 0.6s later.",
+        expected_case="TC_C_109_CS",
+        expected_check="TC_C_109: the station settles nothing with the CSMS",
+        protocol="2.1",
+    )
+)
+
+
 @case21(
     id="TC_C_109_CS",
     block=BLOCK,
@@ -1912,10 +1934,12 @@ async def tc_c_108_cs_21(ctx: CaseContext) -> None:
 async def tc_c_109_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await ctx.cp.present_payment_token("4242", direct=True)
-    await ctx.settle(0.2)
+    # Read over a window: a station that asks the CSMS 0.6s after the terminal authorized was
+    # invisible to the old 0.2s sleep.
+    no_authorize = await common.absent(ctx, "Authorize")
     ctx.check(
         "TC_C_109: the terminal authorizes the card without asking the CSMS",
-        not ctx.cp_calls("Authorize"),
+        no_authorize,
         f"authorize calls={len(ctx.cp_calls('Authorize'))}",
     )
     await ctx.cp.ev_connect_timeout()
@@ -1927,14 +1951,18 @@ async def tc_c_109_cs_21(ctx: CaseContext) -> None:
         f"payments={records}",
     )
     events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
-    ctx.check(
-        "TC_C_109: the station starts no transaction",
-        not any(event.get("eventType") == "Started" for event in events),
-        f"events={[event.get('eventType') for event in events]}",
+    not_started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
     ctx.check(
+        "TC_C_109: the station starts no transaction",
+        not_started,
+        f"events={[event.get('eventType') for event in events]}",
+    )
+    no_settlement = await common.absent(ctx, "NotifySettlement")
+    ctx.check(
         "TC_C_109: the station settles nothing with the CSMS",
-        not ctx.cp_calls("NotifySettlement"),
+        no_settlement,
         f"settlements={len(ctx.cp_calls('NotifySettlement'))}",
     )
     check_station_payloads(ctx, "tc_c_109_cs_21")

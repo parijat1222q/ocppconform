@@ -10,11 +10,24 @@ from dataclasses import replace
 
 from ..case import CaseContext, CaseSkipped
 from ..cases import _common as common
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import case21
 from ._schema_checks import check_station_payloads
 
 BLOCK = "S"
+
+
+# The deviation that proves S_102's window: the swap was refused and the station reports one
+# anyway, 0.6s later.
+register(
+    FaultSpec(
+        name="battery_swap_reported_late",
+        description="Reports a battery swap 0.6s after refusing the request.",
+        expected_case="TC_S_102_CS",
+        expected_check="TC_S_102: the station reports no swap",
+        protocol="2.1",
+    )
+)
 
 
 @case21(
@@ -56,10 +69,10 @@ async def tc_s_102_cs_21(ctx: CaseContext) -> None:
         ((answer or {}).get("statusInfo") or {}).get("reasonCode"),
         "NoBatteryAvailable",
     )
-    await ctx.settle(0.2)
+    no_swap = await common.absent(ctx, "BatterySwap")
     ctx.check(
         "TC_S_102: the station reports no swap",
-        not ctx.cp_calls("BatterySwap"),
+        no_swap,
         f"swaps={len(ctx.cp_calls('BatterySwap'))}",
     )
     check_station_payloads(ctx, "S102")
@@ -141,6 +154,19 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "S104")
 
 
+# The deviation that proves N_108's window: one more sample on a stream the station has just
+# closed, 0.6s later.
+register(
+    FaultSpec(
+        name="stream_message_after_close",
+        description="Sends one more stream message 0.6s after closing the stream.",
+        expected_case="TC_N_108_CS",
+        expected_check="TC_N_108: no stream message follows the close",
+        protocol="2.1",
+    )
+)
+
+
 @case21(
     id="TC_N_108_CS",
     block="N",
@@ -218,11 +244,11 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
     # The document's post-scenario validation: once the stream is closed, nothing more may
     # arrive on it (Errata 2026-11 6.2.56, pages 755/756).
     before = len(ctx.cp_calls("NotifyPeriodicEventStream"))
-    await ctx.settle(2.2)
+    none_after = await common.absent(ctx, "NotifyPeriodicEventStream", since=before)
     after = ctx.cp_calls("NotifyPeriodicEventStream")[before:]
     ctx.check(
         "TC_N_108: no stream message follows the close",
-        not after,
+        none_after,
         f"stream messages after the close={len(after)}",
     )
     check_station_payloads(ctx, "tc_n_108_cs_21")
