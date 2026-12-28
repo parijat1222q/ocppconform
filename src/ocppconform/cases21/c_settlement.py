@@ -343,6 +343,9 @@ async def tc_c_119_cs_21(ctx: CaseContext) -> None:
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01,
         f"totalCost={total}",
+        fr="Part 6 TC_C_119_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
+        "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
+        "fixed.taxRate.tax 21)",
     )
     settlement = settlements[-1] if settlements else {}
     ctx.check(
@@ -353,6 +356,8 @@ async def tc_c_119_cs_21(ctx: CaseContext) -> None:
         and abs(float(settlement.get("settlementAmount") or 0) - 18.15) <= 0.01
         and "receiptUrl" not in settlement,
         f"settlements={settlements}",
+        fr="Part 6 TC_C_119_CS, step 8 tool validation (status must be Failed, settlementAmount "
+        "18.15, receiptUrl and receiptId omitted)",
     )
     check_station_payloads(ctx, "tc_c_119_cs_21")
 
@@ -391,6 +396,9 @@ async def tc_c_120_cs_21(ctx: CaseContext) -> None:
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01,
         f"totalCost={total}",
+        fr="Part 6 TC_C_120_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
+        "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
+        "fixed.taxRate.tax 21)",
     )
     settlement = settlements[-1] if settlements else {}
     ctx.check(
@@ -401,6 +409,8 @@ async def tc_c_120_cs_21(ctx: CaseContext) -> None:
         and abs(float(settlement.get("settlementAmount") or 0) - 18.15) <= 0.01
         and "receiptUrl" not in settlement,
         f"settlements={settlements}",
+        fr="Part 6 TC_C_120_CS, step 8 tool validation (status must be Rejected, settlementAmount "
+        "18.15, receiptUrl and receiptId omitted)",
     )
     check_station_payloads(ctx, "tc_c_120_cs_21")
 
