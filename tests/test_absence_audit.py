@@ -175,5 +175,119 @@ class TheAuditDoesNotDependOnLineNumbersTest(unittest.TestCase):
         self.assertEqual(self._scan_source(content), [])
 
 
+class TheOpaqueAbsenceTest(unittest.TestCase):
+    """The second rule: an absence whose negation names a variable or a helper call.
+
+    The first rule reads the check's own expression, so it sees `not ctx.cp_calls(...)` and nothing
+    else. The same defect hides when the collection is read into a name first, or behind a helper
+    that reads it for the check - and a check like that passes a station that sends the frame late,
+    which is the whole defect. These tests pin which shapes the second rule reports and which it
+    leaves alone, including the shapes it must not report.
+    """
+
+    def _scan(self, source: str):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = pathlib.Path(tmp) / "x.py"
+            module.write_text(textwrap.dedent(source))
+            original = audit.CASES21
+            audit.CASES21 = pathlib.Path(tmp)
+            try:
+                return audit.scan_opaque()
+            finally:
+                audit.CASES21 = original
+
+    def test_the_tree_and_the_opaque_ledger_agree(self):
+        found = {f"{case} :: {label}" for case, label, _, _, _ in audit.scan_opaque()}
+        ledger = set(audit.read_opaque_ledger())
+        self.assertEqual(found - ledger, set(), "an opaque absence check is not in the ledger")
+        self.assertEqual(ledger - found, set(), "the opaque ledger lists a check that is no longer there")
+
+    def test_an_absence_naming_a_variable_read_from_the_frame_stream_is_found(self):
+        source = '''
+            @case21(id="TC_X_07_CS")
+            async def tc_x_07_cs(ctx):
+                await ctx.settle(0.5)
+                events = ctx.payloads("TransactionEvent")
+                stopped = [event for event in events if event.get("eventType") == "Ended"]
+                ctx.check("the transaction keeps running", not stopped, "it was ended")
+        '''
+        found = self._scan(source)
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(found[0][0], "TC_X_07_CS")
+        self.assertEqual(found[0][4], "not stopped")
+
+    def test_an_absence_naming_a_helper_that_reads_the_frame_stream_is_found(self):
+        source = '''
+            def _started(ctx):
+                return any(p.get("eventType") == "Started" for p in ctx.payloads("TransactionEvent"))
+
+            @case21(id="TC_X_08_CS")
+            async def tc_x_08_cs(ctx):
+                await ctx.settle(0.4)
+                ctx.check("no transaction starts", not _started(ctx), "it started")
+        '''
+        found = self._scan(source)
+        self.assertEqual(len(found), 1, found)
+        self.assertEqual(found[0][4], "not _started()")
+
+    def test_an_absence_naming_the_rigs_own_state_is_not_a_finding(self):
+        # ctx.cp.online and ctx.cp.transactions are our own simulated CP. No late frame from the
+        # station can make them pass, so they are not the false pass this audit is for.
+        source = '''
+            @case21(id="TC_X_09_CS")
+            async def tc_x_09_cs(ctx):
+                await ctx.settle(0.4)
+                ctx.check("the station is offline", not ctx.cp.online, "still online")
+                ctx.check("no transaction is running", not ctx.cp.transactions, "one is")
+        '''
+        self.assertEqual(self._scan(source), [])
+
+    def test_a_name_the_file_never_assigns_is_left_alone(self):
+        # A name that cannot be followed is not reported: guessing at it would turn the rule into
+        # noise, and a reader can still see the check.
+        source = '''
+            @case21(id="TC_X_10_CS")
+            async def tc_x_10_cs(ctx):
+                await ctx.settle(0.4)
+                ctx.check("nothing arrived", not something_from_elsewhere, "it arrived")
+        '''
+        self.assertEqual(self._scan(source), [])
+
+    def test_a_windowed_read_naming_a_variable_is_not_a_finding(self):
+        source = '''
+            @case21(id="TC_X_11_CS")
+            async def tc_x_11_cs(ctx):
+                stopped = await common.absent(ctx, "TransactionEvent", predicate=lambda p: p.get("eventType") == "Ended")
+                await ctx.settle(0.5)
+                ctx.check("the transaction keeps running", not stopped, "it was ended")
+        '''
+        self.assertEqual(self._scan(source), [])
+
+    def test_a_citation_above_an_opaque_check_does_not_change_the_answer(self):
+        plain = '''
+            @case21(id="TC_X_12_CS")
+            async def tc_x_12_cs(ctx):
+                await ctx.settle(0.5)
+                events = ctx.payloads("TransactionEvent")
+                stopped = [event for event in events if event.get("eventType") == "Ended"]
+                ctx.check("the transaction keeps running", not stopped, "it was ended")
+        '''
+        cited = '''
+            @case21(id="TC_X_12_CS")
+            async def tc_x_12_cs(ctx):
+                await ctx.settle(0.5)
+                events = ctx.payloads("TransactionEvent")
+                stopped = [event for event in events if event.get("eventType") == "Ended"]
+                ctx.check(
+                    "the transaction keeps running",
+                    not stopped,
+                    "it was ended",
+                    fr="Part 6 TC_X_12_CS, step 1 (the transaction keeps running)",
+                )
+        '''
+        self.assertEqual(len(self._scan(plain)), 1)
+        self.assertEqual(len(self._scan(cited)), 1, "a citation must not change the answer")
+
+
 if __name__ == "__main__":
     unittest.main()
