@@ -1784,13 +1784,20 @@ async def tc_c_105_cs_21(ctx: CaseContext) -> None:
     authorizes = [frame.payload or {} for frame in ctx.cp_calls("Authorize")]
     tokens = [(item.get("idToken") or {}) for item in authorizes]
     payment = [token for token in tokens if token.get("type") == "DirectPayment"]
-    ctx.check("TC_C_105: the station asks the CSMS about the payment", bool(payment), f"tokens={tokens}")
+    ctx.check(
+        "TC_C_105: the station asks the CSMS about the payment",
+        bool(payment),
+        f"tokens={tokens}",
+        fr="Part 6 TC_C_105_CS, step 1 tool validation (AuthorizeRequest idToken.type DirectPayment)",
+    )
     if payment:
         details = payment[0].get("additionalInfo") or [{}]
         ctx.check(
             "TC_C_105: the token is a direct payment carrying the last four digits",
             details[0].get("type") == "CardLast4Digits" and bool(details[0].get("additionalIdToken")),
             f"additionalInfo={details}",
+            fr="Part 6 TC_C_105_CS, step 1 tool validation (additionalInfo[0].type CardLast4Digits "
+            "with a non-omitted additionalIdToken)",
         )
     records = list(ctx.cp.payments.values())
     ctx.check(
@@ -1983,11 +1990,14 @@ async def tc_c_108_cs_21(ctx: CaseContext) -> None:
         "TC_C_108: the station asks the CSMS about the first VAT number",
         any(item.get("vatNumber") == invalid_number for item in requests),
         f"requests={requests}",
+        fr="Part 6 TC_C_108_CS, step 1 tool validation (VatNumberValidationRequest for the number "
+        "the driver typed)",
     )
     ctx.check(
         "TC_C_108: the request names the EVSE it was typed at",
         bool(requests) and requests[0].get("evseId") == ctx.cp.cfg.evse_id,
         f"requests={requests}",
+        fr="Part 6 TC_C_108_CS, step 1 tool validation (evseId is the evse id or omitted)",
     )
     ctx.check_equal(
         "TC_C_108: the station keeps the refusal for the first number",
