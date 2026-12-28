@@ -2954,6 +2954,8 @@ async def tc_b_54_cs(ctx: CaseContext) -> None:
         "every instance of the variable is reported",
         instances == expected and bool(expected),
         f"reported {sorted(i or '' for i in instances)}, expected {sorted(i or '' for i in expected)}",
+        fr="Part 6 TC_B_54_CS, step 3 tool validation (reportData carries ItemsPerMessage with "
+        "instance GetReport and with instance GetVariable)",
     )
     check_station_payloads(ctx, "tc_b_54_cs")
 
@@ -2996,6 +2998,8 @@ async def tc_b_55_cs(ctx: CaseContext) -> None:
         "only the instance that was asked for is reported",
         instances == {"GetReport"},
         f"reported {sorted(i or '' for i in instances)}",
+        fr="Part 6 TC_B_55_CS, step 3 tool validation (reportData[0] carries ItemsPerMessage with "
+        "instance GetReport, the instance the request named)",
     )
     check_station_payloads(ctx, "tc_b_55_cs")
 
@@ -3040,6 +3044,8 @@ async def tc_b_56_cs(ctx: CaseContext) -> None:
         "the variable is reported for every EVSE",
         evses == expected and bool(expected),
         f"reported {sorted(e for e in evses if e)}, expected {sorted(e for e in expected if e)}",
+        fr="Part 6 TC_B_56_CS, step 3 tool validation (reportData[i].component.name EVSE with "
+        "variable AvailabilityState, one entry per configured EVSE)",
     )
     check_station_payloads(ctx, "tc_b_56_cs")
 
