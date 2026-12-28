@@ -16,12 +16,26 @@ control for every check, and a recorded rate rather than a claim. What does not 
 LLM-eval harness is the judge: there is no model in the loop here, so there is no judge to
 calibrate - every check is code against a message.
 
+Three rules keep the number honest, and each one is here because the easy version was wrong:
+
+- **A catch is a check, not an exit code.** A fault counts only when the case fails on the check
+  the fault targets, the rule ``ocppconform fault-matrix`` applies. An exit code alone cannot tell
+  detection from a crash, a timeout, or the runner refusing a case it does not list - all three
+  look like a red run.
+- **A plain run must pass, and a skip is not a pass.** A case that skips proves nothing about its
+  fault, so it is counted apart and the measurement fails.
+- **The run must be of the target document.** A 2.0.1 case belongs to the Part 6 Edition 3 list or
+  the Edition 4 list, never both, so the sample is taken from the target edition's list and the
+  runner is given that edition. Sampling the registry and running the default edition asks the
+  runner for cases its target does not contain.
+
     python3 scripts/measure.py --sample 20          # a seeded sample of cases
     python3 scripts/measure.py --case TC_B_06_CS --case TC_C_39_CS
+    python3 scripts/measure.py --protocol 2.0.1 --part6-edition 4 --sample 10
     python3 scripts/measure.py --sample 0           # false findings only, no runs
 
 Standard library only, and it shells out to the installed command so it measures what a user
-gets, not an import.
+gets, not an import. Run it with the interpreter that has the suite installed.
 """
 
 from __future__ import annotations
@@ -34,6 +48,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FINDINGS = sorted((ROOT / "interop").glob("*.findings.json"))
@@ -45,8 +60,37 @@ COMMAND = [shutil.which("ocppconform") or sys.executable, "-m", "ocppconform"] i
 ) else [shutil.which("ocppconform")]
 
 
-def cases_with_faults(protocol: str) -> list[tuple[str, str]]:
-    """(case id, fault name) for every case that declares a fault, from `ocppconform faults`."""
+def _package(protocol: str):
+    """The suite's own metadata: which check a fault targets, and which list an edition holds.
+
+    The fault catalogue is filled by the case modules registering their faults, so the protocol's
+    case list has to be imported before the catalogue is read. Read first, it is empty, and an
+    empty catalogue silently turns every expected check into a miss.
+    """
+    src = ROOT / "src"
+    if str(src) not in sys.path:
+        sys.path.insert(0, str(src))
+    from ocppconform import coverage
+    from ocppconform.faults import CATALOGUE
+
+    if protocol == "2.1":
+        from ocppconform import runner21
+
+        runner21.register_all()
+    elif protocol == "1.6":
+        from ocppconform import cases16  # noqa: F401 - importing registers the cases and faults
+    else:
+        import ocppconform.cases  # noqa: F401 - importing registers the cases and faults
+
+    return CATALOGUE, coverage
+
+
+def cases_with_faults(protocol: str, edition: int) -> list[tuple[str, str, str]]:
+    """(case id, fault name, the check the fault must break) from `ocppconform faults`.
+
+    For 2.0.1 the pairs are narrowed to the target Part 6 edition's case list, because the runner
+    executes one edition's list at a time and a case outside it is refused rather than run.
+    """
     out = subprocess.run(
         [*COMMAND, "faults", "--protocol", protocol],
         cwd=ROOT,
@@ -54,45 +98,85 @@ def cases_with_faults(protocol: str) -> list[tuple[str, str]]:
         text=True,
         check=False,
     )
-    pairs: list[tuple[str, str]] = []
+    catalogue, coverage = _package(protocol)
+    wanted_ids = coverage.edition_ids(edition) if protocol == "2.0.1" else None
+    pairs: list[tuple[str, str, str]] = []
     for line in out.stdout.splitlines():
         match = re.match(r"\s*(\S+)\s+->\s+(TC_\S+)\s", line)
-        if match:
-            pairs.append((match.group(2), match.group(1)))
+        if not match:
+            continue
+        name, case = match.group(1), match.group(2)
+        if wanted_ids is not None and case not in wanted_ids:
+            continue
+        spec = catalogue.get(name)
+        if spec is None or not spec.expected_check:
+            raise RuntimeError(
+                f"fault {name!r} has no expected check in the catalogue; a measurement cannot say "
+                "whether its case caught it"
+            )
+        pairs.append((case, name, spec.expected_check))
     return pairs
 
 
-def run(case: str, fault: str | None, protocol: str) -> bool:
-    """True when the case passed."""
-    command = [*COMMAND, "run", "--case", case, "--protocol", protocol, "--quiet"]
+def run(case: str, fault: str | None, protocol: str, edition: int, out_dir: pathlib.Path) -> dict | None:
+    """The suite's own row for the case, or None when the runner did not run it."""
+    command = [*COMMAND, "run", "--case", case, "--protocol", protocol, "--out", str(out_dir), "--quiet"]
+    if protocol == "2.0.1":
+        command += ["--part6-edition", str(edition)]
     if fault:
         command += ["--fault", fault]
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
-    return result.returncode == 0
+    subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    report = out_dir / "suite.json"
+    if not report.exists():
+        return None
+    for row in json.loads(report.read_text(encoding="utf-8")).get("cases") or []:
+        if row.get("id") == case:
+            return row
+    return None
 
 
-def measure_detection(sample: int, protocol: str, cases: list[str], seed: int) -> dict:
-    pairs = cases_with_faults(protocol)
+def measure_detection(sample: int, protocol: str, cases: list[str], seed: int, edition: int) -> dict:
+    pairs = cases_with_faults(protocol, edition)
+    if not pairs:
+        return {"cases": 0, "passed_plain": 0, "detected": 0, "missed": [], "not_passed": [], "refused": []}
     if cases:
         wanted = set(cases)
         pairs = [pair for pair in pairs if pair[0] in wanted]
     elif sample:
         pairs = random.Random(seed).sample(pairs, min(sample, len(pairs)))
     detected = 0
-    missed: list[str] = []
     passed_plain = 0
-    for case, fault in pairs:
-        if run(case, None, protocol):
-            passed_plain += 1
-        if not run(case, fault, protocol):
-            detected += 1
-        else:
-            missed.append(f"{case} ({fault})")
+    missed: list[str] = []
+    not_passed: list[str] = []
+    refused: list[str] = []
+    scratch = pathlib.Path(tempfile.mkdtemp(prefix="measure-"))
+    try:
+        for case, fault, expected_check in pairs:
+            plain = run(case, None, protocol, edition, scratch / f"{case}-plain")
+            faulted = run(case, fault, protocol, edition, scratch / f"{case}-{fault}")
+            if plain is None or faulted is None:
+                refused.append(case)
+                continue
+            status = plain.get("status")
+            if status == "pass":
+                passed_plain += 1
+            else:
+                not_passed.append(f"{case} ({status})")
+            failed_checks = faulted.get("failed_checks") or []
+            hit = bool(expected_check) and any(expected_check in name for name in failed_checks)
+            if faulted.get("status") in ("fail", "error") and hit:
+                detected += 1
+            else:
+                missed.append(f"{case} ({fault}) status={faulted.get('status')} failed={failed_checks[:3]}")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
     return {
         "cases": len(pairs),
         "passed_plain": passed_plain,
         "detected": detected,
         "missed": missed,
+        "not_passed": not_passed,
+        "refused": refused,
     }
 
 
@@ -122,6 +206,13 @@ def measure_findings() -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--protocol", default="2.1", choices=["2.0.1", "2.1", "1.6"])
+    parser.add_argument(
+        "--part6-edition",
+        type=int,
+        default=3,
+        choices=[3, 4],
+        help="for 2.0.1: which Part 6 edition's case list to measure (default 3)",
+    )
     parser.add_argument("--sample", type=int, default=0, help="cases to sample; 0 measures findings only")
     parser.add_argument("--seed", type=int, default=1, help="sample seed, so a measurement repeats")
     parser.add_argument("--case", action="append", default=[], help="measure these cases instead of a sample")
@@ -139,14 +230,31 @@ def main(argv: list[str] | None = None) -> int:
     print()
 
     if args.sample or args.case:
-        detection = measure_detection(args.sample, args.protocol, args.case, args.seed)
-        print(f"Detection, {args.protocol}")
+        detection = measure_detection(args.sample, args.protocol, args.case, args.seed, args.part6_edition)
+        edition = f", Part 6 Edition {args.part6_edition}" if args.protocol == "2.0.1" else ""
+        print(f"Detection, {args.protocol}{edition}")
+        if not detection["cases"]:
+            print(
+                f"  no case with a fault for {args.protocol}{edition}: nothing was measured. "
+                "Is the suite installed for this interpreter?",
+                file=sys.stderr,
+            )
+            return 2
         print(f"  cases measured: {detection['cases']}")
         print(f"  passed plain: {detection['passed_plain']} of {detection['cases']}")
-        print(f"  fault caught: {detection['detected']} of {detection['cases']}")
+        print(f"  fault caught on its own check: {detection['detected']} of {detection['cases']}")
+        if detection["not_passed"]:
+            print(f"  did not pass plain: {', '.join(detection['not_passed'][:10])}")
+        if detection["refused"]:
+            print(f"  refused by the runner: {', '.join(detection['refused'][:10])}")
         if detection["missed"]:
             print(f"  missed: {', '.join(detection['missed'][:10])}")
-        return 0 if detection["detected"] == detection["cases"] else 1
+        clean = (
+            detection["detected"] == detection["cases"]
+            and detection["passed_plain"] == detection["cases"]
+            and not detection["refused"]
+        )
+        return 0 if clean else 1
     return 0
 
 

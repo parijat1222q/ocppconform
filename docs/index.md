@@ -53,5 +53,5 @@ the wheel with a `SHA256SUMS` file.
 | --- | --- |
 | Getting started | [Quickstart](quickstart.md), [in your pipeline](GITHUB-ACTION.md) |
 | Coverage, document by document | [2.0.1 Part 6](COVERAGE.md), [2.1 Part 6](COVERAGE-21.md), [1.6 OCTT](COVERAGE-16.md), [profiles](COVERAGE-PART5.md), [reconciling the counts](COVERAGE-RECONCILIATION.md) |
-| Why and how | [Why this exists](WHY.md), [what is different](DIFFERENTIATORS.md), [design](DESIGN.md), [evaluation](EVALUATION.md) |
+| Why and how | [Why this exists](WHY.md), [what is different](DIFFERENTIATORS.md), [design](DESIGN.md), [how it is measured](MEASURED.md), [evaluation](EVALUATION.md) |
 | The project | [Project](PROJECT.md), [README](https://github.com/parijat1222q/ocppconform#readme), [releases](https://github.com/parijat1222q/ocppconform/releases) |
