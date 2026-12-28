@@ -1032,10 +1032,19 @@ async def tc_c_25_cs(ctx: CaseContext) -> None:
     await ctx.cp.plug_in()
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
     await ctx.settle(0.4)
+    # Over a window, not at an instant 0.4s after the token: a station that starts the charge a
+    # moment later is the deviation this case is for. The transaction state is read beside it, so a
+    # transaction that exists without a Started event is still caught.
+    quiet = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
     ctx.check(
         "C25: no transaction starts while the station is offline",
-        not _started(ctx) and ctx.cp.transaction is None,
+        quiet and ctx.cp.transaction is None,
         f"transaction={ctx.cp.transaction}",
+        fr="Part 6 TC_C_25_CS, Memory State with the main scenario (the local list holds the token "
+        "as invalid while the cache holds it as accepted, and StopTxOnInvalidId is false; the token "
+        "is presented while the connection is closed)",
     )
     await ctx.csms.come_back(listener)
     try:
@@ -1046,8 +1055,13 @@ async def tc_c_25_cs(ctx: CaseContext) -> None:
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
-    ctx.check("C25: no transaction starts after the reconnect either", not_started,
-              "a TransactionEvent Started was sent")
+    ctx.check(
+        "C25: no transaction starts after the reconnect either",
+        not_started,
+        "a TransactionEvent Started was sent",
+        fr="Part 6 TC_C_25_CS, step 2 (the reconnection is accepted, and no transaction may have "
+        "started for the token the local list refuses)",
+    )
     check_station_payloads(ctx, "tc_c_25_cs")
 
 
@@ -1082,12 +1096,20 @@ async def tc_c_27_cs(ctx: CaseContext) -> None:
     # A window, not a 0.4s settle: a station that asks the CSMS half a second after the token
     # is presented still failed this case's subject, and the settle passed it. The count is
     # taken from `seen`, so the case keeps any AuthorizeRequest it provoked before the token.
+    silent = await common.absent(ctx, "Authorize", since=seen)
     ctx.check(
         "no AuthorizeRequest is sent for a token the local list accepts",
-        await common.absent(ctx, "Authorize", since=seen),
+        silent,
         f"{len(ctx.cp_calls('Authorize')) - seen} AuthorizeRequest(s)",
+        fr="Part 6 TC_C_27_CS, step 1 (Execute Reusable State Authorized (Stored idToken): the "
+        "local list answers, so no AuthorizeRequest is sent)",
     )
-    ctx.check("energy transfer is started", _started(ctx), "no TransactionEvent Started")
+    ctx.check(
+        "energy transfer is started",
+        _started(ctx),
+        "no TransactionEvent Started",
+        fr="Part 6 TC_C_27_CS, steps 2-3 with the post-scenario validation (Energy is transferred)",
+    )
     check_station_payloads(ctx, "tc_c_27_cs")
 
 
@@ -1099,8 +1121,20 @@ async def _online_list_refusal(ctx: CaseContext, label: str, status: str) -> Non
     await ctx.cp.plug_in()
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": status}})
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    await ctx.settle(0.4)
-    ctx.check(f"{label}: no transaction starts", not _started(ctx), "a TransactionEvent Started was sent")
+    # Read over a window, not at an instant 0.4s later: a station that starts the transaction half a
+    # second after the refused token is exactly the deviation these cases are for, and the instant
+    # read passed it. The absence audit found this one the moment its guard window stopped depending
+    # on line numbers.
+    started = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
+    )
+    ctx.check(
+        f"{label}: no transaction starts",
+        started,
+        "a TransactionEvent Started was sent",
+        fr="Part 6 TC_C_28_CS / C_29 / C_30 tables (the local list refuses the token and the CSMS "
+        "refuses it too, so no transaction starts)",
+    )
 
 
 def _online_list_refusal_case(case_id: str, status: str, label: str, fault_name: str):
