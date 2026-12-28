@@ -106,6 +106,9 @@ async def tc_c_114_cs_21(ctx: CaseContext) -> None:
         and (paid[0].get("idToken") or {}).get("idToken")
         and float(((paid[0].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0) == 50.0,
         f"paid events={paid[:1]}",
+        fr="Part 6 TC_C_114_CS, tool validation on steps 3, 4 and 5 combined (the first "
+        "TransactionEventRequest carries a DirectPayment idToken and "
+        "transactionInfo.transactionLimit.maxCost 50.00); the sibling cases validate the same event",
     )
     await ctx.settle(2.0)
     transaction = ctx.cp.transaction
@@ -150,7 +153,13 @@ async def _paid_session(
     await common.booted(ctx)
     _set_payment(settlement_by_csms, receipt_by_csms, outcome)(ctx)
     status = await _fixed_fee_tariff(ctx)
-    ctx.check_equal("the default tariff is accepted", status, "Accepted")
+    ctx.check_equal(
+        "the default tariff is accepted",
+        status,
+        "Accepted",
+        fr="Part 6 TC_C_114_CS, step 2 tool validation (SetDefaultTariffResponse status must be "
+        "Accepted); C_115, C_116, C_119 and C_120 validate the same response",
+    )
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     await ctx.cp.present_payment_token("4242", amount=50.0)
     await common.ev_connected_pre_session(ctx)
