@@ -128,10 +128,22 @@ async def tc_c_04_cs(ctx: CaseContext) -> None:
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Ended"
     )
     events = ctx.payloads("TransactionEvent")
-    ctx.check("the station does not end the transaction", not_ended, "a TransactionEvent Ended was sent")
+    ctx.check(
+        "the station does not end the transaction",
+        not_ended,
+        "a TransactionEvent Ended was sent",
+        fr="Part 6 TC_C_04_CS, post-scenario validation (the Charging Station has not sent a "
+        "TransactionEventRequest with eventType Ended)",
+    )
     ongoing = [p for p in events if p.get("eventType") in ("Started", "Updated")]
     last_id = ((ongoing[-1].get("transactionInfo") or {}).get("transactionId")) if ongoing else None
-    ctx.check_equal("the transaction keeps its id", last_id, transaction_id)
+    ctx.check_equal(
+        "the transaction keeps its id",
+        last_id,
+        transaction_id,
+        fr="Part 6 TC_C_04_CS, main scenario note (a different idToken does not start a transaction "
+        "of its own, so the one running keeps its id)",
+    )
     check_station_payloads(ctx, "tc_c_04_cs")
 
 
@@ -398,16 +410,28 @@ async def tc_c_08_cs(ctx: CaseContext) -> None:
             "the next check is the consequence of the entry being there"
         )
     else:
-        ctx.check("the token is in the cache after the first authorization", CACHED_TOKEN in ctx.cp.auth.cache.entries,
-                  f"cache {list(ctx.cp.auth.cache.entries)}")
+        ctx.check(
+            "the token is in the cache after the first authorization",
+            CACHED_TOKEN in ctx.cp.auth.cache.entries,
+            f"cache {list(ctx.cp.auth.cache.entries)}",
+            fr="Part 6 TC_C_08_CS, Memory State (IdTokenCached for the configured valid IdToken) with "
+            "the Authorized (Cached idToken) reusable state",
+        )
     await ctx.cp.present_token(CACHED_TOKEN)
     await ctx.settle(0.3)
     ctx.check(
         "the second presentation starts the charge without another Authorize",
         len(ctx.cp_calls("Authorize")) == asked,
         f"{len(ctx.cp_calls('Authorize')) - asked} extra AuthorizeRequest(s)",
+        fr="Part 6 TC_C_08_CS, step 1 (Execute Reusable State Authorized (Cached idToken): the cache "
+        "answers, so no AuthorizeRequest is sent)",
     )
-    ctx.check("energy transfer is started", _started(ctx), "no TransactionEvent Started")
+    ctx.check(
+        "energy transfer is started",
+        _started(ctx),
+        "no TransactionEvent Started",
+        fr="Part 6 TC_C_08_CS, step 3 with the post-scenario validation (Energy transfer is started)",
+    )
     check_station_payloads(ctx, "tc_c_08_cs")
 
 
