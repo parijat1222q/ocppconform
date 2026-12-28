@@ -1013,6 +1013,8 @@ async def _offline_list_refusal(ctx: CaseContext, label: str, status: str) -> No
         f"{label}: no transaction starts while the station is offline",
         ctx.cp.transaction is None,
         f"transaction={ctx.cp.transaction} events={[e.get('eventType') for e in ctx.payloads('TransactionEvent')]}",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, C13.FR.02 (only identifiers in "
+        "the Local Authorization List with a status Accepted are allowed to authorize a transaction)",
     )
     await ctx.csms.come_back(listener)
     try:
@@ -1023,8 +1025,13 @@ async def _offline_list_refusal(ctx: CaseContext, label: str, status: str) -> No
     not_started = await common.absent(
         ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Started"
     )
-    ctx.check(f"{label}: no transaction starts after the reconnect either", not_started,
-              "a TransactionEvent Started was sent")
+    ctx.check(
+        f"{label}: no transaction starts after the reconnect either",
+        not_started,
+        "a TransactionEvent Started was sent",
+        fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, C13.FR.02 (only identifiers in "
+        "the Local Authorization List with a status Accepted are allowed to authorize a transaction)",
+    )
 
 
 def _list_refusal_case(case_id: str, status: str, label: str, fault_name: str):
