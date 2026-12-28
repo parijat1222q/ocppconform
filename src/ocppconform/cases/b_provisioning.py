@@ -866,6 +866,11 @@ async def tc_b_37_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_11_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    # Read the value before the rejected write, so "the old value survives" compares the station
+    # with itself instead of with a default. Comparing to "300" afterwards made the case depend on
+    # the order it ran in, and it skipped whenever an earlier case had set the variable.
+    before = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
+    expected_value = (before[0] if before else {}).get("attributeValue")
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "abc", "Actual")])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
@@ -876,13 +881,7 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     previous = (got[0] if got else {}).get("attributeValue")
-    if getattr(ctx.cp, "external", False) and previous != "300":
-        ctx.skip(
-            f"precondition not met: OfflineThreshold was {previous!r} before this case, not the default "
-            "'300'. An earlier case in the same connection set it, and a CSMS cannot put the station's "
-            "device model back to its defaults."
-        )
-    ctx.check_equal("the old integer value survives", previous, "300")
+    ctx.check_equal("the old integer value survives", previous, expected_value)
     boolean = await _set(ctx, [("AuthCtrlr", "AuthorizeRemoteStart", "not-a-boolean", "Actual")])
     ctx.check_equal(
         "a boolean variable set to 'not-a-boolean' is Rejected",

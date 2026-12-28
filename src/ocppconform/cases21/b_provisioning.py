@@ -839,6 +839,12 @@ async def tc_b_37_cs(ctx: CaseContext) -> None:
 )
 async def tc_b_11_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    # Read the value before the rejected write, so "the old value survives" compares the station
+    # with itself rather than with a default. Reading it afterwards and comparing to "300" made the
+    # case depend on the order it ran in: on a shared connection an earlier case has usually set
+    # OfflineThreshold, and the case then skipped instead of measuring the write it is about.
+    before = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
+    expected_value = (before[0] if before else {}).get("attributeValue")
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "abc", "Actual")])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
@@ -857,19 +863,10 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     previous = (got[0] if got else {}).get("attributeValue")
-    if getattr(ctx.cp, "external", False) and previous != "300":
-        # The assertion below is about the value the station had before this case, so it needs the
-        # default. On a shared connection an earlier case can have set it, and a CSMS cannot put a
-        # station's device model back to its defaults; the 2.0.1 twin has the same guard.
-        ctx.skip(
-            f"precondition not met: OfflineThreshold was {previous!r} before this case, not the default "
-            "'300'. An earlier case in the same connection set it, and a CSMS cannot put the station's "
-            "device model back to its defaults."
-        )
     ctx.check_equal(
         "the old integer value survives",
         previous,
-        "300",
+        expected_value,
         fr="Part 6 TC_B_11_CS, step 1-2: the rejected write leaves the variable at its previous value",
     )
     boolean = await _set(ctx, [("AuthCtrlr", "AuthorizeRemoteStart", "not-a-boolean", "Actual")])
