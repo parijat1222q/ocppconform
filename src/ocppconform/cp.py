@@ -3283,6 +3283,17 @@ class ReferenceChargePoint:
             return {}
         record["released"] = True
         record["cancelled"] = True
+        if self.faults.on("settlement_after_cancel_late"):
+            # The deviation: the terminal settles the cancelled payment anyway, 0.6s after the
+            # cancelation - after the fixed sleep a case reading "no settlement" would look, and
+            # inside the absence window.
+            self._spawn(
+                self._send_late(
+                    "NotifySettlement",
+                    {"pspRef": token, "status": "Canceled", "settlementAmount": 0.0, "settlementTime": utc_now()},
+                ),
+                name="cp-late-settlement",
+            )
         if not notify or self.faults.on("payment_settlement_not_sent") or self.faults.on(
             "cancelation_reported_as_settlement"
         ):

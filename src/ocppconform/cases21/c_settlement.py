@@ -6,7 +6,7 @@ from ..case import CaseAborted, CaseContext
 from ..cases import _common as common
 from ..cases import o_display as _o_display
 from ..faults import FaultSpec
-from . import case21
+from . import case21, register
 from ._schema_checks import check_station_payloads
 
 BLOCK = "C"
@@ -730,6 +730,20 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_c_124_cs_21")
 
 
+# The deviation that proves the window in TC_C_111_CS: the terminal settles the cancelled payment
+# 0.6s after the cancelation. The case's own fault keeps the authorization instead.
+register(
+    FaultSpec(
+        name="settlement_after_cancel_late_21",
+        description="Settles a cancelled payment 0.6s after the cancelation.",
+        expected_case="TC_C_111_CS",
+        expected_check="TC_C_111: the station reports no settlement of a payment no session used",
+        protocol="2.1",
+        station_switch="settlement_after_cancel_late",
+    )
+)
+
+
 @case21(
     id="TC_C_111_CS",
     block=BLOCK,
@@ -781,6 +795,7 @@ async def tc_c_111_cs_21(ctx: CaseContext) -> None:
         status == "Accepted" and abs(float(record.get("amount") or 0) - 25.0) <= 0.01,
         f"status={status} record={record}",
     )
+    seen = len(_settlements(ctx))
     await ctx.cp.cancel_payment(notify=False)
     await ctx.settle(0.3)
     record = ctx.cp.payments.get("PAY-4242") or {}
@@ -789,9 +804,13 @@ async def tc_c_111_cs_21(ctx: CaseContext) -> None:
         bool(record.get("released")) and bool(record.get("cancelled")),
         f"record={record}",
     )
+    # Read over a window: a terminal that settles the cancelled payment 0.6s later is the
+    # deviation this case is for, and a check read after a fixed 0.3s settle passed it
+    # (fault settlement_after_cancel_late_21).
+    not_settled = await common.absent(ctx, "NotifySettlement", since=seen)
     ctx.check(
         "TC_C_111: the station reports no settlement of a payment no session used",
-        not _settlements(ctx),
+        not_settled,
         f"settlements={_settlements(ctx)}",
     )
     check_station_payloads(ctx, "tc_c_111_cs_21")
