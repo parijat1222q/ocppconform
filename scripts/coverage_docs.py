@@ -136,8 +136,10 @@ def render_16(coverage: dict) -> str:
     lines = [
         "# Coverage: charge-point cases of OCPP 1.6 Test case document OCTT, 2026-02",
         "",
-        "Source: https://openchargealliance.org/wp-content/uploads/2025/09/"
-        "CompliancyTestTool-TestCaseDocument.pdf",
+        # The URL comes from the coverage registry, not a copy of it: the copy here is what
+        # drifted from the document the cases name, and nothing failed until the page was
+        # regenerated.
+        f"Source: {coverage16.SOURCE}",
         "",
         _counts(summary, summary["document"]),
         "",
