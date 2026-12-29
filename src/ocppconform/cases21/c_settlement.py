@@ -1518,7 +1518,7 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
     ctx.cp.device_model.set_value("SampledDataCtrlr", "TxUpdatedInterval", "1")
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxEnergy": 20000}})
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxEnergy": 20000}})
     await ctx.cp.suspend_evse()
     await ctx.settle(0.8)
     limits = [
@@ -1533,7 +1533,7 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
         "triggerReason LimitSet or MeterValuePeriodic carrying maxEnergy 20000, maxTime and maxCost "
         "omitted)",
     )
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxEnergy": 30}})
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxEnergy": 30}})
     await ctx.cp.resume_evse()
     await ctx.settle(0.8)
     limits = [
@@ -1906,18 +1906,25 @@ async def tc_e_102_cs_21(ctx: CaseContext) -> None:
 async def tc_e_104_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     ctx.cp.device_model.set_value("TariffCostCtrlr", "Enabled", "false", instance="Cost")
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxCost": 99.13}})
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxCost": 99.13}})
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.6)
-    limits = [
-        payload.get("transactionInfo", {}).get("transactionLimit") or {}
+    limit_events = [
+        payload
         for payload in ctx.payloads("TransactionEvent")
         if payload.get("triggerReason") == "LimitSet"
     ]
+    limits = [payload.get("transactionInfo", {}).get("transactionLimit") or {} for payload in limit_events]
     ctx.check(
         "TC_E_104: the cost limit the CSMS set is reported on the transaction",
-        any(abs(float(limit.get("maxCost") or 0) - 99.13) <= 0.01 for limit in limits),
+        any(
+            abs(float(limit.get("maxCost") or 0) - 99.13) <= 0.01
+            and "maxEnergy" not in limit
+            and "maxTime" not in limit
+            and event.get("eventType") == "Updated"
+            for limit, event in zip(limits, limit_events)
+        ),
         f"limits={limits}",
         fr="Part 6 TC_E_104_CS, step 3 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet carrying maxCost 99.13, maxEnergy and maxTime omitted)",
@@ -1925,9 +1932,17 @@ async def tc_e_104_cs_21(ctx: CaseContext) -> None:
     ctx.csms.set_default("TransactionEvent", {"totalCost": 50.34})
     await ctx.cp.suspend_evse()
     await ctx.settle(0.5)
+    updates = [
+        payload
+        for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") not in ("LimitSet", "Started")
+    ]
     ctx.check(
         "TC_E_104: the session keeps going while the reported cost is below the limit",
-        not [payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "CostLimitReached"],
+        not [payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "CostLimitReached"]
+        and bool(updates)
+        and updates[-1].get("eventType") == "Updated"
+        and "transactionLimit" not in (updates[-1].get("transactionInfo") or {}),
         f"events={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
         fr="Part 6 TC_E_104_CS, step 5 tool validation (an Updated TransactionEventRequest whose "
         "transactionInfo carries no transactionLimit while the cost stays below the limit)",
@@ -2007,31 +2022,45 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxCost": 0.20}})
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxCost": 0.20}})
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.6)
-    limits = [
-        payload.get("transactionInfo", {}).get("transactionLimit") or {}
+    limit_events = [
+        payload
         for payload in ctx.payloads("TransactionEvent")
         if payload.get("triggerReason") == "LimitSet"
     ]
+    limits = [payload.get("transactionInfo", {}).get("transactionLimit") or {} for payload in limit_events]
     ctx.check(
         "TC_E_103: the cost limit the CSMS set is reported on the transaction",
-        any(abs(float(limit.get("maxCost") or 0) - 0.20) <= 0.01 for limit in limits),
+        any(
+            abs(float(limit.get("maxCost") or 0) - 0.20) <= 0.01
+            and "maxEnergy" not in limit
+            and "maxTime" not in limit
+            and event.get("eventType") == "Updated"
+            for limit, event in zip(limits, limit_events)
+        ),
         f"limits={limits}",
         fr="Part 6 TC_E_103_CS, step 4 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet carrying maxCost 0.20, maxEnergy and maxTime omitted)",
     )
     await ctx.collect(["TransactionEvent"], 12.0)
-    totals = [
-        float((((payload.get("costDetails") or {}).get("totalCost") or {}).get("total") or {}).get("exclTax") or 0)
+    running_events = [
+        payload
         for payload in ctx.payloads("TransactionEvent")
         if payload.get("triggerReason") == "RunningCost"
     ]
+    totals = [
+        float((((payload.get("costDetails") or {}).get("totalCost") or {}).get("total") or {}).get("exclTax") or 0)
+        for payload in running_events
+    ]
     ctx.check(
         "TC_E_103: the running cost is reported below the limit",
-        any(0.0 < value < 0.20 for value in totals),
+        any(0.0 < value < 0.20 for value in totals)
+        and bool(running_events)
+        and all("transactionLimit" not in (event.get("transactionInfo") or {}) for event in running_events)
+        and running_events[-1].get("eventType") == "Updated",
         f"running totals={totals}",
         fr="Part 6 TC_E_103_CS, step 6 tool validation (an Updated TransactionEventRequest whose "
         "transactionInfo carries no transactionLimit while the cost is below the limit)",
@@ -2041,16 +2070,24 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
     ]
     ctx.check(
         "TC_E_103: the session reports the cost limit being reached",
-        bool(reached) and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE",
+        bool(reached)
+        and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
+        and "transactionLimit" not in (reached[-1].get("transactionInfo") or {})
+        and reached[-1].get("eventType") == "Updated",
         f"reached={reached}",
         fr="Part 6 TC_E_103_CS, step 8 tool validation (triggerReason CostLimitReached with no "
         "transactionLimit and chargingState SuspendedEVSE)",
     )
+    final_cost = ((reached[-1].get("costDetails") or {}).get("totalCost") or {}) if reached else {}
     ctx.check(
         "TC_E_103: the final report carries the cost of the session",
         bool(reached)
-        and ((reached[-1].get("costDetails") or {}).get("totalCost") or {}).get("currency") == "EUR"
-        and ((reached[-1].get("costDetails") or {}).get("totalCost") or {}).get("typeOfCost") == "NormalCost",
+        and final_cost.get("currency") == "EUR"
+        and final_cost.get("typeOfCost") == "NormalCost"
+        and (final_cost.get("total") or {}).get("exclTax") is not None
+        and (final_cost.get("total") or {}).get("inclTax") is not None
+        and [rate.get("type") for rate in ((final_cost.get("chargingTime") or {}).get("taxRates") or [])] == ["MyTax1"]
+        and [rate.get("type") for rate in ((final_cost.get("idleTime") or {}).get("taxRates") or [])] == ["MyTax2"],
         f"cost details={reached[-1].get('costDetails') if reached else None}",
         fr="Part 6 TC_E_103_CS, step 8 tool validation (costDetails.totalCost.currency EUR and "
         "costDetails.totalCost.typeOfCost NormalCost)",
