@@ -28,6 +28,51 @@ from ocppconform.cli import _faults_for  # noqa: E402
 from ocppconform.faults import CATALOGUE  # noqa: E402
 
 
+def _case_blocks(text: str) -> list[tuple[str, int, int]]:
+    """(case id, first line, last line) for every case in a module, 1-based and inclusive.
+
+    A block runs from the ``@case21(`` decorator that names the case to the line before the next
+    decorator, so a change to one case does not drag the whole file into the check. A change
+    outside every block is a module-level helper, which any case can call, and the caller keeps
+    the whole file for that.
+    """
+    starts = [match.start() for match in re.finditer(r"(?m)^@case21\(", text)]
+    if not starts:
+        return []
+    lines = text.splitlines()
+    starts.append(len(text))
+    blocks: list[tuple[str, int, int]] = []
+    for index in range(len(starts) - 1):
+        begin, end = starts[index], starts[index + 1]
+        chunk = text[begin:end]
+        match = re.search(r"[\"'](TC_[A-Z0-9_]+_CS)[\"']", chunk)
+        if not match:
+            continue
+        first = text.count("\n", 0, begin) + 1
+        last = text.count("\n", 0, end)
+        blocks.append((match.group(1), first, max(first, last)))
+    return blocks
+
+
+def _changed_lines(ref: str, path: str) -> list[int]:
+    """The new-side line numbers a diff touches in one file, or [] when it cannot be read."""
+    try:
+        out = subprocess.run(
+            ["git", "diff", "-U0", ref, "HEAD", "--", path],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except subprocess.CalledProcessError:
+        return []
+    lines: list[int] = []
+    for match in re.finditer(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", out, re.M):
+        start = int(match.group(1))
+        count = int(match.group(2)) if match.group(2) is not None else 1
+        lines.extend(range(start, start + max(count, 1)))
+    return lines
+
+
 def changed_cases(ref: str) -> list[str]:
     try:
         diff = subprocess.run(
@@ -47,8 +92,23 @@ def changed_cases(ref: str) -> list[str]:
             text = open(path, encoding="utf-8").read()
         except OSError:
             continue
-        for match in re.finditer(r"[\"'](TC_[A-Z0-9_]+_CS)[\"']", text):
-            case_id = match.group(1)
+        blocks = _case_blocks(text)
+        touched_lines = _changed_lines(ref, path)
+        outside = any(
+            not any(first <= line <= last for _, first, last in blocks) for line in touched_lines
+        )
+        if outside or not blocks:
+            # A change outside every case block is a helper or a constant, which any case in the
+            # file can reach: keep the file's cases rather than reporting nothing to check. The
+            # same goes for a file whose cases this parser cannot find.
+            touched = [case_id for case_id, _, _ in blocks]
+        else:
+            touched = [
+                case_id
+                for case_id, first, last in blocks
+                if any(first <= line <= last for line in touched_lines)
+            ]
+        for case_id in touched:
             if case_id not in ids:
                 ids.append(case_id)
     return ids
