@@ -38,6 +38,23 @@ async def _get(ctx: CaseContext, items: list[tuple[str, str, str | None, str | N
     return response.get("getVariableResult") or []
 
 
+def _check_no_error_status(ctx: CaseContext, label: str, results: list[dict], fr: str) -> None:
+    """No result of a variable answer carries an error status, which the tables ask for by name.
+
+    "attributeStatusInfo is absent or attributeStatusInfo.reasonCode = NoError" is a line in most
+    of the GetVariables and SetVariables tool validations, and a station can report Accepted while
+    attaching a status that says otherwise. One check per answer, so a case does not grow a copy of
+    the same three lines per result.
+    """
+    infos = [result.get("attributeStatusInfo") for result in results]
+    ctx.check(
+        f"{label}: the answer carries no error status",
+        all(info is None or (info or {}).get("reasonCode") == "NoError" for info in infos),
+        f"attributeStatusInfo values={infos}",
+        fr=fr,
+    )
+
+
 async def _set(ctx: CaseContext, items: list[tuple[str, str, str, str | None]]) -> list[dict]:
     request = {"setVariableData": []}
     for component, variable, value, attribute_type in items:
@@ -594,6 +611,13 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_06_CS, step 2 tool validation (component.name OCPPCommCtrlr, "
         "variable.name OfflineThreshold)",
     )
+    _check_no_error_status(
+        ctx,
+        "B06",
+        results,
+        "Part 6 TC_B_06_CS, step 2 tool validation (attributeStatusInfo is absent or "
+        "attributeStatusInfo.reasonCode is NoError)",
+    )
     if isinstance(original, str) and original != "300":
         restored = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", original, "Actual")])
         ctx.check_equal(
@@ -667,6 +691,13 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
         len(results),
         2,
         fr="Part 6 TC_B_07_CS, step 2 tool validation (one GetVariableResult per requested variable)",
+    )
+    _check_no_error_status(
+        ctx,
+        "B07",
+        results,
+        "Part 6 TC_B_07_CS, step 2 tool validation (each result: attributeStatusInfo is absent or "
+        "attributeStatusInfo.reasonCode is NoError)",
     )
     statuses = [result.get("attributeStatus") for result in results]
     ctx.check(
