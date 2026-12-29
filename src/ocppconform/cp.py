@@ -6859,12 +6859,18 @@ class ReferenceChargePoint:
             schedule = profile.get("chargingSchedule") or {}
             if isinstance(schedule, list):
                 schedule = schedule[0] if schedule else {}
+            updated = False
             for period in schedule.get("chargingSchedulePeriod") or []:
                 if (period.get("operationMode") or "") != "ExternalSetpoint":
                     continue
                 period["setpoint"] = active_value
                 if reactive_value is not None:
                     period["setpointReactive"] = reactive_value
+                updated = True
+            if updated:
+                # The schedule's contents changed, so the time it was last updated moves with them
+                # (Table 826 step 9: dynUpdateTime must be the moment the setpoint changed).
+                profile["dynUpdateTime"] = utc_now()
         return self.external_setpoint
 
     def set_external_limits(self, limit: float, discharge_limit: float | None = None) -> dict:
@@ -7317,7 +7323,12 @@ class ReferenceChargePoint:
                 period["limit"] = self.external_limits.get("limit")
                 if self.external_limits.get("dischargeLimit") is not None:
                     period["dischargeLimit"] = self.external_limits["dischargeLimit"]
-            elif mode == "ExternalSetpoint" and period.get("setpoint") is None and self.external_setpoint:
+            elif (
+                mode == "ExternalSetpoint"
+                and period.get("setpoint") is None
+                and self.external_setpoint
+                and not self.faults.on("external_setpoint_not_reported")
+            ):
                 period["setpoint"] = self.external_setpoint.get("setpoint")
                 if self.external_setpoint.get("setpointReactive") is not None:
                     period["setpointReactive"] = self.external_setpoint["setpointReactive"]

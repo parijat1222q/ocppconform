@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from ..case import CaseContext
 from ..cases import _common as common
 from ..faults import FaultSpec
@@ -20,7 +22,12 @@ def _external_control_config():
     return configure
 
 
-def _dynamic_profile(profile_id: int, limit: float) -> dict:
+def _dynamic_profile(profile_id: int) -> dict:
+    """The externally driven profile of Table 826/830: one schedule, one period, no values.
+
+    The period carries only its start and the operation mode; what the schedule says is what
+    the locally connected system sets, which is the whole point of Q05.
+    """
     return {
         "id": profile_id,
         "stackLevel": 0,
@@ -31,7 +38,7 @@ def _dynamic_profile(profile_id: int, limit: float) -> dict:
                 "id": 1,
                 "chargingRateUnit": "A",
                 "chargingSchedulePeriod": [
-                    {"startPeriod": 0, "limit": limit, "operationMode": "ExternalSetpoint"}
+                    {"startPeriod": 0, "operationMode": "ExternalSetpoint"}
                 ],
             }
         ],
@@ -55,6 +62,38 @@ async def _reported_profiles(ctx: CaseContext, request_id: int, evse_id: int) ->
         for profile in payload.get("chargingProfile") or []:
             profiles.append(profile)
     return profiles
+
+
+def _schedules(profiles: list[dict]) -> list[dict]:
+    """The schedules of the reported profiles, with the 2.1 array and the 2.0.1 object alike."""
+    schedules: list[dict] = []
+    for profile in profiles:
+        schedule = profile.get("chargingSchedule")
+        if isinstance(schedule, list):
+            schedules.extend(item for item in schedule if isinstance(item, dict))
+        elif isinstance(schedule, dict):
+            schedules.append(schedule)
+    return schedules
+
+
+def _moment(stamp) -> datetime | None:
+    """A reported time as an instant, or None when it is absent or unreadable."""
+    if not stamp:
+        return None
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _near(stamp, moment: datetime, tolerance: float = 5.0) -> bool:
+    instant = _moment(stamp)
+    return instant is not None and abs((instant - moment).total_seconds()) <= tolerance
+
+
+def _not_in_the_future(stamp, moment: datetime) -> bool:
+    instant = _moment(stamp)
+    return instant is not None and (instant - moment).total_seconds() <= 60.0
 
 
 def _periods(profiles: list[dict]) -> list[dict]:
@@ -93,29 +132,91 @@ def _periods(profiles: list[dict]) -> list[dict]:
 async def tc_q_111_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse_id = ctx.cp.cfg.evse_id
-    answer = await ctx.csms.call(
-        "SetChargingProfile", {"evseId": evse_id, "chargingProfile": _dynamic_profile(11, 16.0)}
-    )
-    ctx.check_equal("TC_Q_111: the dynamic profile with an external setpoint is accepted", answer.get("status"), "Accepted")
-    first = await _reported_profiles(ctx, 3, evse_id)
-    ctx.check(
-        "TC_Q_111: the profile is reported back with its id and stack level",
-        any(item.get("id") == 11 and item.get("stackLevel") == 0 for item in first),
-        f"profiles={first}",
-    )
     multiplier = float(ctx.cp.cfg.external_setpoint_multiplier)
-    ctx.cp.set_external_setpoint(-6.0, -8.0)
-    second = await _reported_profiles(ctx, 4, evse_id)
-    periods = _periods(second)
-    wanted_active = round(-6.0 * multiplier, 3)
-    wanted_reactive = round(-8.0 * multiplier, 3)
+
+    # Table 826, first manual action: the external system sets the active setpoint.
+    ctx.cp.set_external_setpoint(-6.0)
+    answer = await ctx.csms.call(
+        "SetChargingProfile", {"evseId": evse_id, "chargingProfile": _dynamic_profile(11)}
+    )
+    ctx.check_equal(
+        "TC_Q_111: the dynamic profile with an external setpoint is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_111_CS, step 2 tool validation (status must be Accepted)",
+    )
+
+    first_sent = datetime.now(timezone.utc)
+    first = await _reported_profiles(ctx, 11101, evse_id)
     ctx.check(
+        "TC_Q_111: the report answers the request and names the EVSE",
+        bool(first) and ctx.payloads("ReportChargingProfiles")[-1].get("evseId") == evse_id,
+        f"reports={ctx.payloads('ReportChargingProfiles')[-1:] }",
+        fr="Part 6 TC_Q_111_CS, step 5 tool validation (requestId as requested, evseId must be "
+        "<Configured evseId>)",
+    )
+    ctx.check(
+        "TC_Q_111: one profile is reported, with its id, stack level, purpose and kind",
+        len(first) == 1
+        and first[0].get("id") == 11
+        and first[0].get("stackLevel") == 0
+        and first[0].get("chargingProfilePurpose") == "TxDefaultProfile"
+        and first[0].get("chargingProfileKind") == "Dynamic",
+        f"profiles={first}",
+        fr="Part 6 TC_Q_111_CS, step 5 tool validation (one profile: id, stackLevel 0, "
+        "TxDefaultProfile, Dynamic)",
+    )
+    wanted_active = round(-6.0 * multiplier, 3)
+    ctx.check(
+        "TC_Q_111: the report carries one period in the external setpoint mode",
+        len(_schedules(first)) == 1
+        and len(_periods(first)) == 1
+        and _periods(first)[0].get("startPeriod") == 0
+        and _periods(first)[0].get("operationMode") == "ExternalSetpoint",
+        f"periods={_periods(first)}",
+        fr="Part 6 TC_Q_111_CS, step 5 tool validation (one schedule, one period, startPeriod 0, "
+        "operationMode ExternalSetpoint)",
+    )
+    ctx.check_equal(
         "TC_Q_111: the station reports the setpoint the external system set",
-        any(
-            period.get("setpoint") == wanted_active and period.get("setpointReactive") == wanted_reactive
-            for period in periods
-        ),
-        f"wanted setpoint={wanted_active} setpointReactive={wanted_reactive} periods={periods}",
+        _periods(first)[0].get("setpoint") if _periods(first) else None,
+        wanted_active,
+        fr="Part 6 TC_Q_111_CS, step 5 tool validation (setpoint must be -6 * <limit multiplier>)",
+    )
+    # The table asks for dynUpdateTime = <Datetime of moment of step 7> in this step too, but
+    # step 7 has not happened yet when step 5 is validated. Recorded rather than asserted:
+    # here the time only has to exist and not be in the future.
+    ctx.check(
+        "TC_Q_111: the report carries the time the schedule was last updated",
+        _not_in_the_future(first[0].get("dynUpdateTime") if first else None, first_sent),
+        f"dynUpdateTime={first[0].get('dynUpdateTime') if first else None}",
+        fr="Part 6 TC_Q_111_CS, step 5 tool validation (dynUpdateTime must be the datetime of the "
+        "moment of step 7 - recorded, not asserted, because that step has not happened yet)",
+    )
+
+    # Table 826, second manual action: the external system adds the reactive setpoint. The wait
+    # leaves the two moments far enough apart that a station which keeps reporting the first one
+    # is caught rather than passing inside the tolerance.
+    await ctx.settle(3.5)
+    ctx.cp.set_external_setpoint(-6.0, -8.0)
+    second_sent = datetime.now(timezone.utc)
+    second = await _reported_profiles(ctx, 11102, evse_id)
+    wanted_reactive = round(-8.0 * multiplier, 3)
+    ctx.check_equal(
+        "TC_Q_111: the report carries the reactive setpoint the external system set",
+        _periods(second)[0].get("setpointReactive") if _periods(second) else None,
+        wanted_reactive,
+        fr="Part 6 TC_Q_111_CS, step 9 tool validation (setpointReactive must be -8 * <limit "
+        "multiplier>)",
+    )
+    ctx.check(
+        "TC_Q_111: the schedule's update time moves to the moment of the second request",
+        _near(second[0].get("dynUpdateTime") if second else None, second_sent, 1.5)
+        and _near(first[0].get("dynUpdateTime") if first else None, first_sent, 1.5),
+        f"first={first[0].get('dynUpdateTime') if first else None} "
+        f"second={second[0].get('dynUpdateTime') if second else None}",
+        fr="Part 6 TC_Q_111_CS, step 9 tool validation (dynUpdateTime must be the datetime of the "
+        "moment of step 7, which is the moment the external system changed the setpoint)",
     )
     check_station_payloads(ctx, "tc_q_111_cs_21")
 
