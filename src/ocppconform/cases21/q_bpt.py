@@ -77,12 +77,28 @@ async def tc_q_101_cs_21(ctx: CaseContext) -> None:
     await ctx.settle(0.5)
     frames = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingNeeds")]
     needs = (frames[-1].get("chargingNeeds") or {}) if frames else {}
+    # Table 421 step 1: evseId is the configured one, the requested transfer is bidirectional,
+    # the available transfer contains EITHER the AC pair or the DC pair, and the control mode is
+    # ScheduledControl. The case used to require the DC pair, which would have failed a station
+    # whose EV offered AC_BPT, and never looked at evseId at all.
+    available = set(needs.get("availableEnergyTransfer") or [])
     ctx.check(
         "TC_Q_101: the needs the station forwards ask for a bidirectional transfer",
         needs.get("requestedEnergyTransfer") in ("AC_BPT", "DC_BPT")
-        and {"DC", "DC_BPT"}.issubset(set(needs.get("availableEnergyTransfer") or []))
+        and (
+            {"AC_single_phase", "AC_BPT"}.issubset(available)
+            or {"DC", "DC_BPT"}.issubset(available)
+        )
         and needs.get("controlMode") == "ScheduledControl",
         f"needs={needs}",
+        fr="Part 6 TC_Q_101_CS, step 1 tool validation (requestedEnergyTransfer AC_BPT or DC_BPT, "
+        "availableEnergyTransfer the AC pair or the DC pair, controlMode ScheduledControl)",
+    )
+    ctx.check_equal(
+        "TC_Q_101: the needs name the configured EVSE",
+        (frames[-1] if frames else {}).get("evseId"),
+        ctx.cp.cfg.evse_id,
+        fr="Part 6 TC_Q_101_CS, step 1 tool validation (evseId must be <Configured evseId>)",
     )
     parameters = needs.get("v2xChargingParameters") or {}
     ctx.check(
@@ -318,12 +334,29 @@ async def tc_q_104_cs_21(ctx: CaseContext) -> None:
     await ctx.settle(0.4)
     frames = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingNeeds")]
     needs = (frames[-1].get("chargingNeeds") or {}) if frames else {}
+    # Table 424 step 1 names evseId, the requested transfer, the available transfer (the AC pair
+    # or the DC pair), the control mode and both V2X powers. The case read three of the six and
+    # required neither evseId nor an available-transfer family.
+    available = set(needs.get("availableEnergyTransfer") or [])
     ctx.check(
         "TC_Q_104: the needs the station forwards ask for a bidirectional transfer",
         needs.get("requestedEnergyTransfer") in ("AC_BPT", "DC_BPT")
+        and (
+            {"AC_single_phase", "AC_BPT"}.issubset(available)
+            or {"DC", "DC_BPT"}.issubset(available)
+        )
         and needs.get("controlMode") == "ScheduledControl"
         and _v2x.powers_match(ctx, needs.get("v2xChargingParameters")),
         f"needs={needs}",
+        fr="Part 6 TC_Q_104_CS, step 1 tool validation (requestedEnergyTransfer AC_BPT or DC_BPT, "
+        "availableEnergyTransfer the AC pair or the DC pair, controlMode ScheduledControl, both "
+        "V2X powers)",
+    )
+    ctx.check_equal(
+        "TC_Q_104: the needs name the configured EVSE",
+        (frames[-1] if frames else {}).get("evseId"),
+        ctx.cp.cfg.evse_id,
+        fr="Part 6 TC_Q_104_CS, step 1 tool validation (evseId must be <Configured evseId>)",
     )
     profile = await ctx.send(
         "SetChargingProfile",
