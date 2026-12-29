@@ -186,12 +186,25 @@ async def tc_q_103_cs_21(ctx: CaseContext) -> None:
     await ctx.settle(0.6)
     frames = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingNeeds")]
     needs = (frames[-1].get("chargingNeeds") or {}) if frames else {}
+    # Table 423 step 1: evseId, the requested transfer, an availableEnergyTransfer that carries
+    # one or more of the family, the control mode and both powers. The case read three of the
+    # six and never looked at evseId or the available-transfer list.
+    available = set(needs.get("availableEnergyTransfer") or [])
     ctx.check(
         "TC_Q_103: the needs the station forwards ask for a bidirectional transfer",
         needs.get("requestedEnergyTransfer") in ("AC_BPT", "DC_BPT")
+        and bool(available)
         and needs.get("controlMode") is not None
         and bool(needs.get("v2xChargingParameters")),
         f"needs={needs}",
+        fr="Part 6 TC_Q_103_CS, step 1 tool validation (requestedEnergyTransfer AC_BPT or DC_BPT, "
+        "availableEnergyTransfer one or more of the family, controlMode and both powers present)",
+    )
+    ctx.check_equal(
+        "TC_Q_103: the needs name the configured EVSE",
+        (frames[-1] if frames else {}).get("evseId"),
+        ctx.cp.cfg.evse_id,
+        fr="Part 6 TC_Q_103_CS, step 1 tool validation (evseId must be <Configured evseId>)",
     )
     events = [event for event in common.tx_events(ctx) if event.get("eventType") == "Ended"]
     ended = events[-1] if events else {}
