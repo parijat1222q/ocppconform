@@ -2154,11 +2154,15 @@ async def tc_b_29_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_29_CS, step 2 tool validation (ResetResponse status Rejected for an EVSE "
         "reset that would interrupt a transaction)",
     )
-    await ctx.settle(0.3)
+    # Read from the wire, not from the station object: a refused reset leaves no TransactionEvent
+    # Ended behind, and an absence is read over its own window rather than at a fixed sleep.
+    not_ended = await common.absent(
+        ctx, "TransactionEvent", predicate=lambda payload: payload.get("eventType") == "Ended"
+    )
     ctx.check(
         "the transaction keeps running",
-        ctx.cp.transaction is not None,
-        "the transaction was ended",
+        not_ended,
+        "the station ended the transaction it was told to leave running",
         fr="Part 6 TC_B_29_CS, main scenario (the reset is refused and nothing else follows, so the "
         "transaction it would have interrupted is still running)",
     )
