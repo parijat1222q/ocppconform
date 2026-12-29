@@ -2533,6 +2533,33 @@ async def _offline_status_case(ctx: CaseContext, *, beyond_threshold: bool) -> N
         bool(deltas) and all(event.get("trigger") == "Delta" for event in deltas),
         f"{len(deltas)} Occupied event(s)",
     )
+    # The table names eventData[0].evse.id and eventData[0].connectorId as well as the value: a
+    # delta that does not say which EVSE and connector changed is not a report of this connector.
+    wanted_connector = (occupied[0].get("connectorId") if occupied else None)
+    # The table writes eventData[0].evse.id and eventData[0].connectorId, which is not where the
+    # 2.1 schema puts them: EventDataType names the component, and ComponentType carries the evse
+    # and connector. The assertion is on the schema's location; the table's wording is recorded
+    # here rather than asserted, because a station that followed the table literally would send a
+    # message the schema rejects.
+    ctx.check(
+        "the delta names the EVSE and connector the status is about",
+        bool(deltas)
+        and wanted_connector is not None
+        # One delta per change: the connector's own event names the connector, and the station
+        # also reports the EVSE's AvailabilityState in an event that names the EVSE alone, so the
+        # connector's event is what has to be there, not the only event there.
+        and any(
+            ((event.get("component") or {}).get("evse") or {}).get("id") == ctx.cp.cfg.evse_id
+            and ((event.get("component") or {}).get("evse") or {}).get("connectorId")
+            == wanted_connector
+            for event in deltas
+        ),
+        f"events={[((event.get('component') or {}).get('evse')) for event in deltas]} "
+        f"wanted evse={ctx.cp.cfg.evse_id} connector={wanted_connector}",
+        fr="Part 6 TC_B_52_CS, step 3 tool validation (the delta names the EVSE and connector; the "
+        "schema carries them at eventData[0].component.evse.id and .connectorId, where the table "
+        "writes eventData[0].evse.id)",
+    )
 
 
 
