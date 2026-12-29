@@ -739,6 +739,7 @@ async def tc_e_01_cs_21(ctx: CaseContext) -> None:
     assertions=(
         'a TransactionEventRequest with eventType Started is sent',
         'transactionInfo.chargingState is Charging',
+        'its triggerReason is ChargingStateChanged or Authorized',
         'idToken is the configured valid idToken',
         'evse and evse.connectorId are provided',
     ),

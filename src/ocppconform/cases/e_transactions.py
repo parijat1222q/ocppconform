@@ -117,6 +117,7 @@ async def tc_e_01_cs(ctx: CaseContext) -> None:
     "With TxStartPoint EnergyTransfer the transaction starts when energy flows.",
     "E01.FR.06, E01.FR.07, E01.FR.10, E01.FR.15, E01.FR.16",
     ("a TransactionEventRequest with eventType Started is sent", "transactionInfo.chargingState is Charging",
+     "its triggerReason is ChargingStateChanged or Authorized",
      "idToken is the configured valid idToken", "evse and evse.connectorId are provided"),
     _fault("TC_E_02_CS", "start_on_energy_transfer_ignored", "Never starts the transaction when energy transfer begins.",
            "transactionInfo.chargingState is Charging"),
@@ -132,6 +133,13 @@ async def tc_e_02_cs(ctx: CaseContext) -> None:
     started = _started(ctx)
     ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}")
     ctx.check_equal("transactionInfo.chargingState is Charging", _info(started).get("chargingState"), "Charging")
+    ctx.check(
+        "its triggerReason is ChargingStateChanged or Authorized",
+        (started or {}).get("triggerReason") in ("ChargingStateChanged", "Authorized"),
+        f"triggerReason={(started or {}).get('triggerReason')}",
+        fr="Part 6 TC_E_02_CS, step 3 tool validation (no RequestStartTransactionRequest is used, so "
+        "triggerReason must be ChargingStateChanged or Authorized)",
+    )
     ctx.check_equal(
         "idToken is the configured valid idToken",
         ((started or {}).get("idToken") or {}).get("idToken"),
