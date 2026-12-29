@@ -10,8 +10,10 @@ Q and the V2X side of block K.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timezone
 
 from ..case import CaseContext
+from ..cp import utc_now
 from ..cases import _common as common
 from ..faults import FaultSpec
 from . import _v2x, case21
@@ -182,6 +184,22 @@ def _schedule(profile: dict) -> dict:
     return schedule or {}
 
 
+def _moment(stamp) -> datetime | None:
+    """A reported dynUpdateTime as an instant, or None when it is absent or unreadable."""
+    if not stamp:
+        return None
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _near(stamp, moment: datetime, tolerance: float = 5.0) -> bool:
+    """Whether a reported time is the moment it should be, within Max Time Deviation."""
+    instant = _moment(stamp)
+    return instant is not None and abs((instant - moment).total_seconds()) <= tolerance
+
+
 def _reported_profile(ctx: CaseContext, request_id: int) -> dict:
     for frame in ctx.cp_calls("ReportChargingProfiles"):
         payload = frame.payload or {}
@@ -217,21 +235,24 @@ def _reported_profile(ctx: CaseContext, request_id: int) -> dict:
 async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
+    # Table 420 step 1: profile id 123, ChargingStationMaxProfile, kind Dynamic, the configured
+    # rate unit and one period at startPeriod 0 with 8 * <limit multiplier>. The multiplier is 1
+    # in this configuration, as in Q_110's 6 * <limit multiplier>.
+    set_sent = datetime.now(timezone.utc)
     set_response = await ctx.send(
         "SetChargingProfile",
         {
-            "evseId": ctx.cp.cfg.evse_id,
+            "evseId": 0,
             "chargingProfile": {
                 "id": 123,
                 "stackLevel": 0,
-                "chargingProfilePurpose": "TxProfile",
-                "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "chargingProfilePurpose": "ChargingStationMaxProfile",
+                "chargingProfileKind": "Dynamic",
                 "chargingSchedule": [{
                     "id": 123,
                     "chargingRateUnit": "A",
                     "chargingSchedulePeriod": [
-                        {"startPeriod": 0, "limit": 6.0, "numberPhases": 3, "operationMode": "CentralSetpoint"}
+                        {"startPeriod": 0, "limit": 8.0, "numberPhases": 3}
                     ],
                 }],
             },
@@ -245,12 +266,15 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     first_time = first_profile.get("dynUpdateTime")
     ctx.check(
         "Q109: the report carries the time the profile was set",
-        bool(first_time),
-        f"profile={first_profile}",
+        _near(first_time, set_sent),
+        f"profile={first_profile} sent={set_sent.isoformat()}",
+        fr="Part 6 TC_Q_109_CS, step 5 tool validation (dynUpdateTime must be the date/time the "
+        "SetChargingProfileRequest of step 1 was sent)",
     )
     await ctx.settle(1.1)
+    update_sent = datetime.now(timezone.utc)
     update = await ctx.send(
-        "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"limit": 8.0}}
+        "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"limit": 6.0}}
     )
     ctx.check_equal("Q109: the update is accepted", update.get("status"), "Accepted")
     second = await ctx.send("GetChargingProfiles", {"requestId": 10902, "chargingProfile": {"chargingProfileId": [123]}})
@@ -260,8 +284,10 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     second_time = second_profile.get("dynUpdateTime")
     ctx.check(
         "Q109: the report carries the later update time",
-        bool(first_time) and bool(second_time) and str(second_time) > str(first_time),
-        f"first={first_time} second={second_time}",
+        _near(second_time, update_sent) and _near(first_time, set_sent),
+        f"first={first_time} second={second_time} update_sent={update_sent.isoformat()}",
+        fr="Part 6 TC_Q_109_CS, step 11 tool validation (dynUpdateTime must be the date/time the "
+        "UpdateDynamicScheduleRequest of step 7 was sent)",
     )
     check_station_payloads(ctx, "tc_q_109_cs_21")
 
@@ -386,6 +412,10 @@ async def tc_q_128_cs_21(ctx: CaseContext) -> None:
 async def tc_q_110_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
+    # Table 421 step 1: TxDefaultProfile, kind Dynamic, dynUpdateTime <Current dateTime>,
+    # dynUpdateInterval 30 and one period at startPeriod 0 with 8 * <limit multiplier>. The pull
+    # in step 3 is the station's own, after about 30 seconds: the case waits for it instead of
+    # making it, because a pull the case makes proves nothing about the station.
     response = await ctx.send(
         "SetChargingProfile",
         {
@@ -393,27 +423,39 @@ async def tc_q_110_cs_21(ctx: CaseContext) -> None:
             "chargingProfile": {
                 "id": 123,
                 "stackLevel": 0,
-                "chargingProfilePurpose": "TxProfile",
-                "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "chargingProfilePurpose": "TxDefaultProfile",
+                "chargingProfileKind": "Dynamic",
+                "dynUpdateTime": utc_now(),
+                "dynUpdateInterval": 30,
                 "chargingSchedule": [{
                     "id": 123,
                     "chargingRateUnit": "A",
                     "chargingSchedulePeriod": [
-                        {"startPeriod": 0, "limit": 10.0, "numberPhases": 3, "operationMode": "CentralSetpoint"}
+                        {"startPeriod": 0, "limit": 8.0, "numberPhases": 3}
                     ],
                 }],
             },
         },
     )
     ctx.check_equal("Q110: the dynamic profile is accepted", response.get("status"), "Accepted")
-    pulled = await ctx.cp.pull_dynamic_schedule_update(123)
-    ctx.check_equal("Q110: the station pulls the schedule update for the profile it holds", pulled.get("status"), "Accepted")
+    waited = 0.0
+    while not ctx.cp_calls("PullDynamicScheduleUpdate") and waited < 45.0:
+        await ctx.settle(0.5)
+        waited += 0.5
     request = ctx.cp_calls("PullDynamicScheduleUpdate")
+    pull_seen = datetime.now(timezone.utc)
+    ctx.check(
+        "Q110: the station pulls the schedule update for the profile it holds",
+        bool(request),
+        f"waited={waited}s",
+        fr="Part 6 TC_Q_110_CS, step 3 (the Charging Station sends a PullDynamicScheduleUpdateRequest "
+        "after about 30 seconds)",
+    )
     ctx.check_equal(
         "Q110: the pull names the profile",
         ((request[-1].payload or {}).get("chargingProfileId") if request else None),
         123,
+        fr="Part 6 TC_Q_110_CS, step 3 tool validation (chargingProfileId must be 123)",
     )
     report = await ctx.send("GetChargingProfiles", {"requestId": 11001, "chargingProfile": {"chargingProfileId": [123]}})
     ctx.check_equal("Q110: the profile is reported", report.get("status"), "Accepted")
@@ -421,10 +463,18 @@ async def tc_q_110_cs_21(ctx: CaseContext) -> None:
     profile = _reported_profile(ctx, 11001)
     periods = _schedule(profile).get("chargingSchedulePeriod") or [{}]
     ctx.check_equal("Q110: the report carries the setpoint the CSMS sent", periods[0].get("limit"), 6.0)
+    ctx.check_equal(
+        "Q110: the report carries the schedule id the profile was set with",
+        _schedule(profile).get("id"),
+        123,
+        fr="Part 6 TC_Q_110_CS, step 7 tool validation (chargingSchedule.id must be 123)",
+    )
     ctx.check(
         "Q110: the report carries the time of the pull",
-        bool(profile.get("dynUpdateTime")),
-        f"profile={profile}",
+        _near(profile.get("dynUpdateTime"), pull_seen),
+        f"profile={profile} pull={pull_seen.isoformat()}",
+        fr="Part 6 TC_Q_110_CS, step 7 tool validation (dynUpdateTime must be the date/time the "
+        "PullDynamicScheduleUpdateResponse of step 4 was sent)",
     )
     check_station_payloads(ctx, "tc_q_110_cs_21")
 

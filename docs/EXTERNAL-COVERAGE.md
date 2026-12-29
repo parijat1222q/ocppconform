@@ -6,7 +6,7 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 157 separate cases: most rows below are one
+The hole is a handful of shared reads, not 156 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
@@ -17,16 +17,16 @@ the rig rows into the list of actions a bench has to be able to perform, so a ma
 read what a charger needs rather than a count.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 178 of its 578 cases, and a 2.0.1 run
+Edition 4 (2.1) external run does not run 177 of its 578 cases, and a 2.0.1 run
 does not run 115 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 157 cases stop
+Each is the same rule counted against the cases that edition registers: 156 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 178 unique case ids across both
-editions; 63 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
+a coverage number unreadable. The two buckets are 177 unique case ids across both
+editions; 62 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
 The "partly" rows, by the read that makes them partly - a table no message reports, or the
@@ -52,7 +52,7 @@ suite's own state rather than the station's:
 | --- | --- |
 | 1. Wire-derived substitute available | 1 |
 | 2. Partly visible - a decision per case | 78 |
-| 3. Rig action only - an omission, not a limitation | 78 |
+| 3. Rig action only - an omission, not a limitation | 77 |
 
 A case that cannot run against a real station is a limitation, not a defect. The cases below
 are not asserting the wrong thing; they are asserting something a CSMS cannot see or do. The
@@ -269,7 +269,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_Q_103_CS | V2X Authorisation - ISO15118-20 - charging needs rejected | Q | `faults`, `notify_ev_charging_needs` | partly: the fault set is the suite's own injection state, not something a CSMS reads; rig action `external.py` does not mirror | 2 | external |
 | TC_Q_104_CS | V2X Authorisation - ISO15118-20 - scheduled control | Q | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
 | TC_Q_107_CS | V2X Authorisation - ISO15118-20 - charging only before starting V2X | Q | `notify_ev_charging_needs` | rig action `external.py` does not mirror | 3 | external |
-| TC_Q_110_CS | Central V2X control with dynamic CSMS setpoint - pull | Q | `pull_dynamic_schedule_update` | rig action `external.py` does not mirror | 3 | external |
 | TC_Q_111_CS | External V2X control - with a charging profile from CSMS - setpoint | Q | `set_external_setpoint` | rig action `external.py` does not mirror | 3 |  |
 | TC_Q_112_CS | External V2X control - with a charging profile from CSMS - limit | Q | `set_external_limits` | rig action `external.py` does not mirror | 3 |  |
 | TC_Q_113_CS | External V2X control - with a charging profile from CSMS - duration expired | Q | `set_external_limits` | rig action `external.py` does not mirror | 3 |  |

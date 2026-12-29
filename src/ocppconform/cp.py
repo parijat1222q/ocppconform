@@ -7229,6 +7229,18 @@ class ReferenceChargePoint:
             # than waiting to be told (K24). A setpoint or limit the CSMS pushed itself is
             # what the profile says, and is left alone.
             self._spawn(self.pull_dynamic_schedule_update(profile_id), name="cp-dynamic-pull")
+        interval = profile.get("dynUpdateInterval")
+        if (
+            profile.get("chargingProfileKind") == "Dynamic"
+            and isinstance(interval, (int, float))
+            and interval > 0
+            and not self.faults.on("dynamic_pull_skipped")
+        ):
+            # K28.FR.08: a dynamic schedule that names an update interval is refreshed from the
+            # CSMS at that interval, whether or not a period also carries an operation mode.
+            self._spawn(
+                self._pull_after_interval(profile_id, float(interval)), name="cp-dynamic-interval-pull"
+            )
         self._fill_external_periods(profile)
         # A profile with the same id replaces the old one.
         if self.faults.on("charging_profile_replace_appends"):
@@ -7309,6 +7321,12 @@ class ReferenceChargePoint:
                 period["setpoint"] = self.external_setpoint.get("setpoint")
                 if self.external_setpoint.get("setpointReactive") is not None:
                     period["setpointReactive"] = self.external_setpoint["setpointReactive"]
+
+    async def _pull_after_interval(self, profile_id: int, delay: float) -> None:
+        """Refresh a dynamic schedule once its update interval has passed (K28.FR.08)."""
+        await asyncio.sleep(delay)
+        if profile_id in self.charging_profiles:
+            await self.pull_dynamic_schedule_update(profile_id)
 
     async def pull_dynamic_schedule_update(self, profile_id: int) -> dict:
         """Ask the CSMS for the current setpoint of a dynamic schedule (K28.FR.08)."""
