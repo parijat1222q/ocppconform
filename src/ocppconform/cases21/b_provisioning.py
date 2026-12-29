@@ -2937,7 +2937,7 @@ async def tc_b_19_cs(ctx: CaseContext) -> None:
     purpose="Without an instance, the report carries every instance of the variable.",
     requirements="B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.11, B08.FR.12, B08.FR.14",
     assertions=(
-        "GetReportResponse.status is Accepted",
+        "GetReportResponse.status is Accepted and carries no error status",
         "every instance of the variable is reported",
     ),
     fault=FaultSpec(
@@ -2956,6 +2956,13 @@ async def tc_b_54_cs(ctx: CaseContext) -> None:
         ],
     }
     result = await _custom_report(ctx, request, "B54")
+    status_info = result["response"].get("statusInfo")
+    ctx.check(
+        "B54: the answer carries no error status",
+        status_info is None or (status_info or {}).get("reasonCode") == "NoError",
+        f"statusInfo={status_info}",
+        fr="Part 6 TC_B_54_CS, step 2 tool validation (statusInfo is absent or NoError)",
+    )
     instances = {
         instance
         for name, variable, instance in _names(result["entries"])
