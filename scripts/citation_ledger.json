@@ -37,7 +37,7 @@
  "src/ocppconform/cases21/n_diagnostics.py": 34,
  "src/ocppconform/cases21/o_display.py": 32,
  "src/ocppconform/cases21/q_bpt.py": 30,
- "src/ocppconform/cases21/q_external_control.py": 22,
+ "src/ocppconform/cases21/q_external_control.py": 18,
  "src/ocppconform/cases21/q_v2x.py": 60,
  "src/ocppconform/cases21/r_der.py": 42,
  "src/ocppconform/cases21/s_battery.py": 32,

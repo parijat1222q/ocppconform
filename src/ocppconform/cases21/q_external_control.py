@@ -221,7 +221,7 @@ async def tc_q_111_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_q_111_cs_21")
 
 
-def _external_limits_profile(profile_id: int, limit: float, discharge_limit: float) -> dict:
+def _external_limits_profile(profile_id: int) -> dict:
     return {
         "id": profile_id,
         "stackLevel": 0,
@@ -232,12 +232,7 @@ def _external_limits_profile(profile_id: int, limit: float, discharge_limit: flo
                 "id": 1,
                 "chargingRateUnit": "A",
                 "chargingSchedulePeriod": [
-                    {
-                        "startPeriod": 0,
-                        "limit": limit,
-                        "dischargeLimit": discharge_limit,
-                        "operationMode": "ExternalLimits",
-                    }
+                    {"startPeriod": 0, "operationMode": "ExternalLimits"}
                 ],
             }
         ],
@@ -271,38 +266,88 @@ async def tc_q_112_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse_id = ctx.cp.cfg.evse_id
     multiplier = float(ctx.cp.cfg.external_setpoint_multiplier)
+
+    # Table 830, first manual action: the external system sets limit 7 and dischargeLimit -6.
+    # The profile the CSMS installs carries no values at all; if the case put them in the request,
+    # the report would only prove the station echoing the CSMS back to itself.
+    ctx.cp.set_external_limits(7.0, -6.0)
+    answer = await ctx.csms.call(
+        "SetChargingProfile", {"evseId": evse_id, "chargingProfile": _external_limits_profile(12)}
+    )
+    ctx.check_equal(
+        "TC_Q_112: the dynamic profile running on external limits is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_112_CS, step 2 tool validation (status must be Accepted)",
+    )
+
+    first_sent = datetime.now(timezone.utc)
+    first = await _reported_profiles(ctx, 11201, evse_id)
+    ctx.check(
+        "TC_Q_112: the report answers the request and names the EVSE",
+        bool(first) and ctx.payloads("ReportChargingProfiles")[-1].get("evseId") == evse_id,
+        f"report={ctx.payloads('ReportChargingProfiles')[-1:]}",
+        fr="Part 6 TC_Q_112_CS, step 5 tool validation (requestId as requested, evseId must be "
+        "<Configured evseId>)",
+    )
+    ctx.check(
+        "TC_Q_112: one profile is reported, with its id, stack level, purpose and kind",
+        len(first) == 1
+        and first[0].get("id") == 12
+        and first[0].get("stackLevel") == 0
+        and first[0].get("chargingProfilePurpose") == "TxDefaultProfile"
+        and first[0].get("chargingProfileKind") == "Dynamic",
+        f"profiles={first}",
+        fr="Part 6 TC_Q_112_CS, step 5 tool validation (one profile: id, stackLevel 0, "
+        "TxDefaultProfile, Dynamic)",
+    )
+    ctx.check(
+        "TC_Q_112: the report carries one period in the external limits mode",
+        len(_schedules(first)) == 1
+        and len(_periods(first)) == 1
+        and _periods(first)[0].get("startPeriod") == 0
+        and _periods(first)[0].get("operationMode") == "ExternalLimits",
+        f"periods={_periods(first)}",
+        fr="Part 6 TC_Q_112_CS, step 5 tool validation (one schedule, one period, startPeriod 0, "
+        "operationMode ExternalLimits)",
+    )
     limit = round(7.0 * multiplier, 3)
     discharge = round(-6.0 * multiplier, 3)
-    answer = await ctx.csms.call(
-        "SetChargingProfile",
-        {"evseId": evse_id, "chargingProfile": _external_limits_profile(12, limit, discharge)},
-    )
-    ctx.check_equal("TC_Q_112: the dynamic profile running on external limits is accepted", answer.get("status"), "Accepted")
-    first = await _reported_profiles(ctx, 5, evse_id)
-    first_periods = _periods(first)
     ctx.check(
         "TC_Q_112: the station reports the charge and discharge limits the external system set",
-        any(
-            period.get("operationMode") == "ExternalLimits"
-            and period.get("limit") == limit
-            and period.get("dischargeLimit") == discharge
-            for period in first_periods
-        ),
-        f"wanted limit={limit} dischargeLimit={discharge} periods={first_periods}",
+        bool(_periods(first))
+        and _periods(first)[0].get("limit") == limit
+        and _periods(first)[0].get("dischargeLimit") == discharge,
+        f"wanted limit={limit} dischargeLimit={discharge} periods={_periods(first)}",
+        fr="Part 6 TC_Q_112_CS, step 5 tool validation (limit 7 * <limit multiplier>, "
+        "dischargeLimit -6 * <limit multiplier>)",
     )
     first_stamp = next((item.get("dynUpdateTime") for item in first if item.get("id") == 12), None)
-    ctx.check("TC_Q_112: the reported profile carries the time it was last updated", bool(first_stamp), f"dynUpdateTime={first_stamp}")
-    new_limit = round(8.0 * multiplier, 3)
+    ctx.check(
+        "TC_Q_112: the reported profile carries the time it was last updated",
+        _near(first_stamp, first_sent, 3.0),
+        f"dynUpdateTime={first_stamp} sent={first_sent.isoformat()}",
+        fr="Part 6 TC_Q_112_CS, step 5 tool validation (dynUpdateTime must be the datetime of the "
+        "moment of step 1)",
+    )
+
+    # Table 830 step 7: the external system raises the limit to 8 and drops the discharge limit
+    # to 0. The wait keeps the two moments apart by more than the tolerance the check allows.
+    await ctx.settle(3.5)
     ctx.cp.set_external_limits(8.0, 0.0)
-    second = await _reported_profiles(ctx, 6, evse_id)
-    second_periods = _periods(second)
+    second_sent = datetime.now(timezone.utc)
+    second = await _reported_profiles(ctx, 11202, evse_id)
+    new_limit = round(8.0 * multiplier, 3)
     second_stamp = next((item.get("dynUpdateTime") for item in second if item.get("id") == 12), None)
     ctx.check(
         "TC_Q_112: the station reports the updated limits and a newer update time",
-        any(period.get("limit") == new_limit and period.get("dischargeLimit") == 0 for period in second_periods)
-        and bool(second_stamp)
-        and str(second_stamp) >= str(first_stamp),
-        f"wanted limit={new_limit} periods={second_periods} dynUpdateTime={first_stamp}->{second_stamp}",
+        bool(_periods(second))
+        and _periods(second)[0].get("limit") == new_limit
+        and _periods(second)[0].get("dischargeLimit") == 0
+        and _near(second_stamp, second_sent, 1.5),
+        f"wanted limit={new_limit} periods={_periods(second)} dynUpdateTime={first_stamp}->{second_stamp}",
+        fr="Part 6 TC_Q_112_CS, step 10 tool validation (limit 8 * <limit multiplier>, "
+        "dischargeLimit 0, dynUpdateTime the datetime of the moment of step 7)",
     )
     check_station_payloads(ctx, "tc_q_112_cs_21")
 
