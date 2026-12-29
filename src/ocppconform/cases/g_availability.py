@@ -596,6 +596,7 @@ async def _persist_case(ctx: CaseContext, *, evse: dict | None, label: str) -> N
     await common.booted(ctx)
     await _inoperative(ctx, evse=evse, expect="Accepted", label=f"{label} setup")
     before = len(ctx.cp_calls("StatusNotification"))
+    events_before = len(ctx.cp_calls("NotifyEvent"))
     await ctx.send("Reset", {"type": "Immediate"})
     await ctx.settle(1.5)
     reported = _statuses(ctx, before)
@@ -603,6 +604,15 @@ async def _persist_case(ctx: CaseContext, *, evse: dict | None, label: str) -> N
         f"{label}: the connectors report Unavailable again after the reboot",
         bool(reported) and any(s[2] == "Unavailable" for s in reported),
         f"statuses={reported}",
+    )
+    # Tables 176, 177 and 178 each name the AvailabilityState NotifyEvent beside the
+    # StatusNotification after the reboot, and none of the three cases asserted it.
+    ctx.check(
+        f"{label}: a NotifyEvent reports the AvailabilityState Unavailable after the reboot",
+        _state_event(ctx, events_before, "Unavailable") is not None,
+        f"events={_availability_events(ctx, events_before)[-1:]}",
+        fr="Part 6 TC_G_18_CS, TC_G_19_CS and TC_G_21_CS, reboot step tool validation "
+        "(NotifyEventRequest trigger Delta, actualValue Unavailable, variable AvailabilityState)",
     )
 
 
