@@ -138,20 +138,14 @@ async def _refused(ctx: CaseContext, response: dict, label: str) -> bool:
     return True
 
 
-async def _check_edition4_install(ctx: CaseContext, label: str) -> None:
-    """The two assertions Edition 4 added to a successful install, on any path.
+async def _check_install_completed(ctx: CaseContext, label: str) -> None:
+    """The station reports Installed after Installing, where the table's validations say so.
 
-    Edition 4 has the connector go Unavailable before the install (L_01 step 9) and the
-    station report Installed once the reboot is done (step 18). Edition 3 asked for
-    neither on the plain path: it had no Unavailable bullet, and it stopped at
-    InstallRebooting.
+    Both documents held ask for this on the paths that name it: Edition 3's Table 199 and
+    Table 201 (L_12 and L_14) list Installed in their tool validations, and Edition 4 lists
+    it on every successful path. Where a case's Edition 3 table does not name Installed, its
+    call to this stays behind the edition guard.
     """
-    connector = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
-    ctx.check(
-        f"{label}: the connector reports Unavailable before the install",
-        "Unavailable" in connector,
-        f"statuses={connector}",
-    )
     # Installed is reported after the reboot, which is a separate step from the status
     # sequence the case waited for, so it gets its own deadline rather than a stopwatch.
     await common.wait_until(lambda: _has_in_order(_statuses(ctx), ["Installing", "Installed"]), FIRMWARE_DEADLINE)
@@ -163,8 +157,29 @@ async def _check_edition4_install(ctx: CaseContext, label: str) -> None:
     )
 
 
-async def _check_edition4_firmware_updated(ctx: CaseContext, label: str) -> None:
-    """The FirmwareUpdated security event Edition 4 ends a completed update with."""
+async def _check_unavailable_before_install(ctx: CaseContext, label: str) -> None:
+    """The connector goes Unavailable before the install: an Edition 4 tool validation."""
+    connector = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
+    ctx.check(
+        f"{label}: the connector reports Unavailable before the install",
+        "Unavailable" in connector,
+        f"statuses={connector}",
+    )
+
+
+async def _check_edition4_install(ctx: CaseContext, label: str) -> None:
+    """The two assertions Edition 4 adds to a successful install, where Edition 3 names neither.
+
+    Edition 4 has the connector go Unavailable before the install (L_01 step 9) and the
+    station report Installed once the reboot is done (step 18). Edition 3 asked for neither
+    on those paths: it had no Unavailable bullet, and it stopped at InstallRebooting.
+    """
+    await _check_unavailable_before_install(ctx, label)
+    await _check_install_completed(ctx, label)
+
+
+async def _check_firmware_updated(ctx: CaseContext, label: str) -> None:
+    """The FirmwareUpdated security event a completed update ends with, where the table names it."""
     await common.wait_until(
         lambda: "FirmwareUpdated" in [f.payload.get("type") for f in ctx.cp_calls("SecurityEventNotification")],
         FIRMWARE_DEADLINE,
@@ -456,7 +471,7 @@ async def tc_l_11_cs(ctx: CaseContext) -> None:
     ctx.check("the first update still completes", "InstallRebooting" in _statuses(ctx), f"statuses={_statuses(ctx)}")
     if ctx.part6_edition >= 4:
         await _check_edition4_install(ctx, "L11")
-        await _check_edition4_firmware_updated(ctx, "L11")
+        await _check_firmware_updated(ctx, "L11")
 
 
 async def _busy_firmware(ctx: CaseContext, expected: list[str], *, label: str) -> None:
@@ -501,9 +516,12 @@ async def tc_l_12_cs(ctx: CaseContext) -> None:
         _has_in_order(_statuses(ctx), ["DownloadScheduled", "Downloading", "Downloaded", "SignatureVerified", "Installing", "InstallRebooting"]),
         f"statuses={_statuses(ctx)}",
     )
+    # Edition 3's Table 199 names both in its tool validations, so they are not Edition 4
+    # additions on this path: only the Unavailable bullet is.
+    await _check_install_completed(ctx, "L12")
+    await _check_firmware_updated(ctx, "L12")
     if ctx.part6_edition >= 4:
-        await _check_edition4_install(ctx, "L12")
-        await _check_edition4_firmware_updated(ctx, "L12")
+        await _check_unavailable_before_install(ctx, "L12")
 
 
 @_l(
@@ -558,7 +576,7 @@ async def tc_l_13_cs(ctx: CaseContext) -> None:
             f"statuses={unavailable} notifyEvents={len(notify_unavailable)}",
         )
         await _check_edition4_install(ctx, "L13")
-        await _check_edition4_firmware_updated(ctx, "L13")
+        await _check_firmware_updated(ctx, "L13")
 
 
 @_l(
@@ -595,8 +613,13 @@ async def tc_l_14_cs(ctx: CaseContext) -> None:
             "InstallScheduled" in statuses or "Installing" in statuses,
             f"statuses={statuses}",
         )
-        await _check_edition4_install(ctx, "L14")
-        await _check_edition4_firmware_updated(ctx, "L14")
+        await _check_unavailable_before_install(ctx, "L14")
+
+    # Edition 3's Table 201 names Installed and FirmwareUpdated in its tool validations, so
+    # the install completing is asserted under both documents; only the Unavailable bullet
+    # above is Edition 4's.
+    await _check_install_completed(ctx, "L14")
+    await _check_firmware_updated(ctx, "L14")
 
 
 @_l(
@@ -634,7 +657,7 @@ async def tc_l_15_cs(ctx: CaseContext) -> None:
     await common.stop_authorized(ctx)
     await common.wait_until(lambda: "Installed" in _statuses(ctx), FIRMWARE_DEADLINE)
     await _check_edition4_install(ctx, "L15")
-    await _check_edition4_firmware_updated(ctx, "L15")
+    await _check_firmware_updated(ctx, "L15")
 
 
 @_l(
@@ -670,7 +693,7 @@ async def tc_l_16_cs(ctx: CaseContext) -> None:
             _has_in_order(statuses, ["Installing", "Installed"]),
             f"statuses={statuses}",
         )
-        await _check_edition4_firmware_updated(ctx, "L16")
+        await _check_firmware_updated(ctx, "L16")
 
 
 @_l(
