@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..case import CaseContext, case
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import _common as common
 
 BLOCK = "L"
@@ -484,6 +484,17 @@ async def _busy_firmware(ctx: CaseContext, expected: list[str], *, label: str) -
               "InstallRebooting" in _statuses(ctx), f"statuses={_statuses(ctx)}")
 
 
+register(
+    FaultSpec(
+        name="new_session_refused_pending_update",
+        description="Refuses a new session while a firmware update is pending.",
+        expected_case="TC_L_12_CS",
+        expected_check="L12: a second transaction starts while the update is pending",
+        protocol="2.1",
+    )
+)
+
+
 @_l(
     "TC_L_12_CS", "Table 199", "Secure Firmware Update - download scheduled during a transaction",
     "During a transaction the download is scheduled and runs once the transaction ends.",
@@ -499,6 +510,32 @@ async def tc_l_12_cs(ctx: CaseContext) -> None:
     _force(ctx, "firmware_waits_for_transaction_download")
     await common.energy_transfer_started(ctx)
     await _run(ctx, ["DownloadScheduled"], label="L12")
+    # Step 5 of the table: a second transaction, on the second connector, started while the
+    # update is pending. The table's note is the point of the case - "It is allowed to start a
+    # second transaction while there is a (scheduled) firmware update" - so a station that
+    # refuses new sessions while an update is pending has to fail here.
+    second = ctx.cp.cfg.connectors[1] if len(ctx.cp.cfg.connectors) > 1 else None
+    if second is not None:
+        events_before = len(common.tx_events(ctx))
+        await ctx.cp.plug_in(*second)
+        await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, *second)
+        # A fixed window, not wait_until: the check below is what has to report a station that
+        # refuses the session, and a wait that gives up first would turn that into an error.
+        await ctx.settle(1.0)
+        started = [
+            event
+            for event in common.tx_events(ctx)[events_before:]
+            if event.get("eventType") == "Started"
+        ]
+        second_transaction = (started[-1].get("transactionInfo") or {}).get("transactionId") if started else None
+        ctx.check(
+            "L12: a second transaction starts while the update is pending",
+            bool(started),
+            f"events={[(e.get('eventType'), (e.get('transactionInfo') or {}).get('transactionId')) for e in common.tx_events(ctx)[events_before:]]}",
+            fr="Part 6 TC_L_12_CS, step 5 tool validation (Execute Reusable State EnergyTransferStarted "
+            "for the configured second Connector; the step's note allows a second transaction while a "
+            "firmware update is scheduled)",
+        )
     await common.wait_until(lambda: "Downloading" in _statuses(ctx), FORBIDDEN_DEADLINE)
     ctx.check(
         "no download starts before the transaction has ended",
@@ -506,6 +543,13 @@ async def tc_l_12_cs(ctx: CaseContext) -> None:
         f"statuses={_statuses(ctx)}",
     )
     await common.stop_authorized(ctx)
+    if second is not None and second_transaction is not None:
+        # Step 7: the second transaction ends too, and only then does the download proceed. A
+        # CSMS-requested stop, not a local one: these tables configure the stop point that makes
+        # a local token stop end a session, and the second session has to end by the same route.
+        await ctx.csms.call("RequestStopTransaction", {"transactionId": second_transaction})
+        await ctx.cp.unplug(*second)
+        await ctx.settle(0.5)
     await common.wait_until(
         lambda: _has_in_order(_statuses(ctx), ["DownloadScheduled", "Downloading", "Downloaded",
                                                "SignatureVerified", "Installing", "InstallRebooting"]),
@@ -594,6 +638,30 @@ async def tc_l_14_cs(ctx: CaseContext) -> None:
     _force(ctx, "firmware_waits_for_transaction_install")
     await common.energy_transfer_started(ctx)
     await _run(ctx, ["Downloading", "Downloaded", "SignatureVerified", "InstallScheduled"], label="L14")
+    # Step 5 of this table too: a second transaction on the second connector while the update is
+    # pending, and the note that it is allowed.
+    second = ctx.cp.cfg.connectors[1] if len(ctx.cp.cfg.connectors) > 1 else None
+    if second is not None:
+        events_before = len(common.tx_events(ctx))
+        await ctx.cp.plug_in(*second)
+        await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, *second)
+        # A fixed window, not wait_until: the check below is what has to report a station that
+        # refuses the session, and a wait that gives up first would turn that into an error.
+        await ctx.settle(1.0)
+        started = [
+            event
+            for event in common.tx_events(ctx)[events_before:]
+            if event.get("eventType") == "Started"
+        ]
+        second_transaction = (started[-1].get("transactionInfo") or {}).get("transactionId") if started else None
+        ctx.check(
+            "L14: a second transaction starts while the update is pending",
+            bool(started),
+            f"events={[(e.get('eventType'), (e.get('transactionInfo') or {}).get('transactionId')) for e in common.tx_events(ctx)[events_before:]]}",
+            fr="Part 6 TC_L_14_CS, step 5 tool validation (Execute Reusable State EnergyTransferStarted "
+            "for the configured second Connector; the step's note allows a second transaction while a "
+            "firmware update is scheduled)",
+        )
     await common.wait_until(lambda: "Installing" in _statuses(ctx), FORBIDDEN_DEADLINE)
     ctx.check(
         "no install starts before the transaction has ended",
@@ -601,6 +669,14 @@ async def tc_l_14_cs(ctx: CaseContext) -> None:
         f"statuses={_statuses(ctx)}",
     )
     await common.stop_authorized(ctx)
+    if second is not None and second_transaction is not None:
+        # Step 7 of this table: the second transaction ends too, and the install proceeds only
+        # after both have ended. A CSMS-requested stop, not a local one: the case has already
+        # asserted that the station accepts the session, and the table's step 7 stops the
+        # transaction, so it is stopped by the route the CSMS owns.
+        await ctx.csms.call("RequestStopTransaction", {"transactionId": second_transaction})
+        await ctx.cp.unplug(*second)
+        await ctx.settle(0.5)
     await common.wait_until(lambda: "InstallRebooting" in _statuses(ctx), FIRMWARE_DEADLINE)
     ctx.check("the update completes after the transaction", "InstallRebooting" in _statuses(ctx), f"statuses={_statuses(ctx)}")
     if ctx.part6_edition >= 4:

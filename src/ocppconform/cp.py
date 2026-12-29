@@ -3509,6 +3509,15 @@ class ReferenceChargePoint:
         """An idToken is presented at the reader; returns the status that decided."""
         key = self._key(evse_id, connector_id)
         self.ev_timeout_ended.discard(key)
+        if (
+            self.faults.on("new_session_refused_pending_update")
+            and self.firmware_status not in ("Idle", "Installed")
+            and key not in self.transactions
+        ):
+            # The deviation: the station stops accepting new sessions while a firmware update is
+            # pending, which is what TC_L_12_CS and TC_L_14_CS exist to catch.
+            self.auth_state[key] = ("Refused", token)
+            return "Blocked"
         if self.cfg.master_pass_token and token == self.cfg.master_pass_token:
             if not self.faults.on("master_pass_starts_transaction"):
                 status = await self._authorize(key, token)
