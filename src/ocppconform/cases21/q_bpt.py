@@ -463,8 +463,11 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
         "TC_Q_107: the first needs the station sends ask for plain charging",
         first.get("requestedEnergyTransfer")
         in ("AC_single_phase", "AC_two_phase", "AC_three_phase", "DC", "DC_ACDP", "WPT")
-        and bool(first.get("availableEnergyTransfer")),
-        f"needs={first}",
+        and bool(first.get("availableEnergyTransfer"))
+        and (frames[-1] if frames else {}).get("evseId") == ctx.cp.cfg.evse_id,
+        f"needs={first} evseId={(frames[-1] if frames else {}).get('evseId')}",
+        fr="Part 6 TC_Q_107_CS, step 1 tool validation (evseId must be <Configured evseId>, "
+        "requestedEnergyTransfer one of the plain modes, availableEnergyTransfer not omitted)",
     )
     profile = await ctx.send(
         "SetChargingProfile",
@@ -509,8 +512,11 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
         "TC_Q_107: the station then asks again for a bidirectional transfer",
         len(frames) >= 2
         and last.get("requestedEnergyTransfer") in ("AC_BPT", "DC_BPT")
-        and bool(last.get("availableEnergyTransfer")),
+        and bool(last.get("availableEnergyTransfer"))
+        and (frames[-1] if frames else {}).get("evseId") == ctx.cp.cfg.evse_id,
         f"needs={last} count={len(frames)}",
+        fr="Part 6 TC_Q_107_CS, step 7 tool validation (evseId must be <Configured evseId>, "
+        "requestedEnergyTransfer AC_BPT or DC_BPT, availableEnergyTransfer not omitted)",
     )
     renegotiated = await ctx.send(
         "SetChargingProfile",
