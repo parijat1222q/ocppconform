@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from fault_declarations import _case_blocks  # noqa: E402
+from fault_declarations import _case_blocks, _module_functions  # noqa: E402
 
 
 MODULE = '''"""A module."""
@@ -37,6 +37,17 @@ async def one(ctx):
 async def two(ctx):
     await ctx.send("BootNotification", {})
 '''
+
+
+class ModuleFunctions(unittest.TestCase):
+    def test_a_line_inside_a_helper_names_that_helper(self) -> None:
+        helper_line = MODULE.splitlines().index("    return None") + 1
+        self.assertEqual(_module_functions(MODULE, [helper_line]), {"helper"})
+
+    def test_a_line_inside_a_case_is_not_credited_to_the_helper_above_it(self) -> None:
+        lines = MODULE.splitlines()
+        case_line = lines.index('    id="TC_X_01_CS",') + 1
+        self.assertNotIn("helper", _module_functions(MODULE, [case_line]))
 
 
 class CaseBlocks(unittest.TestCase):

@@ -54,6 +54,43 @@ def _case_blocks(text: str) -> list[tuple[str, int, int]]:
     return blocks
 
 
+def _module_functions(text: str, lines: list[int]) -> set[str]:
+    """The module-level functions whose bodies contain the given lines.
+
+    A change outside every case block is usually a helper. Naming it lets the gate keep only the
+    cases that call it, instead of every case in the module: b_provisioning.py holds sixty-one, and
+    a three-line helper change ran all of them, which is how the fast preflight outgrew the
+    command window. Only column-zero ``def`` lines count, so a function defined inside a case is
+    never mistaken for one the whole module can call.
+    """
+    boundaries: list[tuple[int, str | None]] = []
+    for match in re.finditer(r"(?m)^(?:async )?def (\w+)\(", text):
+        boundaries.append((match.start(), match.group(1)))
+    # A decorator ends the function above it: the lines between `@case21(` and the `async def`
+    # that follows belong to the case, not to the helper before it.
+    for match in re.finditer(r"(?m)^@", text):
+        boundaries.append((match.start(), None))
+    boundaries.sort()
+    names: set[str] = set()
+    for line in lines:
+        position = 0
+        for index, character in enumerate(text):
+            if text.count("\n", 0, index) >= line - 1:
+                position = index
+                break
+        else:
+            position = len(text)
+        current = None
+        for start, name in boundaries:
+            if start <= position:
+                current = name
+            else:
+                break
+        if current:
+            names.add(current)
+    return names
+
+
 def _changed_lines(ref: str, path: str) -> list[int]:
     """The new-side line numbers a diff touches in one file, or [] when it cannot be read."""
     try:
@@ -94,14 +131,26 @@ def changed_cases(ref: str) -> list[str]:
             continue
         blocks = _case_blocks(text)
         touched_lines = _changed_lines(ref, path)
-        outside = any(
-            not any(first <= line <= last for _, first, last in blocks) for line in touched_lines
-        )
-        if outside or not blocks:
-            # A change outside every case block is a helper or a constant, which any case in the
-            # file can reach: keep the file's cases rather than reporting nothing to check. The
-            # same goes for a file whose cases this parser cannot find.
+        outside_lines = [
+            line for line in touched_lines
+            if not any(first <= line <= last for _, first, last in blocks)
+        ]
+        if not blocks:
+            # A file whose cases this parser cannot find is checked whole rather than not at all.
             touched = [case_id for case_id, _, _ in blocks]
+        elif outside_lines:
+            # A change outside every case block is a helper or a constant. Keep the cases that
+            # mention the changed helper, and the whole file when the change names no function
+            # (a constant any case can read).
+            source = text.splitlines()
+            helpers = _module_functions(text, outside_lines)
+            touched = [
+                case_id
+                for case_id, first, last in blocks
+                if any(f"{name}(" in "\n".join(source[first - 1:last]) for name in helpers)
+            ]
+            if not touched:
+                touched = [case_id for case_id, _, _ in blocks]
         else:
             touched = [
                 case_id
