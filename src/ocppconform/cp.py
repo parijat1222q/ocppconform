@@ -2006,7 +2006,10 @@ class ReferenceChargePoint:
             return
         transaction.transaction_limit = {"maxCost": 15.0}
         transaction.limit_pending = True
-        await self._tx_event(transaction, "Updated", "CostLimitReached", charging_state="SuspendedEVSE")
+        # A station that raises a limit tells the CSMS with a LimitSet event (E16.FR.03), and that is
+        # where the case's window looks for it. The raise used to ride on a CostLimitReached event
+        # because the old station repeated the limit in every event; it no longer does.
+        await self._tx_event(transaction, "Updated", "LimitSet")
 
     async def _report_cost_late(self, transaction, delay: float = 2.5) -> None:
         """Report a cost of the station's own after the session ended. A fault, not a behaviour."""

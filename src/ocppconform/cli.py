@@ -532,7 +532,15 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     # and the run comes back green: the same false green as a fault that stopped biting. Only a name
     # the selected cases actually declare can be checked here; the whole registry's names would let a
     # typo through whenever some other case happens to own a similar switch.
+    from .faults import CATALOGUE as _fault_catalogue
+
+    selected_ids = {case.id for case in cases}
     declared = {case.fault.name for case in cases if getattr(case, "fault", None) is not None}
+    # A fault can also be registered for a case without being that case's own declared fault (a
+    # second deviation that proves the same case), so the case a spec names counts as well.
+    declared |= {
+        spec.name for spec in _fault_catalogue.values() if spec.expected_case in selected_ids
+    }
     unknown = [name for name in args.fault if name not in declared]
     if unknown:
         print(
@@ -741,7 +749,13 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
         return refused
     # A fault named on the command line that none of the selected cases declares does nothing at all,
     # and the run comes back green: the same false green as a fault that stopped biting.
+    from .faults import CATALOGUE as _fault_catalogue
+
+    selected_ids = {case.id for case in selected}
     declared = {case.fault.name for case in selected if case.fault is not None}
+    declared |= {
+        spec.name for spec in _fault_catalogue.values() if spec.expected_case in selected_ids
+    }
     unknown = [name for name in args.fault if name not in declared]
     if unknown:
         print(f"--fault names a fault that no selected case declares: {', '.join(unknown)}")
