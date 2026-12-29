@@ -8378,7 +8378,14 @@ class ReferenceChargePoint:
         }.get(control_type, "curve")
 
     def _der_superseded(self, control: dict) -> list[str]:
-        """The controls a new one replaces: same type and default-ness, lower priority number."""
+        """The controls a new one replaces: same type and default-ness, weaker priority.
+
+        Part 2 Edition 2 R04.FR.03 and R04.FR.06: "A lower priority value has preference."
+        An existing control is superseded when its priority value is HIGHER than the new
+        one's, not lower - the comparison here was inverted until Table 894 was read, and
+        the cases had been written to the inverted rule, so station and cases agreed on a
+        rule the document does not state.
+        """
         superseded = []
         for control_id, existing in self.der_controls.items():
             if control_id == control["controlId"]:
@@ -8387,7 +8394,7 @@ class ReferenceChargePoint:
                 continue
             if existing["isDefault"] != control["isDefault"]:
                 continue
-            if (existing.get("priority") or 0) >= (control.get("priority") or 0):
+            if (existing.get("priority") or 0) <= (control.get("priority") or 0):
                 continue
             superseded.append(control_id)
         return superseded
@@ -8436,8 +8443,9 @@ class ReferenceChargePoint:
         superseded = self._der_superseded(control)
         if self.faults.on("der_supersede_not_reported"):
             superseded = []
-        # A control that is running with a higher priority number supersedes the new one
-        # instead of being replaced by it (R04.FR.20).
+        # A control that is already running supersedes the new one instead of being replaced
+        # by it when it has the lower priority value, which is the stronger one (Part 2
+        # R04.FR.03, R04.FR.06: "A lower priority value has preference").
         active = [
             control_id
             for control_id, existing in self.der_controls.items()
@@ -8445,7 +8453,7 @@ class ReferenceChargePoint:
             and not existing["isDefault"]
             and not existing.get("isSuperseded")
             and existing.get("started")
-            and (existing.get("priority") or 0) > (control.get("priority") or 0)
+            and (existing.get("priority") or 0) < (control.get("priority") or 0)
         ]
         if active and not self.faults.on("der_active_superseded_by_new"):
             new_is_superseded = True

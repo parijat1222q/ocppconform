@@ -197,9 +197,9 @@ async def tc_r_103_cs_21(ctx: CaseContext) -> None:
 async def tc_r_104_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
-    first = await ctx.send("SetDERControl", _control("control1", is_default=True, priority=6))
+    first = await ctx.send("SetDERControl", _control("control1", is_default=True, priority=5))
     ctx.check_equal("R104: the first default control is accepted", first.get("status"), "Accepted")
-    second = await ctx.send("SetDERControl", _control("control2", is_default=True, priority=8))
+    second = await ctx.send("SetDERControl", _control("control2", is_default=True, priority=4))
     ctx.check_equal("R104: the new control is accepted", second.get("status"), "Accepted")
     ctx.check_equal(
         "R104: the response names the control it superseded", second.get("supersededIds"), ["control1"]
@@ -277,7 +277,7 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
         any(p.get("controlId") == "control1" and p.get("started") is True for p in started),
         f"notifications={started}",
     )
-    second = await ctx.send("SetDERControl", _control("control2", is_default=False, priority=9))
+    second = await ctx.send("SetDERControl", _control("control2", is_default=False, priority=5))
     ctx.check_equal("R105: the second control is accepted", second.get("status"), "Accepted")
     await ctx.settle(0.3)
     notifications = _start_stop(ctx)
@@ -320,7 +320,7 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
 async def tc_r_106_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
-    first = await ctx.send("SetDERControl", _control("control1", is_default=False, priority=9))
+    first = await ctx.send("SetDERControl", _control("control1", is_default=False, priority=5))
     ctx.check_equal("R106: the first control is accepted", first.get("status"), "Accepted")
     await ctx.settle(0.3)
     ctx.check(
@@ -328,7 +328,7 @@ async def tc_r_106_cs_21(ctx: CaseContext) -> None:
         any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
         f"notifications={_start_stop(ctx)}",
     )
-    second = await ctx.send("SetDERControl", _control("control2", is_default=False, priority=3))
+    second = await ctx.send("SetDERControl", _control("control2", is_default=False, priority=6))
     ctx.check_equal("R106: the new control is accepted", second.get("status"), "Accepted")
     ctx.check_equal(
         "R106: the new control is the one reported as superseded", second.get("supersededIds"), ["control2"]
