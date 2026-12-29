@@ -592,7 +592,14 @@ async def tc_g_17_cs(ctx: CaseContext) -> None:
         )
 
 
-async def _persist_case(ctx: CaseContext, *, evse: dict | None, label: str) -> None:
+async def _persist_case(
+    ctx: CaseContext,
+    *,
+    evse: dict | None,
+    label: str,
+    scoped_evse: int | None = None,
+    scoped_connector: int | None = None,
+) -> None:
     await common.booted(ctx)
     await _inoperative(ctx, evse=evse, expect="Accepted", label=f"{label} setup")
     before = len(ctx.cp_calls("StatusNotification"))
@@ -605,6 +612,34 @@ async def _persist_case(ctx: CaseContext, *, evse: dict | None, label: str) -> N
         bool(reported) and any(s[2] == "Unavailable" for s in reported),
         f"statuses={reported}",
     )
+    if scoped_evse is not None:
+        # Tables 176 and 177 name the other connectors too: only the EVSE or connector that
+        # was made inoperative is Unavailable after the reboot, and the rest are Available. A
+        # boot that reports every connector Unavailable would satisfy the check above without
+        # the station having remembered anything.
+        if scoped_connector is not None:
+            mine = [s for s in reported if s[:2] == (scoped_evse, scoped_connector)]
+            others = [s for s in reported if s[:2] != (scoped_evse, scoped_connector)]
+        else:
+            mine = [s for s in reported if s[0] == scoped_evse]
+            others = [s for s in reported if s[0] != scoped_evse]
+        ctx.check(
+            f"{label}: only what was made inoperative is Unavailable after the reboot",
+            bool(mine) and all(s[2] == "Unavailable" for s in mine),
+            f"statuses={reported}",
+            fr="Part 6 TC_G_18_CS and TC_G_19_CS, reboot step tool validation (connectorStatus "
+            "Unavailable for the configured evseId, Available for evseId not the configured one)",
+        )
+        if others:
+            # Only when the station has another EVSE: a station with one EVSE has no "evseId
+            # not <Configured evseId>" for the table's second half to apply to.
+            ctx.check(
+                f"{label}: the other EVSEs are Available after the reboot",
+                all(s[2] == "Available" for s in others),
+                f"statuses={reported}",
+                fr="Part 6 TC_G_18_CS and TC_G_19_CS, reboot step tool validation (connectorStatus "
+                "Available for evseId not <Configured evseId>)",
+            )
     # Tables 176, 177 and 178 each name the AvailabilityState NotifyEvent beside the
     # StatusNotification after the reboot, and none of the three cases asserted it.
     ctx.check(
@@ -625,10 +660,9 @@ async def _persist_case(ctx: CaseContext, *, evse: dict | None, label: str) -> N
            "the connectors report Unavailable again after the reboot"),
     configure=_two_connectors,
     preconditions="state is Unavailable",
-    boot_connector_status="Unavailable",
 )
 async def tc_g_18_cs(ctx: CaseContext) -> None:
-    await _persist_case(ctx, evse={"id": 1}, label="G18")
+    await _persist_case(ctx, evse={"id": 1}, label="G18", scoped_evse=1)
 
 
 @_g(
@@ -650,7 +684,7 @@ async def tc_g_18_cs(ctx: CaseContext) -> None:
     ),
 )
 async def tc_g_19_cs(ctx: CaseContext) -> None:
-    await _persist_case(ctx, evse={"id": 1, "connectorId": 1}, label="G19")
+    await _persist_case(ctx, evse={"id": 1, "connectorId": 1}, label="G19", scoped_evse=1, scoped_connector=1)
     types = [f.payload.get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check(
         "the boot sends a StartupOfTheDevice or ResetOrReboot security event",
