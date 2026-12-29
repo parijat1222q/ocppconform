@@ -4312,6 +4312,10 @@ class ReferenceChargePoint:
                 continue
             if self.faults.on("transaction_limit_not_enforced"):
                 continue
+            if reached[0] == "CostLimitReached" and self.faults.on("cost_limit_not_enforced"):
+                # The authorized-amount fault has to cover this path as well: a station that keeps
+                # charging past what the terminal authorized does not stop here either.
+                continue
             evse = self.evs.get(key)
             if evse is not None:
                 evse.energy_transfer = False
@@ -5637,6 +5641,11 @@ class ReferenceChargePoint:
             return
         limit = (transaction.transaction_limit or {}).get("maxCost")
         if limit is None or self.faults.on("cost_limit_ignored"):
+            return
+        if self.faults.on("cost_limit_not_enforced"):
+            # The fault is that the station keeps charging past what the terminal authorized, and
+            # that has to hold on every path that would otherwise stop the session, not only on the
+            # one that notices the spend first.
             return
         spent = self.csms_cost.get(key)
         if spent is None:
