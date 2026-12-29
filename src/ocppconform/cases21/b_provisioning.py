@@ -1628,6 +1628,7 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("TransactionEvent"))
     boots_before = len(ctx.cp_calls("BootNotification"))
+    events_before = len(_notify_events(ctx))
     response = await ctx.send("Reset", {"type": "Immediate"})
     ctx.check_equal(
         "ResetResponse status is Accepted",
@@ -1657,6 +1658,30 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,
         "RemoteReset",
         fr="Part 6 TC_B_22_CS, step 5 tool validation (BootNotificationRequest reason RemoteReset)",
+    )
+    ctx.check_equal(
+        "the Ended event reports the charging state the transaction was in",
+        ((ended[-1].get("transactionInfo") or {}).get("chargingState") if ended else None),
+        "EVConnected",
+        fr="Part 6 TC_B_22_CS, step 3 tool validation (transactionInfo.chargingState EVConnected)",
+    )
+    # Step 7 names the NotifyEvent as well as the StatusNotification: the connector's change has
+    # to be reported as an AvailabilityState delta, not only as a status message.
+    after_reset = _notify_events(ctx)[events_before:]
+    occupied_deltas = [
+        event
+        for event in after_reset
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("actualValue") == "Occupied"
+        and event.get("trigger") == "Delta"
+    ]
+    ctx.check(
+        "the Occupied change is reported as a NotifyEvent delta",
+        bool(occupied_deltas),
+        f"events after the reset={[(e.get('component'), e.get('actualValue')) for e in after_reset]}",
+        fr="Part 6 TC_B_22_CS, step 7 tool validation (NotifyEventRequest eventData[0] trigger Delta, "
+        "component Connector, variable AvailabilityState, actualValue Occupied)",
     )
     statuses = {
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
