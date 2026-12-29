@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timezone
 
 from ..case import CaseContext
 from ..cases import _common as common
@@ -13,18 +14,42 @@ from ._schema_checks import check_station_payloads
 BLOCK = "Q"
 
 
-async def _profiles_of_purpose(ctx: CaseContext, request_id: int, evse_id: int, purpose: str) -> list[dict]:
-    await ctx.csms.call(
+async def _profiles_of_purpose(
+    ctx: CaseContext, request_id: int, evse_id: int, purpose: str
+) -> tuple[dict, list[dict]]:
+    """The answer to a profile request and the profiles the station reported for it."""
+    answer = await ctx.csms.call(
         "GetChargingProfiles",
         {"requestId": request_id, "evseId": evse_id, "chargingProfile": {"chargingProfilePurpose": purpose}},
     )
-    await ctx.settle(0.6)
+    await ctx.wait_until(
+        lambda: any(
+            payload.get("requestId") == request_id
+            for payload in ctx.payloads("ReportChargingProfiles")
+        ),
+        timeout=6.0,
+    )
     profiles: list[dict] = []
     for payload in ctx.payloads("ReportChargingProfiles"):
         if payload.get("requestId") != request_id:
             continue
         profiles.extend(payload.get("chargingProfile") or [])
-    return profiles
+    return answer, profiles
+
+
+def _moment(stamp) -> datetime | None:
+    """A reported time as an instant, or None when it is absent or unreadable."""
+    if not stamp:
+        return None
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _near(stamp, moment: datetime, tolerance: float = 5.0) -> bool:
+    instant = _moment(stamp)
+    return instant is not None and abs((instant - moment).total_seconds()) <= tolerance
 
 
 def _v2x_station():
@@ -594,6 +619,7 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
     evse_id = ctx.cp.cfg.evse_id
     multiplier = float(ctx.cp.cfg.external_setpoint_multiplier)
     first_setpoint = round(8.0 * multiplier, 3)
+    first_moment = datetime.now(timezone.utc)
     answer = await ctx.csms.call(
         "SetChargingProfile",
         {
@@ -607,7 +633,13 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
                     {
                         "id": 1,
                         "chargingRateUnit": "W",
-                        "chargingSchedulePeriod": [{"startPeriod": 0, "setpoint": first_setpoint}],
+                        "chargingSchedulePeriod": [
+                            {
+                                "startPeriod": 0,
+                                "setpoint": first_setpoint,
+                                "operationMode": "CentralFrequency",
+                            }
+                        ],
                     }
                 ],
             },
@@ -616,35 +648,50 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
     ctx.check_equal(
         "TC_Q_117: the dynamic station-wide profile with a setpoint is accepted", answer.get("status"), "Accepted"
     )
-    reported = await _profiles_of_purpose(ctx, 71, evse_id, "ChargingStationMaxProfile")
+    reported_answer, reported = await _profiles_of_purpose(ctx, 71, evse_id, "ChargingStationMaxProfile")
     profile = next((item for item in reported if item.get("id") == 123), {})
     schedule = profile.get("chargingSchedule") or {}
     if isinstance(schedule, list):
         schedule = schedule[0] if schedule else {}
     periods = schedule.get("chargingSchedulePeriod") or []
+    ctx.check_equal(
+        "TC_Q_117: the profile request is answered",
+        reported_answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_117_CS, step 4 tool validation (status must be Accepted)",
+    )
     ctx.check(
         "TC_Q_117: the station reports that profile with the setpoint it carries",
-        bool(profile.get("dynUpdateTime"))
+        _near(profile.get("dynUpdateTime"), first_moment, 3.0)
         and len(periods) == 1
         and periods[0].get("startPeriod") == 0
         and periods[0].get("setpoint") == first_setpoint,
         f"profile={profile}",
     )
-    stamp = str(profile.get("dynUpdateTime"))
+    await ctx.settle(3.5)
+    update_moment = datetime.now(timezone.utc)
     second_setpoint = round(6.0 * multiplier, 3)
     update = await ctx.csms.call(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"setpoint": second_setpoint}}
     )
     ctx.check_equal("TC_Q_117: the pushed setpoint is accepted", update.get("status"), "Accepted")
-    reported = await _profiles_of_purpose(ctx, 72, evse_id, "ChargingStationMaxProfile")
+    reported_answer, reported = await _profiles_of_purpose(ctx, 72, evse_id, "ChargingStationMaxProfile")
     profile = next((item for item in reported if item.get("id") == 123), {})
     schedule = profile.get("chargingSchedule") or {}
     if isinstance(schedule, list):
         schedule = schedule[0] if schedule else {}
     periods = schedule.get("chargingSchedulePeriod") or []
+    ctx.check_equal(
+        "TC_Q_117: the second profile request is answered",
+        reported_answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_117_CS, step 10 tool validation (status must be Accepted)",
+    )
     ctx.check(
         "TC_Q_117: the pushed setpoint replaces it and the report shows the new one",
-        bool(periods) and periods[0].get("setpoint") == second_setpoint and str(profile.get("dynUpdateTime")) >= stamp,
+        bool(periods)
+        and periods[0].get("setpoint") == second_setpoint
+        and _near(profile.get("dynUpdateTime"), update_moment, 1.5),
         f"profile={profile}",
     )
     check_station_payloads(ctx, "tc_q_117_cs_21")
@@ -706,7 +753,8 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
         "id": 1182,
         "stackLevel": 1,
         "chargingProfilePurpose": "TxDefaultProfile",
-        "chargingProfileKind": "Dynamic",
+        # Table 842 step 3: kind Relative, with the duration on the schedule.
+        "chargingProfileKind": "Relative",
         "chargingSchedule": [
             {
                 "id": 1,
