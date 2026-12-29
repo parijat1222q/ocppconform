@@ -65,6 +65,25 @@ def _availability_events(ctx: CaseContext, since: int = 0) -> list[dict]:
     return events
 
 
+def _state_event(
+    ctx: CaseContext, since: int, value: str, *, evse_id: int | None = None, connector_id: int | None = None
+) -> dict | None:
+    """The AvailabilityState NotifyEvent reporting `value`, optionally for one EVSE/connector."""
+    for event in _availability_events(ctx, since):
+        if event.get("trigger") != "Delta" or event.get("actualValue") != value:
+            continue
+        component = event.get("component") or {}
+        if (component.get("name") or "") not in ("Connector", "EVSE", "ChargingStation"):
+            continue
+        comp_evse = component.get("evse") or {}
+        if evse_id is not None and comp_evse.get("id") != evse_id:
+            continue
+        if connector_id is not None and comp_evse.get("connectorId") != connector_id:
+            continue
+        return event
+    return None
+
+
 def _g(case_id, table, title, purpose, requirements, assertions, fault, *, configure=None, preconditions="", notes="", boot_connector_status="Available"):
     return case(
         id=case_id,
@@ -206,12 +225,22 @@ async def tc_g_03_cs(ctx: CaseContext) -> None:
 async def tc_g_04_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _inoperative(ctx, evse={"id": 1}, expect="Accepted", label="G04 setup")
+    events_before = len(ctx.cp_calls("NotifyEvent"))
     before = await _operative(ctx, evse={"id": 1}, label="G04")
     reported = [s for s in _statuses(ctx, before) if s[0] == 1]
     ctx.check(
         "every connector of that EVSE reports Available",
         bool(reported) and all(s[2] == "Available" for s in reported),
         f"statuses={_statuses(ctx, before)}",
+    )
+    # Table 162 names two messages at step 3: the StatusNotification and a NotifyEvent with
+    # trigger Delta, actualValue Available, the EVSE or Connector component and its evse id.
+    ctx.check(
+        "G04: a NotifyEvent reports the EVSE AvailabilityState Available",
+        _state_event(ctx, events_before, "Available", evse_id=1) is not None,
+        f"events={_availability_events(ctx, events_before)[-1:]}",
+        fr="Part 6 TC_G_04_CS, step 3 tool validation (NotifyEventRequest trigger Delta, "
+        "actualValue Available, component EVSE or Connector, component.evse.id <Configured evseId>)",
     )
 
 
@@ -254,12 +283,22 @@ async def tc_g_05_cs(ctx: CaseContext) -> None:
 async def tc_g_06_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _inoperative(ctx, evse=None, expect="Accepted", label="G06 setup")
+    events_before = len(ctx.cp_calls("NotifyEvent"))
     before = await _operative(ctx, evse=None, label="G06")
     reported = _statuses(ctx, before)
     ctx.check(
         "every connector reports Available",
         len(reported) >= 2 and all(s[2] == "Available" for s in reported),
         f"statuses={reported}",
+    )
+    # Table 164 names the NotifyEvent beside the StatusNotification, with the component being
+    # the ChargingStation, an EVSE or a Connector.
+    ctx.check(
+        "G06: a NotifyEvent reports the AvailabilityState Available",
+        _state_event(ctx, events_before, "Available") is not None,
+        f"events={_availability_events(ctx, events_before)[-1:]}",
+        fr="Part 6 TC_G_06_CS, step 3 tool validation (NotifyEventRequest trigger Delta, "
+        "actualValue Available, component ChargingStation, EVSE or Connector)",
     )
 
 
@@ -296,9 +335,19 @@ async def tc_g_07_cs(ctx: CaseContext) -> None:
 async def tc_g_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _inoperative(ctx, evse={"id": 1, "connectorId": 1}, expect="Accepted", label="G08 setup")
+    events_before = len(ctx.cp_calls("NotifyEvent"))
     before = await _operative(ctx, evse={"id": 1, "connectorId": 1}, label="G08")
     reported = _statuses(ctx, before)
     ctx.check("that connector reports Available", any(s == (1, 1, "Available") for s in reported), f"statuses={reported}")
+    # Table 166 names the NotifyEvent too, and requires its component to carry both the EVSE id
+    # and the connector id.
+    ctx.check(
+        "G08: a NotifyEvent reports the connector AvailabilityState Available",
+        _state_event(ctx, events_before, "Available", evse_id=1, connector_id=1) is not None,
+        f"events={_availability_events(ctx, events_before)[-1:]}",
+        fr="Part 6 TC_G_08_CS, step 3 tool validation (NotifyEventRequest trigger Delta, "
+        "actualValue Available, component Connector with evse.id and evse.connectorId)",
+    )
 
 
 @_g(
