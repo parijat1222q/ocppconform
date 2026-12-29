@@ -294,7 +294,14 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_q_109_cs_21")
 
 
-def _v2x_profile(profile_id: int, stack_level: int, setpoint: float, *, max_offline: int | None = None) -> dict:
+def _v2x_profile(
+    profile_id: int,
+    stack_level: int,
+    setpoint: float,
+    *,
+    max_offline: int | None = None,
+    invalid_after: bool = True,
+) -> dict:
     profile: dict = {
         "id": profile_id,
         "stackLevel": stack_level,
@@ -310,7 +317,7 @@ def _v2x_profile(profile_id: int, stack_level: int, setpoint: float, *, max_offl
     }
     if max_offline is not None:
         profile["maxOfflineDuration"] = max_offline
-        profile["invalidAfterOfflineDuration"] = True
+        profile["invalidAfterOfflineDuration"] = invalid_after
     return profile
 
 
@@ -342,25 +349,43 @@ def _v2x_profile(profile_id: int, stack_level: int, setpoint: float, *, max_offl
 async def tc_q_128_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
+    evse_id = ctx.cp.cfg.evse_id
+    needs = ctx.payloads("NotifyEVChargingNeeds")
+    first_message = (needs[0] if needs else {}) or {}
+    # 2.1 carries the needs under chargingNeeds; the flat form is what older documents show.
+    first_needs = first_message.get("chargingNeeds") or first_message
+    # Table 873 step 1: the configured EVSE, a bidirectional energy transfer and DynamicControl.
+    # The document also names the maximum charge and discharge power the rig asks for; those are
+    # this rig's configuration rather than something the station chooses, so they are not asserted.
     ctx.check(
         "Q128: the station announces the V2X charging needs",
-        bool(ctx.payloads("NotifyEVChargingNeeds")),
-        f"needs={ctx.payloads('NotifyEVChargingNeeds')}",
+        bool(needs)
+        and first_message.get("evseId") == evse_id
+        and first_needs.get("requestedEnergyTransfer") in ("AC_BPT", "DC_BPT")
+        and first_needs.get("controlMode") == "DynamicControl",
+        f"needs={needs}",
+        fr="Part 6 TC_Q_128_CS, step 1 tool validation (evseId, requestedEnergyTransfer AC_BPT or "
+        "DC_BPT, controlMode DynamicControl)",
     )
-    for profile in (_v2x_profile(1, 0, -6.0), _v2x_profile(2, 1, -7.0, max_offline=2)):
-        response = await ctx.send(
-            "SetChargingProfile", {"evseId": 0, "chargingProfile": profile}
-        )
-        ctx.check_equal(f"Q128: profile {profile['id']} is accepted", response.get("status"), "Accepted")
 
-    async def setpoint_now() -> tuple:
+    async def install(profile: dict) -> None:
+        response = await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": profile})
+        ctx.check_equal(
+            f"Q128: profile {profile['id']} at stack level {profile['stackLevel']} is accepted",
+            response.get("status"),
+            "Accepted",
+            fr="Part 6 TC_Q_128_CS, step 4 or 6 tool validation (status must be Accepted)",
+        )
+
+    await install(_v2x_profile(1, 0, -6.0))
+    await install(_v2x_profile(2, 1, -7.0, max_offline=2))
+
+    async def composite() -> tuple[dict, dict]:
         response = await ctx.send(
-            "GetCompositeSchedule", {"evseId": ctx.cp.cfg.evse_id, "duration": 900, "chargingRateUnit": "A"}
+            "GetCompositeSchedule", {"evseId": evse_id, "duration": 900, "chargingRateUnit": "A"}
         )
         periods = (response.get("schedule") or {}).get("chargingSchedulePeriod") or []
-        if not periods:
-            return (None, None)
-        return (periods[0].get("setpoint"), periods[0].get("limit"))
+        return response, (periods[0] if periods else {})
 
     listener = ctx.csms.listeners[0]
 
@@ -379,13 +404,51 @@ async def tc_q_128_cs_21(ctx: CaseContext) -> None:
             pass
         await ctx.settle(0.5)
 
+    async def check_after_offline(label: str, wanted: float, fr: str) -> None:
+        response, period = await composite()
+        ctx.check(
+            label,
+            response.get("status") == "Accepted"
+            and (response.get("schedule") or {}).get("chargingRateUnit") == "A"
+            and period.get("startPeriod") == 0
+            and period.get("setpoint") == wanted,
+            f"response={response}",
+            fr=fr,
+        )
+
+    # Round 1: offline for less than maxOfflineDuration, so the higher stack level still applies.
     await offline_for(0.4)
-    setpoint, limit = await setpoint_now()
-    ctx.check_equal("Q128: the composite schedule reports the higher stack level setpoint while it is valid", setpoint, -7.0)
+    await check_after_offline(
+        "Q128: the composite schedule reports the higher stack level setpoint while it is valid",
+        -7.0,
+        "Part 6 TC_Q_128_CS, step 14 tool validation (status Accepted, chargingRateUnit, "
+        "startPeriod 0, setpoint -7 * <limit multiplier>)",
+    )
+    # Round 2: offline for longer than maxOfflineDuration, so the profile underneath takes over.
     await offline_for(2.4)
-    setpoint, limit = await setpoint_now()
-    ctx.check_equal(
-        "Q128: the composite schedule falls back once the offline period passed maxOfflineDuration", setpoint, -6.0
+    await check_after_offline(
+        "Q128: the composite schedule falls back once the offline period passed maxOfflineDuration",
+        -6.0,
+        "Part 6 TC_Q_128_CS, step 19 tool validation (status Accepted, chargingRateUnit, "
+        "startPeriod 0, setpoint -6 * <limit multiplier>)",
+    )
+    # Round 3: the same profile, this time allowed to outlive an offline period.
+    await install(_v2x_profile(2, 1, -8.0, max_offline=2, invalid_after=False))
+    await offline_for(2.4)
+    await check_after_offline(
+        "Q128: a profile that may outlive the offline period keeps applying after it",
+        -8.0,
+        "Part 6 TC_Q_128_CS, step 26 tool validation (invalidAfterOfflineDuration false: the "
+        "setpoint stays -8 * <limit multiplier>)",
+    )
+    # Round 4: the same profile with neither offline field, which may outlive any offline period.
+    await install(_v2x_profile(2, 1, -9.0))
+    await offline_for(2.4)
+    await check_after_offline(
+        "Q128: a profile that names no offline duration keeps applying after an offline period",
+        -9.0,
+        "Part 6 TC_Q_128_CS, step 33 tool validation (maxOfflineDuration and "
+        "invalidAfterOfflineDuration absent: the setpoint stays -9 * <limit multiplier>)",
     )
     check_station_payloads(ctx, "tc_q_128_cs_21")
 
