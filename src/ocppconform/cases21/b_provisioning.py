@@ -73,6 +73,18 @@ async def _set(ctx: CaseContext, items: list[tuple[str, str, str, str | None]]) 
 async def _base_report(ctx: CaseContext, report_base: str, request_id: int = 1) -> dict:
     """Send GetBaseReport and collect every NotifyReport that answers it."""
     response = await ctx.send("GetBaseReport", {"requestId": request_id, "reportBase": report_base})
+    if response.get("status") == "Accepted":
+        # The base-report tables ask for statusInfo absent or NoError on an accepted answer. Where
+        # the document expects another status (the NotSupported report), it names a different
+        # reason, so the check is only made where the document makes it.
+        info = response.get("statusInfo")
+        ctx.check(
+            f"GetBaseReport({report_base}) carries no error status",
+            info is None or (info or {}).get("reasonCode") == "NoError",
+            f"statusInfo={info}",
+            fr="Part 6 base-report tool validations (statusInfo is absent or statusInfo.reasonCode "
+            "is NoError on an accepted answer)",
+        )
     await ctx.settle(0.3)
     reports = [f.payload or {} for f in ctx.cp_calls("NotifyReport")]
     entries = [entry for report in reports for entry in report.get("reportData") or []]
