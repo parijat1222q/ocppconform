@@ -603,7 +603,8 @@ async def tc_l_14_cs(ctx: CaseContext) -> None:
     "TC_L_15_CS", "Table 202", "Secure Firmware Update - unavailable and install scheduled during a transaction",
     "The station can take the connector out of service, then schedule the install.",
     "L01.FR.01, L01.FR.06, L01.FR.07, L01.FR.10, L01.FR.20",
-    ("the connectors report Unavailable",),
+    ("the connectors report Unavailable",
+     "the install phase is reported and the update completes once the transaction has ended"),
     _fault("TC_L_15_CS", "firmware_unavailable_and_schedule_lost", "Loses the Unavailable report or the scheduled install.",
            "the connectors report Unavailable"),
     preconditions="State is EnergyTransferStarted",
@@ -616,19 +617,24 @@ async def tc_l_15_cs(ctx: CaseContext) -> None:
     await _run(ctx, ["Downloading", "Downloaded", "SignatureVerified", "InstallScheduled"], label="L15")
     statuses = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
     ctx.check("the connectors report Unavailable", "Unavailable" in statuses, f"statuses={statuses}")
-    if ctx.part6_edition >= 4:
-        # Edition 4's step 9 is InstallScheduled or Installing, and the update still ends
-        # with Installed and FirmwareUpdated once the transaction has finished.
-        flow = _statuses(ctx)
-        ctx.check(
-            "L15: the install phase is reported as InstallScheduled or Installing",
-            "InstallScheduled" in flow or "Installing" in flow,
-            f"statuses={flow}",
-        )
-        await common.stop_authorized(ctx)
-        await common.wait_until(lambda: "Installed" in _statuses(ctx), FIRMWARE_DEADLINE)
-        await _check_edition4_install(ctx, "L15")
-        await _check_edition4_firmware_updated(ctx, "L15")
+    # The rest of the table is not an Edition 4 addition. Part 6 Edition 2 (2025-12-03)
+    # TC_L_15_CS carries steps 11 to 19: the connectors set Unavailable, the transaction
+    # ended (step 13, reusable state ParkingBayUnoccupied), Installing (step 17) and the
+    # firmware activated after the reboot. The 2.0.1 document of 2023-06-30 carries the
+    # same tail at its steps 16 to 24, ending in a FirmwareStatusNotification and a
+    # SecurityEventNotification type FirmwareUpdated. Gating this on part6_edition >= 4
+    # compared a 2.0.1 edition number against a 2.1 case, so under the 2.1 document the
+    # case stopped at InstallScheduled and asserted the first half of its table.
+    flow = _statuses(ctx)
+    ctx.check(
+        "L15: the install phase is reported as InstallScheduled or Installing",
+        "InstallScheduled" in flow or "Installing" in flow,
+        f"statuses={flow}",
+    )
+    await common.stop_authorized(ctx)
+    await common.wait_until(lambda: "Installed" in _statuses(ctx), FIRMWARE_DEADLINE)
+    await _check_edition4_install(ctx, "L15")
+    await _check_edition4_firmware_updated(ctx, "L15")
 
 
 @_l(

@@ -1996,6 +1996,7 @@ async def tc_l_14_cs_21(ctx: CaseContext) -> None:
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'the connectors report Unavailable',
+        'the install phase is reported and the update completes once the transaction has ended',
     ),
     fault=FaultSpec(
         name='firmware_unavailable_and_schedule_lost_21',
