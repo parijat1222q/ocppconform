@@ -4090,13 +4090,17 @@ async def tc_b_24_cs(ctx: CaseContext) -> None:
         "Reserved once the station is booted again)",
     )
     ctx.check(
-        "a NotifyEvent reports the reserved connector",
+        "a NotifyEvent reports the reserved connector as an AvailabilityState delta",
         any(
-            (e.get("eventData") or [{}])[0].get("component", {}).get("name") == "Connector"
+            (e.get("eventData") or [{}])[0].get("trigger") == "Delta"
+            and (e.get("eventData") or [{}])[0].get("component", {}).get("name") == "Connector"
+            and (e.get("eventData") or [{}])[0].get("variable", {}).get("name") == "AvailabilityState"
             and (e.get("eventData") or [{}])[0].get("actualValue") == "Reserved"
             for e in events
         ),
-        "no NotifyEvent with AvailabilityState Reserved",
+        f"events={[(e.get('eventData') or [{}])[0].get('actualValue') for e in events]}",
+        fr="Part 6 TC_B_24_CS, step 5 tool validation (NotifyEventRequest eventData[0] trigger "
+        "Delta, component Connector, variable AvailabilityState, actualValue Reserved)",
     )
     check_station_payloads(ctx, "tc_b_24_cs")
 
