@@ -90,7 +90,7 @@ async def _clear_all(ctx: CaseContext) -> None:
         name="der_controls_lost_on_reboot_21",
         description="Keeps DER controls in volatile memory and loses them on a reboot.",
         expected_case="TC_R_100_CS",
-        expected_check="R100: both controls are reported again after the reboot",
+        expected_check="R100: the True set reports control1 in its own field and omits the other",
         station_switch="der_controls_lost_on_reboot",
     ),
 )
@@ -578,7 +578,7 @@ async def tc_r_102_cs_21(ctx: CaseContext) -> None:
         name="der_alarm_missing_21",
         description="Applies a DER control without reporting the grid event it sees.",
         expected_case="TC_R_108_CS",
-        expected_check="R108: the station reports a grid event for that control type",
+        expected_check="R108: the station reports a grid event for control type FixedVar",
         station_switch="der_alarm_missing",
     ),
 )
