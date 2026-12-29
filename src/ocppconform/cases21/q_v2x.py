@@ -1233,8 +1233,11 @@ async def tc_q_130_cs_21(ctx: CaseContext) -> None:
     ctx.check(
         "TC_Q_130: the first needs ask for V2X energy transfer with a discharge power",
         first.get("requestedEnergyTransfer") == ctx.cp.cfg.v2x_requested_mode
-        and _v2x.powers_match(ctx, first.get("v2xChargingParameters")),
-        f"needs={first}",
+        and _v2x.powers_match(ctx, first.get("v2xChargingParameters"))
+        and needs[0].get("evseId") == ctx.cp.cfg.evse_id,
+        f"needs={first} evseId={(needs[0] if needs else {}).get('evseId')}",
+        fr="Part 6 TC_Q_130_CS, step 1 tool validation (evseId, requestedEnergyTransfer of the "
+        "V2X family, controlMode ScheduledControl, both V2X powers)",
     )
     ctx.check(
         "TC_Q_130: the first needs name the modes the station can offer in scheduled control",
@@ -1263,9 +1266,12 @@ async def tc_q_130_cs_21(ctx: CaseContext) -> None:
     )
     ctx.check(
         "TC_Q_130: the second needs keep the offered modes and the scheduled control mode",
-        second.get("controlMode") == "ScheduledControl"
+        needs[1].get("evseId") == ctx.cp.cfg.evse_id
+        and second.get("controlMode") == "ScheduledControl"
         and list(second.get("availableEnergyTransfer") or []) == list(ctx.cp.cfg.v2x_available_modes)
         and _v2x.powers_match(ctx, second.get("v2xChargingParameters"), discharge=False),
-        f"needs={second}",
+        f"needs={second} evseId={needs[1].get('evseId')}",
+        fr="Part 6 TC_Q_130_CS, step 3 tool validation (evseId, the charging-only transfer, "
+        "ScheduledControl, maxChargePower, no maxDischargePower)",
     )
     check_station_payloads(ctx, "tc_q_130_cs_21")
