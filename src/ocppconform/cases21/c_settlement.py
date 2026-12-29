@@ -1684,7 +1684,17 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
     timeout=180.0,
     notes=(
         "The document runs the session at 1.00 per minute against a limit of 2.00, which needs two minutes; the "
-        "case keeps the price and shortens the limit so the same rule is reached in seconds."
+        "case keeps the price and shortens the limit so the same rule is reached in seconds.",
+        "Part 6 step 10 also requires transactionInfo.transactionLimit.maxCost 2.00 on the CostLimitReached "
+        "event, which Part 2 contradicts: section 1.5 'Clarification for optional fields in "
+        "TransactionEventRequest' lists transactionInfo.transactionLimits among the fields that 'should only "
+        "be sent once and should not be repeated in every TransactionEventRequest', and its entry says "
+        "'(E16.FR.02, E16.FR.03, E16.FR.10, C17.FR.03, C18.FR.06) When CSMS or Charging Station provide a "
+        "limit in time, energy, SoC or cost, then this must be included once in the transactionInfo "
+        "element.' E16.FR.03 sends the limit once in the LimitSet confirmation and E16.FR.05 asks for the "
+        "CostLimitReached event without it, which is what TC_E_101_CS step 9 also requires. Part 2 outranks "
+        "Part 6, so step 10's transactionLimit line is a defect in the test case and the case asserts "
+        "neither side of it. Every other line of step 10 is asserted.",
     ),
 )
 async def tc_e_108_cs_21(ctx: CaseContext) -> None:
