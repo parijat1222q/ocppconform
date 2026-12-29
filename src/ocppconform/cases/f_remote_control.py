@@ -360,7 +360,9 @@ async def tc_f_12_cs(ctx: CaseContext) -> None:
     )
 
 
-async def _trigger_tx(ctx: CaseContext, *, evse: int | None, label: str) -> None:
+async def _trigger_tx(
+    ctx: CaseContext, *, evse: int | None, label: str, require_evse: bool = False
+) -> None:
     extra = {"evse": {"id": evse, "connectorId": 1}} if evse is not None else {}
     response = await _trigger(ctx, "TransactionEvent", **extra)
     ctx.check_equal(f"{label}: TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
@@ -381,6 +383,16 @@ async def _trigger_tx(ctx: CaseContext, *, evse: int | None, label: str) -> None
     )
     if evse is not None:
         ctx.check_in(f"{label}: evse.id is the requested EVSE", (event.get("evse") or {}).get("id"), (evse, None))
+    elif require_evse:
+        # Table 148 asks for the trigger without an EVSE and still requires the answer to name
+        # the configured EVSE; Table 147 allows it to be omitted. Without this the "all EVSE"
+        # case would pass a station that reports no EVSE at all.
+        ctx.check_equal(
+            f"{label}: evse.id is the configured EVSE",
+            (event.get("evse") or {}).get("id"),
+            ctx.cp.cfg.evse_id,
+            fr="Part 6 TC_F_14_CS, step 3 tool validation (evse.id must be <Configured evseId>)",
+        )
 
 
 @_f(
@@ -411,7 +423,7 @@ async def tc_f_13_cs(ctx: CaseContext) -> None:
 async def tc_f_14_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    await _trigger_tx(ctx, evse=None, label="F14")
+    await _trigger_tx(ctx, evse=None, label="F14", require_evse=True)
 
 
 @_f(
@@ -619,6 +631,19 @@ async def tc_f_20_cs(ctx: CaseContext) -> None:
               f"heartbeats={len(ctx.cp_calls('Heartbeat'))}")
 
 
+def _availability_events(ctx: CaseContext, value: str) -> list[dict]:
+    """NotifyEvent entries that report a Connector AvailabilityState as Delta `value`."""
+    return [
+        event
+        for frame in ctx.cp_calls("NotifyEvent")
+        for event in (frame.payload or {}).get("eventData") or []
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("trigger") == "Delta"
+        and event.get("actualValue") == value
+    ]
+
+
 @_f(
     "TC_F_23_CS", "Table 155", "Trigger message - StatusNotification - Specific EVSE - Available",
     "A StatusNotification trigger reports the connector's current Available state.",
@@ -635,6 +660,16 @@ async def tc_f_23_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.4)
     statuses = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")[before:]]
     ctx.check_equal("StatusNotificationRequest reports Available", statuses[-1] if statuses else None, "Available")
+    # Table 155 names a second message at the same step: a NotifyEvent with trigger Delta, the
+    # Connector's AvailabilityState and actualValue Available. The case asserted only the
+    # StatusNotification, so a station that reported the state one way and not the other passed.
+    ctx.check(
+        "a NotifyEvent reports the Connector AvailabilityState as Delta Available",
+        bool(_availability_events(ctx, "Available")),
+        f"events={[frame.payload for frame in ctx.cp_calls('NotifyEvent')][-1:]}",
+        fr="Part 6 TC_F_23_CS, step 3 tool validation (NotifyEventRequest trigger Delta, "
+        "actualValue Available, component Connector, variable AvailabilityState)",
+    )
 
 
 @_f(
@@ -654,6 +689,14 @@ async def tc_f_24_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.4)
     statuses = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
     ctx.check_equal("StatusNotificationRequest reports Occupied", statuses[-1] if statuses else None, "Occupied")
+    # Table 156 names the same pair for Occupied.
+    ctx.check(
+        "a NotifyEvent reports the Connector AvailabilityState as Delta Occupied",
+        bool(_availability_events(ctx, "Occupied")),
+        f"events={[frame.payload for frame in ctx.cp_calls('NotifyEvent')][-1:]}",
+        fr="Part 6 TC_F_24_CS, step 3 tool validation (NotifyEventRequest trigger Delta, "
+        "actualValue Occupied, component Connector, variable AvailabilityState)",
+    )
 
 
 @_f(
