@@ -89,6 +89,12 @@ IDENTICAL_TEXT = {
     # The classification labels this one STATION, and that label is wrong: Edition 4 rewords
     # two assertions without adding one, which is why the case left the debt list.
     "TC_A_07_CS": "Edition 4 rewords two assertions and adds none; the classification's STATION label is a misclassification.",
+    # Read against both tables, not assumed: Edition 3's Table 202 carries the install tail at
+    # steps 16 to 24 (FirmwareStatusNotification, BootNotification, SecurityEventNotification
+    # type FirmwareUpdated) and Edition 4 carries it too, so the case asserts the same text
+    # under both and needs no branch. It had one that compared a 2.0.1 edition number against
+    # a 2.1 case, which is why the tail never ran.
+    "TC_L_15_CS": "The install tail is in Edition 3 at steps 16 to 24 and in Edition 4 as well; the same assertions hold under both.",
     # The A-D and J-P surveys found the wording differs and the assertion does not: OCTT is
     # renamed to Test System, steps are renumbered and sentences reflow, but every check the
     # case makes is the check the document asks for.
