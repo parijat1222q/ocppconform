@@ -127,22 +127,48 @@ async def tc_r_100_cs_21(ctx: CaseContext) -> None:
     ),
 )
 async def tc_r_103_cs_21(ctx: CaseContext) -> None:
+    # Table 893 runs every step against the scheduled (isDefault false) set, and steps 9 to 12
+    # name a supported control type and an id the station never held. The case follows the
+    # table's own isDefault values: a case that cleared the default set instead would pass
+    # against a station whose scheduled branch is broken, which is the branch the table tests.
     await common.booted(ctx)
+    supported = [
+        name
+        for name in ("FixedVar", "LimitMaxDischarge")
+        if name in ctx.cp.cfg.der_control_types
+    ]
     unsupported = next(
         (name for name in ("VoltVar", "WattVar", "FreqDroop") if name not in ctx.cp.cfg.der_control_types),
         "VoltVar",
     )
-    set_response = await ctx.send("SetDERControl", _control("control1", is_default=True, control_type=unsupported))
+    set_response = await ctx.send("SetDERControl", _control("control1", is_default=False, control_type=unsupported))
     ctx.check_equal("R103: SetDERControlResponse status is NotSupported", set_response.get("status"), "NotSupported")
-    get_response = await ctx.send("GetDERControl", {"requestId": 10301, "isDefault": True, "controlType": unsupported})
+    get_response = await ctx.send(
+        "GetDERControl", {"requestId": 10301, "isDefault": False, "controlType": unsupported}
+    )
     ctx.check_equal("R103: GetDERControlResponse status is NotSupported", get_response.get("status"), "NotSupported")
-    clear_response = await ctx.send("ClearDERControl", {"isDefault": True})
+    clear_response = await ctx.send("ClearDERControl", {"isDefault": False})
     ctx.check_equal("R103: ClearDERControlResponse status is Accepted", clear_response.get("status"), "Accepted")
-    after = await ctx.send("GetDERControl", {"requestId": 10302, "isDefault": True})
+    after = await ctx.send(
+        "GetDERControl",
+        {"requestId": 10302, "isDefault": False, "controlType": supported[0] if supported else "FixedVar"},
+    )
     ctx.check_equal("R103: GetDERControlResponse status is NotFound", after.get("status"), "NotFound")
-    missing = await ctx.send("ClearDERControl", {"isDefault": True, "controlId": "control1"})
+    # Step 10: a control type the station does support, cleared while it holds none of them.
+    by_type = await ctx.send(
+        "ClearDERControl",
+        {"isDefault": False, "controlType": supported[1] if len(supported) > 1 else "FixedVar"},
+    )
+    ctx.check(
+        "R103: clearing a supported type it holds nothing of is NotFound",
+        by_type.get("status") == "NotFound",
+        f"status={by_type.get('status')}",
+        fr="Part 6 TC_R_103_CS, step 10 tool validation (ClearDERControlResponse status must be NotFound)",
+    )
+    # Step 12: an id the station never held.
+    missing = await ctx.send("ClearDERControl", {"isDefault": False, "controlId": "12345"})
     ctx.check_equal("R103: clearing a control it does not hold is NotFound", missing.get("status"), "NotFound")
-    unsupported_clear = await ctx.send("ClearDERControl", {"isDefault": True, "controlType": unsupported})
+    unsupported_clear = await ctx.send("ClearDERControl", {"isDefault": False, "controlType": unsupported})
     ctx.check_equal(
         "R103: clearing an unsupported control type is NotSupported", unsupported_clear.get("status"), "NotSupported"
     )
