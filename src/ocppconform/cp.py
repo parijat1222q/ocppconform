@@ -1284,10 +1284,11 @@ class ReferenceChargePoint:
             )
             if not skip_report:
                 await self.report_all_connectors()
-            await self.security_event(
-                "ResetOrReboot" if reason == "RemoteReset" else "StartupOfTheDevice",
-                "reboot" if reason == "RemoteReset" else "PowerUp",
-            )
+            if not self.faults.on("reboot_security_event_missing"):
+                await self.security_event(
+                    "ResetOrReboot" if reason == "RemoteReset" else "StartupOfTheDevice",
+                    "reboot" if reason == "RemoteReset" else "PowerUp",
+                )
             for _target, kind, detail in self.tls_failures:
                 await self.security_event(kind, detail)
             self.tls_failures.clear()

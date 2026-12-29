@@ -1005,6 +1005,7 @@ async def _power_loss_session(ctx: CaseContext, label: str) -> str:
     preconditions="TxCtrlr.ResumptionTimeout 999, TxCtrlr.AllowEnergyTransferResumption false",
     assertions=(
         "the connector is reported occupied after the restart",
+        "the restart is reported as a SecurityEventNotification",
         "the transaction is resumed with the same id",
         "energy transfer is not resumed",
     ),
@@ -1026,6 +1027,29 @@ async def tc_e_112_cs_21(ctx: CaseContext) -> None:
         f"statuses={statuses}",
         fr="Part 6 TC_E_112_CS, step 3 tool validation (StatusNotificationRequest with connectorStatus "
         "Occupied for the configured connector, Available for the others)",
+    )
+    security = [(frame.payload or {}).get("type") for frame in ctx.cp_calls("SecurityEventNotification")]
+    ctx.check(
+        "TC_E_112: the restart is reported as a SecurityEventNotification",
+        any(kind in ("StartupOfTheDevice", "ResetOrReboot") for kind in security),
+        f"types={security}",
+        fr="Part 6 TC_E_112_CS, step 5 tool validation (SecurityEventNotificationRequest type must be "
+        "StartupOfTheDevice OR ResetOrReboot)",
+    )
+    availability = [
+        event
+        for frame in ctx.cp_calls("NotifyEvent")
+        for event in (frame.payload or {}).get("eventData") or []
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("trigger") == "Delta"
+    ]
+    ctx.check(
+        "TC_E_112: the connector availability is reported as a NotifyEvent delta",
+        any(event.get("actualValue") == "Occupied" for event in availability),
+        f"values={[event.get('actualValue') for event in availability]}",
+        fr="Part 6 TC_E_112_CS, step 3 tool validation (NotifyEventRequest eventData[0].trigger Delta, "
+        "component Connector, variable AvailabilityState, actualValue Occupied for the configured connector)",
     )
     resumed = [payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "TxResumed"]
     ctx.check(
@@ -1058,6 +1082,7 @@ async def tc_e_112_cs_21(ctx: CaseContext) -> None:
     preconditions="TxCtrlr.ResumptionTimeout 999, TxCtrlr.AllowEnergyTransferResumption true",
     assertions=(
         "the connector is reported occupied after the restart",
+        "the restart is reported as a SecurityEventNotification",
         "the transaction is resumed with the same id",
         "energy transfer is resumed",
     ),
@@ -1080,6 +1105,29 @@ async def tc_e_113_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_E_113_CS, step 3 tool validation (StatusNotificationRequest with connectorStatus "
         "Occupied for the configured connector, Available for the others)",
     )
+    security = [(frame.payload or {}).get("type") for frame in ctx.cp_calls("SecurityEventNotification")]
+    ctx.check(
+        "TC_E_113: the restart is reported as a SecurityEventNotification",
+        any(kind in ("StartupOfTheDevice", "ResetOrReboot") for kind in security),
+        f"types={security}",
+        fr="Part 6 TC_E_113_CS, step 5 tool validation (SecurityEventNotificationRequest type must be "
+        "StartupOfTheDevice OR ResetOrReboot)",
+    )
+    availability = [
+        event
+        for frame in ctx.cp_calls("NotifyEvent")
+        for event in (frame.payload or {}).get("eventData") or []
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("trigger") == "Delta"
+    ]
+    ctx.check(
+        "TC_E_113: the connector availability is reported as a NotifyEvent delta",
+        any(event.get("actualValue") == "Occupied" for event in availability),
+        f"values={[event.get('actualValue') for event in availability]}",
+        fr="Part 6 TC_E_113_CS, step 3 tool validation (NotifyEventRequest eventData[0].trigger Delta, "
+        "component Connector, variable AvailabilityState, actualValue Occupied for the configured connector)",
+    )
     resumed = [payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "TxResumed"]
     ctx.check(
         "TC_E_113: the transaction is resumed with the same id",
@@ -1097,6 +1145,21 @@ async def tc_e_113_cs_21(ctx: CaseContext) -> None:
         "transactionInfo.chargingState reports the transfer as running again)",
     )
     check_station_payloads(ctx, "tc_e_113_cs_21")
+
+
+# A second deviation for TC_E_112_CS: the station restarts without the security event the
+# table's step 5 requires. Registered rather than declared through the decorator, which carries
+# one fault per case, because the case's own fault is about energy transfer resumption.
+register(
+    FaultSpec(
+        name="reboot_security_event_missing_21",
+        description="Restarts after a power cut without sending the SecurityEventNotification.",
+        expected_case="TC_E_112_CS",
+        expected_check="TC_E_112: the restart is reported as a SecurityEventNotification",
+        station_switch="reboot_security_event_missing",
+        protocol="2.1",
+    )
+)
 
 
 def _resumption_config_value(timeout):
