@@ -150,6 +150,14 @@ step "external-coverage table matches the code" \
 step "absence audit matches the ledger" \
   python3 scripts/absence_audit.py --check
 
+# A fault that no longer fails the check it names is invisible to the fault matrix - the case
+# fails, so the matrix counts the fault as caught - and only the slow sweep's declaration test
+# notices, seventeen minutes after the push. Run 550 went red on exactly that after two checks
+# were split and their faults kept the old names, so the cases this push touches are checked
+# here, before it leaves.
+step "fault declarations hold for the cases this push touches" \
+  python3 scripts/fault_declarations.py --changed "${PREFLIGHT_BASE:-HEAD~1}"
+
 if [ "$fast" -eq 0 ]; then
   # Exactly what CI's step 5 runs, in the same way: the whole tests directory, discovered, not a
   # list somebody maintains. A module added tomorrow is covered without editing this file.
