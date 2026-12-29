@@ -111,13 +111,31 @@ async def tc_q_100_cs_21(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     needs = ctx.payloads("NotifyEVChargingNeeds")
     charging_needs = (needs[0].get("chargingNeeds") if needs else {}) or {}
+    # Table 420 step 1: evseId, a bidirectional requestedEnergyTransfer (AC_BPT or DC_BPT),
+    # an availableEnergyTransfer carrying the AC pair or the DC pair, DynamicControl and both
+    # powers. The case required DC_BPT specifically and read neither evseId nor the available
+    # list, so a station offering AC_BPT would have failed a check the table does not make.
+    available = set(charging_needs.get("availableEnergyTransfer") or [])
     ctx.check(
         "Q100: the station announces the V2X charging needs before the transaction starts",
         bool(needs)
-        and charging_needs.get("requestedEnergyTransfer") == "DC_BPT"
+        and charging_needs.get("requestedEnergyTransfer") in ("AC_BPT", "DC_BPT")
+        and (
+            {"AC_single_phase", "AC_BPT"}.issubset(available)
+            or {"DC", "DC_BPT"}.issubset(available)
+        )
         and charging_needs.get("controlMode") == "DynamicControl"
         and _v2x.powers_match(ctx, charging_needs.get("v2xChargingParameters")),
         f"needs={needs}",
+        fr="Part 6 TC_Q_100_CS, step 1 tool validation (evseId, requestedEnergyTransfer AC_BPT or "
+        "DC_BPT, availableEnergyTransfer the AC pair or the DC pair, controlMode DynamicControl, "
+        "both V2X powers)",
+    )
+    ctx.check_equal(
+        "Q100: the needs name the configured EVSE",
+        (needs[0] if needs else {}).get("evseId"),
+        ctx.cp.cfg.evse_id,
+        fr="Part 6 TC_Q_100_CS, step 1 tool validation (evseId must be <Configured evseId>)",
     )
 
     def measurands(event_type: str) -> set[str]:
