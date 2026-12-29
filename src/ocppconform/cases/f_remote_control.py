@@ -540,9 +540,12 @@ async def _firmware_trigger(ctx: CaseContext, *, with_update: bool, label: str) 
         f"statuses={statuses}",
     )
     if with_update and not refused:
+        # Table 153 steps 3 and 7: the status must be Downloading, not merely something other
+        # than Idle. A station that accepted the update and then reports Installed, or
+        # Downloaded, or nothing the table names, is not doing what the step asks for.
         ctx.check(
-            f"{label}: a station that accepted the update does not report Idle",
-            bool(statuses) and statuses[-1] != "Idle",
+            f"{label}: a station that accepted the update reports Downloading",
+            bool(statuses) and statuses[-1] == "Downloading",
             f"statuses={statuses}",
         )
     elif not with_update:
@@ -589,9 +592,9 @@ async def tc_f_18_cs(ctx: CaseContext) -> None:
     ("UpdateFirmware is answered Accepted, Rejected or InvalidCertificate",
      "a station that refuses the update reports why",
      "the station answers the trigger with a firmware status",
-     "a station that accepted the update does not report Idle"),
+     "a station that accepted the update reports Downloading"),
     _fault("TC_F_19_CS", "trigger_firmware_downloading_ignored", "Reports Idle while a download is running.",
-           "a station that accepted the update does not report Idle"),
+           "a station that accepted the update reports Downloading"),
     notes=(
         "The mechanical Edition 3 to Edition 4 classification marks this case BOTH with one new "
         "assertion. Edition 4 adds steps 9 to 14 to its scenario and says of them in the document: "

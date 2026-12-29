@@ -1672,13 +1672,13 @@ async def tc_f_18_cs_21(ctx: CaseContext) -> None:
     requirements="F06.FR.04, F06.FR.05, F06.FR.10, L01.FR.26",
     assertions=(
         'UpdateFirmware is answered Accepted, Rejected or InvalidCertificate',
-        'a station that accepted the update does not report Idle',
+        'a station that accepted the update reports Downloading',
     ),
     fault=FaultSpec(
         name='trigger_firmware_downloading_ignored_21',
         description='Reports Idle while a download is running.',
         expected_case='TC_F_19_CS',
-        expected_check='a station that accepted the update does not report Idle',
+        expected_check='a station that accepted the update reports Downloading',
         station_switch='trigger_firmware_downloading_ignored',
     ),
 )
