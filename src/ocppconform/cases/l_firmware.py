@@ -603,7 +603,7 @@ async def tc_l_14_cs(ctx: CaseContext) -> None:
     "TC_L_15_CS", "Table 202", "Secure Firmware Update - unavailable and install scheduled during a transaction",
     "The station can take the connector out of service, then schedule the install.",
     "L01.FR.01, L01.FR.06, L01.FR.07, L01.FR.10, L01.FR.20",
-    ("the connectors report Unavailable", "the connectors report Unavailable"),
+    ("the connectors report Unavailable",),
     _fault("TC_L_15_CS", "firmware_unavailable_and_schedule_lost", "Loses the Unavailable report or the scheduled install.",
            "the connectors report Unavailable"),
     preconditions="State is EnergyTransferStarted",
