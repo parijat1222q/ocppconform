@@ -528,6 +528,19 @@ async def _cmd_run(args: argparse.Namespace) -> int:
         )
         return 2
     print(config_mod.header(cfg))
+    # A fault named on the command line that none of the selected cases declares does nothing at all,
+    # and the run comes back green: the same false green as a fault that stopped biting. Only a name
+    # the selected cases actually declare can be checked here; the whole registry's names would let a
+    # typo through whenever some other case happens to own a similar switch.
+    declared = {case.fault.name for case in cases if getattr(case, "fault", None) is not None}
+    unknown = [name for name in args.fault if name not in declared]
+    if unknown:
+        print(
+            f"error: --fault names a fault that no selected case declares: {', '.join(unknown)}. "
+            + (f"Declared here: {', '.join(sorted(declared))}." if declared else "No selected case declares a fault."),
+            file=sys.stderr,
+        )
+        return 2
     cases, not_run, declaration = _apply_pics(
         cases,
         getattr(args, "pics", None) or cfg.get("pics", "path"),
@@ -726,6 +739,15 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
     refused = _refuse_files_host_where_it_does_nothing(cfg.get("run", "files_host"), protocol)
     if refused is not None:
         return refused
+    # A fault named on the command line that none of the selected cases declares does nothing at all,
+    # and the run comes back green: the same false green as a fault that stopped biting.
+    declared = {case.fault.name for case in selected if case.fault is not None}
+    unknown = [name for name in args.fault if name not in declared]
+    if unknown:
+        print(f"--fault names a fault that no selected case declares: {', '.join(unknown)}")
+        if declared:
+            print(f"declared here: {', '.join(sorted(declared))}")
+        return 2
     print(config_mod.header(cfg))
     if protocol == "1.6":
         cases16 = selected
