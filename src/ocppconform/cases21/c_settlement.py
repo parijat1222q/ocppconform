@@ -1359,10 +1359,12 @@ async def tc_e_116_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_e_107_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    # Steps 3 and 7 validate a MeterValuePeriodic event, so the station has to be reporting them.
+    ctx.cp.device_model.set_value("SampledDataCtrlr", "TxUpdatedInterval", "1")
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
     # The CSMS answers a TransactionEvent with the limit it wants.
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxTime": 3600}})
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxTime": 3600}})
     await ctx.cp.suspend_evse()
     await ctx.settle(0.6)
     first = [
@@ -1371,14 +1373,31 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
         if payload.get("triggerReason") == "LimitSet"
         and float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime") or 0) == 3600
     ]
+    first_limit = (first[0].get("transactionInfo") or {}).get("transactionLimit") or {} if first else {}
     ctx.check(
         "TC_E_107: the time limit the CSMS set is reported on the transaction",
-        bool(first),
+        bool(first)
+        and first[0].get("eventType") == "Updated"
+        and "maxEnergy" not in first_limit
+        and "maxCost" not in first_limit,
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
         fr="Part 6 TC_E_107_CS, step 1 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet carrying maxTime 3600, maxEnergy and maxCost omitted)",
     )
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxTime": 5}})
+    await ctx.settle(1.6)
+    periodic = [
+        payload
+        for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") == "MeterValuePeriodic"
+    ]
+    ctx.check(
+        "TC_E_107: the session keeps reporting meter values while the limit runs",
+        bool(periodic) and periodic[-1].get("eventType") == "Updated",
+        f"events={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_107_CS, step 3 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason MeterValuePeriodic)",
+    )
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxTime": 5}})
     await ctx.cp.resume_evse()
     await ctx.settle(0.6)
     second = [
@@ -1387,13 +1406,30 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
         if payload.get("triggerReason") == "LimitSet"
         and float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime") or 0) == 5
     ]
+    second_limit = (second[0].get("transactionInfo") or {}).get("transactionLimit") or {} if second else {}
     ctx.check(
         "TC_E_107: the changed limit is reported again",
-        bool(second),
+        bool(second)
+        and second[0].get("eventType") == "Updated"
+        and "maxEnergy" not in second_limit
+        and "maxCost" not in second_limit,
         f"limits={[((payload.get('transactionInfo') or {}).get('transactionLimit')) for payload in ctx.payloads('TransactionEvent')]}",
-        fr="Part 6 TC_E_107_CS, step 5 tool validation (a further LimitSet event carries the changed "
-        "maxTime; the document's value is larger, this case uses 5 seconds so the limit is reached "
-        "inside the run)",
+        fr="Part 6 TC_E_107_CS, step 5 tool validation (a further Updated LimitSet event carrying the "
+        "changed maxTime with maxEnergy and maxCost omitted; the document's value is larger, this case "
+        "uses 5 seconds so the limit is reached inside the run)",
+    )
+    await ctx.settle(1.0)
+    periodic_after = [
+        payload
+        for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") == "MeterValuePeriodic"
+    ]
+    ctx.check(
+        "TC_E_107: the session reports meter values after the change",
+        len(periodic_after) > len(periodic) and periodic_after[-1].get("eventType") == "Updated",
+        f"events={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_107_CS, step 7 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason MeterValuePeriodic after the limit changed)",
     )
     await ctx.settle(6.0)
     reached = [
@@ -1402,10 +1438,15 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
     ctx.check(
         "TC_E_107: the session reports the time limit being reached",
         bool(reached)
-        and ((reached[-1].get("transactionInfo") or {}).get("chargingState")) == "SuspendedEVSE",
+        and reached[-1].get("eventType") == "Updated"
+        and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
+        and "transactionLimit" not in (reached[-1].get("transactionInfo") or {}),
         f"reached={reached}",
-        fr="Part 6 TC_E_107_CS, the tool validation that follows step 5 (a TransactionEventRequest "
-        "with triggerReason TimeLimitReached and chargingState SuspendedEVSE)",
+        fr="Part 6 TC_E_107_CS, step 9 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason TimeLimitReached and chargingState SuspendedEVSE). The table also asks for "
+        "transactionInfo.transactionLimit.maxTime 20 on that event; Part 2 section 1.5 has the limit sent "
+        "once and not repeated, and five of the nine E16 tables ask for it omitted there, so this case "
+        "asserts it omitted.",
     )
     check_station_payloads(ctx, "tc_e_107_cs_21")
 
@@ -1440,35 +1481,90 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_e_105_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxTime": 3600}})
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxTime": 3600}})
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.6)
-    limits = [
-        float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime") or 0)
-        for payload in ctx.payloads("TransactionEvent")
+    started = [
+        payload for payload in ctx.payloads("TransactionEvent") if payload.get("eventType") == "Started"
     ]
     ctx.check(
+        "TC_E_105: the Started event carries no transaction limit",
+        bool(started) and "transactionLimit" not in (started[0].get("transactionInfo") or {}),
+        f"started={started[:1]}",
+        fr="Part 6 TC_E_105_CS, step 1 tool validation (the Started TransactionEventRequest carries no "
+        "transactionInfo.transactionLimit)",
+    )
+    first_events = [
+        payload
+        for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") == "LimitSet"
+    ]
+    first_limits = [(payload.get("transactionInfo") or {}).get("transactionLimit") or {} for payload in first_events]
+    ctx.check(
         "TC_E_105: the limit that came with the first event is reported",
-        any(abs(value - 3600) <= 0.01 for value in limits),
-        f"limits={limits}",
+        any(
+            abs(float(limit.get("maxTime") or 0) - 3600) <= 0.01
+            and "maxEnergy" not in limit
+            and "maxCost" not in limit
+            and event.get("eventType") == "Updated"
+            for limit, event in zip(first_limits, first_events)
+        ),
+        f"limits={first_limits}",
         fr="Part 6 TC_E_105_CS, step 3 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet carrying maxTime 3600, maxEnergy and maxCost omitted)",
     )
-    ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxTime": 5}})
-    await ctx.cp.suspend_evse()
-    await ctx.settle(0.6)
-    limits = [
-        float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime") or 0)
+    between = [
+        payload
         for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") not in ("LimitSet", "Started")
     ]
     ctx.check(
+        "TC_E_105: the limit is not repeated on the next update",
+        bool(between)
+        and between[-1].get("eventType") == "Updated"
+        and "transactionLimit" not in (between[-1].get("transactionInfo") or {}),
+        f"events={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_105_CS, step 5 tool validation (an Updated TransactionEventRequest whose "
+        "transactionInfo.transactionLimit is omitted)",
+    )
+    ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxTime": 5}})
+    await ctx.cp.suspend_evse()
+    await ctx.settle(0.6)
+    second_events = [
+        payload
+        for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") == "LimitSet"
+    ][len(first_events):]
+    second_limits = [(payload.get("transactionInfo") or {}).get("transactionLimit") or {} for payload in second_events]
+    ctx.check(
         "TC_E_105: the shortened limit is reported",
-        any(abs(value - 5) <= 0.01 for value in limits),
-        f"limits={limits}",
-        fr="Part 6 TC_E_105_CS, step 7 tool validation (a LimitSet event carries the shortened "
-        "maxTime; the document's value is 300 seconds, this case uses 5 so the limit is reached "
-        "inside the run, and the assertion is the shape rather than the number)",
+        any(
+            abs(float(limit.get("maxTime") or 0) - 5) <= 0.01
+            and "maxEnergy" not in limit
+            and "maxCost" not in limit
+            and event.get("eventType") == "Updated"
+            for limit, event in zip(second_limits, second_events)
+        ),
+        f"limits={second_limits}",
+        fr="Part 6 TC_E_105_CS, step 7 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason LimitSet carrying the shortened maxTime, maxEnergy and maxCost omitted; the "
+        "document's value is 300 seconds and this case uses 5 so the limit is reached inside the run)",
+    )
+    await ctx.settle(1.0)
+    after_second = [
+        payload
+        for payload in ctx.payloads("TransactionEvent")
+        if payload.get("triggerReason") not in ("LimitSet", "Started")
+    ]
+    ctx.check(
+        "TC_E_105: the shortened limit is not repeated on the next update",
+        bool(after_second)
+        and after_second[-1].get("eventType") == "Updated"
+        and "transactionLimit" not in (after_second[-1].get("transactionInfo") or {}),
+        f"events={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_E_105_CS, step 9 tool validation (an Updated TransactionEventRequest whose "
+        "transactionInfo.transactionLimit is omitted)",
     )
     await ctx.settle(6.0)
     reached = [
@@ -1476,10 +1572,15 @@ async def tc_e_105_cs_21(ctx: CaseContext) -> None:
     ]
     ctx.check(
         "TC_E_105: the session reports the time limit being reached",
-        bool(reached),
+        bool(reached)
+        and reached[-1].get("eventType") == "Updated"
+        and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
+        and "transactionLimit" not in (reached[-1].get("transactionInfo") or {}),
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
-        fr="Part 6 TC_E_105_CS, step 11 tool validation (a TransactionEventRequest with "
-        "triggerReason TimeLimitReached once the shortened maxTime is spent)",
+        fr="Part 6 TC_E_105_CS, step 11 tool validation (an Updated TransactionEventRequest with "
+        "triggerReason TimeLimitReached, transactionInfo.transactionLimit omitted and chargingState "
+        "SuspendedEVSE). The table names triggerReason EnergyLimitReached there, which contradicts the "
+        "case's own title, its steps and TC_E_107_CS step 9; the case follows the rest of the document.",
     )
     check_station_payloads(ctx, "tc_e_105_cs_21")
 
