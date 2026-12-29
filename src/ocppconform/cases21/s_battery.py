@@ -111,8 +111,40 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
     model.set_value("BatterySwapCtrlr", "MaxSoc", "90")
     answer = await ctx.csms.call("GetBaseReport", {"requestId": 5, "reportBase": "FullInventory"})
     ctx.check_equal("TC_S_104: the full inventory report is accepted", answer.get("status"), "Accepted")
-    await ctx.settle(0.8)
+    ctx.check(
+        "TC_S_104: the acceptance carries no error",
+        (answer.get("statusInfo") or {}).get("reasonCode") in (None, "NoError"),
+        f"statusInfo={answer.get('statusInfo')}",
+        fr="Part 6 TC_S_104_CS, step 2 tool validation (statusInfo is absent or reasonCode NoError)",
+    )
+    # Steps 3 and 5: the report names the requestId it answers, carries the station's
+    # timestamp, and numbers its pages from 0 upwards. The last page is the one with tbc
+    # false - a deadline on that, not a sleep, is what says the report has finished arriving.
+    await ctx.wait_until(
+        lambda: bool(ctx.payloads("NotifyReport")) and ctx.payloads("NotifyReport")[-1].get("tbc") is False,
+        timeout=common.ABSENCE_WINDOW,
+    )
     reports = ctx.payloads("NotifyReport")
+    ctx.check(
+        "TC_S_104: the report answers the requestId the CSMS generated",
+        bool(reports) and all(payload.get("requestId") == 5 for payload in reports),
+        f"requestIds={[payload.get('requestId') for payload in reports]}",
+        fr="Part 6 TC_S_104_CS, step 3 tool validation (requestId must be the generated requestId)",
+    )
+    ctx.check(
+        "TC_S_104: the report carries the station's timestamp",
+        bool(reports) and all(bool(payload.get("generatedAt")) for payload in reports),
+        f"generatedAt={[payload.get('generatedAt') for payload in reports]}",
+        fr="Part 6 TC_S_104_CS, step 3 tool validation (generatedAt is the station's timestamp)",
+    )
+    ctx.check(
+        "TC_S_104: the report pages are numbered from 0",
+        bool(reports)
+        and reports[0].get("seqNo") == 0
+        and [payload.get("seqNo") for payload in reports] == list(range(len(reports))),
+        f"seqNos={[payload.get('seqNo') for payload in reports]}",
+        fr="Part 6 TC_S_104_CS, step 3 and step 5 tool validations (seqNo is 0 and then incremented)",
+    )
     components = {
         (entry.get("component") or {}).get("name")
         for payload in reports
@@ -537,10 +569,15 @@ async def tc_s_105_cs_21(ctx: CaseContext) -> None:
     stopped = [
         payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "EnergyLimitReached"
     ]
+    # Step 9's three validations: eventType Updated, triggerReason EnergyLimitReached,
+    # transactionInfo.chargingState SuspendedEVSE.
     ctx.check(
         "TC_S_105: the charge stops when the battery reaches the maximum",
         bool(stopped)
+        and stopped[-1].get("eventType") == "Updated"
         and (stopped[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE",
-        f"stopped={stopped}",
+        f"stopped={stopped[-1] if stopped else None}",
+        fr="Part 6 TC_S_105_CS, step 9 tool validations (eventType Updated, triggerReason "
+        "EnergyLimitReached, transactionInfo.chargingState SuspendedEVSE)",
     )
     check_station_payloads(ctx, "S105")
