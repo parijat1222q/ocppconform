@@ -451,18 +451,27 @@ async def tc_q_113_cs_21(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_q_113_cs_21")
 
 
-async def _profiles_of_purpose(ctx: CaseContext, request_id: int, evse_id: int, purpose: str) -> list[dict]:
-    await ctx.csms.call(
+async def _profiles_of_purpose(
+    ctx: CaseContext, request_id: int, evse_id: int, purpose: str
+) -> tuple[dict, list[dict]]:
+    """The answer to a profile request and the profiles the station reported for it."""
+    answer = await ctx.csms.call(
         "GetChargingProfiles",
         {"requestId": request_id, "evseId": evse_id, "chargingProfile": {"chargingProfilePurpose": purpose}},
     )
-    await ctx.settle(0.6)
+    await ctx.wait_until(
+        lambda: any(
+            payload.get("requestId") == request_id
+            for payload in ctx.payloads("ReportChargingProfiles")
+        ),
+        timeout=6.0,
+    )
     profiles: list[dict] = []
     for payload in ctx.payloads("ReportChargingProfiles"):
         if payload.get("requestId") != request_id:
             continue
         profiles.extend(payload.get("chargingProfile") or [])
-    return profiles
+    return answer, profiles
 
 
 @case21(
@@ -505,6 +514,7 @@ async def tc_q_114_cs_21(ctx: CaseContext) -> None:
                 values.append(float(periods[0].get("limit")))
         return values
 
+    first_moment = datetime.now(timezone.utc)
     await ctx.cp.apply_single_external_limit(8.0)
     await ctx.settle(0.8)
     first_limit = round(8.0 * multiplier, 3)
@@ -513,16 +523,24 @@ async def tc_q_114_cs_21(ctx: CaseContext) -> None:
         first_limit in notified_limits(),
         f"notified={notified_limits()} wanted={first_limit}",
     )
-    first = await _profiles_of_purpose(ctx, 21, evse_id, "ChargingStationExternalConstraints")
+    first_answer, first = await _profiles_of_purpose(
+        ctx, 21, evse_id, "ChargingStationExternalConstraints"
+    )
     first_profile = next((item for item in first if item.get("chargingProfilePurpose") == "ChargingStationExternalConstraints"), {})
     first_schedule = first_profile.get("chargingSchedule") or {}
     if isinstance(first_schedule, list):
         first_schedule = first_schedule[0] if first_schedule else {}
     first_periods = first_schedule.get("chargingSchedulePeriod") or []
+    ctx.check_equal(
+        "TC_Q_114: the profile request is answered",
+        first_answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_114_CS, step 5 tool validation (status must be Accepted)",
+    )
     ctx.check(
         "TC_Q_114: the station reports an external-constraints profile carrying that limit",
         first_profile.get("chargingProfileKind") == "Dynamic"
-        and bool(first_profile.get("dynUpdateTime"))
+        and _near(first_profile.get("dynUpdateTime"), first_moment, 3.0)
         and len(first_periods) == 1
         and first_periods[0].get("startPeriod") == 0
         and first_periods[0].get("limit") == first_limit
@@ -530,10 +548,14 @@ async def tc_q_114_cs_21(ctx: CaseContext) -> None:
         f"profile={first_profile}",
     )
     first_stamp = str(first_profile.get("dynUpdateTime"))
+    await ctx.settle(3.5)
+    second_moment = datetime.now(timezone.utc)
     await ctx.cp.apply_single_external_limit(10.0)
     await ctx.settle(0.8)
     second_limit = round(10.0 * multiplier, 3)
-    second = await _profiles_of_purpose(ctx, 22, evse_id, "ChargingStationExternalConstraints")
+    second_answer, second = await _profiles_of_purpose(
+        ctx, 22, evse_id, "ChargingStationExternalConstraints"
+    )
     second_profile = next(
         (item for item in second if item.get("chargingProfilePurpose") == "ChargingStationExternalConstraints"), {}
     )
@@ -546,7 +568,7 @@ async def tc_q_114_cs_21(ctx: CaseContext) -> None:
         second_limit in notified_limits()
         and len(second_periods) == 1
         and second_periods[0].get("limit") == second_limit
-        and str(second_profile.get("dynUpdateTime")) >= first_stamp
+        and _near(second_profile.get("dynUpdateTime"), second_moment, 1.5)
         and len(
             [
                 item
@@ -607,6 +629,7 @@ async def tc_q_115_cs_21(ctx: CaseContext) -> None:
         periods = schedule.get("chargingSchedulePeriod") or []
         return periods[0] if len(periods) == 1 else {}
 
+    first_moment = datetime.now(timezone.utc)
     await ctx.cp.apply_single_external_limit(8.0, kind="setpoint")
     await ctx.settle(0.8)
     first_value = round(8.0 * multiplier, 3)
@@ -615,25 +638,37 @@ async def tc_q_115_cs_21(ctx: CaseContext) -> None:
         first_value in notified_setpoints(),
         f"notified={notified_setpoints()} wanted={first_value}",
     )
-    first = await _profiles_of_purpose(ctx, 31, evse_id, "ChargingStationExternalConstraints")
+    first_answer, first = await _profiles_of_purpose(
+        ctx, 31, evse_id, "ChargingStationExternalConstraints"
+    )
     first_profile = next(
         (item for item in first if item.get("chargingProfilePurpose") == "ChargingStationExternalConstraints"), {}
     )
     first_period = period_of(first_profile)
+    ctx.check_equal(
+        "TC_Q_115: the profile request is answered",
+        first_answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_115_CS, step 5 tool validation (status must be Accepted)",
+    )
     ctx.check(
         "TC_Q_115: the station reports an external-constraints profile carrying that setpoint",
         first_profile.get("chargingProfileKind") == "Dynamic"
-        and bool(first_profile.get("dynUpdateTime"))
+        and _near(first_profile.get("dynUpdateTime"), first_moment, 3.0)
         and first_period.get("startPeriod") == 0
         and first_period.get("setpoint") == first_value
         and first_period.get("operationMode") == "ExternalLimits",
         f"profile={first_profile}",
     )
     first_stamp = str(first_profile.get("dynUpdateTime"))
+    await ctx.settle(3.5)
+    second_moment = datetime.now(timezone.utc)
     await ctx.cp.apply_single_external_limit(10.0, kind="setpoint")
     await ctx.settle(0.8)
     second_value = round(10.0 * multiplier, 3)
-    second = await _profiles_of_purpose(ctx, 32, evse_id, "ChargingStationExternalConstraints")
+    second_answer, second = await _profiles_of_purpose(
+        ctx, 32, evse_id, "ChargingStationExternalConstraints"
+    )
     second_profile = next(
         (item for item in second if item.get("chargingProfilePurpose") == "ChargingStationExternalConstraints"), {}
     )
@@ -642,7 +677,7 @@ async def tc_q_115_cs_21(ctx: CaseContext) -> None:
         "TC_Q_115: the second setpoint replaces the first in both the report and the profile",
         second_value in notified_setpoints()
         and second_period.get("setpoint") == second_value
-        and str(second_profile.get("dynUpdateTime")) >= first_stamp
+        and _near(second_profile.get("dynUpdateTime"), second_moment, 1.5)
         and len(
             [
                 item
@@ -727,7 +762,9 @@ async def tc_q_116_cs_21(ctx: CaseContext) -> None:
         any(summarise(schedule) == summarise({"chargingSchedulePeriod": absolute}) for schedule in sent),
         f"notified={[summarise(schedule) for schedule in sent]}",
     )
-    first = await _profiles_of_purpose(ctx, 41, evse_id, "ChargingStationExternalConstraints")
+    first_answer, first = await _profiles_of_purpose(
+        ctx, 41, evse_id, "ChargingStationExternalConstraints"
+    )
     first_profile = profile_of(first)
     first_schedule = schedule_of(first_profile)
     ctx.check(
@@ -743,7 +780,9 @@ async def tc_q_116_cs_21(ctx: CaseContext) -> None:
     dynamic = periods(9.0, 5.0)
     await ctx.cp.apply_external_limit_schedule(dynamic, kind="Dynamic")
     await ctx.settle(0.8)
-    second = await _profiles_of_purpose(ctx, 42, evse_id, "ChargingStationExternalConstraints")
+    second_answer, second = await _profiles_of_purpose(
+        ctx, 42, evse_id, "ChargingStationExternalConstraints"
+    )
     second_profile = profile_of(second)
     second_schedule = schedule_of(second_profile)
     ctx.check(
