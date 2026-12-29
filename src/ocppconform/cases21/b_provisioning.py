@@ -2789,6 +2789,15 @@ async def _custom_report(
         ctx.check(f"{label}: no NotifyReportRequest follows", quiet, f"{len(reports)} NotifyReportRequest(s)")
     else:
         ctx.check_equal(f"{label}: GetReportResponse.status is Accepted", response.get("status"), "Accepted")
+        info = response.get("statusInfo")
+        # The custom-report tables ask for statusInfo absent or NoError on an accepted answer.
+        ctx.check(
+            f"{label}: the answer carries no error status",
+            info is None or (info or {}).get("reasonCode") == "NoError",
+            f"statusInfo={info}",
+            fr="Part 6 custom-report tool validations (statusInfo is absent or statusInfo.reasonCode "
+            "is NoError on an accepted answer)",
+        )
         ctx.check(f"{label}: a NotifyReportRequest follows", bool(reports), "no NotifyReportRequest on the wire")
     return {"response": response, "reports": reports, "entries": entries}
 
