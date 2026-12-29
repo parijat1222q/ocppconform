@@ -2653,13 +2653,16 @@ def _evse_sleep_claim(event: dict) -> bool | None:
         station_switch="evse_sleep_claimed_when_unsupported",
     ),
     notes=(
-        "The document expects this request to be rejected as an invalid schedule. Q10.FR.05 of the "
-        "specification says the opposite for the same request: when the station does not support evseSleep it "
-        "ignores it, and it reports evseSleep as false. TC_Q_126_CS of the same document expects the profile to "
-        "be accepted for exactly that reason, so the document contradicts itself here and the suite follows "
-        "the specification. The case still catches a station that claims to sleep when it cannot. The "
-        "document's request also carries a limit in an Idle period, which the specification's Idle rules "
-        "forbid, so the period asks only for the sleep.",
+        "The tables of this document disagree with each other and with the specification on this one "
+        "request, so the case says which it follows. Table TC_K_135_CS (Part 6, Edition 2, 2025-12-03), "
+        "step 2 tool validation: \"status must be Rejected, statusInfo.reasonCode must be InvalidSchedule "
+        "or <omitted>\". Table TC_Q_126_CS of the same document, for the same unsupported evseSleep, step 2 "
+        "tool validation: \"status must be Accepted\". Part 2 of the same edition, Q10 error handling, row "
+        "7: \"When Charging Station does not support evseSleep = true, it will ignore it.\" The case follows "
+        "Q_126 and Part 2 - ignore, so Accepted, and evseSleep reported false - because a station that "
+        "ignores the field is the behaviour the specification asks for, and the case still catches a "
+        "station that claims to sleep when it cannot. The document's request also carries a limit in an "
+        "Idle period, which the specification's Idle rules forbid, so the period asks only for the sleep.",
         _BOOTED_NOTE_2026_11,
     ),
 )
