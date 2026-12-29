@@ -8439,6 +8439,11 @@ class ReferenceChargePoint:
                 setting = control.get(key)
                 if isinstance(setting, dict) and setting.get("priority") is not None:
                     control["priority"] = setting["priority"]
+                    # startTime sits beside the priority in the setting (the table writes it
+                    # as *.startTime), so it is lifted the same way: a control with a start
+                    # time in the future does not apply yet.
+                    if setting.get("startTime") is not None:
+                        control["startTime"] = setting["startTime"]
                     break
         superseded = self._der_superseded(control)
         if self.faults.on("der_supersede_not_reported"):

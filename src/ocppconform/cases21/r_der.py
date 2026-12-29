@@ -45,10 +45,17 @@ def _control(
     # duration or startTime: a control takes effect when it is set, and the next one of the
     # same type supersedes it. The schema also makes setpoint and unit required inside the
     # setting, and DERUnitEnum has no watts, so a setpoint is a percentage of a rated value.
+    setting: dict = {"priority": priority}
+    if start_in is not None:
+        # The table writes this as *.startTime: a field of the setting object, next to the
+        # priority, not a field of the request.
+        setting["startTime"] = _ocpp_time(start_in)
     if control_type == "LimitMaxDischarge":
-        payload["limitMaxDischarge"] = {"priority": priority, "pctMaxDischargePower": 50.0}
+        setting["pctMaxDischargePower"] = 50.0
+        payload["limitMaxDischarge"] = setting
     else:
-        payload["fixedVar"] = {"priority": priority, "setpoint": limit, "unit": "PctMaxW"}
+        setting.update({"setpoint": limit, "unit": "PctMaxW"})
+        payload["fixedVar"] = setting
     return payload
 
 
@@ -218,6 +225,57 @@ async def tc_r_104_cs_21(ctx: CaseContext) -> None:
         by_id.get("control1", {}).get("isSuperseded") is True
         and by_id.get("control2", {}).get("isSuperseded") is False,
         f"entries={entries}",
+    )
+    # Steps 13 to 19: the same supersede on the scheduled set. The table sets control3 at
+    # priority 5 and control4 at priority 4, both isDefault false, with start times two and
+    # four hours out, so neither applies yet - the point is the bookkeeping, not a start.
+    third = await ctx.send(
+        "SetDERControl", _control("control3", is_default=False, priority=5, start_in=2 * 3600)
+    )
+    ctx.check_equal(
+        "R104: the first scheduled control is accepted",
+        third.get("status"),
+        "Accepted",
+        fr="Part 6 TC_R_104_CS, step 14 tool validation (SetDERControlResponse status must be Accepted)",
+    )
+    fourth = await ctx.send(
+        "SetDERControl", _control("control4", is_default=False, priority=4, start_in=4 * 3600)
+    )
+    ctx.check_equal(
+        "R104: the second scheduled control is accepted",
+        fourth.get("status"),
+        "Accepted",
+        fr="Part 6 TC_R_104_CS, step 16 tool validation (SetDERControlResponse status must be Accepted)",
+    )
+    ctx.check_equal(
+        "R104: the response names the scheduled control it superseded",
+        fourth.get("supersededIds"),
+        ["control3"],
+        fr="Part 6 TC_R_104_CS, step 16 tool validation (supersededIds[0] must be control3)",
+    )
+    scheduled = await ctx.send("GetDERControl", {"requestId": 10402, "isDefault": False})
+    ctx.check_equal(
+        "R104: the scheduled controls are reported",
+        scheduled.get("status"),
+        "Accepted",
+        fr="Part 6 TC_R_104_CS, step 18 tool validation (GetDERControlResponse status must be Accepted)",
+    )
+    await ctx.settle(0.4)
+    scheduled_entries = {
+        entry.get("id"): entry
+        for frame in ctx.cp_calls("ReportDERControl")
+        if (frame.payload or {}).get("requestId") == 10402
+        for entry in (frame.payload or {}).get("fixedVar") or []
+    }
+    ctx.check(
+        "R104: the report shows the scheduled pair with the right supersede flags",
+        scheduled_entries.get("control3", {}).get("isSuperseded") is True
+        and scheduled_entries.get("control4", {}).get("isSuperseded") is False
+        and scheduled_entries.get("control3", {}).get("isDefault") is False
+        and scheduled_entries.get("control4", {}).get("isDefault") is False,
+        f"entries={scheduled_entries}",
+        fr="Part 6 TC_R_104_CS, step 19 tool validation (control3 isDefault false isSuperseded true, "
+        "control4 isDefault false isSuperseded false)",
     )
     check_station_payloads(ctx, "R104")
 
