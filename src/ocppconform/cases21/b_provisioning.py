@@ -3753,15 +3753,25 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
         "GetVariables",
         {"getVariableData": [{"component": {"name": "OCPPCommCtrlr"}, "variable": {"name": "NetworkConfigurationPriority"}}]},
     )
-    priority = ((answer.get("getVariableResult") or [{}])[0]).get("attributeValue") or ""
+    result = (answer.get("getVariableResult") or [{}])[0]
+    priority = result.get("attributeValue") or ""
     slots = [part for part in priority.split(",") if part]
+    # The table names three things here: the status, the value being a list, and the list holding
+    # at least two slots. A station with one slot cannot protect a configured slot by writing to
+    # another, which is what this case is about, so one slot is a failed precondition rather than
+    # a pass.
     ctx.check(
-        "every slot in the priority list is known",
-        bool(slots),
-        f"priority {priority!r}",
-        fr="Part 6 TC_B_108_CS, step 2 tool validation (NetworkConfigurationPriority reads back "
-        "Accepted as a list of at least two values)",
+        "the priority list reads back Accepted with at least two slots",
+        result.get("attributeStatus") == "Accepted" and len(slots) >= 2,
+        f"attributeStatus={result.get('attributeStatus')!r} priority={priority!r}",
+        fr="Part 6 TC_B_108_CS, step 2 tool validation (attributeStatus Accepted, attributeValue a "
+        "list of at least two values)",
     )
+    if len(slots) < 2:
+        ctx.skip(
+            "this station's NetworkConfigurationPriority holds fewer than two slots, so the case "
+            "cannot show that a configured slot is protected from a write to another one"
+        )
     rejected = []
     for slot in slots:
         written = await ctx.send(
