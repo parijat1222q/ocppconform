@@ -1846,6 +1846,43 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_41_CS, main scenario step 11 (the BootNotificationRequest once both "
         "transactions have ended); reason ScheduledReset as TC_B_21_CS step 7 validates it",
     )
+    # Step 13 and the post-scenario validation: every connector is reported once the station is
+    # back, and the change reaches the CSMS as an AvailabilityState delta as well as a status.
+    await ctx.wait_until(
+        lambda: len(ctx.cp_calls("StatusNotification")) >= 2,
+        timeout=common.station_silence_budget(ctx),
+    )
+    # A connector is an EVSE and a connector id: this station's two EVSEs both call their
+    # connector 1, so counting connector ids alone would read one connector as two.
+    statuses = [
+        ((payload.get("evseId"), payload.get("connectorId")), payload.get("connectorStatus"))
+        for payload in (f.payload or {} for f in ctx.cp_calls("StatusNotification"))
+    ]
+    ctx.check(
+        "every connector is reported after the reboot",
+        len({key for key, _ in statuses if None not in key}) >= 2
+        and all(
+            status in ("Available", "Occupied", "Unavailable", "Reserved")
+            for _, status in statuses
+        ),
+        f"statuses={statuses}",
+        fr="Part 6 TC_B_41_CS, step 13 and the post-scenario validation (a message to report the "
+        "state of a connector for all connectors)",
+    )
+    deltas = [
+        event
+        for event in _notify_events(ctx)
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("trigger") == "Delta"
+    ]
+    ctx.check(
+        "the connector states are reported as NotifyEvent deltas",
+        bool(deltas),
+        f"{len(deltas)} AvailabilityState delta(s)",
+        fr="Part 6 TC_B_41_CS, step 13 tool validation (NotifyEventRequest eventData[0] trigger "
+        "Delta, component Connector, variable AvailabilityState)",
+    )
     check_station_payloads(ctx, "tc_b_41_cs")
 
 
@@ -2014,6 +2051,12 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         f"ended={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
         fr="Part 6 TC_B_27_CS, step 3 tool validation (TransactionEventRequest eventType Ended, "
         "triggerReason ResetCommand, transactionInfo.stoppedReason ImmediateReset)",
+    )
+    ctx.check_equal(
+        "the Ended event reports the charging state the transaction was in",
+        ((ended[-1].get("transactionInfo") or {}).get("chargingState") if ended else None),
+        "EVConnected",
+        fr="Part 6 TC_B_27_CS, step 3 tool validation (transactionInfo.chargingState EVConnected)",
     )
     # Read the absence over no_reboot's window and hold the answer in a name, so the guard is
     # visible above the check rather than buried inside its arguments: the absence audit reads the
