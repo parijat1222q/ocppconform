@@ -40,6 +40,7 @@ from ..cases import (
     p_custom_data as p_custom_data,
 )
 from . import case21
+from ..faults import register
 from ._schema_checks import check_station_payloads
 
 #: The 2.0.1 case each 2.1 case here runs; its configure belongs to the case, not the body.
@@ -2660,6 +2661,7 @@ async def run_h_13_cs_21(ctx: CaseContext) -> None:
     assertions=(
         'every unspecified reservation is accepted',
         'every connector of the station reports Reserved',
+        'every reservation is reported as a NotifyEvent AvailabilityState Reserved',
     ),
     fault=FaultSpec(
         name='last_unspecified_reservation_refused_21',
@@ -2672,7 +2674,40 @@ async def run_h_13_cs_21(ctx: CaseContext) -> None:
 )
 async def run_h_14_cs_21(ctx: CaseContext) -> None:
     await h_reservation.run_h_14_cs(ctx)
+    # Step 3 of the table asks for the connector status and, for the same step, a NotifyEvent per
+    # connector: eventData[0].trigger Delta, component Connector, variable AvailabilityState,
+    # actualValue Reserved. The 2.0.1 runner behind this case reads the station's own status map and
+    # never the event, so the validation was unasserted.
+    reserved = [
+        event
+        for frame in ctx.cp_calls("NotifyEvent")
+        for event in (frame.payload or {}).get("eventData") or []
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("trigger") == "Delta"
+    ]
+    ctx.check(
+        "H14: every reservation is reported as a NotifyEvent AvailabilityState Reserved",
+        sum(1 for event in reserved if event.get("actualValue") == "Reserved") >= len(ctx.cp.cfg.connectors),
+        f"values={[event.get('actualValue') for event in reserved]}",
+        fr="Part 6 TC_H_14_CS, step 3 tool validation (NotifyEventRequest eventData[0].trigger Delta, "
+        "component Connector, variable AvailabilityState, actualValue Reserved)",
+    )
     check_station_payloads(ctx, "run_h_14_cs_21")
+
+
+# A second deviation for TC_H_14_CS: the station reserves the EVSE without the NotifyEvent step 3
+# asks for. Registered rather than declared through the decorator, which carries one fault per case.
+register(
+    FaultSpec(
+        name="notify_event_missing_h14_21",
+        description="Reserves every EVSE without sending the NotifyEvent that reports it.",
+        expected_case="TC_H_14_CS",
+        expected_check="H14: every reservation is reported as a NotifyEvent AvailabilityState Reserved",
+        station_switch="notify_event_missing",
+        protocol="2.1",
+    )
+)
 
 @case21(
     id='TC_H_24_CS',
