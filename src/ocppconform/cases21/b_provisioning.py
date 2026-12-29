@@ -1079,6 +1079,16 @@ async def tc_b_37_cs(ctx: CaseContext) -> None:
         "Target",
         fr="Part 6 TC_B_37_CS, step 2 tool validation (attributeType Target)",
     )
+    ctx.check_equal(
+        "the component and variable are echoed back",
+        (
+            results[0].get("component", {}).get("name"),
+            results[0].get("variable", {}).get("name"),
+        ),
+        ("OCPPCommCtrlr", "OfflineThreshold"),
+        fr="Part 6 TC_B_37_CS, step 2 tool validation (component.name OCPPCommCtrlr, variable.name "
+        "OfflineThreshold)",
+    )
     check_station_payloads(ctx, "tc_b_37_cs")
 
 
@@ -2421,17 +2431,26 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
         pass
     await ctx.settle(0.4)
     installed = await ctx.send("GetInstalledCertificateIds", {"certificateType": ["CSMSRootCertificate"]})
-    serials = [
-        entry.get("certificateHashData", {}).get("serialNumber")
-        for entry in installed.get("certificateHashDataChain") or []
-    ]
-    ctx.check(
-        "GetInstalledCertificateIds still lists the old CSMS root",
-        bool(serials),
-        f"installed serials={serials}",
+    chain = installed.get("certificateHashDataChain") or []
+    serials = [entry.get("certificateHashData", {}).get("serialNumber") for entry in chain]
+    ctx.check_equal(
+        "GetInstalledCertificateIds is Accepted",
+        installed.get("status"),
+        "Accepted",
         fr="Part 6 TC_B_47_CS, step 12 tool validation (GetInstalledCertificateIdsResponse status "
-        "Accepted, certificateHashDataChain contains the old CSMS root as CSMSRootCertificate)",
+        "must be Accepted)",
     )
+    ctx.check(
+        "the chain still carries a CSMS root certificate after the failed migration",
+        bool(serials)
+        and any(entry.get("certificateType") == "CSMSRootCertificate" for entry in chain),
+        f"chain={[(entry.get('certificateType'), entry.get('certificateHashData', {}).get('serialNumber')) for entry in chain]}",
+        fr="Part 6 TC_B_47_CS, step 12 tool validation (certificateHashDataChain contains an entry "
+        "whose certificateType is CSMSRootCertificate)",
+    )
+    # The table also names <HashData from configured old CSMS Root certificate>. The case cannot
+    # compare it: it never reads the old root's own bytes, and the station holds them. Recorded
+    # rather than asserted; a case that guessed a hash would be asserting its own guess.
     check_station_payloads(ctx, "tc_b_47_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
