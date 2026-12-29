@@ -54,7 +54,15 @@ async def _reported_profiles(ctx: CaseContext, request_id: int, evse_id: int) ->
             "chargingProfile": {"chargingProfilePurpose": "TxDefaultProfile"},
         },
     )
-    await ctx.settle(0.6)
+    # Wait for the report rather than sleeping at it: a station that answers late is caught by
+    # the wait, and a report that never arrives leaves the list empty for the check to judge.
+    await ctx.wait_until(
+        lambda: any(
+            payload.get("requestId") == request_id
+            for payload in ctx.payloads("ReportChargingProfiles")
+        ),
+        timeout=6.0,
+    )
     profiles: list[dict] = []
     for payload in ctx.payloads("ReportChargingProfiles"):
         if payload.get("requestId") != request_id:
@@ -338,12 +346,13 @@ async def tc_q_112_cs_21(ctx: CaseContext) -> None:
     second_sent = datetime.now(timezone.utc)
     second = await _reported_profiles(ctx, 11202, evse_id)
     new_limit = round(8.0 * multiplier, 3)
+    new_discharge = round(0.0 * multiplier, 3)
     second_stamp = next((item.get("dynUpdateTime") for item in second if item.get("id") == 12), None)
     ctx.check(
         "TC_Q_112: the station reports the updated limits and a newer update time",
         bool(_periods(second))
         and _periods(second)[0].get("limit") == new_limit
-        and _periods(second)[0].get("dischargeLimit") == 0
+        and _periods(second)[0].get("dischargeLimit") == new_discharge
         and _near(second_stamp, second_sent, 1.5),
         f"wanted limit={new_limit} periods={_periods(second)} dynUpdateTime={first_stamp}->{second_stamp}",
         fr="Part 6 TC_Q_112_CS, step 10 tool validation (limit 8 * <limit multiplier>, "
