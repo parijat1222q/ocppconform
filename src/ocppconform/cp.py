@@ -8415,6 +8415,18 @@ class ReferenceChargePoint:
             payload["alarmEnded"] = True
         await self._send("NotifyDERAlarm", payload)
 
+    async def _der_start_at(self, control_id: str, seconds: float) -> None:
+        """Start a scheduled control when its start time arrives (Part 2 R04.FR.20, R04.FR.21)."""
+        await asyncio.sleep(seconds)
+        control = self.der_controls.get(control_id)
+        if control is None or control.get("isSuperseded") or control.get("started"):
+            return
+        control["started"] = True
+        await self._notify_der_start_stop(control_id, True, control.get("supersededIds") or [])
+        duration = control.get("duration")
+        if duration is not None:
+            self._spawn(self._der_end_after_duration(control_id, float(duration)), name="cp-der-duration")
+
     async def _der_end_after_duration(self, control_id: str, seconds: float) -> None:
         """End a control when startTime + duration arrives (Part 2 R04.FR.22).
 
@@ -8501,6 +8513,18 @@ class ReferenceChargePoint:
             response["supersededIds"] = [control["controlId"]]
         elif superseded:
             response["supersededIds"] = superseded
+        if not control["isDefault"] and not self._der_is_due(control):
+            # A control with a start time in the future does not apply yet, and the station
+            # used to leave it there for ever: nothing ever started it. Table 895 step 11 waits
+            # for exactly that start (control2 is set with startTime + 60s), so the timer is
+            # what makes the table runnable at all.
+            start = _parse_ocpp_time(control.get("startTime"))
+            if start is not None and not new_is_superseded:
+                delay = (start - self._display_now()).total_seconds()
+                self._spawn(
+                    self._der_start_at(control["controlId"], max(delay, 0.0)),
+                    name="cp-der-start-at",
+                )
         if not control["isDefault"] and self._der_is_due(control):
             if new_is_superseded:
                 self._spawn(
