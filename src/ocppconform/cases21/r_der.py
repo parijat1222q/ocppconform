@@ -33,7 +33,7 @@ def _control(
     control_type: str = "FixedVar",
     priority: int = 6,
     start_in: float | None = None,
-    duration: int = 300,
+    duration: int | None = None,
     limit: float = 50.0,
 ) -> dict:
     payload: dict = {
@@ -50,6 +50,8 @@ def _control(
         # The table writes this as *.startTime: a field of the setting object, next to the
         # priority, not a field of the request.
         setting["startTime"] = _ocpp_time(start_in)
+    if duration is not None:
+        setting["duration"] = duration
     if control_type == "LimitMaxDischarge":
         setting["pctMaxDischargePower"] = 50.0
         payload["limitMaxDischarge"] = setting
@@ -313,7 +315,7 @@ def _start_stop(ctx: CaseContext) -> list[dict]:
     assertions=(
         "the first control starts and is reported as started",
         "the second control starts and names the control it superseded",
-        "the superseded control is reported stopped",
+        "the second control is reported stopped when its duration ends",
     ),
     fault=FaultSpec(
         name="der_start_not_notified_21",
@@ -322,22 +324,37 @@ def _start_stop(ctx: CaseContext) -> list[dict]:
         expected_check="R105: the first control starts and is reported as started",
         station_switch="der_start_not_notified",
     ),
+    timeout=300.0,
 )
 async def tc_r_105_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
-    first = await ctx.send("SetDERControl", _control("control1", is_default=False, priority=6))
+    # Table 895 times this case: control1 runs for 300s, control2 starts 60s in and runs for
+    # 60s, so step 13 - control2 ends and names control1 as superseded - lands about 120s
+    # after the start. The case waits for those moments. The earlier version asserted that
+    # the superseded control was reported stopped, which is not what step 13 says, and it
+    # passed while the station never ended a control on time at all.
+    first = await ctx.send(
+        "SetDERControl", _control("control1", is_default=False, priority=6, start_in=0, duration=300)
+    )
     ctx.check_equal("R105: the first control is accepted", first.get("status"), "Accepted")
-    await ctx.settle(0.3)
-    started = _start_stop(ctx)
+    await common.wait_until(
+        lambda: any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
+        timeout=30.0,
+    )
     ctx.check(
         "R105: the first control starts and is reported as started",
-        any(p.get("controlId") == "control1" and p.get("started") is True for p in started),
-        f"notifications={started}",
+        any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
+        f"notifications={_start_stop(ctx)}",
     )
-    second = await ctx.send("SetDERControl", _control("control2", is_default=False, priority=5))
+    second = await ctx.send(
+        "SetDERControl", _control("control2", is_default=False, priority=5, start_in=60, duration=60)
+    )
     ctx.check_equal("R105: the second control is accepted", second.get("status"), "Accepted")
-    await ctx.settle(0.3)
+    await common.wait_until(
+        lambda: any(p.get("controlId") == "control2" and p.get("started") is True for p in _start_stop(ctx)),
+        timeout=90.0,
+    )
     notifications = _start_stop(ctx)
     ctx.check(
         "R105: the second control starts and names the control it superseded",
@@ -347,11 +364,22 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
         ),
         f"notifications={notifications}",
     )
+    await common.wait_until(
+        lambda: any(p.get("controlId") == "control2" and p.get("started") is False for p in _start_stop(ctx)),
+        timeout=120.0,
+    )
+    ended = _start_stop(ctx)
     ctx.check(
-        "R105: the superseded control is reported stopped",
-        any(p.get("controlId") == "control1" and p.get("started") is False for p in notifications)
-        or ctx.cp.der_controls.get("control1", {}).get("started") is False,
-        f"notifications={notifications} control1={ctx.cp.der_controls.get('control1')}",
+        "R105: the second control is reported stopped when its duration ends",
+        any(
+            p.get("controlId") == "control2"
+            and p.get("started") is False
+            and p.get("supersededIds") == ["control1"]
+            for p in ended
+        ),
+        f"notifications={ended}",
+        fr="Part 6 TC_R_105_CS, step 13 tool validations (controlId control2, started false, "
+        "supersededIds control1)",
     )
     check_station_payloads(ctx, "R105")
 
@@ -366,6 +394,7 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
         "the running control starts",
         "the new control is the one reported as superseded",
         "the report shows the running control active and the new one superseded",
+        "the running control is reported stopped when its duration ends",
     ),
     fault=FaultSpec(
         name="der_active_superseded_by_new_21",
@@ -374,19 +403,30 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
         expected_check="R106: the new control is the one reported as superseded",
         station_switch="der_active_superseded_by_new",
     ),
+    timeout=180.0,
 )
 async def tc_r_106_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
-    first = await ctx.send("SetDERControl", _control("control1", is_default=False, priority=5))
+    # Table 896: control1 runs 60s from now, control2 is offered 20s in with a 7200s duration
+    # and the weaker priority value, so control2 is the one superseded and control1 ends on
+    # its own duration at step 15 - the notification the case never asserted.
+    first = await ctx.send(
+        "SetDERControl", _control("control1", is_default=False, priority=5, start_in=0, duration=60)
+    )
     ctx.check_equal("R106: the first control is accepted", first.get("status"), "Accepted")
-    await ctx.settle(0.3)
+    await common.wait_until(
+        lambda: any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
+        timeout=30.0,
+    )
     ctx.check(
         "R106: the running control starts",
         any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
         f"notifications={_start_stop(ctx)}",
     )
-    second = await ctx.send("SetDERControl", _control("control2", is_default=False, priority=6))
+    second = await ctx.send(
+        "SetDERControl", _control("control2", is_default=False, priority=6, start_in=20, duration=7200)
+    )
     ctx.check_equal("R106: the new control is accepted", second.get("status"), "Accepted")
     ctx.check_equal(
         "R106: the new control is the one reported as superseded", second.get("supersededIds"), ["control2"]
@@ -405,6 +445,17 @@ async def tc_r_106_cs_21(ctx: CaseContext) -> None:
         entries.get("control1", {}).get("isSuperseded") is False
         and entries.get("control2", {}).get("isSuperseded") is True,
         f"entries={entries}",
+    )
+    # Step 15: control1 ends when its own duration runs out, and the station says so.
+    await common.wait_until(
+        lambda: any(p.get("controlId") == "control1" and p.get("started") is False for p in _start_stop(ctx)),
+        timeout=120.0,
+    )
+    ctx.check(
+        "R106: the running control is reported stopped when its duration ends",
+        any(p.get("controlId") == "control1" and p.get("started") is False for p in _start_stop(ctx)),
+        f"notifications={_start_stop(ctx)}",
+        fr="Part 6 TC_R_106_CS, step 15 tool validation (controlId control1, started false)",
     )
     check_station_payloads(ctx, "R106")
 

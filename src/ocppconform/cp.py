@@ -8415,6 +8415,21 @@ class ReferenceChargePoint:
             payload["alarmEnded"] = True
         await self._send("NotifyDERAlarm", payload)
 
+    async def _der_end_after_duration(self, control_id: str, seconds: float) -> None:
+        """End a control when startTime + duration arrives (Part 2 R04.FR.22).
+
+        R04.FR.22: a control with isDefault false, isSuperseded false and startTime + duration
+        equal to now sends NotifyDERStartStop with controlId, started false. Nothing ended a
+        control on time before this: Tables 895 and 896 both wait for that notification, and
+        the cases had been written to assert something else instead of waiting for it.
+        """
+        await asyncio.sleep(seconds)
+        control = self.der_controls.get(control_id)
+        if control is None or control.get("isSuperseded") or not control.get("started"):
+            return
+        control["started"] = False
+        await self._notify_der_start_stop(control_id, False, control.get("supersededIds") or [])
+
     async def _notify_der_start_stop(self, control_id: str, started: bool, superseded: list[str]) -> None:
         if self.faults.on("der_start_not_notified"):
             return
@@ -8444,6 +8459,8 @@ class ReferenceChargePoint:
                     # time in the future does not apply yet.
                     if setting.get("startTime") is not None:
                         control["startTime"] = setting["startTime"]
+                    if setting.get("duration") is not None:
+                        control["duration"] = setting["duration"]
                     break
         superseded = self._der_superseded(control)
         if self.faults.on("der_supersede_not_reported"):
@@ -8469,6 +8486,10 @@ class ReferenceChargePoint:
                 if self.der_controls[control_id].get("started"):
                     self.der_controls[control_id]["started"] = False
         stored = dict(control, isSuperseded=new_is_superseded)
+        if superseded:
+            # R04.FR.21 and Table 895 step 13: the end of a control that superseded another
+            # names what it superseded, so it is kept with the control.
+            stored["supersededIds"] = list(superseded)
         if not self.faults.on("der_control_not_stored"):
             self.der_controls[control["controlId"]] = stored
         if not control["isDefault"] and self._der_is_due(control) and not self.faults.on("der_alarm_missing"):
@@ -8492,6 +8513,15 @@ class ReferenceChargePoint:
                     self._notify_der_start_stop(control["controlId"], True, superseded),
                     name="cp-der-startstop",
                 )
+                duration = control.get("duration")
+                if duration is not None:
+                    start = _parse_ocpp_time(control.get("startTime"))
+                    now = self._display_now()
+                    remaining = duration - ((now - start).total_seconds() if start else 0.0)
+                    self._spawn(
+                        self._der_end_after_duration(control["controlId"], max(remaining, 0.0)),
+                        name="cp-der-duration",
+                    )
         return response
 
     async def _on_clear_der_control(self, call: rpc.Call) -> dict:
