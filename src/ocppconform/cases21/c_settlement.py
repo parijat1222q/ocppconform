@@ -1604,6 +1604,7 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
     ctx.check(
         "TC_E_101: the cost limit is reported on the transaction",
         bool(limit_events)
+        and limit_events[-1].get("eventType") == "Updated"
         and abs(
             float(((limit_events[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0)
             - 45.30
@@ -1731,7 +1732,8 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
     ctx.check(
         "TC_E_108: the running cost is reported without a limit",
         bool(running)
-        and ((running[0].get("costDetails") or {}).get("totalCost") or {}).get("typeOfCost") == "NormalCost",
+        and ((running[0].get("costDetails") or {}).get("totalCost") or {}).get("typeOfCost") == "NormalCost"
+        and ((running[0].get("costDetails") or {}).get("totalCost") or {}).get("currency") == "EUR",
         f"running={running[:1]}",
         fr="Part 6 TC_E_108_CS, step 4 tool validation (triggerReason RunningCost with no "
         "transactionLimit, costDetails currency EUR and typeOfCost NormalCost)",
@@ -1744,6 +1746,9 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
     ctx.check(
         "TC_E_108: the cost limit is reported on the transaction",
         bool(limits)
+        and limits[-1].get("eventType") == "Updated"
+        and "maxEnergy" not in ((limits[-1].get("transactionInfo") or {}).get("transactionLimit") or {})
+        and "maxTime" not in ((limits[-1].get("transactionInfo") or {}).get("transactionLimit") or {})
         and abs(float(((limits[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0) - 0.10)
         <= 0.01,
         f"limit events={limits}",
@@ -1751,14 +1756,27 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         "the document; this case sets 0.10 so the limit is reached inside the run)",
     )
     await ctx.collect(["TransactionEvent"], 12.0)
+    running_events = [
+        payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "RunningCost"
+    ]
     totals = [
         float((((payload.get("costDetails") or {}).get("totalCost") or {}).get("total") or {}).get("exclTax") or 0)
-        for payload in ctx.payloads("TransactionEvent")
-        if payload.get("triggerReason") == "RunningCost"
+        for payload in running_events
+    ]
+    below = [
+        payload
+        for payload in running_events
+        if 0.0
+        < float(
+            (((payload.get("costDetails") or {}).get("totalCost") or {}).get("total") or {}).get("exclTax") or 0
+        )
+        < 0.10
     ]
     ctx.check(
         "TC_E_108: the running cost stays below the limit until it is reached",
-        any(0.0 < value < 0.10 for value in totals),
+        bool(below)
+        and ((below[0].get("costDetails") or {}).get("totalCost") or {}).get("currency") == "EUR"
+        and ((below[0].get("costDetails") or {}).get("totalCost") or {}).get("typeOfCost") == "NormalCost",
         f"running totals={totals}",
         fr="Part 6 TC_E_108_CS, step 8 tool validation (a RunningCost event whose total exclTax and "
         "inclTax are below the limit, with currency EUR and typeOfCost NormalCost)",
