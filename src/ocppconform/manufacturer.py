@@ -67,6 +67,10 @@ class Failure:
     observed: str
     expected: str
     advice: str
+    #: The case's own note, when it records a deliberate difference from its table: a
+    #: contradiction between two tables, a shortened window, a schema the document predates.
+    #: A manufacturer failed by such a case is owed the reason on the same page.
+    note: str = ""
     checks: list[dict] = field(default_factory=list)
 
 
@@ -120,6 +124,7 @@ def from_run(result: dict) -> tuple[list[Failure], dict]:
                 observed=observed,
                 expected=expected,
                 advice=BLOCK_ADVICE.get(block, "read the case's own checks for what it asserts"),
+                note=case.get("notes", "") or "",
                 checks=broken,
             )
         )
@@ -134,6 +139,18 @@ def _titles() -> dict[str, str]:
         return {}
     try:
         return {case.id: case.title for case in all_cases()}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _notes() -> dict[str, str]:
+    """The registered cases' notes, for a findings file that carries only case ids."""
+    try:
+        from .cases import all_cases  # noqa: PLC0415 - the registry is heavy and only needed here
+    except Exception:  # noqa: BLE001 - a report must render even if the registry cannot load
+        return {}
+    try:
+        return {case.id: case.notes for case in all_cases() if getattr(case, "notes", "")}
     except Exception:  # noqa: BLE001
         return {}
 
@@ -154,6 +171,7 @@ def from_findings(payload: dict) -> tuple[list[Failure], dict]:
                 expected=entry.get("expected", "") or "what the requirement quoted above says",
                 advice=entry.get("advice", "")
                 or BLOCK_ADVICE.get(_block_of(case), "read the case's own checks for what it asserts"),
+                note=entry.get("note", "") or _notes().get(case, ""),
                 checks=[],
             )
         )
@@ -210,6 +228,14 @@ def render_markdown(failures: list[Failure], counts: dict, *, target: str, sourc
             "",
             f"**What the document asks for.** {failure.expected}",
             "",
+        ]
+        if failure.note:
+            lines += [
+                "**Why this case reads the document this way.** "
+                + " ".join(failure.note.split()),
+                "",
+            ]
+        lines += [
             f"**Where to look.** {failure.advice}.",
             "",
         ]

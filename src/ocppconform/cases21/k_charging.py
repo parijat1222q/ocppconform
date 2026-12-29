@@ -2662,7 +2662,11 @@ def _evse_sleep_claim(event: dict) -> bool | None:
         "Q_126 and Part 2 - ignore, so Accepted, and evseSleep reported false - because a station that "
         "ignores the field is the behaviour the specification asks for, and the case still catches a "
         "station that claims to sleep when it cannot. The document's request also carries a limit in an "
-        "Idle period, which the specification's Idle rules forbid, so the period asks only for the sleep.",
+        "Idle period, which the specification's Idle rules forbid, so the period asks only for the sleep. "
+        "Why the requirement wins: Part 2 of the same edition, section 2.1.2 \"Requirements take precedence "
+        "over text\", says \"Whenever there is any (apparent) conflict between narrative text, sequence "
+        "diagrams, examples and requirements in the specification document, the requirements have "
+        "precedence.\" A case table is text; Q10's error-handling row is the requirement.",
         _BOOTED_NOTE_2026_11,
     ),
 )

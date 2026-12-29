@@ -256,6 +256,22 @@ class ManufacturerReportTest(unittest.TestCase):
         self.assertIn("The requirement.", text)
         self.assertIn("Where to look.", text)
 
+    def test_a_case_note_reaches_the_report(self) -> None:
+        """A case that reads its document against its own table says so on the failure page.
+
+        TC_K_135_CS is the live case: its table says Rejected, the requirement it cites says
+        the station ignores the field, and a manufacturer failed by it is owed that sentence
+        rather than a bare verdict.
+        """
+        from ocppconform import manufacturer
+
+        run = self._run()
+        run["cases"][0]["notes"] = "Part 2 2.1.2: the requirements have precedence over the table."
+        failures, counts = manufacturer.from_run(run)
+        text = manufacturer.render_markdown(failures, counts, target="a charger", source="a run")
+        self.assertIn("Why this case reads the document this way.", text)
+        self.assertIn("requirements have precedence", text)
+
     def test_a_findings_file_renders_with_its_own_evidence(self) -> None:
         from ocppconform import manufacturer
 
