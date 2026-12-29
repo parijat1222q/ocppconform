@@ -1589,6 +1589,14 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_21_CS, step 9 tool validation (for the connector involved in the stopped "
         "transaction, connectorStatus Occupied)",
     )
+    security = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
+    ctx.check(
+        "the reboot is reported as a security event",
+        any(kind in common.SECURITY_STARTUP_EVENTS for kind in security),
+        f"types={security}",
+        fr="Part 6 TC_B_21_CS, step 11 tool validation (SecurityEventNotification type "
+        "StartupOfTheDevice or ResetOrReboot)",
+    )
     check_station_payloads(ctx, "tc_b_21_cs")
 
 
