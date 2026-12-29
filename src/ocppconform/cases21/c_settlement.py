@@ -1555,11 +1555,14 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
     ctx.check(
         "TC_E_106: the session reports the energy limit being reached",
         bool(reached)
-        and abs(float(((reached[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxEnergy") or 0) - 30)
-        <= 0.01,
+        and (reached[-1].get("transactionInfo") or {}).get("chargingState") == "SuspendedEVSE"
+        and "transactionLimit" not in (reached[-1].get("transactionInfo") or {}),
         f"reached={reached}",
         fr="Part 6 TC_E_106_CS, the tool validation that follows step 5 (a TransactionEventRequest "
-        "with triggerReason EnergyLimitReached once the energy limit is spent)",
+        "with triggerReason EnergyLimitReached once the energy limit is spent). The table's step 9 "
+        "also asks for transactionLimit.maxEnergy 2000 on that event; Part 2 section 1.5 has the limit "
+        "sent once and not repeated, and five of the nine E16 tables (TC_E_101 to TC_E_105) ask for it "
+        "omitted here, so this case asserts it omitted.",
     )
     check_station_payloads(ctx, "tc_e_106_cs_21")
 

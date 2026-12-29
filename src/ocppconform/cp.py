@@ -426,6 +426,11 @@ class Transaction:
     meter_start: float = 1000.0
     #: The limit the CSMS set on this transaction, if it set one (2.1).
     transaction_limit: dict | None = None
+    #: Whether the next TransactionEventRequest still has to carry the limit. E16.FR.03 has the
+    #: station confirm a limit "once" in transactionInfo.transactionLimit, and Part 2 section 1.5
+    #: lists that field among the ones that "should only be sent once and should not be repeated in
+    #: every TransactionEventRequest", so it goes out on the event that confirms it and no others.
+    limit_pending: bool = False
     #: Whether the station has told the CSMS which EVSE this transaction runs on. False only for
     #: a station that starts the transaction before it knows (cfg.tx_start_evse_unknown).
     evse_announced: bool = True
@@ -1679,6 +1684,7 @@ class ReferenceChargePoint:
                 limit = limit or {"maxCost": 25.0}
             if limit and not self.faults.on("qr_limit_missing"):
                 transaction.transaction_limit = limit
+                transaction.limit_pending = True
         if token and token.startswith("PAY-") and not self.faults.on("payment_limit_missing"):
             # The terminal's authorization caps what this transaction may cost (C05).
             authorized = (self.payments.get(token) or {}).get("amount")
@@ -1687,6 +1693,7 @@ class ReferenceChargePoint:
             transaction.transaction_limit = {
                 "maxCost": authorized if authorized is not None else self.cfg.payment_max_cost,
             }
+            transaction.limit_pending = True
         self.transactions[key] = transaction
         if remote_start_id is not None:
             trigger = "RemoteStart" if "Authorized" in self.tx_start_points else trigger
@@ -1784,10 +1791,16 @@ class ReferenceChargePoint:
                 transaction_info["tariffId"] = tariff_id
         if getattr(transaction, "omit_limit_once", False):
             transaction.omit_limit_once = False
-        elif getattr(transaction, "transaction_limit", None) and not self.faults.on(
-            "transaction_limit_missing_from_tx"
+        elif (
+            getattr(transaction, "transaction_limit", None)
+            and getattr(transaction, "limit_pending", False)
+            and not self.faults.on("transaction_limit_missing_from_tx")
+            # The limit goes out on the event that confirms it: the Started event where it was
+            # known before the transaction began, the LimitSet event otherwise.
+            and (event_type == "Started" or trigger_reason == "LimitSet")
         ):
             transaction_info["transactionLimit"] = transaction.transaction_limit
+            transaction.limit_pending = False
         payload: dict = {
             "eventType": event_type,
             "timestamp": utc_now(),
@@ -1904,10 +1917,13 @@ class ReferenceChargePoint:
             and not self.faults.on("transaction_limit_not_applied")
             and not self.faults.on("prepaid_max_cost_ignored")
         ):
-            # E: the CSMS set a limit on this transaction; the station reports it back.
+            # E: the CSMS set a limit on this transaction; the station reports it back, once per
+            # change (E16.FR.02 "This is only done once for every change in cost limit").
+            changed = transaction.transaction_limit != limit
             transaction.transaction_limit = limit
             transaction.csms_limit = dict(limit)
-            if payload.get("triggerReason") != "LimitSet":
+            if changed and payload.get("triggerReason") != "LimitSet":
+                transaction.limit_pending = True
                 self._spawn(self._report_transaction_limit(transaction), name="cp-tx-limit")
         self._show_message(
             body.get("updatedPersonalMessage"), "TransactionEventResponse", "updated_personal_message_not_displayed"
@@ -1989,6 +2005,7 @@ class ReferenceChargePoint:
         if self.transactions.get((transaction.evse_id, transaction.connector_id)) is not transaction:
             return
         transaction.transaction_limit = {"maxCost": 15.0}
+        transaction.limit_pending = True
         await self._tx_event(transaction, "Updated", "CostLimitReached", charging_state="SuspendedEVSE")
 
     async def _report_cost_late(self, transaction, delay: float = 2.5) -> None:
@@ -2479,6 +2496,9 @@ class ReferenceChargePoint:
             return
         raised = round(authorized + incremental, 2)
         transaction.transaction_limit = {**limit, "maxCost": raised}
+        # The pricing loop reports the raise with a LimitSet event (it watches state["raise_limit"]),
+        # and that event carries the new limit because limit_pending is set here.
+        transaction.limit_pending = True
         record = self.payments.get(token)
         if record is not None:
             record["amount"] = raised
@@ -5668,6 +5688,10 @@ class ReferenceChargePoint:
         # currency field here is rejected by both schemas. The currency belongs to the
         # tariff, which is where the cost this limit is about is priced.
         del currency
+        # E16.FR.03: the station confirms a limit it was given with a LimitSet event, and the
+        # limit travels on that event only.
+        if current != (transaction.transaction_limit or {}):
+            transaction.limit_pending = True
         transaction.transaction_limit = current
         self._spawn(self._report_transaction_limit(transaction), name="cp-tx-limit")
 

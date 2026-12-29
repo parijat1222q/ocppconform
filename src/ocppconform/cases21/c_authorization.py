@@ -2527,7 +2527,7 @@ async def tc_c_127_cs_21(ctx: CaseContext) -> None:
     assertions=(
         "the session starts with the maximum time the code carried",
         "the station reports the limit it set",
-        "the reported limit is the same maximum time",
+        "the limit is not repeated on the LimitSet event",
     ),
     fault=FaultSpec(
         name="qr_limit_not_reported_21",
@@ -2567,12 +2567,15 @@ async def tc_c_128_cs_21(ctx: CaseContext) -> None:
         "LimitSet)",
     )
     if limit_sets:
-        ctx.check_equal(
-            "TC_C_128: the reported limit is the same maximum time",
-            ((limit_sets[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxTime"),
-            300,
-            fr="Part 6 TC_C_128_CS, step 8 tool validation (transactionInfo.transactionLimit.maxTime "
-            "must be 300)",
+        ctx.check(
+            "TC_C_128: the limit is not repeated on the LimitSet event",
+            "transactionLimit" not in (limit_sets[-1].get("transactionInfo") or {}),
+            f"limit_sets={[e.get('transactionInfo') for e in limit_sets]}",
+            fr="Part 6 TC_C_128_CS, step 8 tool validation asks for the limit on the LimitSet event as "
+            "well as on the Started event; Part 2 section 1.5 lists transactionInfo.transactionLimits "
+            "among the fields that 'should only be sent once and should not be repeated in every "
+            "TransactionEventRequest', and E16.FR.03 has the station include the limit 'once'. The "
+            "limit was already carried by the Started event, so the station does not repeat it here.",
         )
     check_station_payloads(ctx, "tc_c_128_cs_21")
 
@@ -2601,12 +2604,14 @@ def _qr_limit_case(case_id: str, number: int, key: str, value, kwargs: dict, lab
             "triggerReason LimitSet)",
         )
         if limit_sets:
-            ctx.check_equal(
-                f"C{number}: the reported limit is the same {label}",
-                ((limit_sets[-1].get("transactionInfo") or {}).get("transactionLimit") or {}).get(key),
-                value,
-                fr="Part 6 TC_C_129_CS, step 8 tool validation "
-                "(transactionInfo.transactionLimit.maxCost must be 50.00)",
+            ctx.check(
+                f"C{number}: the limit is not repeated on the LimitSet event",
+                "transactionLimit" not in (limit_sets[-1].get("transactionInfo") or {}),
+                f"limit_sets={[e.get('transactionInfo') for e in limit_sets]}",
+                fr="Part 6 TC_C_129_CS, step 8 tool validation asks for the limit on the LimitSet event "
+                "as well as on the Started event; Part 2 section 1.5 has the limit sent once and not "
+                "repeated in every TransactionEventRequest, and E16.FR.03 has the station include it "
+                "'once'. The Started event already carried it.",
             )
         check_station_payloads(ctx, "body")
 
@@ -2623,7 +2628,7 @@ def _qr_limit_case(case_id: str, number: int, key: str, value, kwargs: dict, lab
         assertions=(
             f"the session starts with the {label} the code carried",
             "the station reports the limit it set",
-            f"the reported limit is the same {label}",
+            "the limit is not repeated on the LimitSet event",
         ),
         fault=FaultSpec(
             name=f"qr_limit_not_reported_{number}_21",

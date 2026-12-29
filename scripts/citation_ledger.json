@@ -30,7 +30,7 @@
  "src/ocppconform/cases21/b_provisioning.py": 83,
  "src/ocppconform/cases21/c_authorization.py": 47,
  "src/ocppconform/cases21/c_settlement.py": 25,
- "src/ocppconform/cases21/e_transactions.py": 5,
+ "src/ocppconform/cases21/e_transactions.py": 2,
  "src/ocppconform/cases21/i_tariff.py": 119,
  "src/ocppconform/cases21/k_charging.py": 234,
  "src/ocppconform/cases21/m_certificates.py": 20,
