@@ -856,8 +856,11 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
     # Read over a window, not at the instant the settle ends: a station that prices the session
     # itself and reports it a moment later is the deviation this check is for
     # (fault cost_details_reported_late_21).
+    # The window has to outlast a station's own late report: the fault this check exists for
+    # prices the session 2.5s after it ended, and a shorter window let that station pass the
+    # check that is meant to catch it.
     not_costed = await common.absent(
-        ctx, "TransactionEvent", predicate=lambda payload: "costDetails" in payload
+        ctx, "TransactionEvent", predicate=lambda payload: "costDetails" in payload, window=4.0
     )
     with_cost = [payload for payload in ctx.payloads("TransactionEvent") if "costDetails" in payload]
     ctx.check(

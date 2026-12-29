@@ -1994,13 +1994,30 @@ class ReferenceChargePoint:
     async def _report_cost_late(self, transaction, delay: float = 2.5) -> None:
         """Report a cost of the station's own after the session ended. A fault, not a behaviour."""
         await asyncio.sleep(delay)
+        # The case this fault belongs to runs a station with no tariff, so _cost_details has
+        # nothing to price and returns None - which is why this fault used to send an event with
+        # no costDetails at all. A fault that claims the station prices the session has to carry
+        # a price, so it falls back to one the 2.1 CostDetailsType accepts.
+        details = self._cost_details(transaction, final=True) or {
+            "totalCost": {
+                "currency": self.cfg.payment_currency,
+                "typeOfCost": "NormalCost",
+                "total": {"exclTax": 1.0, "inclTax": 1.0},
+            },
+            "totalUsage": {"energy": 1000.0, "chargingTime": 60, "idleTime": 0},
+        }
         try:
             await self._tx_event(
                 transaction,
                 "Updated",
-                "Other",
+                # RunningCost, not "Other": 2.1's TriggerReasonEnumType has no "Other" (2.0.1's
+                # does), so the injected event failed the 2.1 schema before any case could read
+                # it, and the fault read as MISSED in the matrix because the case failed on the
+                # schema check instead of the check the fault names. RunningCost is the reason
+                # 2.1 gives for a station reporting a cost it calculated itself.
+                "RunningCost",
                 charging_state="Idle",
-                cost_details=self._cost_details(transaction, final=True),
+                cost_details=details,
             )
         except Exception:  # noqa: BLE001 - the case may have ended first
             pass
