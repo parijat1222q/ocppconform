@@ -881,6 +881,13 @@ async def tc_b_09_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_09_CS, step 2 tool validation (attributeType Actual, component.name "
         "OCPPCommCtrlr, variable.name OfflineThreshold)",
     )
+    _check_no_error_status(
+        ctx,
+        "B09",
+        results,
+        "Part 6 TC_B_09_CS, step 2 tool validation (setVariableResult[0].attributeStatusInfo is "
+        "absent or attributeStatusInfo.reasonCode is NoError)",
+    )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     ctx.check_equal(
         "GetVariables then returns the new value",
@@ -930,6 +937,13 @@ async def tc_b_10_cs(ctx: CaseContext) -> None:
         [r.get("attributeStatus") for r in results] == ["Accepted", "Accepted"],
         f"statuses={[r.get('attributeStatus') for r in results]}",
         fr="Part 6 TC_B_10_CS, step 2 tool validation (attributeStatus Accepted for both entries)",
+    )
+    _check_no_error_status(
+        ctx,
+        "B10",
+        results,
+        "Part 6 TC_B_10_CS, step 2 tool validation (each setVariableResult: attributeStatusInfo is "
+        "absent or attributeStatusInfo.reasonCode is NoError)",
     )
     got = await _get(
         ctx,
