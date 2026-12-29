@@ -495,9 +495,19 @@ async def tc_g_12_cs(ctx: CaseContext) -> None:
 async def tc_g_13_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _inoperative(ctx, evse=None, expect="Accepted", label="G13 setup")
+    events_before = len(ctx.cp_calls("NotifyEvent"))
     await _inoperative(ctx, evse=None, expect="Accepted", label="G13")
     last = _last_status(ctx)
     ctx.check("the connectors stay Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}")
+    # Table 171 names the NotifyEvent beside the StatusNotification, with the ChargingStation as
+    # the component: the station reports the state again even though nothing changed.
+    ctx.check(
+        "G13: a NotifyEvent reports the ChargingStation AvailabilityState Unavailable",
+        _state_event(ctx, events_before, "Unavailable") is not None,
+        f"events={_availability_events(ctx, events_before)[-1:]}",
+        fr="Part 6 TC_G_13_CS, step 3 tool validation (NotifyEventRequest trigger Delta, "
+        "actualValue Unavailable, component ChargingStation)",
+    )
 
 
 @_g(
