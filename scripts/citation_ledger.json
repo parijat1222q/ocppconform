@@ -39,7 +39,7 @@
  "src/ocppconform/cases21/q_bpt.py": 35,
  "src/ocppconform/cases21/q_external_control.py": 25,
  "src/ocppconform/cases21/q_v2x.py": 66,
- "src/ocppconform/cases21/r_der.py": 45,
+ "src/ocppconform/cases21/r_der.py": 42,
  "src/ocppconform/cases21/s_battery.py": 32,
  "src/ocppconform/cases21/shared_core_conditional.py": 176,
  "src/ocppconform/cases21/shared_core_mandatory.py": 64

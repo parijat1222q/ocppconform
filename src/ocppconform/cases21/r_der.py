@@ -67,8 +67,10 @@ async def _clear_all(ctx: CaseContext) -> None:
         response = await ctx.send("ClearDERControl", {"isDefault": is_default})
         ctx.check(
             f"setup: clearing the {is_default} controls leaves none",
-            response.get("status") in ("Accepted", "NotFound"),
+            response.get("status") == "Accepted",
             f"status={response.get('status')}",
+            fr="Part 6 TC_R_100_CS, steps 2 and 4 tool validations (ClearDERControlResponse status must "
+            "be Accepted), which every block R table repeats as its own first two steps",
         )
 
 
@@ -81,7 +83,8 @@ async def _clear_all(ctx: CaseContext) -> None:
     assertions=(
         "the default control is accepted",
         "the scheduled control is accepted",
-        "both are reported again after the reboot",
+        "the reset is accepted",
+        "each set is reported again after the reboot, in its own field",
     ),
     fault=FaultSpec(
         name="der_controls_lost_on_reboot_21",
@@ -94,25 +97,51 @@ async def _clear_all(ctx: CaseContext) -> None:
 async def tc_r_100_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
-    default = await ctx.send("SetDERControl", _control("control1", is_default=True))
+    types = list(ctx.cp.cfg.der_control_types)[:2]
+    default = await ctx.send("SetDERControl", _control("control1", is_default=True, control_type=types[0]))
     ctx.check_equal("R100: the default control is accepted", default.get("status"), "Accepted")
-    scheduled = await ctx.send("SetDERControl", _control("control2", is_default=False, start_in=24 * 3600))
-    ctx.check_equal("R100: the scheduled control is accepted", scheduled.get("status"), "Accepted")
-    await common.booted(ctx)
-    response = await ctx.send("GetDERControl", {"requestId": 10001})
-    ctx.check_equal("R100: GetDERControlResponse status is Accepted", response.get("status"), "Accepted")
-    await ctx.settle(0.4)
-    reported = [
-        entry.get("id")
-        for frame in ctx.cp_calls("ReportDERControl")
-        for field in ("fixedVar", "curve", "limitMaxDischarge")
-        for entry in (frame.payload or {}).get(field) or []
-    ]
-    ctx.check(
-        "R100: both controls are reported again after the reboot",
-        sorted(reported) == ["control1", "control2"],
-        f"reported={reported}",
+    scheduled = await ctx.send(
+        "SetDERControl",
+        _control("control2", is_default=False, control_type=types[1], start_in=24 * 3600),
     )
+    ctx.check_equal("R100: the scheduled control is accepted", scheduled.get("status"), "Accepted")
+    # Step 9: the table reboots the station with a Reset and requires the answer, then reads
+    # the two sets back separately - the default control in the field for its own type, and
+    # the other type's field omitted.
+    reset = await ctx.send("Reset", {"type": "Immediate"})
+    ctx.check_equal("R100: the reset is accepted", reset.get("status"), "Accepted")
+    await common.booted(ctx)
+    for request_id, is_default, expected in ((10001, True, "control1"), (10002, False, "control2")):
+        response = await ctx.send("GetDERControl", {"requestId": request_id, "isDefault": is_default})
+        ctx.check_equal(
+            f"R100: GetDERControlResponse for the {is_default} set is Accepted", response.get("status"), "Accepted"
+        )
+        await common.wait_until(
+            lambda rid=request_id: any(
+                (frame.payload or {}).get("requestId") == rid for frame in ctx.cp_calls("ReportDERControl")
+            ),
+            timeout=10.0,
+        )
+        frame = next(
+            (
+                frame.payload or {}
+                for frame in ctx.cp_calls("ReportDERControl")
+                if (frame.payload or {}).get("requestId") == request_id
+            ),
+            {},
+        )
+        own_field = "fixedVar" if types[0] == "FixedVar" else "limitMaxDischarge"
+        other_field = "limitMaxDischarge" if own_field == "fixedVar" else "fixedVar"
+        if expected == "control2":
+            own_field, other_field = other_field, own_field
+        ids = [entry.get("id") for entry in frame.get(own_field) or []]
+        ctx.check(
+            f"R100: the {is_default} set reports {expected} in its own field and omits the other",
+            ids == [expected] and frame.get(other_field) in (None, []),
+            f"report={frame}",
+            fr="Part 6 TC_R_100_CS, steps 13 and 17 tool validations (the id in the field for its "
+            "control type, the other type's field omitted)",
+        )
     check_station_payloads(ctx, "R100")
 
 
@@ -541,9 +570,9 @@ async def tc_r_102_cs_21(ctx: CaseContext) -> None:
     purpose="While a DER control applies the station reports a grid event, and reports the alarm ended when the control is cleared.",
     requirements="R05.FR.01, R05.FR.02, R05.FR.03, R05.FR.04",
     assertions=(
-        "the control is accepted",
-        "the station reports a grid event for that control type",
-        "the alarm is reported ended when the control is cleared",
+        "each control is accepted",
+        "the station reports a grid event for each control type it holds",
+        "the alarm is reported ended for the type that was cleared",
     ),
     fault=FaultSpec(
         name="der_alarm_missing_21",
@@ -554,25 +583,58 @@ async def tc_r_102_cs_21(ctx: CaseContext) -> None:
     ),
 )
 async def tc_r_108_cs_21(ctx: CaseContext) -> None:
+    # Table 897: one alarm per control type while the control applies, each with the type it
+    # belongs to, a gridEventFault, alarmEnded false or absent and the current timestamp; then
+    # alarmEnded true for the type when its control is cleared. The case set one control and
+    # looked only for "an alarm" and "an ended alarm", so a station that reported one type and
+    # never named the other passed it.
+    def _recent(payload: dict) -> bool:
+        stamp = payload.get("timestamp")
+        if not isinstance(stamp, str):
+            return False
+        try:
+            moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return abs((datetime.now(timezone.utc) - moment).total_seconds()) <= 120
+
+    def _alarms(control_type: str, *, ended: bool) -> list[dict]:
+        return [
+            alarm
+            for alarm in [frame.payload or {} for frame in ctx.cp_calls("NotifyDERAlarm")]
+            if alarm.get("controlType") == control_type
+            and bool(alarm.get("alarmEnded")) is ended
+            and alarm.get("gridEventFault")
+        ]
+
     await common.booted(ctx)
     await _clear_all(ctx)
-    response = await ctx.send("SetDERControl", _control("control1", is_default=False, priority=6))
-    ctx.check_equal("R108: the control is accepted", response.get("status"), "Accepted")
-    await ctx.settle(0.4)
-    alarms = [frame.payload or {} for frame in ctx.cp_calls("NotifyDERAlarm")]
-    started = [alarm for alarm in alarms if not alarm.get("alarmEnded")]
-    ctx.check(
-        "R108: the station reports a grid event for that control type",
-        bool(started) and all(alarm.get("controlType") == "FixedVar" and alarm.get("gridEventFault") for alarm in started),
-        f"alarms={alarms}",
-    )
-    cleared = await ctx.send("ClearDERControl", {"isDefault": False, "controlId": "control1"})
+    types = list(ctx.cp.cfg.der_control_types)[:2]
+    for index, control_type in enumerate(types, start=1):
+        response = await ctx.send(
+            "SetDERControl", _control(f"control{index}", is_default=False, priority=6, control_type=control_type)
+        )
+        ctx.check_equal(f"R108: control{index} of type {control_type} is accepted", response.get("status"), "Accepted")
+        await common.wait_until(lambda t=control_type: bool(_alarms(t, ended=False)), timeout=10.0)
+        started = _alarms(control_type, ended=False)
+        ctx.check(
+            f"R108: the station reports a grid event for control type {control_type}",
+            bool(started) and _recent(started[-1]),
+            f"alarms={started}",
+            fr="Part 6 TC_R_108_CS, steps 3 and 7 tool validations (controlType, gridEventFault, "
+            "alarmEnded false or absent, timestamp is the current time)",
+        )
+    cleared = await ctx.send("ClearDERControl", {"isDefault": False})
     ctx.check_equal("R108: the clear is accepted", cleared.get("status"), "Accepted")
-    await ctx.settle(0.4)
-    ended = [alarm for alarm in [f.payload or {} for f in ctx.cp_calls("NotifyDERAlarm")] if alarm.get("alarmEnded")]
+    await common.wait_until(lambda: bool(_alarms(types[-1], ended=True)), timeout=10.0)
+    ended = _alarms(types[-1], ended=True)
     ctx.check(
-        "R108: the alarm is reported ended when the control is cleared",
-        bool(ended),
-        f"alarms={[f.payload for f in ctx.cp_calls('NotifyDERAlarm')]}",
+        "R108: the alarm is reported ended for the type that was cleared",
+        bool(ended) and _recent(ended[-1]),
+        f"alarms={[frame.payload for frame in ctx.cp_calls('NotifyDERAlarm')]}",
+        fr="Part 6 TC_R_108_CS, step 11 tool validation (controlType, gridEventFault, alarmEnded true, "
+        "timestamp is the current time)",
     )
     check_station_payloads(ctx, "R108")
