@@ -684,15 +684,18 @@ async def tc_l_16_cs(ctx: CaseContext) -> None:
     )
     ctx.check_equal("the status notifications end with Installed", _statuses(ctx)[-1] if _statuses(ctx) else None, "Installed")
     ctx.check("no InstallRebooting is reported", "InstallRebooting" not in _statuses(ctx), f"statuses={_statuses(ctx)}")
+    # Installing and Installed are in Edition 3's Table 203 too - step 9 Installing, step 11
+    # Installed - so the order is asserted under both documents. Only the FirmwareUpdated
+    # security event is Edition 4's: Edition 3's table names no security event on this path.
+    statuses = _statuses(ctx)
+    ctx.check(
+        "L16: the install is reported as Installing before Installed",
+        _has_in_order(statuses, ["Installing", "Installed"]),
+        f"statuses={statuses}",
+        fr="Part 6 Table 203 (2023-06-30), step 9 Installing and step 11 Installed",
+    )
     if ctx.part6_edition >= 4:
-        # Edition 4 numbers the install as step 9 Installing and closes the flow with a
-        # FirmwareUpdated security event at step 14.
-        statuses = _statuses(ctx)
-        ctx.check(
-            "L16: the install is reported as Installing before Installed",
-            _has_in_order(statuses, ["Installing", "Installed"]),
-            f"statuses={statuses}",
-        )
+        # Edition 4 closes the flow with a FirmwareUpdated security event at step 14.
         await _check_firmware_updated(ctx, "L16")
 
 
