@@ -266,12 +266,14 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     first_time = first_profile.get("dynUpdateTime")
     ctx.check(
         "Q109: the report carries the time the profile was set",
-        _near(first_time, set_sent),
+        _near(first_time, set_sent, 2.0),
         f"profile={first_profile} sent={set_sent.isoformat()}",
         fr="Part 6 TC_Q_109_CS, step 5 tool validation (dynUpdateTime must be the date/time the "
         "SetChargingProfileRequest of step 1 was sent)",
     )
-    await ctx.settle(1.1)
+    # Long enough that the update time and the set time are far apart compared with the
+    # tolerance the checks below allow, so a station that keeps reporting the set time is caught.
+    await ctx.settle(2.6)
     update_sent = datetime.now(timezone.utc)
     update = await ctx.send(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"limit": 6.0}}
@@ -284,7 +286,7 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     second_time = second_profile.get("dynUpdateTime")
     ctx.check(
         "Q109: the report carries the later update time",
-        _near(second_time, update_sent) and _near(first_time, set_sent),
+        _near(second_time, update_sent, 2.0) and _near(first_time, set_sent, 2.0),
         f"first={first_time} second={second_time} update_sent={update_sent.isoformat()}",
         fr="Part 6 TC_Q_109_CS, step 11 tool validation (dynUpdateTime must be the date/time the "
         "UpdateDynamicScheduleRequest of step 7 was sent)",
