@@ -1764,6 +1764,22 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_23_CS, step 5 tool validation (connectorStatus Available for the other "
         "connectors)",
     )
+    # Step 5 names the NotifyEvent as well as the StatusNotification.
+    unavailable = [
+        event
+        for event in _notify_events(ctx)
+        if (event.get("component") or {}).get("name") == "Connector"
+        and (event.get("variable") or {}).get("name") == "AvailabilityState"
+        and event.get("actualValue") == "Unavailable"
+        and event.get("trigger") == "Delta"
+    ]
+    ctx.check(
+        "the Unavailable state is reported as a NotifyEvent delta after the reboot",
+        bool(unavailable),
+        f"values={[(e.get('component'), e.get('actualValue')) for e in _notify_events(ctx)]}",
+        fr="Part 6 TC_B_23_CS, step 5 tool validation (NotifyEventRequest eventData[0] trigger Delta, "
+        "component Connector, variable AvailabilityState, actualValue Unavailable)",
+    )
     check_station_payloads(ctx, "tc_b_23_cs")
 
 
