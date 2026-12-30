@@ -1378,7 +1378,13 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
     events_before = len(ctx.cp_calls("TransactionEvent"))
     statuses_before = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal(
+        "ResetResponse status is Scheduled",
+        response.get("status"),
+        "Scheduled",
+        fr="Part 6 (2.0.1) TC_B_21_CS (Table 37), step 2: a Reset with type OnIdle while a transaction is "
+        "running is answered Scheduled",
+    )
     await ctx.settle(0.3)
     ctx.check_equal(
         "the transaction is not ended by the reset itself",
@@ -1403,6 +1409,8 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         "after the local stop the station reboots with reason ScheduledReset",
         reasons[-1] if reasons else None,
         "ScheduledReset",
+        fr="Part 6 (2.0.1) TC_B_21_CS (Table 37): the reboot the station performs after the transaction "
+        "ends carries reason ScheduledReset",
     )
     # Step 9 of Table 37 is about what the station reports after the reset, so the setup's
     # own frames - the boot's Available, the plug-in's Occupied - are not evidence for it.
@@ -1621,16 +1629,29 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         await ctx.cp.plug_in(evse, 1)
         await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, evse, 1)
         await ctx.cp.start_energy_transfer(evse, 1)
-    ctx.check_equal("two transactions are running", len(ctx.cp.transactions), 2)
+    ctx.check_equal(
+        "two transactions are running",
+        len(ctx.cp.transactions),
+        2,
+        fr="Part 6 (2.0.1) TC_B_41_CS (Table 19), prerequisite: the station has more than one EVSE and both are in "
+        "EnergyTransferStarted",
+    )
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal(
+        "ResetResponse status is Scheduled",
+        response.get("status"),
+        "Scheduled",
+        fr="Part 6 (2.0.1) TC_B_41_CS (Table 19), step 2: a Reset with type OnIdle while transactions are running is answered "
+        "Scheduled",
+    )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 1, 1)
     await ctx.settle(0.5)
     ctx.check_equal(
         "no reboot happens while a transaction is still running",
         len(ctx.cp_calls("BootNotification")),
         before,
+        fr="Part 6 (2.0.1) TC_B_41_CS (Table 19), steps 3 to 9: the station ends the transactions before it resets itself",
     )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 2, 1)
     # Errata 2026-11 6.2.4 carries the same clarification as 6.2.2: the station may reboot once the
@@ -1646,6 +1667,7 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         "after both transactions end the station reboots with reason ScheduledReset",
         reasons[-1] if reasons else None,
         "ScheduledReset",
+        fr="Part 6 (2.0.1) TC_B_41_CS (Table 19), step 10: the reboot the station performs carries reason ScheduledReset",
     )
     if ctx.part6_edition >= 4:
         # Edition 4 splits step 13 by connector the same way it splits step 9 in
@@ -1745,7 +1767,13 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal(
+        "ResetResponse status is Scheduled",
+        response.get("status"),
+        "Scheduled",
+        fr="Part 6 (2.0.1) TC_B_26_CS, step 2: a Reset with type OnIdle for one EVSE while its transaction "
+        "running is answered Scheduled",
+    )
     await ctx.settle(0.4)
     await common.stop_authorized(ctx)
     await ctx.settle(0.5)
