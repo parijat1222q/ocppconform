@@ -296,6 +296,7 @@ async def run_n_02_cs(ctx: CaseContext) -> None:
         "N02: nothing outside the named components is reported",
         not outside,
         f"outside={[(m.get('component'), m.get('variable')) for m in outside]}",
+        fr="Part 6 (2.0.1) TC_N_02_CS, nothing outside the named components is reported"
     )
 
 
@@ -350,6 +351,7 @@ async def run_n_03_cs(ctx: CaseContext) -> None:
         and all((m.get("variableMonitoring") or [{}])[0].get("type") == "Delta" for m in monitors)
         and {m.get("component", {}).get("name") for m in monitors} <= {"ChargingStation", "EVSE"},
         f"monitors={[(m.get('component', {}).get('name'), (m.get('variableMonitoring') or [{}])[0].get('type')) for m in monitors]}",
+        fr="Part 6 (2.0.1) TC_N_03_CS, the reported monitors are Delta monitors of the named components"
     )
 
 
@@ -428,11 +430,17 @@ async def run_n_47_cs(ctx: CaseContext) -> None:
 async def run_n_05_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     all_response = await ctx.send("SetMonitoringBase", {"monitoringBase": "All"})
-    ctx.check_equal("N05: monitoringBase All is accepted", all_response.get("status"), "Accepted")
+    ctx.check_equal("N05: monitoringBase All is accepted", all_response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_05_CS, monitoringBase All is accepted"
+    )
     factory = await ctx.send("SetMonitoringBase", {"monitoringBase": "FactoryDefault"})
-    ctx.check_equal("N05: monitoringBase FactoryDefault is accepted", factory.get("status"), "Accepted")
+    ctx.check_equal("N05: monitoringBase FactoryDefault is accepted", factory.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_05_CS, monitoringBase FactoryDefault is accepted"
+    )
     hard = await ctx.send("SetMonitoringBase", {"monitoringBase": "HardWiredOnly"})
-    ctx.check_equal("N05: monitoringBase HardWiredOnly is accepted", hard.get("status"), "Accepted")
+    ctx.check_equal("N05: monitoringBase HardWiredOnly is accepted", hard.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_05_CS, monitoringBase HardWiredOnly is accepted"
+    )
 
 
 @_n(
@@ -461,11 +469,17 @@ async def run_n_06_cs(ctx: CaseContext) -> None:
     await _monitor(ctx, station, AVAILABILITY, "Delta", 1, severity=5, config=CUSTOM)
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     before = await _report(ctx, 601, component_variables=[{"component": {"name": "ChargingStation"}, "variable": {"name": AVAILABILITY}}])
-    ctx.check_equal("N06: the monitor is reported before the base changes", before.get("status"), "Accepted")
+    ctx.check_equal("N06: the monitor is reported before the base changes", before.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_06_CS, the monitor is reported before the base changes"
+    )
     response = await ctx.send("SetMonitoringBase", {"monitoringBase": "HardWiredOnly"})
-    ctx.check_equal("N06: SetMonitoringBaseResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("N06: SetMonitoringBaseResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_06_CS, SetMonitoringBaseResponse.status is Accepted"
+    )
     after = await _report(ctx, 602, component_variables=[{"component": {"name": "ChargingStation"}, "variable": {"name": AVAILABILITY}}])
-    ctx.check_equal("N06: the monitor is gone after the base changed to HardWiredOnly", after.get("status"), "EmptyResultSet")
+    ctx.check_equal("N06: the monitor is gone after the base changed to HardWiredOnly", after.get("status"), "EmptyResultSet",
+        fr="Part 6 (2.0.1) TC_N_06_CS, the monitor is gone after the base changed to HardWiredOnly"
+    )
 
 
 @_n(
@@ -497,9 +511,12 @@ async def run_n_16_cs(ctx: CaseContext) -> None:
         "N16: the monitor is active on the EVSE availability with severity 8",
         monitor.severity == 8 and monitor in await _held(ctx, connector, AVAILABILITY),
         f"monitors={[(m.id, m.severity) for m in await _held(ctx, connector, AVAILABILITY)]}",
+        fr="Part 6 (2.0.1) TC_N_16_CS, the monitor is active on the EVSE availability with severity 8"
     )
     response = await ctx.send("SetMonitoringLevel", {"severity": 7})
-    ctx.check_equal("N16: SetMonitoringLevelResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("N16: SetMonitoringLevelResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_16_CS, SetMonitoringLevelResponse.status is Accepted"
+    )
     seen = len(ctx.cp_calls("NotifyEvent"))
     await ctx.cp.enter_parking_bay()
     await ctx.cp.plug_in()
@@ -515,6 +532,7 @@ async def run_n_16_cs(ctx: CaseContext) -> None:
         "N16: no NotifyEvent reports the EVSE availability while the level is below its severity",
         not evse_events,
         f"events={[(e.get('actualValue'), e.get('severity')) for e in evse_events]}",
+        fr="Part 6 (2.0.1) TC_N_16_CS, no NotifyEvent reports the EVSE availability while the level is below its severity"
     )
     await _reset_monitoring_level(ctx)
 
@@ -545,11 +563,14 @@ async def run_n_17_cs(ctx: CaseContext) -> None:
     """
     await common.booted(ctx)
     high = await ctx.send("SetMonitoringLevel", {"severity": 10})
-    ctx.check_equal("N17: severity 10 is rejected as too high", high.get("status"), "Rejected")
+    ctx.check_equal("N17: severity 10 is rejected as too high", high.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_N_17_CS, severity 10 is rejected as too high"
+    )
     ctx.check(
         "N17: the refusal of severity 10 carries an out-of-range reason",
         (high.get("statusInfo") or {}).get("reasonCode") in (None, "ValueOutOfRange", "ValueTooHigh"),
         f"statusInfo={high.get('statusInfo')}",
+        fr="Part 6 (2.0.1) TC_N_17_CS, the refusal of severity 10 carries an out-of-range reason"
     )
     await _reset_monitoring_level(ctx)
 
@@ -616,6 +637,7 @@ async def run_n_08_cs(ctx: CaseContext) -> None:
         "N08: the monitor is accepted with an id",
         bool(results) and results[0].get("status") == "Accepted" and isinstance(results[0].get("id"), int),
         f"results={results}",
+        fr="Part 6 (2.0.1) TC_N_08_CS, the monitor is accepted with an id"
     )
     first = results[0] if results else {}
     ctx.check(
@@ -625,6 +647,7 @@ async def run_n_08_cs(ctx: CaseContext) -> None:
         and (first.get("component") or {}).get("name") == "EVSE"
         and (first.get("variable") or {}).get("name") == AVAILABILITY,
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_08_CS, the answer echoes the monitor that was asked for"
     )
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     await _report(ctx, 801, component_variables=[{"component": component, "variable": {"name": AVAILABILITY}}])
@@ -633,6 +656,7 @@ async def run_n_08_cs(ctx: CaseContext) -> None:
         "N08: the station reports the monitor afterwards",
         any((m.get("variableMonitoring") or [{}])[0].get("type") == "Delta" for m in reported),
         f"reported={reported}",
+        fr="Part 6 (2.0.1) TC_N_08_CS, the station reports the monitor afterwards"
     )
 
 
@@ -661,12 +685,15 @@ async def run_n_09_cs(ctx: CaseContext) -> None:
         _monitoring_data({"name": "Connector", "evse": {"id": ctx.cp.cfg.evse_id, "connectorId": 1}}, AVAILABILITY, "Periodic", 60, 6),
     )
     statuses = [result.get("status") for result in results]
-    ctx.check_equal("N09: both monitors are accepted", statuses, ["Accepted", "Accepted"])
+    ctx.check_equal("N09: both monitors are accepted", statuses, ["Accepted", "Accepted"],
+        fr="Part 6 (2.0.1) TC_N_09_CS, both monitors are accepted"
+    )
     ids = [result.get("id") for result in results]
     ctx.check(
         "N09: each answer carries its own id",
         all(isinstance(value, int) for value in ids) and len(set(ids)) == len(ids),
         f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_N_09_CS, each answer carries its own id"
     )
 
 
@@ -696,12 +723,16 @@ async def run_n_10_cs(ctx: CaseContext) -> None:
         _monitoring_data(component, AVAILABILITY, "Delta", 1, 5),
         _monitoring_data(component, AVAILABILITY, "Delta", 1, 9),
     )
-    ctx.check_equal("N10: both monitors are accepted", [result.get("status") for result in results], ["Accepted", "Accepted"])
+    ctx.check_equal("N10: both monitors are accepted", [result.get("status") for result in results], ["Accepted", "Accepted"],
+        fr="Part 6 (2.0.1) TC_N_10_CS, both monitors are accepted"
+    )
     severities = sorted(
         monitor.severity
         for monitor in await _held(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     )
-    ctx.check("N10: the station holds both severities", severities == [5, 9], f"severities={severities}")
+    ctx.check("N10: the station holds both severities", severities == [5, 9], f"severities={severities}",
+        fr="Part 6 (2.0.1) TC_N_10_CS, the station holds both severities"
+    )
 
 
 @_n(
@@ -736,16 +767,19 @@ async def run_n_11_cs(ctx: CaseContext) -> None:
         "N11: a monitor on an unknown EVSE is refused",
         first.get("status") in ("UnknownComponent", "Rejected"),
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_11_CS, a monitor on an unknown EVSE is refused"
     )
     ctx.check(
         "N11: a monitor on an unknown component is refused",
         second.get("status") in ("UnknownComponent", "Rejected"),
         f"result={second}",
+        fr="Part 6 (2.0.1) TC_N_11_CS, a monitor on an unknown component is refused"
     )
     ctx.check(
         "N11: neither answer carries an id",
         "id" not in first and "id" not in second,
         f"ids={first.get('id')}, {second.get('id')}",
+        fr="Part 6 (2.0.1) TC_N_11_CS, neither answer carries an id"
     )
 
 
@@ -776,6 +810,7 @@ async def run_n_12_cs(ctx: CaseContext) -> None:
         first.get("status") == "Rejected"
         and (first.get("statusInfo") or {}).get("reasonCode") in (None, "ValueOutOfRange", "ValuePositiveOnly"),
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_12_CS, a negative Delta value is refused as out of range"
     )
 
 
@@ -806,6 +841,7 @@ async def run_n_13_cs(ctx: CaseContext) -> None:
         first.get("status") == "Rejected"
         and (first.get("statusInfo") or {}).get("reasonCode") in (None, "ValueOutOfRange"),
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_13_CS, a threshold above the variable's maxLimit is refused as out of range"
     )
 
 
@@ -841,8 +877,11 @@ async def run_n_15_cs(ctx: CaseContext) -> None:
         "N15: the first monitor is accepted with an id",
         first.get("status") == "Accepted" and isinstance(first.get("id"), int),
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_15_CS, the first monitor is accepted with an id"
     )
-    ctx.check_equal("N15: the identical second monitor is answered Duplicate", second.get("status"), "Duplicate")
+    ctx.check_equal("N15: the identical second monitor is answered Duplicate", second.get("status"), "Duplicate",
+        fr="Part 6 (2.0.1) TC_N_15_CS, the identical second monitor is answered Duplicate"
+    )
 
 
 @_n(
@@ -870,12 +909,15 @@ async def run_n_18_cs(ctx: CaseContext) -> None:
     monitor_id = (installed[0] if installed else {}).get("id")
     response = await ctx.send("ClearVariableMonitoring", {"id": [monitor_id]})
     results = response.get("clearMonitoringResult") or []
-    ctx.check_equal("N18: ClearVariableMonitoring answers Accepted for the monitor", (results[0] if results else {}).get("status"), "Accepted")
+    ctx.check_equal("N18: ClearVariableMonitoring answers Accepted for the monitor", (results[0] if results else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_18_CS, ClearVariableMonitoring answers Accepted for the monitor"
+    )
     await _report(ctx, 1801, component_variables=[{"component": component, "variable": {"name": AVAILABILITY}}])
     ctx.check(
         "N18: the station no longer reports the monitor",
         not _monitor_report(ctx, 1801, component, AVAILABILITY),
         f"reported={_monitor_report(ctx, 1801, component, AVAILABILITY)}",
+        fr="Part 6 (2.0.1) TC_N_18_CS, the station no longer reports the monitor"
     )
 
 
@@ -899,7 +941,9 @@ async def run_n_19_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("ClearVariableMonitoring", {"id": [9999]})
     results = response.get("clearMonitoringResult") or []
-    ctx.check_equal("N19: an unknown monitor id is answered NotFound", (results[0] if results else {}).get("status"), "NotFound")
+    ctx.check_equal("N19: an unknown monitor id is answered NotFound", (results[0] if results else {}).get("status"), "NotFound",
+        fr="Part 6 (2.0.1) TC_N_19_CS, an unknown monitor id is answered NotFound"
+    )
 
 
 @_n(
@@ -934,14 +978,18 @@ async def run_n_44_cs(ctx: CaseContext) -> None:
         "N44: the station holds the hard-wired monitor",
         monitor in held,
         f"monitors={[m.id for m in held]}",
+        fr="Part 6 (2.0.1) TC_N_44_CS, the station holds the hard-wired monitor"
     )
     response = await ctx.send("ClearVariableMonitoring", {"id": [monitor.id]})
     results = response.get("clearMonitoringResult") or []
-    ctx.check_equal("N44: ClearVariableMonitoring is rejected for it", (results[0] if results else {}).get("status"), "Rejected")
+    ctx.check_equal("N44: ClearVariableMonitoring is rejected for it", (results[0] if results else {}).get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_N_44_CS, ClearVariableMonitoring is rejected for it"
+    )
     ctx.check(
         "N44: the station still holds it",
         monitor in await _held(ctx, component, "Power"),
         f"monitors={[m.id for m in await _held(ctx, component, 'Power')]}",
+        fr="Part 6 (2.0.1) TC_N_44_CS, the station still holds it"
     )
 
 
@@ -968,13 +1016,16 @@ async def run_n_37_cs(ctx: CaseContext) -> None:
         ctx, _monitoring_data({"name": "EVSE", "evse": {"id": ctx.cp.cfg.evse_id}}, "unknownVariable", "Delta", 1, 5)
     )
     first = results[0] if results else {}
-    ctx.check_equal("N37: the monitor is answered UnknownVariable", first.get("status"), "UnknownVariable")
+    ctx.check_equal("N37: the monitor is answered UnknownVariable", first.get("status"), "UnknownVariable",
+        fr="Part 6 (2.0.1) TC_N_37_CS, the monitor is answered UnknownVariable"
+    )
     ctx.check(
         "N37: the answer echoes the monitor that was asked for",
         first.get("type") == "Delta"
         and (first.get("variable") or {}).get("name") == "unknownVariable"
         and (first.get("component") or {}).get("name") == "EVSE",
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_37_CS, the answer echoes the monitor that was asked for"
     )
 
 
@@ -1007,6 +1058,7 @@ async def run_n_39_cs(ctx: CaseContext) -> None:
         "N39: the monitor on the non-numeric variable is accepted",
         (installed[0] if installed else {}).get("status") == "Accepted" and isinstance(monitor_id, int),
         f"result={installed[0] if installed else None}",
+        fr="Part 6 (2.0.1) TC_N_39_CS, the monitor on the non-numeric variable is accepted"
     )
     moved = await _set_monitors(
         ctx, _monitoring_data(non_numeric, "Power", "Delta", 1, 5, id=monitor_id)
@@ -1015,6 +1067,7 @@ async def run_n_39_cs(ctx: CaseContext) -> None:
         "N39: moving that monitor to another variable by id is refused",
         (moved[0] if moved else {}).get("status"),
         "Rejected",
+        fr="Part 6 (2.0.1) TC_N_39_CS, moving that monitor to another variable by id is refused"
     )
     await _report(ctx, 3901, component_variables=[{"component": non_numeric, "variable": {"name": AVAILABILITY}}])
     reported = _monitor_report(ctx, 3901, non_numeric, AVAILABILITY)
@@ -1022,6 +1075,7 @@ async def run_n_39_cs(ctx: CaseContext) -> None:
         "N39: the report still carries the monitor where it was installed",
         any((m.get("variableMonitoring") or [{}])[0].get("id") == monitor_id for m in reported),
         f"reported={reported}",
+        fr="Part 6 (2.0.1) TC_N_39_CS, the report still carries the monitor where it was installed"
     )
 
 
@@ -1049,11 +1103,15 @@ async def run_n_40_cs(ctx: CaseContext) -> None:
     installed = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
     replaced = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 4, id=monitor_id))
-    ctx.check_equal("N40: the replacement is accepted", (replaced[0] if replaced else {}).get("status"), "Accepted")
+    ctx.check_equal("N40: the replacement is accepted", (replaced[0] if replaced else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_40_CS, the replacement is accepted"
+    )
     await _report(ctx, 4001, criteria=["DeltaMonitoring"], component_variables=[{"component": component, "variable": {"name": AVAILABILITY}}])
     reported = _monitor_report(ctx, 4001, component, AVAILABILITY)
     severities = [(m.get("variableMonitoring") or [{}])[0].get("severity") for m in reported]
-    ctx.check("N40: the report shows the monitor with its new severity", severities == [4], f"severities={severities}")
+    ctx.check("N40: the report shows the monitor with its new severity", severities == [4], f"severities={severities}",
+        fr="Part 6 (2.0.1) TC_N_40_CS, the report shows the monitor with its new severity"
+    )
 
 
 @_n(
@@ -1145,9 +1203,15 @@ async def run_n_43_cs(ctx: CaseContext) -> None:
         _monitoring_data(component, "Power", "LowerThreshold", 100, 5),
     )
     statuses = [result.get("status") for result in results]
-    ctx.check_equal("N43: the first element is accepted", statuses[:1], ["Accepted"])
-    ctx.check_equal("N43: the out-of-range element is refused", statuses[1:2], ["Rejected"])
-    ctx.check_equal("N43: the third element is accepted", statuses[2:3], ["Accepted"])
+    ctx.check_equal("N43: the first element is accepted", statuses[:1], ["Accepted"],
+        fr="Part 6 (2.0.1) TC_N_43_CS, the first element is accepted"
+    )
+    ctx.check_equal("N43: the out-of-range element is refused", statuses[1:2], ["Rejected"],
+        fr="Part 6 (2.0.1) TC_N_43_CS, the out-of-range element is refused"
+    )
+    ctx.check_equal("N43: the third element is accepted", statuses[2:3], ["Accepted"],
+        fr="Part 6 (2.0.1) TC_N_43_CS, the third element is accepted"
+    )
 
 
 def _as_number(value) -> float | None:
@@ -1193,6 +1257,7 @@ async def run_n_20_cs(ctx: CaseContext) -> None:
         "N20: the monitor is installed with its severity",
         (installed[0] if installed else {}).get("status"),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_N_20_CS, the monitor is installed with its severity"
     )
     seen = len(ctx.cp_calls("NotifyEvent"))
     await common.energy_transfer_started(ctx)
@@ -1202,11 +1267,13 @@ async def run_n_20_cs(ctx: CaseContext) -> None:
         "N20: an Alerting event reports the value above the threshold",
         any(_as_number(event.get("actualValue")) is not None and _as_number(event.get("actualValue")) > 21000 for event in alerts),
         f"alerts={[(e.get('actualValue'), e.get('trigger')) for e in alerts]}",
+        fr="Part 6 (2.0.1) TC_N_20_CS, an Alerting event reports the value above the threshold"
     )
     ctx.check(
         "N20: the event names the monitor that raised it",
         any(event.get("variableMonitoringId") == (installed[0] if installed else {}).get("id") for event in alerts),
         f"alerts={[(e.get('variableMonitoringId'), e.get('actualValue')) for e in alerts]}",
+        fr="Part 6 (2.0.1) TC_N_20_CS, the event names the monitor that raised it"
     )
 
 
@@ -1239,6 +1306,7 @@ async def run_n_51_cs(ctx: CaseContext) -> None:
         "N51: the monitor is installed with a value the variable does not exceed",
         (installed[0] if installed else {}).get("status"),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_N_51_CS, the monitor is installed with a value the variable does not exceed"
     )
     await ctx.send("SetMonitoringLevel", {"severity": 8})
     await common.energy_transfer_started(ctx)
@@ -1246,13 +1314,16 @@ async def run_n_51_cs(ctx: CaseContext) -> None:
     monitor_id = (installed[0] if installed else {}).get("id")
     seen = len(ctx.cp_calls("NotifyEvent"))
     changed = await _set_monitors(ctx, _monitoring_data(component, "Power", "UpperThreshold", 0.0, 5, id=monitor_id))
-    ctx.check_equal("N51: the changed threshold is accepted", (changed[0] if changed else {}).get("status"), "Accepted")
+    ctx.check_equal("N51: the changed threshold is accepted", (changed[0] if changed else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_51_CS, the changed threshold is accepted"
+    )
     await ctx.settle(0.4)
     alerts = _alert_events(ctx, seen)
     ctx.check(
         "N51: an Alerting event follows the change",
         any(event.get("variableMonitoringId") == monitor_id for event in alerts),
         f"alerts={[(e.get('variableMonitoringId'), e.get('actualValue')) for e in alerts]}",
+        fr="Part 6 (2.0.1) TC_N_51_CS, an Alerting event follows the change"
     )
     await _reset_monitoring_level(ctx)
 
@@ -1312,6 +1383,7 @@ async def run_n_52_cs(ctx: CaseContext) -> None:
         "N52: the cleared monitor leaves an empty monitoring report",
         report.get("status"),
         "EmptyResultSet",
+        fr="Part 6 (2.0.1) TC_N_52_CS, the cleared monitor leaves an empty monitoring report"
     )
     seen = len(ctx.cp_calls("NotifyEvent"))
     # The station stops and starts delivering power again: a monitor that is really
@@ -1323,6 +1395,7 @@ async def run_n_52_cs(ctx: CaseContext) -> None:
         "N52: the cleared monitor raises nothing afterwards",
         not any(event.get("variableMonitoringId") == monitor_id for event in _alert_events(ctx, seen)),
         f"alerts={[(e.get('variableMonitoringId'), e.get('actualValue')) for e in _alert_events(ctx, seen)]}",
+        fr="Part 6 (2.0.1) TC_N_52_CS, the cleared monitor raises nothing afterwards"
     )
     await _reset_monitoring_level(ctx)
 
@@ -1357,6 +1430,7 @@ async def run_n_21_cs(ctx: CaseContext) -> None:
         "N21: the NotifyEventRequest matches the schema",
         bool(frames) and all(ctx.check_schema("NotifyEventRequest", f.payload or {}) for f in frames),
         f"payloads={[f.payload for f in frames]}",
+        fr="Part 6 (2.0.1) TC_N_21_CS, the NotifyEventRequest matches the schema"
     )
     own = [
         event
@@ -1368,6 +1442,7 @@ async def run_n_21_cs(ctx: CaseContext) -> None:
         "N21: the station's own availability notification is a HardWiredNotification",
         any(event.get("eventNotificationType") == "HardWiredNotification" for event in own),
         f"types={[e.get('eventNotificationType') for e in own]}",
+        fr="Part 6 (2.0.1) TC_N_21_CS, the station's own availability notification is a HardWiredNotification"
     )
     component = _evse_component(ctx)
     hard = await _monitor(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power", "UpperThreshold", 21000, severity=3, config=HARD_WIRED)
@@ -1379,6 +1454,7 @@ async def run_n_21_cs(ctx: CaseContext) -> None:
         "N21: an alert from a hard-wired monitor is a HardWiredMonitor",
         any(event.get("eventNotificationType") == "HardWiredMonitor" for event in alerts),
         f"types={[e.get('eventNotificationType') for e in alerts]}",
+        fr="Part 6 (2.0.1) TC_N_21_CS, an alert from a hard-wired monitor is a HardWiredMonitor"
     )
 
 
@@ -1412,7 +1488,9 @@ async def run_n_22_cs(ctx: CaseContext) -> None:
     before = ctx.csms.connection_count
     await ctx.csms.go_away(listener)
     await ctx.settle(0.2)
-    ctx.check("N22: the station is offline", not ctx.cp.online, f"online={ctx.cp.online}")
+    ctx.check("N22: the station is offline", not ctx.cp.online, f"online={ctx.cp.online}",
+        fr="Part 6 (2.0.1) TC_N_22_CS, the station is offline"
+    )
     await ctx.cp.enter_parking_bay()
     await ctx.cp.plug_in()
     await ctx.settle(0.2)
@@ -1444,6 +1522,7 @@ async def run_n_22_cs(ctx: CaseContext) -> None:
         "N22: an EVSE availability event arrives after the reconnect",
         bool(events),
         f"events={[(e.get('actualValue'), e.get('trigger')) for e in events]}",
+        fr="Part 6 (2.0.1) TC_N_22_CS, an EVSE availability event arrives after the reconnect"
     )
 
 
@@ -1473,7 +1552,9 @@ async def run_n_24_cs(ctx: CaseContext) -> None:
     component = _evse_component(ctx)
     seen = len(ctx.cp_calls("NotifyEvent"))
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "Periodic", 1, 5))
-    ctx.check_equal("N24: the periodic monitor is accepted", (installed[0] if installed else {}).get("status"), "Accepted")
+    ctx.check_equal("N24: the periodic monitor is accepted", (installed[0] if installed else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_24_CS, the periodic monitor is accepted"
+    )
     waited = 0.0
     while waited < 4.0 and not _periodic_events(ctx, seen):
         await ctx.settle(0.1)
@@ -1483,11 +1564,13 @@ async def run_n_24_cs(ctx: CaseContext) -> None:
         "N24: a NotifyEvent with trigger Periodic follows",
         bool(periodic),
         f"events={[(e.get('trigger'), e.get('actualValue')) for e in periodic]}",
+        fr="Part 6 (2.0.1) TC_N_24_CS, a NotifyEvent with trigger Periodic follows"
     )
     ctx.check(
         "N24: the event names the monitor that raised it",
         any(event.get("variableMonitoringId") == (installed[0] if installed else {}).get("id") for event in periodic),
         f"ids={[e.get('variableMonitoringId') for e in periodic]}",
+        fr="Part 6 (2.0.1) TC_N_24_CS, the event names the monitor that raised it"
     )
     await _reset_monitoring_level(ctx)
 
@@ -1525,7 +1608,9 @@ async def run_n_45_cs(ctx: CaseContext) -> None:
     component = _evse_component(ctx)
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "Delta", 100.0, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
-    ctx.check_equal("N45: the delta monitor is accepted", (installed[0] if installed else {}).get("status"), "Accepted")
+    ctx.check_equal("N45: the delta monitor is accepted", (installed[0] if installed else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_45_CS, the delta monitor is accepted"
+    )
     seen = len(ctx.cp_calls("NotifyEvent"))
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.3)
@@ -1539,11 +1624,13 @@ async def run_n_45_cs(ctx: CaseContext) -> None:
         "N45: a NotifyEvent with trigger Delta reports the change",
         any(event.get("trigger") == "Delta" for event in events),
         f"events={[(e.get('trigger'), e.get('actualValue')) for e in events]}",
+        fr="Part 6 (2.0.1) TC_N_45_CS, a NotifyEvent with trigger Delta reports the change"
     )
     ctx.check(
         "N45: the event names the monitor that raised it",
         bool(events),
         f"ids={[e.get('variableMonitoringId') for e in events]}",
+        fr="Part 6 (2.0.1) TC_N_45_CS, the event names the monitor that raised it"
     )
     await _reset_monitoring_level(ctx)
 
@@ -1576,6 +1663,7 @@ async def run_n_56_cs(ctx: CaseContext) -> None:
         "N56: the monitor on the non-numeric variable is accepted",
         (installed[0] if installed else {}).get("status"),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_N_56_CS, the monitor on the non-numeric variable is accepted"
     )
     seen = len(ctx.cp_calls("NotifyEvent"))
     await ctx.cp.enter_parking_bay()
@@ -1591,6 +1679,7 @@ async def run_n_56_cs(ctx: CaseContext) -> None:
         "N56: a NotifyEvent reports the change of a non-numeric variable",
         any(event.get("actualValue") == "Occupied" for event in events),
         f"events={[(e.get('trigger'), e.get('actualValue')) for e in events]}",
+        fr="Part 6 (2.0.1) TC_N_56_CS, a NotifyEvent reports the change of a non-numeric variable"
     )
     await _reset_monitoring_level(ctx)
 
@@ -1618,9 +1707,13 @@ async def run_n_53_cs(ctx: CaseContext) -> None:
     await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power")
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "UpperThreshold", 21000, 5))
     monitor_id = (installed[0] if installed else {}).get("id")
-    ctx.check_equal("N53: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted")
+    ctx.check_equal("N53: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_53_CS, the monitor is installed"
+    )
     reset = await ctx.send("Reset", {"type": "Immediate"})
-    ctx.check_equal("N53: ResetResponse.status is Accepted", reset.get("status"), "Accepted")
+    ctx.check_equal("N53: ResetResponse.status is Accepted", reset.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_53_CS, ResetResponse.status is Accepted"
+    )
     boots = ctx.payloads("BootNotification")
     waited = 0.0
     while waited < 4.0 and not any(b.get("reason") == "RemoteReset" for b in boots[1:]):
@@ -1634,6 +1727,7 @@ async def run_n_53_cs(ctx: CaseContext) -> None:
         "N53: the station reports the monitor after the reboot",
         any((m.get("variableMonitoring") or [{}])[0].get("id") == monitor_id for m in reported),
         f"reported={reported}",
+        fr="Part 6 (2.0.1) TC_N_53_CS, the station reports the monitor after the reboot"
     )
 
 
@@ -1665,6 +1759,7 @@ async def run_n_48_cs(ctx: CaseContext) -> None:
         "N48: SetVariables on the write-only variable is accepted",
         bool(results) and results[0].get("attributeStatus") in ("Accepted", "RebootRequired"),
         f"results={results}",
+        fr="Part 6 (2.0.1) TC_N_48_CS, SetVariables on the write-only variable is accepted"
     )
     if any(result.get("attributeStatus") == "RebootRequired" for result in results):
         await common.booted(ctx)
@@ -1680,6 +1775,7 @@ async def run_n_48_cs(ctx: CaseContext) -> None:
         "N48: a NotifyEvent reports the change with an empty actualValue",
         any(event.get("actualValue") == "" for event in events),
         f"events={[(e.get('actualValue'), e.get('trigger')) for e in events]}",
+        fr="Part 6 (2.0.1) TC_N_48_CS, a NotifyEvent reports the change with an empty actualValue"
     )
 
 
@@ -1714,7 +1810,9 @@ async def run_n_23_cs(ctx: CaseContext) -> None:
     queued_before = len(ctx.cp.outbox.history)
     await ctx.csms.go_away(listener)
     await ctx.settle(0.2)
-    ctx.check("N23: the station is offline", not ctx.cp.online, f"online={ctx.cp.online}")
+    ctx.check("N23: the station is offline", not ctx.cp.online, f"online={ctx.cp.online}",
+        fr="Part 6 (2.0.1) TC_N_23_CS, the station is offline"
+    )
     await ctx.cp.enter_parking_bay()
     await ctx.cp.plug_in()
     await ctx.settle(0.2)
@@ -1732,6 +1830,7 @@ async def run_n_23_cs(ctx: CaseContext) -> None:
         "N23: the station does not queue the availability event while offline",
         not queued,
         f"queued={[(i.action, i.payload.get('eventData')) for i in queued]}",
+        fr="Part 6 (2.0.1) TC_N_23_CS, the station does not queue the availability event while offline"
     )
     await ctx.csms.come_back(listener)
     try:
@@ -1748,6 +1847,7 @@ async def run_n_23_cs(ctx: CaseContext) -> None:
         "N23: the station reports the new state in a StatusNotification after the reconnect",
         bool(statuses),
         f"statuses={[s.get('connectorStatus') for s in statuses]}",
+        fr="Part 6 (2.0.1) TC_N_23_CS, the station reports the new state in a StatusNotification after the reconnect"
     )
 
 
@@ -1781,7 +1881,8 @@ async def run_n_04_cs(ctx: CaseContext) -> None:
         "GetMonitoringReport", {"requestId": 41, "monitoringCriteria": ["PeriodicMonitoring"]}
     )
     ctx.check_equal(
-        "N04: GetMonitoringReportResponse status is NotSupported", response.get("status"), "NotSupported"
+        "N04: GetMonitoringReportResponse status is NotSupported", response.get("status"), "NotSupported",
+        fr="Part 6 (2.0.1) TC_N_04_CS, GetMonitoringReportResponse status is NotSupported"
     )
 
 
@@ -1812,12 +1913,15 @@ async def run_n_07_cs(ctx: CaseContext) -> None:
     # The schema names three bases; this station implements two of them, so FactoryDefault
     # is a base it does not know, which is what the case is about.
     response = await ctx.send("SetMonitoringBase", {"monitoringBase": "FactoryDefault"})
-    ctx.check_equal("N07: SetMonitoringBaseResponse status is NotSupported", response.get("status"), "NotSupported")
+    ctx.check_equal("N07: SetMonitoringBaseResponse status is NotSupported", response.get("status"), "NotSupported",
+        fr="Part 6 (2.0.1) TC_N_07_CS, SetMonitoringBaseResponse status is NotSupported"
+    )
     info = response.get("statusInfo") or {}
     ctx.check(
         "N07: the reason code names the invalid value",
         not info or info.get("reasonCode") in ("UnsupportedParam", "InvalidValue"),
         f"statusInfo={info}",
+        fr="Part 6 (2.0.1) TC_N_07_CS, the reason code names the invalid value"
     )
 
 
@@ -1848,7 +1952,8 @@ async def run_n_61_cs(ctx: CaseContext) -> None:
         ctx, _monitoring_data(component, "OfflineThreshold", "UpperThreshold", current + 1, 5)
     )
     ctx.check_equal(
-        "N61: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted"
+        "N61: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_61_CS, the monitor is installed"
     )
     seen = len(ctx.cp_calls("NotifyEvent"))
     await ctx.send(
@@ -1869,6 +1974,7 @@ async def run_n_61_cs(ctx: CaseContext) -> None:
         "N61: a value inside the threshold raises no event",
         not quiet,
         f"alerts={[(e.get('actualValue'), e.get('trigger')) for e in quiet]}",
+        fr="Part 6 (2.0.1) TC_N_61_CS, a value inside the threshold raises no event"
     )
     seen = len(ctx.cp_calls("NotifyEvent"))
     await ctx.send(
@@ -1889,6 +1995,7 @@ async def run_n_61_cs(ctx: CaseContext) -> None:
         "N61: a value past the threshold raises an Alerting event carrying it",
         any(str(event.get("actualValue")) == str(current + 2) for event in alerts),
         f"alerts={[(e.get('actualValue'), e.get('trigger')) for e in alerts]} wanted={current + 2}",
+        fr="Part 6 (2.0.1) TC_N_61_CS, a value past the threshold raises an Alerting event carrying it"
     )
 
 
@@ -1929,11 +2036,14 @@ async def run_n_38_cs(ctx: CaseContext) -> None:
     )
     results = response.get("setMonitoringResult") or []
     first = results[0] if results else {}
-    ctx.check_equal("N38: the monitor is not installed", first.get("status"), "UnsupportedMonitorType")
+    ctx.check_equal("N38: the monitor is not installed", first.get("status"), "UnsupportedMonitorType",
+        fr="Part 6 (2.0.1) TC_N_38_CS, the monitor is not installed"
+    )
     ctx.check(
         "N38: the answer names the monitor type and the variable that was refused",
         first.get("type") == "UpperThreshold"
         and (first.get("variable") or {}).get("name") == "FileTransferProtocols"
         and ((first.get("component") or {}).get("name") == "OCPPCommCtrlr"),
         f"result={first}",
+        fr="Part 6 (2.0.1) TC_N_38_CS, the answer names the monitor type and the variable that was refused"
     )
