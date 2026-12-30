@@ -830,7 +830,9 @@ async def run_o_27_cs(ctx: CaseContext) -> None:
     message = _transaction_message(ctx, 27, _normal_priority(ctx), "transaction starts later")
     message["startDateTime"] = _ocpp_time(2)
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("O27: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O27: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_27_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     ctx.check(
         "O27: the message is not on the display before its start time",
         ctx.cp.driver_display.get("message") != "transaction starts later",
@@ -873,13 +875,18 @@ async def run_o_28_cs(ctx: CaseContext) -> None:
     message = _transaction_message(ctx, 28, _normal_priority(ctx), "transaction ends soon")
     message["endDateTime"] = _ocpp_time(1)
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("O28: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O28: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_28_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     waited = 0.0
     while waited < 6.0 and 28 in await _held(ctx):
         await ctx.settle(0.2)
         waited += 0.2
     report = await ctx.send("GetDisplayMessages", {"requestId": 128, "id": [28]})
-    ctx.check_equal("O28: the message is gone after its end time", report.get("status"), "Unknown")
+    ctx.check_equal("O28: the message is gone after its end time", report.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_28_CS, a message whose endDateTime has passed is no longer reported (status"
+        "Unknown)"
+    )
     ctx.check(
         "O28: the display no longer shows it",
         ctx.cp.driver_display.get("message") != "transaction ends soon",
