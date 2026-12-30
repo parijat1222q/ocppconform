@@ -1598,10 +1598,15 @@ async def tc_007_2_cs(ctx: Case16Context) -> None:
     before = len(ctx.cp_calls("Authorize"))
 
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_007_2_CS, step 2 tool validation: RemoteStartTransaction.conf status should be"
+        "Accepted"
+    )
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Preparing", statuses[-1:] == ["Preparing"], f"statuses {statuses}")
+    ctx.check("the connector reports Preparing", statuses[-1:] == ["Preparing"], f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_007_2_CS, step 3 tool validation: StatusNotification.req status is Preparing"
+    )
 
     await ctx.cp.plug_in(1)
     await ctx.settle(0.1)
@@ -1609,15 +1614,21 @@ async def tc_007_2_cs(ctx: Case16Context) -> None:
         "the station does not authorize a tag it already holds",
         len(ctx.cp_calls("Authorize")) == before,
         f"{len(ctx.cp_calls('Authorize')) - before} extra Authorize.req",
+        fr="OCTT 1.6 (2026-02) TC_007_2_CS, the note after step 2: the Charge Point does NOT send an"
+        "Authorize.req for a tag it holds in the authorization cache"
     )
     starts = ctx.cp_calls("StartTransaction")
     ctx.check(
         "the cable starts the transaction for that tag",
         bool(starts) and starts[-1]["payload"].get("idTag") == ctx.cp.cfg.id_tag,
         f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_007_2_CS, step 5: the Charge Point sends a StartTransaction.req for the idTag"
+        "once the cable is plugged in"
     )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_007_2_CS, step 7 tool validation: StatusNotification.req status is Charging"
+    )
 
 
 @case16(
