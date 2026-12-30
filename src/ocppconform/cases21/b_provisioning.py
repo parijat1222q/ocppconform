@@ -3050,10 +3050,16 @@ async def tc_b_16_cs(ctx: CaseContext) -> None:
         for entry in ctx.cp.device_model.entries()
         if entry.key.variable == "Enabled" and entry.actual() == "true"
     }
+    reported_enabled_values = {
+        ((entry.get("variableAttribute") or [{}])[0]).get("value")
+        for entry in result["entries"]
+        if (entry.get("variable") or {}).get("name") == "Enabled"
+    }
     ctx.check(
         "only components whose Enabled variable is true are reported",
-        {name for name, variable, _ in reported if variable == "Enabled"} == {name for name, _, _ in enabled},
-        f"reported {sorted(reported, key=str)}",
+        {name for name, variable, _ in reported if variable == "Enabled"} == {name for name, _, _ in enabled}
+        and reported_enabled_values <= {"true"},
+        f"reported {sorted(reported, key=str)} values={sorted(reported_enabled_values, key=str)}",
         fr="Part 6 TC_B_16_CS, step 3 tool validation (reportData.variable.name Enabled, "
         "variableAttribute.value 'true')",
     )
@@ -3097,10 +3103,18 @@ async def tc_b_17_cs(ctx: CaseContext) -> None:
     }
     result = await _custom_report(ctx, request, "B17")
     reported = _names(result["entries"])
+    # The table validates component.evse.id as well as the component and variable names, and a
+    # report that answered with another EVSE's AvailabilityState is exactly what that line is for.
+    reported_evses = {
+        ((entry.get("component") or {}).get("evse") or {}).get("id")
+        for entry in result["entries"]
+        if (entry.get("component") or {}).get("name") == "EVSE"
+        and (entry.get("variable") or {}).get("name") == "AvailabilityState"
+    }
     ctx.check(
         "the report carries AvailabilityState of EVSE 1",
-        any(name == "EVSE" and variable == "AvailabilityState" for name, variable, _ in reported),
-        f"reported {sorted(reported, key=str)}",
+        reported_evses == {1},
+        f"reported {sorted(reported, key=str)} evse ids={sorted(reported_evses, key=str)}",
         fr="Part 6 TC_B_17_CS, step 3 tool validation (reportData.component.name EVSE, "
         "component.evse.id 1, reportData.variable.name AvailabilityState)",
     )
