@@ -515,10 +515,12 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
     ctx.check_equal(
         "TC_I_106: a tariff for an EVSE the station does not have is refused", unknown.get("status"), "Rejected"
     )
-    ctx.check_equal(
+    ctx.check(
         "TC_I_106: the refusal names the unknown EVSE",
-        (unknown.get("statusInfo") or {}).get("reasonCode"),
-        "UnknownEVSE",
+        (unknown.get("statusInfo") or {}).get("reasonCode") in (None, "UnknownEVSE"),
+        f"statusInfo={unknown.get('statusInfo')}",
+        fr="Part 6 TC_I_106_CS, tool validation for the unknown EVSE (statusInfo.reasonCode omitted or "
+        "UnknownEVSE); the table allows either",
     )
     last = await set_tariff(
         {"tariffId": "Test System5", "currency": "EUR", "energy": {"prices": [{"priceKwh": 1.0}]}},
