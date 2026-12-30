@@ -500,7 +500,10 @@ async def run_o_12_cs(ctx: CaseContext) -> None:
     await _installed(ctx, 1)
     replacement = _message(1, _normal_priority(ctx), "The message was replaced")
     response = await ctx.send("SetDisplayMessage", {"message": replacement})
-    ctx.check_equal("O12: the replacement is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O12: the replacement is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_12_CS, tool validation on the SetDisplayMessageResponse: replacing an existing"
+        "message is answered Accepted"
+    )
     stored = (await _held(ctx)).get(1) or {}
     ctx.check_equal(
         "O12: the station holds the new content", (stored.get("message") or {}).get("content"), "The message was replaced"
@@ -536,7 +539,9 @@ async def run_o_13_cs(ctx: CaseContext) -> None:
     message = _message(13, _normal_priority(ctx), "Starts later")
     message["startDateTime"] = _ocpp_time(2)
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("O13: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O13: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_13_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     ctx.check(
         "O13: the message is not on the display before its start time",
         ctx.cp.driver_display.get("message") != "Starts later",
