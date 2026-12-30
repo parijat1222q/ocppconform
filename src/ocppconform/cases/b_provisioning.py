@@ -2090,13 +2090,20 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
     second = await ctx.csms.add_listener()
     before = ctx.csms.connection_count
     response = await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, f"{second.url}/CP001"))
-    ctx.check_equal("SetNetworkProfileResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_45_CS, tool validation on the SetNetworkProfileResponse: status Accepted",
+    )
     results = await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{RESERVED_SLOT},1", None)])
     status = (results[0] if results else {}).get("attributeStatus")
     ctx.check(
         "SetVariablesResponse attributeStatus is Accepted or RebootRequired",
         status in ("Accepted", "RebootRequired"),
         f"attributeStatus={status}",
+        fr="Part 6 (2.0.1) TC_B_45_CS, tool validation on the SetVariablesResponse: NetworkConfigurationPriority "
+        "is answered Accepted or RebootRequired",
     )
     try:
         session = await ctx.csms.wait_for_cp(timeout=8.0, after=before)
@@ -2164,7 +2171,12 @@ async def tc_b_46_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = ctx.csms.connection_count
     response = await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, "ws://127.0.0.1:1/CP001"))
-    ctx.check_equal("SetNetworkProfileResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "SetNetworkProfileResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_46_CS, tool validation on the SetNetworkProfileResponse: status Accepted",
+    )
     await _set(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{RESERVED_SLOT},1", None)])
 
     async def _wait_for(needle: str, timeout: float = 15.0) -> bool:
@@ -2181,15 +2193,24 @@ async def tc_b_46_cs(ctx: CaseContext) -> None:
         "the station tries the new profile more than once",
         len(attempts) >= 2,
         f"recorded attempts={attempts}",
+        fr="Part 6 (2.0.1) TC_B_46_CS, main scenario: the station retries the new profile before it gives up",
     )
     await _wait_for("fell back to the previous network profile")
     ctx.check(
         "the station falls back to the previous profile",
         any("fell back to the previous network profile" in event for event in ctx.cp.events),
         f"events={ctx.cp.events[-3:]}",
+        fr="Part 6 (2.0.1) TC_B_46_CS, main scenario: when the new profile cannot be reached the station "
+        "falls back to the previous one",
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the boot after the fallback is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal(
+        "the boot after the fallback is accepted",
+        ctx.cp.registration_status,
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_46_CS, main scenario: the boot on the profile it fell back to is answered "
+        "Accepted",
+    )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
     await leave_slot_usable(ctx)
