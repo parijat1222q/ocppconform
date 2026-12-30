@@ -975,6 +975,14 @@ async def tc_c_21_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_C_21_CS, main scenario (the charge runs while the station has no connection, "
         "which is why its events are queued)",
     )
+    # The table's manual actions run to the end of the session before the queue is flushed:
+    # present idToken, unplug the cable, drive out of the parking bay. Presenting the token again
+    # while still offline is what the table's StopAuthorized validation is about.
+    await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
+    await ctx.settle(0.5)
+    await ctx.cp.unplug()
+    await ctx.cp.leave_parking_bay()
+    await ctx.settle(0.5)
     await ctx.csms.come_back(listener)
     try:
         await ctx.csms.wait_for_cp(timeout=10.0, after=before)
@@ -982,12 +990,24 @@ async def tc_c_21_cs(ctx: CaseContext) -> None:
         pass
     await ctx.settle(1.5)
     events = ctx.payloads("TransactionEvent")
+    stop_index = next(
+        (index for index, event in enumerate(events) if event.get("triggerReason") == "StopAuthorized"),
+        None,
+    )
+    before_stop = events if stop_index is None else events[:stop_index]
     ctx.check(
         "the queued events are marked offline",
-        any(event.get("offline") is True for event in events),
+        bool(before_stop) and all(event.get("offline") is True for event in before_stop),
         f"events={[(e.get('triggerReason'), e.get('offline')) for e in events]}",
-        fr="Part 6 TC_C_21_CS, step 1 tool validation (the TransactionEventRequests before the "
-        "StopAuthorize have offline true)",
+        fr="Part 6 TC_C_21_CS, step 1 tool validation (Message(s) before the StopAuthorize: "
+        "TransactionEventRequests, offline must be true)",
+    )
+    ctx.check(
+        "one queued event stops the transaction with StopAuthorized",
+        stop_index is not None,
+        f"events={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 TC_C_21_CS, step 1 tool validation (One of the Message(s): TransactionEventRequest, "
+        "TriggerReason must be StopAuthorized)",
     )
     check_station_payloads(ctx, "tc_c_21_cs")
 
