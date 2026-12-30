@@ -32,7 +32,7 @@
  "src/ocppconform/cases21/c_settlement.py": 25,
  "src/ocppconform/cases21/e_transactions.py": 2,
  "src/ocppconform/cases21/i_tariff.py": 66,
- "src/ocppconform/cases21/k_charging.py": 201,
+ "src/ocppconform/cases21/k_charging.py": 192,
  "src/ocppconform/cases21/m_certificates.py": 16,
  "src/ocppconform/cases21/n_diagnostics.py": 17,
  "src/ocppconform/cases21/o_display.py": 30,

@@ -1776,9 +1776,24 @@ async def tc_k_103_cs_21(ctx: CaseContext) -> None:
     )
     results = variables.get("setVariableResult") or [{}]
     first = results[0]
-    ctx.check_equal("K103: SetVariables accepts the time offset and names the component and variable it set", first.get("attributeStatus"), "Accepted")
-    ctx.check_equal("K103: the variable set is the clock's time offset", (first.get("component") or {}).get("name"), "ClockCtrlr")
-    ctx.check_equal("K103: the variable set is TimeOffset", (first.get("variable") or {}).get("name"), "TimeOffset")
+    ctx.check_equal(
+        "K103: SetVariables accepts the time offset and names the component and variable it set",
+        first.get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 TC_K_103_CS, step 2 tool validation (setVariableResult[0].attributeStatus must be Accepted)",
+    )
+    ctx.check_equal(
+        "K103: the variable set is the clock's time offset",
+        (first.get("component") or {}).get("name"),
+        "ClockCtrlr",
+        fr="Part 6 TC_K_103_CS, step 2 tool validation (setVariableResult[0].component.name is ClockCtrlr)",
+    )
+    ctx.check_equal(
+        "K103: the variable set is TimeOffset",
+        (first.get("variable") or {}).get("name"),
+        "TimeOffset",
+        fr="Part 6 TC_K_103_CS, step 2 tool validation (setVariableResult[0].variable.name is TimeOffset)",
+    )
 
     local_start = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=2, minutes=10)).replace(tzinfo=timezone(timedelta(hours=2)))
     profile = await ctx.send(
@@ -1800,7 +1815,12 @@ async def tc_k_103_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K103: the local-time profile is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K103: the local-time profile is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_103_CS, step 4 tool validation (status must be Accepted)",
+    )
     await ctx.settle(0.2)
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
     if not reports:
@@ -1808,7 +1828,12 @@ async def tc_k_103_cs_21(ctx: CaseContext) -> None:
             "GetChargingProfiles",
             {"requestId": 10301, "chargingProfile": {"chargingProfileId": [1031]}},
         )
-        ctx.check_equal("K103: the profile can be read back", request.get("status"), "Accepted")
+        ctx.check_equal(
+            "K103: the profile can be read back",
+            request.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_103_CS, GetChargingProfiles tool validation (status must be Accepted)",
+        )
         await ctx.settle(0.3)
         reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
     starts = [
@@ -1817,7 +1842,13 @@ async def tc_k_103_cs_21(ctx: CaseContext) -> None:
         for item in (report.get("chargingProfile") or [])
         if item.get("id") == 1031
     ]
-    ctx.check("K103: the profile the station reports carries the Zulu instant the local start named", bool(starts), "no profile 1031 was reported")
+    ctx.check(
+        "K103: the profile the station reports carries the Zulu instant the local start named",
+        bool(starts),
+        "no profile 1031 was reported",
+        fr="Part 6 TC_K_103_CS, tool validation on the reported profile (schedule.scheduleStart is the Zulu instant the "
+        "local start names)",
+    )
     if starts:
         try:
             reported = datetime.fromisoformat(str(starts[0]).replace("Z", "+00:00"))
@@ -1836,13 +1867,25 @@ async def tc_k_103_cs_21(ctx: CaseContext) -> None:
             "K103: the converted start is the local time minus the offset",
             converted and abs((reported - expected).total_seconds()) < 60,
             f"reported={starts[0]} expected about {expected.isoformat()}",
+            fr="Part 6 TC_K_103_CS, tool validation on the reported profile (schedule.scheduleStart is the local start "
+            "minus the time offset, in Zulu)",
         )
     composite = await ctx.send(
         "GetCompositeSchedule", {"evseId": 0, "duration": 900, "chargingRateUnit": "A"}
     )
     schedule = composite.get("schedule") or {}
-    ctx.check_equal("K103: the composite schedule answers with a start at the current time", composite.get("status"), "Accepted")
-    ctx.check("K103: the composite schedule carries periods", bool(schedule.get("chargingSchedulePeriod")), f"schedule={schedule}")
+    ctx.check_equal(
+        "K103: the composite schedule answers",
+        composite.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_103_CS, step 6 tool validation (status must be Accepted)",
+    )
+    ctx.check(
+        "K103: the composite schedule carries periods",
+        bool(schedule.get("chargingSchedulePeriod")),
+        f"schedule={schedule}",
+        fr="Part 6 TC_K_103_CS, step 6 tool validation (schedule.chargingSchedulePeriod[0].startPeriod 0)",
+    )
     check_station_payloads(ctx, "tc_k_103_cs_21")
 
 
