@@ -758,19 +758,27 @@ async def tc_b_08_cs(ctx: CaseContext) -> None:
     limit = ctx.cp.device_model.get_int("DeviceDataCtrlr", "ItemsPerMessage", 10, instance="GetVariables")
     items = [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")] * (limit + 1)
     results = await _get(ctx, items)
-    ctx.check_equal("one result per requested entry comes back", len(results), limit + 1)
+    ctx.check_equal(
+        "one result per requested entry comes back",
+        len(results),
+        limit + 1,
+        fr="Part 6 (2.0.1) TC_B_08_CS, tool validation on the GetVariablesResponse: one result per requested entry",
+    )
     accepted = [r for r in results if r.get("attributeStatus") == "Accepted"]
     rejected = [r for r in results if r.get("attributeStatus") == "Rejected"]
     ctx.check(
         "no more than ItemsPerMessage(GetVariables) entries are Accepted",
         len(accepted) <= limit,
         f"{len(accepted)} accepted, limit is {limit}",
+        fr="Part 6 (2.0.1) TC_B_08_CS, the station accepts no more than DeviceDataCtrlr.ItemsPerMessage entries",
     )
     reasons = [(r.get("attributeStatusInfo") or {}).get("reasonCode") for r in rejected]
     ctx.check(
         "every entry over the limit is Rejected with reasonCode TooManyElements",
         bool(rejected) and all(reason == "TooManyElements" for reason in reasons),
         f"{len(rejected)} rejected, reasonCodes={reasons}",
+        fr="Part 6 (2.0.1) TC_B_08_CS, tool validation on the GetVariablesResponse: entries over the limit are "
+        "Rejected with reasonCode TooManyElements",
     )
     accepted_reasons = [
         (r.get("attributeStatusInfo") or {}).get("reasonCode")
@@ -781,6 +789,8 @@ async def tc_b_08_cs(ctx: CaseContext) -> None:
         "an accepted entry that carries status info carries reasonCode NoError",
         all(reason == "NoError" for reason in accepted_reasons),
         f"reasonCodes={accepted_reasons}",
+        fr="Part 6 (2.0.1) TC_B_08_CS, tool validation on the GetVariablesResponse: an accepted entry carries "
+        "reasonCode NoError when it carries status info",
     )
 
 
@@ -984,19 +994,31 @@ async def tc_b_11_cs(ctx: CaseContext) -> None:
         "an integer variable set to 'abc' is Rejected with reasonCode InvalidValue",
         (results[0].get("attributeStatus"), (results[0].get("attributeStatusInfo") or {}).get("reasonCode")),
         ("Rejected", "InvalidValue"),
+        fr="Part 6 (2.0.1) TC_B_11_CS, tool validation on the SetVariablesResponse: a value of the wrong type is "
+        "Rejected with reasonCode InvalidValue",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
     previous = (got[0] if got else {}).get("attributeValue")
-    ctx.check_equal("the old integer value survives", previous, expected_value)
+    ctx.check_equal(
+        "the old integer value survives",
+        previous,
+        expected_value,
+        fr="Part 6 (2.0.1) TC_B_11_CS, a rejected write leaves the variable at the value it held",
+    )
     boolean = await _set(ctx, [("AuthCtrlr", "AuthorizeRemoteStart", "not-a-boolean", "Actual")])
     ctx.check_equal(
         "a boolean variable set to 'not-a-boolean' is Rejected",
         (boolean[0] if boolean else {}).get("attributeStatus"),
         "Rejected",
+        fr="Part 6 (2.0.1) TC_B_11_CS, tool validation on the SetVariablesResponse: a boolean variable given a "
+        "non-boolean value is Rejected",
     )
     good = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "301", "Actual")])
     ctx.check_equal(
-        "a value of the right type is still Accepted", (good[0] if good else {}).get("attributeStatus"), "Accepted"
+        "a value of the right type is still Accepted",
+        (good[0] if good else {}).get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_11_CS, tool validation on the SetVariablesResponse: a value of the right type is Accepted",
     )
 
 
@@ -2498,6 +2520,8 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
         "the first reconnection waits at least RetryBackOffWaitMinimum",
         first_gap >= 0.9,
         f"reconnected after {first_gap:.2f}s, minimum is 1s",
+        fr="Part 6 (2.0.1) TC_B_57_CS, B04.FR.06: the first reconnection waits at least "
+        "RetryBackOffWaitMinimum after the connection drops",
     )
     # Now the CSMS disappears: the next attempt is refused and the wait grows.
     before = ctx.csms.connection_count
