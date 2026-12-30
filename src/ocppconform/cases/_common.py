@@ -970,8 +970,12 @@ def now() -> str:
 def near_now(value: object, tolerance_seconds: float = 120.0) -> bool:
     """Whether a timestamp the station reported is close to the moment the check runs.
 
-    The document asks for a time "near the current time"; a presence check passes a station
-    that sends a fixed, stale or epoch timestamp, which is the failure this is for.
+    The document asks for a time "near the current time" and gives no number, so the two-minute
+    window is ours, not the document's. It is wide enough that a loaded CI runner cannot make it
+    flaky and narrow enough that a stale, fixed or epoch timestamp cannot pass; a tighter window
+    buys nothing, because no station legitimately reports a settlement time minutes off. Keep it a
+    fixed window rather than a setting: a configurable one would let a run be made green by widening
+    the tolerance instead of fixing the station.
     """
     if not isinstance(value, str) or not value:
         return False
