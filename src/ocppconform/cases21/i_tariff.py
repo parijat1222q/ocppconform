@@ -312,6 +312,8 @@ async def tc_i_102_cs_21(ctx: CaseContext) -> None:
         and (result.get("variable") or {}).get("instance") == "Tariff"
         and str(result.get("attributeValue") or "").isdigit(),
         f"result={result}",
+        fr="Part 6 TC_I_102_CS, first tool validation (getVariableResult[0].component.name "
+        "TariffCostCtrlr, variable.name MaxElements, variable.instance Tariff)",
     )
     limit = int(result.get("attributeValue") or 3)
 
@@ -327,7 +329,10 @@ async def tc_i_102_cs_21(ctx: CaseContext) -> None:
     energy = [{"priceKwh": 1.0} for _ in range(limit + 1)]
     too_many = await set_tariff(tariff("Test System1", energy=energy))
     ctx.check_equal(
-        "TC_I_102: a tariff with one price too many is refused", too_many.get("status"), "TooManyElements"
+        "TC_I_102: a tariff with one price too many is refused",
+        too_many.get("status"),
+        "TooManyElements",
+        fr="Part 6 TC_I_102_CS, step 2 tool validation (status TooManyElements)",
     )
     ok_energy = [{"priceKwh": 1.0} for _ in range(limit)]
     ok_charging = [{"priceMinute": 1.0} for _ in range(limit)]
@@ -342,17 +347,26 @@ async def tc_i_102_cs_21(ctx: CaseContext) -> None:
         )
     )
     ctx.check_equal(
-        "TC_I_102: a tariff with a price group too large is refused", oversized.get("status"), "TooManyElements"
+        "TC_I_102: a tariff with a price group too large is refused",
+        oversized.get("status"),
+        "TooManyElements",
+        fr="Part 6 TC_I_102_CS, step 4 tool validation (status TooManyElements)",
     )
     within = await set_tariff(
         tariff("Test System3", energy=ok_energy, chargingTime=ok_charging, idleTime=ok_idle, fixedFee=ok_fixed)
     )
-    ctx.check_equal("TC_I_102: a tariff within the limits is accepted", within.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_102: a tariff within the limits is accepted",
+        within.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_102_CS, step 6 tool validation (status Accepted)",
+    )
     duplicate = await set_tariff(tariff("Test System3", energy=[{"priceKwh": 2.0}]))
     ctx.check_equal(
         "TC_I_102: a second tariff with an id the station holds is refused",
         duplicate.get("status"),
         "DuplicateTariffId",
+        fr="Part 6 TC_I_102_CS, final tool validation (status DuplicateTariffId)",
     )
     check_station_payloads(ctx, "I102")
 
@@ -783,6 +797,19 @@ async def tc_i_101_cs_21(ctx: CaseContext) -> None:
         "TC_I_101: the running-cost report names the tariff in force",
         transaction_info.get("tariffId"),
         "Test System1",
+        fr="Part 6 TC_I_101_CS, tool validations on both reports (eventType Updated, triggerReason "
+        "RunningCost, transactionInfo.tariffId Test System1)",
+    )
+    ctx.check(
+        "TC_I_101: every running-cost report is an Updated event",
+        all(
+            payload.get("eventType") == "Updated" and payload.get("triggerReason") == "RunningCost"
+            for payload in ctx.payloads("TransactionEvent")
+            if payload.get("triggerReason") == "RunningCost"
+        ),
+        f"events={[(e.get('eventType'), e.get('triggerReason')) for e in ctx.payloads('TransactionEvent')]}",
+        fr="Part 6 TC_I_101_CS, tool validations on both reports (eventType must be Updated, "
+        "triggerReason must be RunningCost)",
     )
     total = (first.get("totalCost") or {})
     charging_time = total.get("chargingTime") or {}
@@ -792,12 +819,16 @@ async def tc_i_101_cs_21(ctx: CaseContext) -> None:
         and charging_time.get("exclTax") == 0.0
         and charging_time.get("inclTax") == 0.0,
         f"totalCost={total}",
+        fr="Part 6 TC_I_101_CS, first report tool validation (totalCost.currency EUR, "
+        "totalCost.chargingTime.exclTax 0.00, totalCost.chargingTime.inclTax 0.00)",
     )
     ctx.check(
         "TC_I_101: the report carries the charging-time cost alone",
         not any(key in total for key in ("energy", "idleTime", "fixed", "reservation"))
         and "chargingPeriods" not in first,
         f"totalCost keys={sorted(total)}",
+        fr="Part 6 TC_I_101_CS, first report tool validation (totalCost.fixed, .energy, .idleTime and "
+        ".reservation omitted, costDetails.chargingPeriods omitted)",
     )
     await ctx.collect(["TransactionEvent"], 25.0)
     later = [
@@ -808,6 +839,8 @@ async def tc_i_101_cs_21(ctx: CaseContext) -> None:
         "TC_I_101: a report after the window prices the charging time above zero",
         any(amount > 0.0 for amount in later),
         f"chargingTime costs after the window={later}",
+        fr="Part 6 TC_I_101_CS, second report tool validation (totalCost.chargingTime.exclTax and "
+        ".inclTax greater than 0.00)",
     )
     check_station_payloads(ctx, "I101")
 
