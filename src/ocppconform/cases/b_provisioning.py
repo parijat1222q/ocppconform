@@ -858,11 +858,17 @@ async def tc_b_10_cs(ctx: CaseContext) -> None:
             ("AuthCtrlr", "LocalAuthorizeOffline", "false", "Actual"),
         ],
     )
-    ctx.check_equal("the response carries one result per entry", len(results), 2)
+    ctx.check_equal(
+        "the response carries one result per entry",
+        len(results),
+        2,
+        fr="Part 6 (2.0.1) TC_B_10_CS, tool validation on the SetVariablesResponse: one result per setVariableData entry",
+    )
     ctx.check(
         "both entries are Accepted",
         [r.get("attributeStatus") for r in results] == ["Accepted", "Accepted"],
         f"statuses={[r.get('attributeStatus') for r in results]}",
+        fr="Part 6 (2.0.1) TC_B_10_CS, tool validation on the SetVariablesResponse: both entries are Accepted",
     )
     got = await _get(
         ctx,
@@ -873,7 +879,10 @@ async def tc_b_10_cs(ctx: CaseContext) -> None:
     )
     values = {r.get("variable", {}).get("name"): r.get("attributeValue") for r in got}
     ctx.check_equal(
-        "both new values read back", values, {"OfflineThreshold": "120", "LocalAuthorizeOffline": "false"}
+        "both new values read back",
+        values,
+        {"OfflineThreshold": "120", "LocalAuthorizeOffline": "false"},
+        fr="Part 6 (2.0.1) TC_B_10_CS, the values the SetVariables request set are the ones GetVariables reads back",
     )
 
 
@@ -1074,11 +1083,15 @@ async def tc_b_39_cs(ctx: CaseContext) -> None:
         "a ReadOnly variable is Rejected, with reasonCode absent or ReadOnly",
         results[0].get("attributeStatus") == "Rejected" and reason in (None, "ReadOnly"),
         f"attributeStatus={results[0].get('attributeStatus')} reasonCode={reason}",
+        fr="Part 6 (2.0.1) TC_B_39_CS, tool validation on the SetVariablesResponse: a ReadOnly variable is Rejected, "
+        "with reasonCode ReadOnly or absent",
     )
     ctx.check_equal(
         "the component, variable and instance are echoed back",
         (results[0].get("component", {}).get("name"), results[0].get("variable", {}).get("name"), results[0].get("variable", {}).get("instance")),
         ("OCPPCommCtrlr", "MessageTimeout", "Default"),
+        fr="Part 6 (2.0.1) TC_B_39_CS, tool validation on the SetVariablesResponse: the component, variable and "
+        "instance of the request are echoed back",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "MessageTimeout", "Default", "Actual")])
     ctx.check_equal(
