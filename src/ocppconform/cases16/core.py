@@ -3190,7 +3190,10 @@ async def tc_048_4_cs(ctx: Case16Context) -> None:
 async def tc_049_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("ReserveNow", {"connectorId": 0, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 21})
-    ctx.check_equal("the station accepts a reservation for the whole station", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a reservation for the whole station", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_049_CS, step 2 tool validation: ReserveNow.conf status is Accepted for"
+        "connectorId 0"
+    )
     if ctx.cp.faults.on("station_reservation_not_honoured"):
         ctx.cp.reservations.clear()
     started = await ctx.cp.begin_session(2, id_tag=ctx.cp.cfg.id_tag, meter_start=0)
@@ -3198,9 +3201,14 @@ async def tc_049_cs(ctx: Case16Context) -> None:
     ctx.check("a session on a connector starts with that tag and carries the reservation id",
               bool(started.get("transactionId")) and bool(starts)
               and starts[-1]["payload"].get("reservationId") == 21,
-              f"payload {starts[-1]['payload'] if starts else None}")
+              f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_049_CS, 1.6 §5.13 ReserveNow: a station-wide reservation is used by the first"
+        "session that presents the tag"
+    )
     ctx.check("the reservation is gone once it was used", 21 not in ctx.cp.reservations,
-              f"reservations {list(ctx.cp.reservations)}")
+              f"reservations {list(ctx.cp.reservations)}",
+        fr="OCTT 1.6 (2026-02) TC_049_CS, a reservation is consumed by the session that used it"
+    )
 
 
 @case16(
@@ -3376,11 +3384,15 @@ async def tc_053_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     parent = ctx.cp.cfg.parent_id_tag
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": parent, "reservationId": 51})
-    ctx.check_equal("the station accepts the reservation for the parent tag", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the reservation for the parent tag", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_053_1_CS, step 2 tool validation: ReserveNow.conf status is Accepted"
+    )
     child = "TAG-16-CHILD1"
     authorized = await ctx.cp.authorize(child)
     ctx.check_equal("the child tag is authorized with the parent tag",
-                    authorized.get("idTagInfo", {}).get("parentIdTag"), parent)
+                    authorized.get("idTagInfo", {}).get("parentIdTag"), parent,
+        fr="OCTT 1.6 (2026-02) TC_053_1_CS, 1.6 §5.13: a child tag is authorized under its parent tag"
+    )
     if ctx.cp.faults.on("parent_tag_ignores_reservation"):
         ctx.cp.reservations.clear()
     started = await ctx.cp.begin_session(1, id_tag=child, meter_start=0)
@@ -3388,7 +3400,9 @@ async def tc_053_cs(ctx: Case16Context) -> None:
     ctx.check("the session starts and carries the reservation id",
               bool(started.get("transactionId")) and bool(starts)
               and starts[-1]["payload"].get("reservationId") == 51,
-              f"payload {starts[-1]['payload'] if starts else None}")
+              f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_053_1_CS, step 5: the StartTransaction.req carries the reservationId"
+    )
 
 
 @case16(
