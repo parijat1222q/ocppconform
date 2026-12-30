@@ -90,7 +90,9 @@ def _notified(ctx: CaseContext, request_id: int) -> list[dict]:
 async def run_o_01_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     set_response = await ctx.send("SetDisplayMessage", {"message": _message(1, _normal_priority(ctx), "Welcome")})
-    ctx.check_equal("O01: SetDisplayMessageResponse status is Accepted", set_response.get("status"), "Accepted")
+    ctx.check_equal("O01: SetDisplayMessageResponse status is Accepted", set_response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_01_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     get_response = await ctx.send("GetDisplayMessages", {"requestId": 101, "id": [1]})
     ctx.check_equal(
         "O01: GetDisplayMessagesResponse status is Accepted", get_response.get("status"), "Accepted"
@@ -932,12 +934,18 @@ async def run_o_32_cs(ctx: CaseContext) -> None:
         f"statuses={first.get('status')}, {second.get('status')}",
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 132, "priority": "AlwaysFront"})
-    ctx.check_equal("O32: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O32: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_32_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 132) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
-    ctx.check("O32: both are reported back", ids == [35, 36], f"ids={ids}")
-    ctx.check_equal("O32: the display shows the newer one", ctx.cp.driver_display.get("message"), "second front for the tx")
+    ctx.check("O32: both are reported back", ids == [35, 36], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_32_CS, both messages the station holds are reported with their ids"
+    )
+    ctx.check_equal("O32: the display shows the newer one", ctx.cp.driver_display.get("message"), "second front for the tx",
+        fr="Part 6 (2.0.1) TC_O_32_CS, the message with the higher priority is the one the display shows"
+    )
 
 
 @case(
