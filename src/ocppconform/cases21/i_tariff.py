@@ -2092,7 +2092,12 @@ async def tc_i_121_cs_21(ctx: CaseContext) -> None:
         "chargingTime": {"prices": [{"priceMinute": 60.0}], "taxRates": _tax_rates(("t20_0", 20.0))},
     }
     answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
-    ctx.check_equal("TC_I_121: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_121: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_121_CS, step 2 tool validation (status Accepted)",
+    )
 
     async def session(seconds: float) -> dict:
         await common.energy_transfer_started(ctx)
@@ -2123,6 +2128,9 @@ async def tc_i_121_cs_21(ctx: CaseContext) -> None:
         "TC_I_121: a session below the floor is charged the floor",
         clamp_shape(short, "MinCost", 16.0, 17.6),
         f"totalCost={short.get('totalCost')}",
+        fr="Part 6 TC_I_121_CS, tool validation on the first session (typeOfCost MinCost, currency EUR, "
+        "fixed.exclTax 16.00, fixed.inclTax 17.60, fixed.taxRates[0].type t10_0, tax 10.0, and energy, "
+        "chargingTime, idleTime and reservation omitted)",
     )
     middle = await session(30.0)
     middle_total = middle.get("totalCost") or {}
@@ -2133,11 +2141,16 @@ async def tc_i_121_cs_21(ctx: CaseContext) -> None:
         and abs(float(middle_charging.get("exclTax") or 0) - 30.0) <= 1.5
         and abs(float(middle_charging.get("inclTax") or 0) - float(middle_charging.get("exclTax") or 0) * 1.2) <= 0.01,
         f"totalCost={middle_total}",
+        fr="Part 6 TC_I_121_CS, tool validation on the second session (typeOfCost NormalCost with the "
+        "charging-time cost of the session, between the tariff's minCost and maxCost)",
     )
     long = await session(45.0)
     ctx.check(
         "TC_I_121: a session above the ceiling is charged the ceiling",
         clamp_shape(long, "MaxCost", 35.0, 38.5),
         f"totalCost={long.get('totalCost')}",
+        fr="Part 6 TC_I_121_CS, tool validation on the third session (typeOfCost MaxCost, currency EUR, "
+        "fixed.exclTax 35.00, fixed.inclTax 38.50, fixed.taxRates[0].type t10_0, and the other cost "
+        "groups omitted)",
     )
     check_station_payloads(ctx, "I121")
