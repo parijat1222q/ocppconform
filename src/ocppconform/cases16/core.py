@@ -1537,14 +1537,22 @@ async def tc_071_cs(ctx: Case16Context) -> None:
 
     calls = ctx.cp_calls("MeterValues")
     ctx.check("the station sends clock-aligned MeterValues while the transaction runs", bool(calls),
-              f"{len(calls)} MeterValues")
+              f"{len(calls)} MeterValues",
+        fr="OCTT 1.6 (2026-02) TC_071_CS, 1.6 §4.9: clock-aligned meter values are sent at the configured"
+        "interval"
+    )
     samples = [call["payload"]["meterValue"][0] for call in calls]
     ctx.check("every sampled value carries context Sample.Clock",
               all(value["sampledValue"][0].get("context") == "Sample.Clock" for value in samples),
-              f"contexts {[v['sampledValue'][0].get('context') for v in samples]}")
+              f"contexts {[v['sampledValue'][0].get('context') for v in samples]}",
+        fr="OCTT 1.6 (2026-02) TC_071_CS, 1.6 §4.9: clock-aligned sampled values carry context Sample.Clock"
+    )
     seconds = [int(value["timestamp"][17:19]) for value in samples]
     ctx.check("every timestamp falls on a boundary of the configured interval",
-              all(second % interval == 0 for second in seconds), f"seconds {seconds}")
+              all(second % interval == 0 for second in seconds), f"seconds {seconds}",
+        fr="OCTT 1.6 (2026-02) TC_071_CS, 1.6 §4.9: a clock-aligned timestamp falls on a boundary of the"
+        "sampling interval"
+    )
 
 
 @case16(
@@ -1868,7 +1876,9 @@ async def tc_008_cs(ctx: Case16Context) -> None:
         "SendLocalList",
         {"listVersion": 1, "updateType": "Full", "localAuthorizationList": [{"idTag": tag, "idTagInfo": {"status": "Accepted"}}]},
     )
-    ctx.check_equal("the station accepts the local authorization list", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the local authorization list", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_008_1_CS, step 4 tool validation: SendLocalList.conf status is Accepted"
+    )
     before = len(ctx.cp_calls("Authorize"))
 
     await ctx.cp.begin_session(1, id_tag=tag, meter_start=0)
@@ -1876,9 +1886,14 @@ async def tc_008_cs(ctx: Case16Context) -> None:
 
     ctx.check("the station does not ask the CSMS to authorize a tag it already holds locally",
               len(ctx.cp_calls("Authorize")) == before,
-              f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req")
+              f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req",
+        fr="OCTT 1.6 (2026-02) TC_008_1_CS, the Charge Point does NOT send an Authorize.req for a tag in the"
+        "local authorization list"
+    )
     ctx.check("the station still starts the transaction", bool(ctx.cp_calls("StartTransaction")),
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_008_1_CS, the session starts for the tag the local list holds"
+    )
 
 
 @case16(
