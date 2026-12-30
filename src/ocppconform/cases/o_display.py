@@ -441,7 +441,9 @@ async def run_o_10_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_O_10_CS, step 2 tool validation (SetDisplayMessageResponse status UnknownTransaction)",
     )
     held = await _held(ctx)
-    ctx.check("O10: the station holds no such message", 10 not in held, f"held={sorted(held)}")
+    ctx.check("O10: the station holds no such message", 10 not in held, f"held={sorted(held)}",
+        fr="Part 6 (2.0.1) TC_O_10_CS, a message that ended is no longer held by the station"
+    )
 
 
 @case(
@@ -464,9 +466,14 @@ async def run_o_11_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _installed(ctx, 1)
     response = await ctx.send("GetDisplayMessages", {"requestId": 111, "id": [999]})
-    ctx.check_equal("O11: GetDisplayMessagesResponse status is Unknown", response.get("status"), "Unknown")
+    ctx.check_equal("O11: GetDisplayMessagesResponse status is Unknown", response.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_11_CS, tool validation on the GetDisplayMessagesResponse: an id the station does"
+        "not hold is answered Unknown"
+    )
     await ctx.settle(0.2)
-    ctx.check("O11: no message is reported", not _notified(ctx, 111), f"reports={_notified(ctx, 111)}")
+    ctx.check("O11: no message is reported", not _notified(ctx, 111), f"reports={_notified(ctx, 111)}",
+        fr="Part 6 (2.0.1) TC_O_11_CS, no NotifyDisplayMessages is sent for a message the station does not hold"
+    )
 
 
 @case(
