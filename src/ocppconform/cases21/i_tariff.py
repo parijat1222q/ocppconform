@@ -484,11 +484,15 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
         return await ctx.csms.call("SetDefaultTariff", {"evseId": evse_id, "tariff": tariff})
 
     empty = await set_tariff({"tariffId": "Test System1", "currency": "EUR"})
-    ctx.check_equal("TC_I_106: a tariff with no prices is refused", empty.get("status"), "Rejected")
+    ctx.check_equal("TC_I_106: a tariff with no prices is refused", empty.get("status"), "Rejected",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: a tariff with no prices is refused"
+    )
     energy = await set_tariff(
         {"tariffId": "Test System1", "currency": "EUR", "energy": {"prices": [{"priceKwh": 1.0}]}}
     )
-    ctx.check_equal("TC_I_106: a tariff with only an energy price is accepted", energy.get("status"), "Accepted")
+    ctx.check_equal("TC_I_106: a tariff with only an energy price is accepted", energy.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: a tariff with only an energy price is accepted"
+    )
     charging = await set_tariff(
         {
             "tariffId": "Test System2",
@@ -497,23 +501,29 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
         }
     )
     ctx.check_equal(
-        "TC_I_106: a tariff with only a charging-time price is accepted", charging.get("status"), "Accepted"
+        "TC_I_106: a tariff with only a charging-time price is accepted", charging.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: a tariff with only a charging-time price is accepted"
     )
     idle = await set_tariff(
         {"tariffId": "Test System3", "currency": "EUR", "idleTime": {"prices": [{"priceMinute": 1.0}]}}
     )
-    ctx.check_equal("TC_I_106: a tariff with only an idle-time price is accepted", idle.get("status"), "Accepted")
+    ctx.check_equal("TC_I_106: a tariff with only an idle-time price is accepted", idle.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: a tariff with only an idle-time price is accepted"
+    )
     fixed = await set_tariff(
         {"tariffId": "Test System4", "currency": "EUR", "fixedFee": {"prices": [{"priceFixed": 1.0}]}}
     )
-    ctx.check_equal("TC_I_106: a tariff with only a fixed fee is accepted", fixed.get("status"), "Accepted")
+    ctx.check_equal("TC_I_106: a tariff with only a fixed fee is accepted", fixed.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: a tariff with only a fixed fee is accepted"
+    )
     evse_count = max((key[0] for key in ctx.cp.evs), default=0)
     unknown = await set_tariff(
         {"tariffId": "Test System5", "currency": "EUR", "energy": {"prices": [{"priceKwh": 1.0}]}},
         evse_id=evse_count + 1,
     )
     ctx.check_equal(
-        "TC_I_106: a tariff for an EVSE the station does not have is refused", unknown.get("status"), "Rejected"
+        "TC_I_106: a tariff for an EVSE the station does not have is refused", unknown.get("status"), "Rejected",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: a tariff for an EVSE the station does not have is refused"
     )
     ctx.check(
         "TC_I_106: the refusal names the unknown EVSE",
@@ -526,7 +536,9 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
         {"tariffId": "Test System5", "currency": "EUR", "energy": {"prices": [{"priceKwh": 1.0}]}},
         evse_id=ctx.cp.cfg.evse_id,
     )
-    ctx.check_equal("TC_I_106: the last tariff is accepted", last.get("status"), "Accepted")
+    ctx.check_equal("TC_I_106: the last tariff is accepted", last.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: the last tariff is accepted"
+    )
 
     async def assignments() -> list[dict]:
         answer = await ctx.csms.call("GetTariffs", {"evseId": ctx.cp.cfg.evse_id})
@@ -538,6 +550,7 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
         "TC_I_106: the tariffs are reported with their kind and the EVSE they apply to",
         ("Test System5", "DefaultTariff", (ctx.cp.cfg.evse_id,)) in kinds,
         f"assignments={kinds}",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: the tariffs are reported with their kind and the EVSE they apply to"
     )
     await common.booted(ctx)
     after = await assignments()
@@ -545,6 +558,7 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
         "TC_I_106: the tariffs are still there after a reset",
         any(item.get("tariffId") == "Test System5" for item in after),
         f"assignments={[item.get('tariffId') for item in after]}",
+        fr="Part 6 (2.1) TC_I_106_CS, TC_I_106: the tariffs are still there after a reset"
     )
     check_station_payloads(ctx, "I106")
 
@@ -589,18 +603,22 @@ async def tc_i_110_cs_21(ctx: CaseContext) -> None:
         if hours is not None:
             tariff["validFrom"] = (now + timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
         answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
-        ctx.check_equal(f"TC_I_110: tariff {suffix} is accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(f"TC_I_110: tariff {suffix} is accepted", answer.get("status"), "Accepted",
+            fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: tariff  is accepted"
+        )
     first = await ctx.csms.call("ClearTariffs", {"evseId": 0, "tariffIds": ["Test System1B", "Test System1A"]})
     results = first.get("clearTariffsResult") or []
     ctx.check_equal(
         "TC_I_110: the clear names the two tariffs it was asked for",
         sorted(item.get("tariffId") for item in results),
         ["Test System1A", "Test System1B"],
+        fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: the clear names the two tariffs it was asked for"
     )
     ctx.check(
         "TC_I_110: both of them are reported cleared",
         bool(results) and all(item.get("status") == "Accepted" for item in results),
         f"results={results}",
+        fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: both of them are reported cleared"
     )
     second = await ctx.csms.call("ClearTariffs", {"evseId": 0})
     rest = second.get("clearTariffsResult") or []
@@ -608,11 +626,13 @@ async def tc_i_110_cs_21(ctx: CaseContext) -> None:
         "TC_I_110: the clear without ids names the tariffs that were left",
         sorted(item.get("tariffId") for item in rest),
         ["Test System1C", "Test System1D"],
+        fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: the clear without ids names the tariffs that were left"
     )
     ctx.check(
         "TC_I_110: the tariffs that were left are reported cleared",
         bool(rest) and all(item.get("status") == "Accepted" for item in rest),
         f"results={rest}",
+        fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: the tariffs that were left are reported cleared"
     )
     check_station_payloads(ctx, "I110")
 
@@ -647,11 +667,14 @@ async def tc_i_112_cs_21(ctx: CaseContext) -> None:
         await ctx.csms.call("ClearTariffs", {"evseId": 0})
     except Exception as exc:  # noqa: BLE001 - the call error is the outcome under test
         error = exc
-    ctx.check("TC_I_112: the clear is refused with a call error", error is not None, "no call error was raised")
+    ctx.check("TC_I_112: the clear is refused with a call error", error is not None, "no call error was raised",
+        fr="Part 6 (2.1) TC_I_112_CS, TC_I_112: the clear is refused with a call error"
+    )
     ctx.check_equal(
         "TC_I_112: the error code says the message is not supported",
         getattr(error, "code", None),
         "NotSupported",
+        fr="Part 6 (2.1) TC_I_112_CS, TC_I_112: the error code says the message is not supported"
     )
     check_station_payloads(ctx, "I112")
 
@@ -698,7 +721,9 @@ async def tc_i_111_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_I_111: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("TC_I_111: the default tariff is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_111_CS, TC_I_111: the default tariff is accepted"
+    )
     await common.energy_transfer_started(ctx)
     cleared = await ctx.csms.call("ClearTariffs", {})
     results = cleared.get("clearTariffsResult") or []
@@ -706,6 +731,7 @@ async def tc_i_111_cs_21(ctx: CaseContext) -> None:
         "TC_I_111: the clear reports the tariff it cleared",
         [(item.get("tariffId"), item.get("status")) for item in results],
         [("Test System1", "Accepted")],
+        fr="Part 6 (2.1) TC_I_111_CS, TC_I_111: the clear reports the tariff it cleared"
     )
     report = await ctx.csms.call("GetTariffs", {"evseId": 0})
     assignments = report.get("tariffAssignments") or []
@@ -713,11 +739,13 @@ async def tc_i_111_cs_21(ctx: CaseContext) -> None:
         "TC_I_111: the tariff is still reported for the running transaction",
         any(item.get("tariffId") == "Test System1" for item in assignments),
         f"assignments={[item.get('tariffId') for item in assignments]}",
+        fr="Part 6 (2.1) TC_I_111_CS, TC_I_111: the tariff is still reported for the running transaction"
     )
     ctx.check(
         "TC_I_111: the reported tariff is still the default tariff",
         all(item.get("tariffKind") == "DefaultTariff" for item in assignments) and bool(assignments),
         f"kinds={[item.get('tariffKind') for item in assignments]}",
+        fr="Part 6 (2.1) TC_I_111_CS, TC_I_111: the reported tariff is still the default tariff"
     )
     check_station_payloads(ctx, "I111")
 
@@ -805,7 +833,9 @@ async def tc_i_101_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_I_101: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("TC_I_101: the default tariff is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_101_CS, TC_I_101: the default tariff is accepted"
+    )
     await common.energy_transfer_started(ctx)
     await ctx.collect(["TransactionEvent"], 20.0)
     reports = _running_cost_details(ctx)
@@ -922,6 +952,7 @@ async def tc_i_109_cs_21(ctx: CaseContext) -> None:
         "TC_I_109: the started transaction names the driver tariff",
         ((started[-1].get("transactionInfo") or {}) if started else {}).get("tariffId"),
         "Test System1",
+        fr="Part 6 (2.1) TC_I_109_CS, TC_I_109: the started transaction names the driver tariff"
     )
     report = await ctx.csms.call("GetTariffs", {"evseId": ctx.cp.cfg.evse_id})
     assignment = (report.get("tariffAssignments") or [{}])[0]
@@ -932,11 +963,14 @@ async def tc_i_109_cs_21(ctx: CaseContext) -> None:
         and assignment.get("tariffKind") == "DriverTariff"
         and (assignment.get("idTokens") or [None])[0] == token,
         f"assignment={assignment}",
+        fr="Part 6 (2.1) TC_I_109_CS, TC_I_109: the driver tariff is reported with its token"
     )
     await common.stop_authorized(ctx)
     await common.ev_disconnected(ctx)
     report = await ctx.csms.call("GetTariffs", {"evseId": ctx.cp.cfg.evse_id})
-    ctx.check_equal("TC_I_109: the driver tariff is gone after the session", report.get("status"), "NoTariff")
+    ctx.check_equal("TC_I_109: the driver tariff is gone after the session", report.get("status"), "NoTariff",
+        fr="Part 6 (2.1) TC_I_109_CS, TC_I_109: the driver tariff is gone after the session"
+    )
     await common.authorized(ctx)
     await ctx.cp.ev_connect_timeout()
     await ctx.settle(0.4)
@@ -945,9 +979,12 @@ async def tc_i_109_cs_21(ctx: CaseContext) -> None:
         "TC_I_109: a session that never got an EV ends on the connection timeout",
         ((timeouts[-1].get("transactionInfo") or {}) if timeouts else {}).get("stoppedReason"),
         "Timeout",
+        fr="Part 6 (2.1) TC_I_109_CS, TC_I_109: a session that never got an EV ends on the connection timeout"
     )
     report = await ctx.csms.call("GetTariffs", {"evseId": ctx.cp.cfg.evse_id})
-    ctx.check_equal("TC_I_109: the driver tariff of that session is gone too", report.get("status"), "NoTariff")
+    ctx.check_equal("TC_I_109: the driver tariff of that session is gone too", report.get("status"), "NoTariff",
+        fr="Part 6 (2.1) TC_I_109_CS, TC_I_109: the driver tariff of that session is gone too"
+    )
     check_station_payloads(ctx, "I109")
 
 
@@ -1003,6 +1040,7 @@ async def tc_i_113_cs_21(ctx: CaseContext) -> None:
         "TC_I_113: the station reports how many prices a group may hold",
         (result.get("variable") or {}).get("instance") == "Tariff" and str(result.get("attributeValue") or "").isdigit(),
         f"result={result}",
+        fr="Part 6 (2.1) TC_I_113_CS, TC_I_113: the station reports how many prices a group may hold"
     )
     limit = int(result.get("attributeValue") or 3)
     transaction = ctx.cp.transaction
@@ -1078,7 +1116,9 @@ async def tc_i_113_cs_21(ctx: CaseContext) -> None:
     ]
     for label, tariff_id, groups, expected in steps:
         status = await change(tariff_id, **groups)
-        ctx.check_equal(f"TC_I_113: {label}", status, expected)
+        ctx.check_equal(f"TC_I_113: {label}", status, expected,
+            fr="Part 6 (2.1) TC_I_113_CS, TC_I_113:"
+        )
     check_station_payloads(ctx, "I113")
 
 
@@ -1447,7 +1487,9 @@ async def tc_i_115_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_I_115: a transaction tariff with conditions is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("TC_I_115: a transaction tariff with conditions is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_115_CS, TC_I_115: a transaction tariff with conditions is accepted"
+    )
     await ctx.settle(0.4)
     changes = [
         event for event in common.tx_events(ctx) if event.get("triggerReason") == "TariffChanged"
@@ -1456,11 +1498,13 @@ async def tc_i_115_cs_21(ctx: CaseContext) -> None:
         "TC_I_115: the transaction reports the tariff change",
         bool(changes),
         f"triggerReasons={[event.get('triggerReason') for event in common.tx_events(ctx)]}",
+        fr="Part 6 (2.1) TC_I_115_CS, TC_I_115: the transaction reports the tariff change"
     )
     ctx.check_equal(
         "TC_I_115: the report names the new tariff",
         ((changes[-1].get("transactionInfo") or {}) if changes else {}).get("tariffId"),
         "Test System99",
+        fr="Part 6 (2.1) TC_I_115_CS, TC_I_115: the report names the new tariff"
     )
     check_station_payloads(ctx, "I115")
 
@@ -1623,18 +1667,23 @@ async def tc_i_117_cs_21(ctx: CaseContext) -> None:
         "ChangeTransactionTariff",
         {"transactionId": "unknown-transaction", "tariff": tariff("Test System99", "EUR")},
     )
-    ctx.check_equal("TC_I_117: a change for an unknown transaction is refused", unknown.get("status"), "TxNotFound")
+    ctx.check_equal("TC_I_117: a change for an unknown transaction is refused", unknown.get("status"), "TxNotFound",
+        fr="Part 6 (2.1) TC_I_117_CS, TC_I_117: a change for an unknown transaction is refused"
+    )
     same = await ctx.csms.call(
         "ChangeTransactionTariff",
         {"transactionId": transaction.transaction_id, "tariff": tariff("Test System1", "EUR")},
     )
-    ctx.check_equal("TC_I_117: a change of tariff in the same currency is accepted", same.get("status"), "Accepted")
+    ctx.check_equal("TC_I_117: a change of tariff in the same currency is accepted", same.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_117_CS, TC_I_117: a change of tariff in the same currency is accepted"
+    )
     other = await ctx.csms.call(
         "ChangeTransactionTariff",
         {"transactionId": transaction.transaction_id, "tariff": tariff("Test System2", "ALL")},
     )
     ctx.check_equal(
-        "TC_I_117: a change that switches the currency is refused", other.get("status"), "NoCurrencyChange"
+        "TC_I_117: a change that switches the currency is refused", other.get("status"), "NoCurrencyChange",
+        fr="Part 6 (2.1) TC_I_117_CS, TC_I_117: a change that switches the currency is refused"
     )
     check_station_payloads(ctx, "I117")
 
@@ -1699,7 +1748,9 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         "fixedFee": {"prices": [{"priceFixed": 10.0}], "taxRates": _tax_rates(("t14_5", 14.5), ("t5_5", 5.5))},
     }
     answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
-    ctx.check_equal("TC_I_118: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("TC_I_118: the default tariff is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the default tariff is accepted"
+    )
     await common.energy_transfer_started(ctx)
     started = [event for event in common.tx_events(ctx) if event.get("eventType") == "Started"]
     await ctx.collect(["TransactionEvent"], 48.0)
@@ -1717,6 +1768,7 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
             for details in reports
         ),
         f"reports={[details.get('totalCost') for details in reports]}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: every running-cost report names the cost type and currency"
     )
     first = reports[0] if reports else {}
     total = first.get("totalCost") or {}
@@ -1739,21 +1791,25 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         "TC_I_118: the energy cost carries its two taxes",
         priced("energy", 1.1) and taxed("energy", ("t4_5", "t5_5")),
         f"energy={total.get('energy')}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the energy cost carries its two taxes"
     )
     ctx.check(
         "TC_I_118: the charging-time cost carries its two taxes",
         priced("chargingTime", 1.4) and taxed("chargingTime", ("t34_5", "t5_5")),
         f"chargingTime={total.get('chargingTime')}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the charging-time cost carries its two taxes"
     )
     ctx.check(
         "TC_I_118: the idle-time cost carries its two taxes",
         priced("idleTime", 1.3, 0.0) and taxed("idleTime", ("t24_5", "t5_5")),
         f"idleTime={total.get('idleTime')}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the idle-time cost carries its two taxes"
     )
     ctx.check(
         "TC_I_118: the fixed cost carries its two taxes",
         priced("fixed", 1.2, 10.0) and taxed("fixed", ("t14_5", "t5_5")),
         f"fixed={total.get('fixed')}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the fixed cost carries its two taxes"
     )
     usages = [(details.get("totalUsage") or {}) for details in reports]
     ctx.check(
@@ -1766,11 +1822,13 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
             for index, usage in enumerate(usages[:3])
         ),
         f"usages={usages}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the running report carries the usage behind the cost"
     )
     ctx.check(
         "TC_I_118: the running report carries no period break-down",
         all("chargingPeriods" not in details for details in reports),
         f"reports with periods={[index for index, details in enumerate(reports) if 'chargingPeriods' in details]}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the running report carries no period break-down"
     )
     await common.stop_authorized(ctx)
     await common.ev_disconnected(ctx)
@@ -1789,6 +1847,7 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         and float(by_type.get("chargingtime") or 0) > 0
         and float(by_type.get("idletime") or 0) == 0,
         f"periods={periods}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the final report breaks the cost down by period"
     )
     final_usage = final.get("totalUsage") or {}
     duration = 0.0
@@ -1805,6 +1864,7 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         and abs(int(final_usage.get("chargingTime") or 0) - duration) <= 2
         and int(final_usage.get("idleTime") or 0) == 0,
         f"totalUsage={final_usage} duration={duration}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the final report carries the usage of the session"
     )
     check_station_payloads(ctx, "I118")
 
