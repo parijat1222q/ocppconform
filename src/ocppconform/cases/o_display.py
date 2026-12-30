@@ -198,7 +198,9 @@ async def run_o_04_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _installed(ctx, 1)
     cleared = await ctx.send("ClearDisplayMessage", {"id": 1})
-    ctx.check_equal("O04: ClearDisplayMessageResponse status is Accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal("O04: ClearDisplayMessageResponse status is Accepted", cleared.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_04_CS, tool validation on the ClearDisplayMessageResponse: status Accepted"
+    )
     response = await ctx.send("GetDisplayMessages", {"requestId": 104, "id": [1]})
     ctx.check_equal(
         "O04: the cleared message is no longer reported", response.get("status"), "Unknown"
@@ -224,7 +226,10 @@ async def run_o_04_cs(ctx: CaseContext) -> None:
 async def run_o_05_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("ClearDisplayMessage", {"id": 4242})
-    ctx.check_equal("O05: ClearDisplayMessageResponse status is Unknown", response.get("status"), "Unknown")
+    ctx.check_equal("O05: ClearDisplayMessageResponse status is Unknown", response.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_05_CS, tool validation on the ClearDisplayMessageResponse: an id the station"
+        "does not hold is answered Unknown"
+    )
 
 
 @case(
