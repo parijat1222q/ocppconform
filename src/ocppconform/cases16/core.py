@@ -3874,7 +3874,10 @@ async def tc_079_cs(ctx: Case16Context) -> None:
     )
     await ctx.settle(0.5)
     ctx.check("the station accepts the request and names the file", bool(answer.get("filename")),
-              f"answer {answer}")
+              f"answer {answer}",
+        fr="OCTT 1.6 (2026-02) TC_079_CS, step 2 tool validation: GetLog.conf status is Accepted and the file is"
+        "named"
+    )
     uploaded = ctx.files.uploads_of("security.log") if ctx.files is not None else []
     if uploaded or (ctx.files is not None and getattr(ctx.cp, "external", False)):
         # The log the station says it uploaded has to arrive: a station that dials in and
@@ -3882,10 +3885,19 @@ async def tc_079_cs(ctx: Case16Context) -> None:
         upload = uploaded[-1] if uploaded else None
         ctx.check("the station uploaded the security log to the location it was given",
                   upload is not None and upload.size > 0,
-                  f"{upload.size} bytes arrived" if upload is not None else "the station never uploaded the log")
+                  f"{upload.size} bytes arrived" if upload is not None else "the station never uploaded the log",
+            fr="OCTT 1.6 (2026-02) TC_079_CS, step 3: the Charge Point uploads the security log to the"
+            "log.remoteLocation it was given"
+        )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("LogStatusNotification")]
-    ctx.check("the station reports Idle", "Idle" in statuses, f"statuses {statuses}")
-    ctx.check("the station reports Uploading", "Uploading" in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Idle", "Idle" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_079_CS, step 5 tool validation: LogStatusNotification.req status Idle once the"
+        "upload finished"
+    )
+    ctx.check("the station reports Uploading", "Uploading" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_079_CS, step 3 tool validation: LogStatusNotification.req status Uploading"
+        "with the requestId of the GetLog.req"
+    )
     ctx.check("the station reports Uploaded", "Uploaded" in statuses, f"statuses {statuses}")
 
 
