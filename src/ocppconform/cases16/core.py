@@ -3849,9 +3849,14 @@ async def tc_082_cs(ctx: Case16Context) -> None:
     await ctx.cp.begin_session(1, meter_start=0)
     answer = await ctx.send("SetChargingProfile", {"connectorId": 1, "csChargingProfiles": _profile("TxDefaultProfile", 13)})
     ctx.check_equal("the station accepts a TxDefaultProfile during a transaction",
-                    answer.get("status"), "Accepted")
+                    answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_082_CS, step 2 tool validation: SetChargingProfile.conf status is Accepted for"
+        "a TxDefaultProfile sent during a transaction"
+    )
     ctx.check("the profile is stored", bool(ctx.cp.charging_profiles),
-              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}")
+              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}",
+        fr="OCTT 1.6 (2026-02) TC_082_CS, 1.6 §5.6: a profile the CSMS sets during a transaction is stored"
+    )
 
 
 @case16(
