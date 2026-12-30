@@ -142,7 +142,9 @@ async def run_o_02_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 102) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
-    ctx.check("O02: both messages are reported", ids == [1, 2], f"ids={ids}")
+    ctx.check("O02: both messages are reported", ids == [1, 2], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_02_CS, both messages the station holds are reported with their ids"
+    )
 
 
 @case(
@@ -164,7 +166,10 @@ async def run_o_02_cs(ctx: CaseContext) -> None:
 async def run_o_03_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("GetDisplayMessages", {"requestId": 103})
-    ctx.check_equal("O03: GetDisplayMessagesResponse status is Unknown", response.get("status"), "Unknown")
+    ctx.check_equal("O03: GetDisplayMessagesResponse status is Unknown", response.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_03_CS, tool validation on the GetDisplayMessagesResponse: a requestId the"
+        "station does not know is answered Unknown"
+    )
     await ctx.settle(0.2)
     ctx.check(
         "O03: no message is reported",
