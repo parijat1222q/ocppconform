@@ -1845,7 +1845,12 @@ async def tc_i_119_cs_21(ctx: CaseContext) -> None:
         },
     }
     answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
-    ctx.check_equal("TC_I_119: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_119: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_119_CS, step 2 tool validation (status Accepted)",
+    )
     await common.energy_transfer_started(ctx)
     started = [event for event in common.tx_events(ctx) if event.get("eventType") == "Started"]
     await ctx.collect(["TransactionEvent"], 48.0)
@@ -1860,16 +1865,38 @@ async def tc_i_119_cs_21(ctx: CaseContext) -> None:
         return None if "exclTax" not in entry else float(entry["exclTax"])
 
     costs = [charging_cost(details) for details in reports]
+    fixed_costs = [
+        ((details.get("totalCost") or {}).get("fixed") or {}) for details in reports
+    ]
+    ctx.check(
+        "TC_I_119: every running report carries the fixed cost with its own tax",
+        bool(reports)
+        and all(
+            abs(float(fixed.get("exclTax") or 0) - 10.0) <= 0.01
+            and abs(float(fixed.get("inclTax") or 0) - 10.5) <= 0.01
+            and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["t5_0"]
+            and [float(rate.get("tax") or 0) for rate in (fixed.get("taxRates") or [])] == [5.0]
+            for fixed in fixed_costs
+        ),
+        f"fixed costs={fixed_costs}",
+        fr="Part 6 TC_I_119_CS, tool validations on the running-cost reports (totalCost.fixed.exclTax 10, "
+        "totalCost.fixed.inclTax exclTax * 1.05, fixed.taxRates[0].type t5_0, fixed.taxRates[0].tax 5.0)",
+    )
     ctx.check(
         "TC_I_119: the conditioned price is not charged before its condition holds",
         len(costs) >= 2
         and all(cost is not None and abs(cost - 15 * (index + 1)) <= 1.5 for index, cost in enumerate(costs[:2])),
         f"charging-time costs={costs}",
+        fr="Part 6 TC_I_119_CS, first two running-cost tool validations (totalUsage.chargingTime 15 then 30, "
+        "totalCost.chargingTime.exclTax 15 then 30, inclTax exclTax * 1.2, taxRates[0].type t20 and tax 20)",
     )
     ctx.check(
         "TC_I_119: the conditioned price is charged once it holds",
         len(costs) >= 3 and costs[2] is not None and abs(costs[2] - 31.5) <= 2.0,
         f"charging-time costs={costs}",
+        fr="Part 6 TC_I_119_CS, third running-cost tool validation (totalUsage.chargingTime 45 with "
+        "totalCost.chargingTime.exclTax 31.50, where the conditioned 6.00 per minute applies after the "
+        "first 30 seconds)",
     )
     await common.stop_authorized(ctx)
     await common.ev_disconnected(ctx)
@@ -1889,6 +1916,8 @@ async def tc_i_119_cs_21(ctx: CaseContext) -> None:
         "TC_I_119: the final report prices each period at its own rate",
         charging_cost(final) is not None and abs(float(charging_cost(final)) - expected) <= 1.5,
         f"charging-time cost={charging_cost(final)} expected about {expected:.2f}",
+        fr="Part 6 TC_I_119_CS, Ended tool validation (totalCost.chargingTime.exclTax is 30 * the first "
+        "rate plus the rest at the conditioned rate, inclTax exclTax * 1.2)",
     )
     periods = final.get("chargingPeriods") or []
     volumes = [
@@ -1911,6 +1940,8 @@ async def tc_i_119_cs_21(ctx: CaseContext) -> None:
         and abs(volumes[1] - max(0.0, duration - 30)) <= 2.0
         and periods[0].get("startPeriod") == ((started[-1].get("timestamp")) if started else None),
         f"period volumes={volumes} starts={[period.get('startPeriod') for period in periods]}",
+        fr="Part 6 TC_I_119_CS, Ended tool validation (chargingPeriods[0] starts at TxStartDateTime with a "
+        "ChargingTime volume of 30, chargingPeriods[1] starts 30 seconds later with the rest of the session)",
     )
     check_station_payloads(ctx, "I119")
 
