@@ -804,22 +804,62 @@ async def _group_stop(ctx: CaseContext, *, cached: bool, label: str) -> None:
         ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted", "groupIdToken": {"idToken": GROUP_ID, "type": "ISO14443"}}})
         await common.ev_connected_pre_session(ctx)
         await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
+        first_authorize = (ctx.cp_calls("Authorize")[-1].payload or {}) if ctx.cp_calls("Authorize") else {}
+        first_token = first_authorize.get("idToken") or {}
         ctx.check(
             f"{label}: the AuthorizeRequest carries the first idToken",
-            (ctx.cp_calls("Authorize")[-1].payload or {}).get("idToken", {}).get("idToken") == ctx.cp.cfg.valid_id_token
-            if ctx.cp_calls("Authorize")
-            else False,
-            "no AuthorizeRequest",
+            first_token.get("idToken") == ctx.cp.cfg.valid_id_token
+            and first_token.get("type") == ctx.cp.cfg.id_token_type,
+            f"idToken={first_token}",
         )
     await ctx.cp.start_energy_transfer()
+    started = [
+        payload
+        for payload in _tx(ctx)
+        if payload.get("eventType") == "Started" and payload.get("idToken")
+    ]
+    started_token = (started[0].get("idToken") or {}) if started else {}
+    ctx.check(
+        f"{label}: the Started event carries the token and the trigger that started it",
+        bool(started)
+        and started[0].get("triggerReason") in ("Authorized", "RemoteStart")
+        and started_token.get("idToken") == ctx.cp.cfg.valid_id_token
+        and started_token.get("type") == ctx.cp.cfg.id_token_type,
+        f"started={started[:1]}",
+        fr="Part 6 TC_C_39_CS, Table 78 step 3 tool validation (a TransactionEventRequest with "
+        "triggerReason Authorized and idToken.idToken and idToken.type the configured valid values); "
+        "TC_C_41_CS validates the same on the cached variant",
+    )
     before = len(ctx.cp_calls("TransactionEvent"))
+    authorize_before = len(ctx.cp_calls("Authorize"))
     await ctx.cp.present_token(OTHER_VALID)
     events = _tx(ctx, before)
+    stop = [event for event in events if event.get("triggerReason") == "StopAuthorized"]
+    stop_token = (stop[0].get("idToken") or {}) if stop else {}
     ctx.check(
         f"{label}: the second token in the group stops the transaction",
-        any(event.get("triggerReason") == "StopAuthorized" for event in events),
-        f"events={[e.get('triggerReason') for e in events]}",
+        bool(stop)
+        and stop[0].get("eventType") in ("Updated", "Ended")
+        and stop_token.get("idToken") == OTHER_VALID
+        and stop_token.get("type") == ctx.cp.cfg.id_token_type,
+        f"events={[e.get('triggerReason') for e in events]} stop={stop[:1]}",
     )
+    if not cached:
+        # The group token's own AuthorizeRequest (Table 78 step 6): the station asks the CSMS about
+        # the token that stopped the session, with its value and type.
+        asks = [frame.payload or {} for frame in ctx.cp_calls("Authorize")][authorize_before:]
+        group_tokens = [(ask.get("idToken") or {}) for ask in asks]
+        ctx.check(
+            f"{label}: the second token is authorized by the CSMS",
+            any(
+                token.get("idToken") == OTHER_VALID and token.get("type") == ctx.cp.cfg.id_token_type
+                for token in group_tokens
+            ),
+            f"tokens={group_tokens}",
+            fr="Part 6 TC_C_39_CS, Table 78 step 6 tool validation (a second AuthorizeRequest with "
+            "idToken.idToken and idToken.type the configured valid values for the token that ended "
+            "the session)",
+        )
 
 
 @_auth_case(

@@ -3579,7 +3579,10 @@ class ReferenceChargePoint:
                 self._spawn(self._end_transaction_late(key), name="cp-late-tx-ended")
                 return status
             if (same_group and not self.faults.on("group_stop_ignored")) or self.faults.on("stop_on_any_token"):
-                await self._tx_stop(key, "StopAuthorized", "Local", charging_state="EVConnected")
+                # The event names the token that ended the transaction (C09.FR.03, Table 78 step 8).
+                await self._tx_stop(
+                    key, "StopAuthorized", "Local", charging_state="EVConnected", id_token=token
+                )
                 return status
         local_stop_suppressed = any(
             self.faults.on(name)
@@ -3592,7 +3595,9 @@ class ReferenceChargePoint:
         )
         if transaction is not None and self.tx_stop_points and not local_stop_suppressed:
             if status == "Accepted" and transaction.id_token in (None, token):
-                await self._tx_stop(key, "StopAuthorized", "Local", charging_state="EVConnected")
+                await self._tx_stop(
+                    key, "StopAuthorized", "Local", charging_state="EVConnected", id_token=token
+                )
                 return status
         if status != "Accepted" and transaction is not None and self.faults.on("invalid_group_token_stops_late"):
             # The same deviation as invalid_group_token_stops, 0.6s later than a case reading after
