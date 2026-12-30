@@ -297,6 +297,18 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         "N105: the periodic monitor with a stream is accepted",
         result.get("status") == "Accepted" and result.get("id") is not None and result.get("type") == "Periodic",
         f"result={result}",
+        fr="Part 6 TC_N_105_CS, step 2 tool validation (setMonitoringResult[0].id not omitted, status "
+        "Accepted, type Periodic)",
+    )
+    ctx.check(
+        "N105: the result names the monitor the CSMS set",
+        result.get("severity") == 4
+        and (result.get("component") or {}).get("name") == "EVSE"
+        and ((result.get("component") or {}).get("evse") or {}).get("id") == ctx.cp.cfg.evse_id
+        and (result.get("variable") or {}).get("name") == "Power",
+        f"result={result}",
+        fr="Part 6 TC_N_105_CS, step 2 tool validation (severity, component.name, component.evse.id and "
+        "variable.name are the ones the monitor was set with)",
     )
     monitor_id = result.get("id")
     await ctx.settle(0.5)
@@ -308,13 +320,22 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         and (stream.get("params") or {}).get("interval") == 2
         and (stream.get("params") or {}).get("values") == 30,
         f"open requests={opened}",
+        fr="Part 6 TC_N_105_CS, step 3 tool validation (constantStreamData.id not omitted, "
+        "variableMonitoringId is the id from step 2, params.interval 2 and params.values 30)",
     )
     await ctx.settle(2.6)
     streams = ctx.cp_calls("NotifyPeriodicEventStream")
     ctx.check(
         "N105: the stream carries the values while it is open",
-        bool(streams) and streams[-1].payload is not None,
-        f"NotifyPeriodicEventStreams={len(streams)}",
+        bool(streams)
+        and streams[-1].payload is not None
+        and bool((streams[-1].payload or {}).get("data"))
+        and (streams[-1].payload or {}).get("id") == stream.get("id"),
+        f"NotifyPeriodicEventStreams={len(streams)} data={[(frame.payload or {}).get('data') for frame in streams]}",
+        fr="Part 6 TC_N_105_CS, tool validation on the stream (the data array names the stream the station "
+        "opened). The table counts 9 or 10 elements because its monitor runs at interval 10 for 30 values; "
+        "this case runs the same monitor at interval 2 so the window is seconds, so the count is not the "
+        "table's and is not asserted - the stream id and the values are.",
     )
     periodic = [
         event
@@ -440,6 +461,8 @@ async def tc_n_106_cs_21(ctx: CaseContext) -> None:
         and (stream.get("params") or {}).get("interval") == 2
         and (stream.get("params") or {}).get("values") == 30,
         f"open requests={opened}",
+        fr="Part 6 TC_N_105_CS, step 3 tool validation (constantStreamData.id not omitted, "
+        "variableMonitoringId is the id from step 2, params.interval 2 and params.values 30)",
     )
     await ctx.settle(2.6)
     periodic = [
