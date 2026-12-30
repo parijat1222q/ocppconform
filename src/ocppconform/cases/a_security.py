@@ -113,17 +113,22 @@ async def tc_a_01_cs(ctx: CaseContext) -> None:
         "the upgrade request carries a Basic Authorization header",
         auth.present and auth.scheme_ok,
         f"Authorization header was {auth.raw!r}",
+        fr="Part 6 (2023-06-30) TC_A_01_CS, the upgrade request carries a Basic Authorization header"
     )
-    ctx.check_equal("Authorization username equals the identity in the URL", auth.username, session.identity)
+    ctx.check_equal("Authorization username equals the identity in the URL", auth.username, session.identity,
+        fr="Part 6 (2023-06-30) TC_A_01_CS, Authorization username equals the identity in the URL"
+    )
     ctx.check(
         "BasicAuthPassword is 16 to 40 characters",
         auth.password_length_ok,
         f"password length was {len(auth.password or '')}",
+        fr="Part 6 (2023-06-30) TC_A_01_CS, BasicAuthPassword is 16 to 40 characters"
     )
     ctx.check(
         "BasicAuthPassword uses only allowed characters",
         auth.charset_ok,
         "password contains characters outside the identifierString set",
+        fr="Part 6 (2023-06-30) TC_A_01_CS, BasicAuthPassword uses only allowed characters"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 changes the BasicAuthPassword datatype from identifierString to
@@ -135,6 +140,7 @@ async def tc_a_01_cs(ctx: CaseContext) -> None:
             "A01: BasicAuthPassword is sent exactly as configured, case included",
             auth.password,
             ctx.cp.cfg.basic_auth_password,
+            fr="Part 6 (2023-06-30) TC_A_01_CS, BasicAuthPassword is sent exactly as configured, case included"
         )
 
 
@@ -186,6 +192,7 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
         "the WebSocket upgrade happens inside a TLS session",
         info is not None,
         f"the upgrade carried a TLS session, {info.version}" if info is not None else "the session is plain ws://",
+        fr="Part 6 (2023-06-30) TC_A_04_CS, the WebSocket upgrade happens inside a TLS session"
     )
     if info is None:
         return
@@ -193,17 +200,20 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
         "the negotiated TLS version is 1.2 or above",
         info.version in ("TLSv1.2", "TLSv1.3"),
         f"negotiated {info.version}",
+        fr="Part 6 (2023-06-30) TC_A_04_CS, the negotiated TLS version is 1.2 or above"
     )
     ctx.check(
         "the negotiated cipher suite is one the document requires",
         tls.cipher_family_satisfied(info.cipher),
         f"negotiated {info.cipher}",
+        fr="Part 6 (2023-06-30) TC_A_04_CS, the negotiated cipher suite is one the document requires"
     )
     cert = ctx.csms.session.server_certificate if ctx.csms.session else None
     ctx.check(
         "the server certificate names the CSMS host",
         cert is not None and cert.matches_name(ctx.cp.cfg.server_hostname),
         f"certificate names {cert.san if cert else None}",
+        fr="Part 6 (2023-06-30) TC_A_04_CS, the server certificate names the CSMS host"
     )
 
 
@@ -248,18 +258,21 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
         "the first TLS handshake is refused because the server certificate is not trusted",
         any(kind == "InvalidCsmsCertificate" for _url, kind, _detail in refusals),
         f"recorded TLS failures={refusals}",
+        fr="Part 6 (2023-06-30) TC_A_05_CS, the first TLS handshake is refused because the server certificate is not trusted"
     )
     cert = ctx.csms.session.server_certificate if ctx.csms.session else None
     ctx.check(
         "the charge point retries and completes a TLS handshake against the trusted listener",
         cert is not None and cert.issuer_common_name == "ocppconform Test Root CA 1",
         f"final certificate issuer={getattr(cert, 'issuer_common_name', None)}",
+        fr="Part 6 (2023-06-30) TC_A_05_CS, the charge point retries and completes a TLS handshake against the trusted listener"
     )
     events = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check_in(
         "a SecurityEventNotification with type InvalidCsmsCertificate is sent",
         "InvalidCsmsCertificate",
         events,
+        fr="Part 6 (2023-06-30) TC_A_05_CS, a SecurityEventNotification with type InvalidCsmsCertificate is sent"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 mandates five generated certificate kinds where Edition 3 named three optional
@@ -292,6 +305,7 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
                 f"A05: a certificate with a {label} is refused",
                 any(kind == "InvalidCsmsCertificate" for _url, kind, _detail in refusals),
                 f"recorded TLS failures={refusals}",
+                fr="Part 6 (2023-06-30) TC_A_05_CS, a certificate with a  is refused"
             )
             reported = [
                 frame
@@ -299,7 +313,9 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
                 if (frame.payload or {}).get("type") == "InvalidCsmsCertificate"
             ]
             if len(reported) > len(reported_before):
-                ctx.check(f"A05: the {label} refusal is reported with InvalidCsmsCertificate", True, "")
+                ctx.check(f"A05: the {label} refusal is reported with InvalidCsmsCertificate", True, "",
+                    fr="Part 6 (2023-06-30) TC_A_05_CS, the  refusal is reported with InvalidCsmsCertificate"
+                )
             else:
                 pending.append(label)
         await ctx.cp.disconnect()
@@ -319,6 +335,7 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
             "A05: the charge point completes a handshake against the trusted listener after the five",
             final is not None and final.issuer_common_name == "ocppconform Test Root CA 1",
             f"final certificate issuer={getattr(final, 'issuer_common_name', None)}",
+            fr="Part 6 (2023-06-30) TC_A_05_CS, the charge point completes a handshake against the trusted listener after the five"
         )
         # The station can only report a refusal once it is back on a CSMS, so the notifications
         # are counted here rather than per attempt: each of the five is either reported at the
@@ -332,6 +349,7 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
             "A05: each of the five refusals is reported with InvalidCsmsCertificate",
             len(reported) >= 1 + len(kinds),
             f"notifications={len(reported)}, carried={pending}",
+            fr="Part 6 (2023-06-30) TC_A_05_CS, each of the five refusals is reported with InvalidCsmsCertificate"
         )
 
 
@@ -372,23 +390,27 @@ async def tc_a_06_cs(ctx: CaseContext) -> None:
         "the charge point offers TLS 1.2 or above in its ClientHello",
         bool(hellos) and hellos[0].offers_tls_12_or_above,
         f"offered versions={hellos[0].versions if hellos else None}",
+        fr="Part 6 (2023-06-30) TC_A_06_CS, the charge point offers TLS 1.2 or above in its ClientHello"
     )
     ctx.check(
         "the handshake against the legacy listener fails",
         any(kind == "InvalidTLSVersion" for _url, kind, _detail in ctx.cp.tls_failure_log),
         f"recorded TLS failures={ctx.cp.tls_failure_log}",
+        fr="Part 6 (2023-06-30) TC_A_06_CS, the handshake against the legacy listener fails"
     )
     events = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check_in(
         "a SecurityEventNotification with type InvalidTLSVersion is sent",
         "InvalidTLSVersion",
         events,
+        fr="Part 6 (2023-06-30) TC_A_06_CS, a SecurityEventNotification with type InvalidTLSVersion is sent"
     )
     info = _session_tls(ctx)
     ctx.check(
         "the charge point retries and completes TLS against the modern listener",
         info is not None and info.version in ("TLSv1.2", "TLSv1.3"),
         f"final session TLS={getattr(info, 'version', None)}",
+        fr="Part 6 (2023-06-30) TC_A_06_CS, the charge point retries and completes TLS against the modern listener"
     )
 
 
@@ -446,6 +468,7 @@ async def tc_a_07_cs(ctx: CaseContext) -> None:
         "the TLS handshake completes with a client certificate presented",
         cert is not None,
         "the CSMS received no client certificate",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the TLS handshake completes with a client certificate presented"
     )
     # Tool validations, step 4. The version floor and the cipher suites are properties of
     # the handshake the test system terminates, so they are read from the session the
@@ -457,11 +480,13 @@ async def tc_a_07_cs(ctx: CaseContext) -> None:
         "the negotiated TLS version is 1.2 or above",
         info is not None and info.version in ("TLSv1.2", "TLSv1.3"),
         f"negotiated {getattr(info, 'version', None) or 'no TLS session'}",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the negotiated TLS version is 1.2 or above"
     )
     ctx.check(
         "the negotiated cipher suite is one the document requires",
         info is not None and tls.cipher_family_satisfied(info.cipher),
         f"negotiated {getattr(info, 'cipher', '') or 'no TLS session'}",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the negotiated cipher suite is one the document requires"
     )
     if cert is None:
         return
@@ -469,11 +494,13 @@ async def tc_a_07_cs(ctx: CaseContext) -> None:
         "the client certificate commonName is the charging station serial number",
         cert.common_name,
         ctx.cp.cfg.identity,
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the client certificate commonName is the charging station serial number"
     )
     ctx.check(
         "the client certificate key meets the strength the document asks for",
         key_is_strong(cert.key_type, cert.key_bits),
         f"key is {cert.key_type} {cert.key_bits} bits",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the client certificate key meets the strength the document asks for"
     )
     # "Transmitted in the X.509 format encoded in PEM": the handshake carries the DER the
     # PEM wraps, so what the test system can see is that the bytes parse as an X.509
@@ -483,13 +510,17 @@ async def tc_a_07_cs(ctx: CaseContext) -> None:
         "the client certificate is an X.509 certificate the test system can parse",
         bool(cert.tbs and cert.signature and cert.subject),
         f"parsed subject={cert.subject!r}, signed part {len(cert.tbs)} bytes",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the client certificate is an X.509 certificate the test system can parse"
     )
     ctx.check(
         "the client certificate carries a serial number",
         bool(cert.serial),
         f"serial={cert.serial!r}",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the client certificate carries a serial number"
     )
-    ctx.check("the client certificate is inside its validity window", cert.valid_at(), f"valid until {cert.not_after}")
+    ctx.check("the client certificate is inside its validity window", cert.valid_at(), f"valid until {cert.not_after}",
+        fr="Part 6 (2023-06-30) TC_A_07_CS, the client certificate is inside its validity window"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -528,6 +559,7 @@ async def tc_a_09_cs(ctx: CaseContext) -> None:
         "SetVariablesResponse.attributeStatus is Accepted or RebootRequired",
         status in ("Accepted", "RebootRequired"),
         f"attributeStatus={status}",
+        fr="Part 6 (2023-06-30) TC_A_09_CS, SetVariablesResponse.attributeStatus is Accepted or RebootRequired"
     )
     if status == "RebootRequired":
         # A station that answers RebootRequired will not use the new password until it
@@ -545,13 +577,20 @@ async def tc_a_09_cs(ctx: CaseContext) -> None:
         "the charge point opens a new WebSocket upgrade",
         session is not None,
         f"no reconnect within {REBOOT_WINDOW_S:g}s",
+        fr="Part 6 (2023-06-30) TC_A_09_CS, the charge point opens a new WebSocket upgrade"
     )
     if session is None:
         return
-    ctx.check_equal("the new upgrade authenticates with the new password", session.basic_auth.password, NEW_PASSWORD)
-    ctx.check_equal("the username is still the identity in the URL", session.basic_auth.username, session.identity)
+    ctx.check_equal("the new upgrade authenticates with the new password", session.basic_auth.password, NEW_PASSWORD,
+        fr="Part 6 (2023-06-30) TC_A_09_CS, the new upgrade authenticates with the new password"
+    )
+    ctx.check_equal("the username is still the identity in the URL", session.basic_auth.username, session.identity,
+        fr="Part 6 (2023-06-30) TC_A_09_CS, the username is still the identity in the URL"
+    )
     await ctx.settle(0.3)
-    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 (2023-06-30) TC_A_09_CS, the boot on the new connection is accepted"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -595,7 +634,9 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
     before = ctx.csms.connection_count
     results = await common.set_variables(ctx, [("SecurityCtrlr", "BasicAuthPassword", "short-pass")])
     status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for a 10-character password", status, "Rejected")
+    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for a 10-character password", status, "Rejected",
+        fr="Part 6 (2023-06-30) TC_A_10_CS, SetVariablesResponse.attributeStatus is Rejected for a 10-character password"
+    )
 
     await ctx.send("Reset", {"type": "Immediate"})
     try:
@@ -606,6 +647,7 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
         "the charge point reconnects after a reset",
         session is not None,
         f"no reconnect within {REBOOT_WINDOW_S:g}s",
+        fr="Part 6 (2023-06-30) TC_A_10_CS, the charge point reconnects after a reset"
     )
     if session is None:
         return
@@ -613,9 +655,12 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
         "the new connection still uses the password the station was configured with",
         session.basic_auth.password,
         old_password,
+        fr="Part 6 (2023-06-30) TC_A_10_CS, the new connection still uses the password the station was configured with"
     )
     await ctx.settle(0.3)
-    ctx.check_equal("the boot on that connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the boot on that connection is accepted", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 (2023-06-30) TC_A_10_CS, the boot on that connection is accepted"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -735,11 +780,14 @@ async def tc_a_11_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
     )
-    ctx.check_equal("CertificateSignedResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("CertificateSignedResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2023-06-30) TC_A_11_CS, CertificateSignedResponse.status is Accepted"
+    )
     ctx.check(
         "the certificate is stored as ChargingStationCertificate",
         any(cert.common_name == ctx.cp.cfg.identity for cert in ctx.cp.installed.get("ChargingStationCertificate", [])),
         f"installed={[c.common_name for c in ctx.cp.installed.get('ChargingStationCertificate', [])]}",
+        fr="Part 6 (2023-06-30) TC_A_11_CS, the certificate is stored as ChargingStationCertificate"
     )
 
 
@@ -778,12 +826,15 @@ async def tc_a_14_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "ChargingStationCertificate"}
     )
-    ctx.check_equal("CertificateSignedResponse.status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("CertificateSignedResponse.status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2023-06-30) TC_A_14_CS, CertificateSignedResponse.status is Rejected"
+    )
     events = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check_in(
         "a SecurityEventNotification with type InvalidChargingStationCertificate is sent",
         "InvalidChargingStationCertificate",
         events,
+        fr="Part 6 (2023-06-30) TC_A_14_CS, a SecurityEventNotification with type InvalidChargingStationCertificate is sent"
     )
 
 
@@ -827,11 +878,14 @@ async def tc_a_15_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("SignCertificate"))
     await ctx.settle(1.4)
     after = len(ctx.cp_calls("SignCertificate"))
-    ctx.check_equal("no further SignCertificateRequest is sent after the CSMS rejects the CSR", after, before)
+    ctx.check_equal("no further SignCertificateRequest is sent after the CSMS rejects the CSR", after, before,
+        fr="Part 6 (2023-06-30) TC_A_15_CS, no further SignCertificateRequest is sent after the CSMS rejects the CSR"
+    )
     ctx.check(
         "no certificate is installed",
         not ctx.cp.installed.get("ChargingStationCertificate"),
         f"installed={[c.common_name for c in ctx.cp.installed.get('ChargingStationCertificate', [])]}",
+        fr="Part 6 (2023-06-30) TC_A_15_CS, no certificate is installed"
     )
 
 
@@ -881,11 +935,13 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
         "the first SignCertificateRequest is followed by a retry after CertSigningWaitMinimum",
         len(requests) >= 2,
         f"{len(requests)} SignCertificateRequest(s) seen",
+        fr="Part 6 (2023-06-30) TC_A_23_CS, the first SignCertificateRequest is followed by a retry after CertSigningWaitMinimum"
     )
     ctx.check(
         "a third SignCertificateRequest follows the second wait",
         len(requests) >= 3,
         f"{len(requests)} SignCertificateRequest(s) seen, CertSigningRepeatTimes is 2",
+        fr="Part 6 (2023-06-30) TC_A_23_CS, a third SignCertificateRequest follows the second wait"
     )
     if len(requests) >= 3:
         first_gap = requests[1].t - requests[0].t
@@ -894,6 +950,7 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
             "the second wait is twice the first",
             first_gap >= 0.9 and second_gap >= 1.8 and second_gap > first_gap * 1.5,
             f"first wait {first_gap:.2f}s, second wait {second_gap:.2f}s, CertSigningWaitMinimum is 1s",
+            fr="Part 6 (2023-06-30) TC_A_23_CS, the second wait is twice the first"
         )
     if ctx.part6_edition >= 4:
         # Edition 4 has the CSMS answer every SignCertificateRequest it accepted (steps 11,
@@ -917,11 +974,13 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
             "A23: every CertificateSignedResponse status is Accepted or Rejected",
             all(status in ("Accepted", "Rejected") for status in statuses),
             f"statuses={statuses}",
+            fr="Part 6 (2023-06-30) TC_A_23_CS, every CertificateSignedResponse status is Accepted or Rejected"
         )
         ctx.check(
             "A23: at least one CertificateSignedResponse is Accepted",
             "Accepted" in statuses,
             f"statuses={statuses}",
+            fr="Part 6 (2023-06-30) TC_A_23_CS, at least one CertificateSignedResponse is Accepted"
         )
     else:
         chain = _signed_chain(ctx, "A23")
@@ -934,6 +993,7 @@ async def tc_a_23_cs(ctx: CaseContext) -> None:
             "CertificateSignedResponse.status is Accepted once the CSMS finally answers",
             response.get("status"),
             "Accepted",
+            fr="Part 6 (2023-06-30) TC_A_23_CS, CertificateSignedResponse.status is Accepted once the CSMS finally answers"
         )
 
 
@@ -1073,13 +1133,16 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         },
     }
     response = await ctx.send("SetNetworkProfile", profile)
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2023-06-30) TC_A_19_CS, SetNetworkProfileResponse.status is Accepted"
+    )
     results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
     status = results[0].get("attributeStatus") if results else None
     ctx.check(
         "SetVariablesResponse.attributeStatus is Accepted or RebootRequired",
         status in ("Accepted", "RebootRequired"),
         f"attributeStatus={status}",
+        fr="Part 6 (2023-06-30) TC_A_19_CS, SetVariablesResponse.attributeStatus is Accepted or RebootRequired"
     )
     try:
         session = await ctx.csms.wait_for_cp(timeout=8.0, after=before)
@@ -1089,6 +1152,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "the charge point reconnects over TLS (security profile 2)",
         session is not None and session.tls is not None and session.tls.version in ("TLSv1.2", "TLSv1.3"),
         f"session TLS={getattr(getattr(session, 'tls', None), 'version', None)}",
+        fr="Part 6 (2023-06-30) TC_A_19_CS, the charge point reconnects over TLS (security profile 2)"
     )
     await ctx.settle(0.4)
     profile_value = await common.get_variable(ctx, "SecurityCtrlr", "SecurityProfile")
@@ -1096,6 +1160,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "SecurityCtrlr.SecurityProfile reads back as 2",
         (profile_value or {}).get("attributeValue"),
         "2",
+        fr="Part 6 (2023-06-30) TC_A_19_CS, SecurityCtrlr.SecurityProfile reads back as 2"
     )
     priority = await common.get_variable(ctx, "OCPPCommCtrlr", "NetworkConfigurationPriority")
     value = (priority or {}).get("attributeValue") or ""
@@ -1103,6 +1168,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "NetworkConfigurationPriority no longer contains the old slot",
         str(active_slot) not in [part.strip() for part in value.split(",")],
         f"NetworkConfigurationPriority={value!r}",
+        fr="Part 6 (2023-06-30) TC_A_19_CS, NetworkConfigurationPriority no longer contains the old slot"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 runs steps 15 to 18 when the station upgraded from security profile 1
@@ -1126,6 +1192,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
             "A19: the station does not reconnect using security profile 1",
             ctx.csms.connection_count == before_plain,
             f"{ctx.csms.connection_count - before_plain} connection(s) after the server offered profile 1 only",
+            fr="Part 6 (2023-06-30) TC_A_19_CS, the station does not reconnect using security profile 1"
         )
         await ctx.csms.close_listener(plain, release=True)
         await ctx.csms.add_listener(port=port, tls_options=ServerOptions())
@@ -1137,6 +1204,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
             "A19: the station reconnects once security profile 2 is served again",
             again is not None and again.tls is not None,
             f"session TLS={getattr(getattr(again, 'tls', None), 'version', None)}",
+            fr="Part 6 (2023-06-30) TC_A_19_CS, the station reconnects once security profile 2 is served again"
         )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
@@ -1202,6 +1270,7 @@ async def tc_a_20_cs(ctx: CaseContext) -> None:
             "A20: SetNetworkProfileResponse.status is Accepted or Rejected",
             response.get("status"),
             ("Accepted", "Rejected"),
+            fr="Part 6 (2023-06-30) TC_A_20_CS, SetNetworkProfileResponse.status is Accepted or Rejected"
         )
         if response.get("status") == "Rejected":
             # Errata 2026-11 6.2.1: "If the Charging Station responds with a
@@ -1215,24 +1284,31 @@ async def tc_a_20_cs(ctx: CaseContext) -> None:
                 "A20: the station that rejected the profile keeps its current connection",
                 ctx.csms.connection_count,
                 before,
+                fr="Part 6 (2023-06-30) TC_A_20_CS, the station that rejected the profile keeps its current connection"
             )
             answered = await common.get_variable(ctx, "OCPPCommCtrlr", "NetworkConfigurationPriority")
             ctx.check(
                 "A20: the station that rejected the profile still answers a GetVariables",
                 bool((answered or {}).get("attributeStatus")),
                 f"GetVariablesResponse={answered}",
+                fr="Part 6 (2023-06-30) TC_A_20_CS, the station that rejected the profile still answers a GetVariables"
             )
             return
     else:
-        ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+        ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2023-06-30) TC_A_20_CS, SetNetworkProfileResponse.status is Accepted"
+        )
     results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
     status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for the new priority", status, "Rejected")
+    ctx.check_equal("SetVariablesResponse.attributeStatus is Rejected for the new priority", status, "Rejected",
+        fr="Part 6 (2023-06-30) TC_A_20_CS, SetVariablesResponse.attributeStatus is Rejected for the new priority"
+    )
     await ctx.settle(0.4)
     ctx.check_equal(
         "the charge point keeps its current connection",
         ctx.csms.connection_count,
         before,
+        fr="Part 6 (2023-06-30) TC_A_20_CS, the charge point keeps its current connection"
     )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
@@ -1283,14 +1359,19 @@ async def tc_a_21_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("SetNetworkProfileResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2023-06-30) TC_A_21_CS, SetNetworkProfileResponse.status is Accepted"
+    )
     results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
     status = results[0].get("attributeStatus") if results else None
     ctx.check_equal(
-        "SetVariablesResponse.attributeStatus is Rejected for the security profile 3 slot", status, "Rejected"
+        "SetVariablesResponse.attributeStatus is Rejected for the security profile 3 slot", status, "Rejected",
+        fr="Part 6 (2023-06-30) TC_A_21_CS, SetVariablesResponse.attributeStatus is Rejected for the security profile 3 slot"
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before)
+    ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before,
+        fr="Part 6 (2023-06-30) TC_A_21_CS, the charge point keeps its current connection"
+    )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
     await leave_slot_usable(ctx)
@@ -1357,9 +1438,13 @@ async def tc_a_22_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("SetNetworkProfileResponse.status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("SetNetworkProfileResponse.status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2023-06-30) TC_A_22_CS, SetNetworkProfileResponse.status is Rejected"
+    )
     await ctx.settle(0.4)
-    ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before)
+    ctx.check_equal("the charge point keeps its current connection", ctx.csms.connection_count, before,
+        fr="Part 6 (2023-06-30) TC_A_22_CS, the charge point keeps its current connection"
+    )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
     await leave_slot_usable(ctx)
