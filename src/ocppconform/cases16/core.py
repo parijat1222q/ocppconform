@@ -2910,9 +2910,17 @@ async def tc_044_3_cs(ctx: Case16Context) -> None:
     await ctx.cp.firmware_update("http://example.invalid/fw.bin")
     await ctx.settle(0.2)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("FirmwareStatusNotification")]
-    ctx.check("the station reports Downloaded", "Downloaded" in statuses, f"statuses {statuses}")
-    ctx.check("the station reports InstallationFailed", "InstallationFailed" in statuses, f"statuses {statuses}")
-    ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Downloaded", "Downloaded" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_044_3_CS, step 3 tool validation: FirmwareStatusNotification.req status is"
+        "Downloaded"
+    )
+    ctx.check("the station reports InstallationFailed", "InstallationFailed" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_044_3_CS, step 5 tool validation: FirmwareStatusNotification.req status is"
+        "InstallationFailed"
+    )
+    ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_044_3_CS, an installation that failed never reaches Installed"
+    )
 
 
 @case16(
@@ -2940,9 +2948,17 @@ async def tc_045_2_cs(ctx: Case16Context) -> None:
     await ctx.send("GetDiagnostics", {"location": "http://example.invalid/diag.log"})
     await ctx.settle(0.3)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("DiagnosticsStatusNotification")]
-    ctx.check("the station reports Uploading", "Uploading" in statuses, f"statuses {statuses}")
-    ctx.check("the station reports UploadFailed", "UploadFailed" in statuses, f"statuses {statuses}")
-    ctx.check("the station never reports Uploaded", "Uploaded" not in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Uploading", "Uploading" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_045_2_CS, step 3 tool validation: DiagnosticsStatusNotification.req status is"
+        "Uploading"
+    )
+    ctx.check("the station reports UploadFailed", "UploadFailed" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_045_2_CS, step 5 tool validation: DiagnosticsStatusNotification.req status is"
+        "UploadFailed"
+    )
+    ctx.check("the station never reports Uploaded", "Uploaded" not in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_045_2_CS, an upload that failed never reaches Uploaded"
+    )
 
 
 @case16(
