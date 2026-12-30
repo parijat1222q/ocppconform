@@ -1278,12 +1278,17 @@ async def tc_o_39_cs(ctx: CaseContext) -> None:
             }
         },
     )
-    ctx.check_equal("O39: the message is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O39: the message is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_39_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     shown = [message.get("id") for message in ctx.cp.visible_display_messages()]
-    ctx.check("O39: the message shows while the station is faulted", 3901 in shown, f"shown={shown}")
+    ctx.check("O39: the message shows while the station is faulted", 3901 in shown, f"shown={shown}",
+        fr="Part 6 (2.0.1) TC_O_39_CS, a message for state Faulted is shown while the station is faulted"
+    )
     await ctx.cp.set_station_state("Available")
     await ctx.settle(0.3)
     shown = [message.get("id") for message in ctx.cp.visible_display_messages()]
     ctx.check(
         "O39: the message stops showing once the station is available again", 3901 not in shown, f"shown={shown}"
+        fr="Part 6 (2.0.1) TC_O_39_CS, the message is no longer shown once the station returns to Available"
     )
