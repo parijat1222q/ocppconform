@@ -3830,13 +3830,20 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
                 },
             },
         )
-        ctx.check_equal(f"K116: profile {profile_id} is accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            f"K116: profile {profile_id} is accepted",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_116_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+        )
         await ctx.settle(0.3)
         schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
         ctx.check(
             f"K116: profile {profile_id} reaches the EV as a schedule",
             bool(schedules) and bool((schedules[-1].get("chargingSchedule") or {}).get("chargingSchedulePeriod")),
             "no NotifyEVChargingSchedule with a schedule was sent",
+            fr="Part 6 TC_K_116_CS, tool validation on the NotifyEVChargingScheduleRequest (evseId is the configured "
+            "evseId and chargingSchedule must not be omitted)",
         )
 
     first = await needs_for(5000)
@@ -3844,6 +3851,18 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
         "K116: the first needs carry the energy the EV asks for and its departure time",
         ((first.get("v2xChargingParameters") or {}).get("evTargetEnergyRequest"), bool(first.get("departureTime"))),
         (5000, True),
+        fr="Part 6 TC_K_116_CS, tool validation on the first NotifyEVChargingNeedsRequest (evseId, "
+        "v2xChargingParameters.evTargetEnergyRequest 5000, controlMode ScheduledControl, departureTime "
+        "two hours ahead, acChargingParameters and dcChargingParameters omitted)",
+    )
+    ctx.check(
+        "K116: the forwarded needs carry the control mode and leave out the AC and DC parameters",
+        first.get("controlMode") == "ScheduledControl"
+        and "acChargingParameters" not in first
+        and "dcChargingParameters" not in first,
+        f"needs={first}",
+        fr="Part 6 TC_K_116_CS, tool validation on the NotifyEVChargingNeedsRequest (controlMode ScheduledControl, "
+        "acChargingParameters and dcChargingParameters omitted)",
     )
     await set_profile(1161, 10, 8.0)
     second = await needs_for(10000, renegotiation=True)
@@ -3851,6 +3870,9 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
         "K116: the renegotiated needs carry the larger energy request",
         (second.get("v2xChargingParameters") or {}).get("evTargetEnergyRequest"),
         10000,
+        fr="Part 6 TC_K_116_CS, tool validation on the renegotiated NotifyEVChargingNeedsRequest "
+        "(v2xChargingParameters.evTargetEnergyRequest 10000, controlMode ScheduledControl, departureTime "
+        "two hours ahead)",
     )
     await set_profile(1162, 11, 7.0)
     check_station_payloads(ctx, "tc_k_116_cs_21")
