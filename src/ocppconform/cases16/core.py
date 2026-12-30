@@ -2080,14 +2080,22 @@ async def tc_032_2_cs(ctx: Case16Context) -> None:
     ctx.check("the station boots before it reports the lost transaction",
               "BootNotification" in after and "StopTransaction" in after
               and after.index("BootNotification") < after.index("StopTransaction"),
-              f"order {after}")
+              f"order {after}",
+        fr="OCTT 1.6 (2026-02) TC_032_2_CS, with StopTransactionOnPowerLoss false the station boots first and"
+        "reports the transaction after"
+    )
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction with reason PowerLoss",
               bool(stops) and stops[0]["payload"].get("reason") == "PowerLoss",
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_032_2_CS, 1.6 §4.2.4: the lost transaction is stopped with reason PowerLoss"
+        "after the boot"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_032_2_CS, the connector reports Available once the station is back"
+    )
 
 
 @case16(
@@ -2214,7 +2222,10 @@ async def tc_038_cs(ctx: Case16Context) -> None:
     await ctx.cp.disconnect_network()
     await ctx.cp.stop_transaction(transaction_id, meter_stop=640, reason="Local")
     ctx.check("the StopTransaction is queued while offline", bool(ctx.cp.outbox),
-              f"outbox {[action for action, _ in ctx.cp.outbox]}")
+              f"outbox {[action for action, _ in ctx.cp.outbox]}",
+        fr="OCTT 1.6 (2026-02) TC_038_CS, 1.6 §4.2.4 offline behaviour: the message is queued while the link is"
+        "down"
+    )
     if ctx.cp.faults.on("drop_offline_stop"):
         ctx.cp.outbox.clear()
 
@@ -2223,10 +2234,14 @@ async def tc_038_cs(ctx: Case16Context) -> None:
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the StopTransaction is sent after the reconnect",
               any(call["response"] is not None for call in stops),
-              f"{len(stops)} StopTransaction(s), queued {[bool(c.get('queued')) for c in stops]}")
+              f"{len(stops)} StopTransaction(s), queued {[bool(c.get('queued')) for c in stops]}",
+        fr="OCTT 1.6 (2026-02) TC_038_CS, the queued StopTransaction is sent once the link is back"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_038_CS, the connector reports Available once the transaction ended"
+    )
 
 
 @case16(
