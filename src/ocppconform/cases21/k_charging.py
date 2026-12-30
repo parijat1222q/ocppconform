@@ -3487,7 +3487,12 @@ async def tc_k_120_cs_21(ctx: CaseContext) -> None:
         "GetChargingProfiles",
         {"requestId": 12001, "chargingProfile": {"chargingProfilePurpose": "LocalGeneration"}},
     )
-    ctx.check_equal("K120: no profile is reported before a limit is applied", before.get("status"), "NoProfiles")
+    ctx.check_equal(
+        "K120: no profile is reported before a limit is applied",
+        before.get("status"),
+        "NoProfiles",
+        fr="Part 6 TC_K_120_CS, the GetChargingProfiles query before any local generation limit is applied",
+    )
     await ctx.cp.apply_local_generation(6.0)
     await ctx.settle(0.4)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyChargingLimit")]
@@ -3495,6 +3500,7 @@ async def tc_k_120_cs_21(ctx: CaseContext) -> None:
         "K120: the station notifies the CSMS of the limit it was given",
         bool(notifications),
         "no NotifyChargingLimit was sent",
+        fr="Part 6 TC_K_120_CS, the station notifies the CSMS of a charging limit it receives from local generation",
     )
     if notifications:
         first = notifications[0]
@@ -3503,27 +3509,52 @@ async def tc_k_120_cs_21(ctx: CaseContext) -> None:
             "K120: the notification names the limit and local generation",
             limit.get("chargingLimitSource") in ("EMS", "Other") and limit.get("isLocalGeneration") is True,
             f"chargingLimit={limit}",
+            fr="Part 6 TC_K_120_CS, tool validation on the NotifyChargingLimitRequest (chargingLimitSource EMS or Other, "
+            "isLocalGeneration true)",
         )
         schedules = first.get("chargingSchedule") or []
         periods = (schedules[0].get("chargingSchedulePeriod") if schedules else None) or [{}]
         ctx.check_equal(
-            "K120: the notification carries the schedule behind the limit", periods[0].get("limit"), 6.0
+            "K120: the notification carries the schedule behind the limit",
+            periods[0].get("limit"),
+            6.0,
+            fr="Part 6 TC_K_120_CS, tool validation on the NotifyChargingLimitRequest (chargingSchedule carries the limit "
+            "the station was given)",
         )
-        ctx.check_equal("K120: the notification names the EVSE", first.get("evseId"), ctx.cp.cfg.evse_id)
+        ctx.check_equal(
+            "K120: the notification names the EVSE",
+            first.get("evseId"),
+            ctx.cp.cfg.evse_id,
+            fr="Part 6 TC_K_120_CS, tool validation on the NotifyChargingLimitRequest (evseId is the configured evseId)",
+        )
     report = await ctx.send(
         "GetChargingProfiles",
         {"requestId": 12002, "chargingProfile": {"chargingProfilePurpose": "LocalGeneration"}},
     )
-    ctx.check_equal("K120: the profile can be read back as a local generation profile", report.get("status"), "Accepted")
+    ctx.check_equal(
+        "K120: the profile can be read back as a local generation profile",
+        report.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_120_CS, the GetChargingProfiles query returns the LocalGeneration profile the station now holds",
+    )
     await ctx.cp.apply_local_generation(7.0)
     await ctx.settle(0.4)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyChargingLimit")]
     latest = notifications[-1] if notifications else {}
     schedules = latest.get("chargingSchedule") or []
     periods = (schedules[0].get("chargingSchedulePeriod") if schedules else None) or [{}]
-    ctx.check_equal("K120: a second limit produces a second notification with the new limit", periods[0].get("limit"), 7.0)
+    ctx.check_equal(
+        "K120: a second limit produces a second notification with the new limit",
+        periods[0].get("limit"),
+        7.0,
+        fr="Part 6 TC_K_120_CS, tool validation on the NotifyChargingLimitRequest (each new limit is notified with its own "
+        "schedule)",
+    )
     ctx.check(
-        "K120: two notifications were sent for two limits", len(notifications) >= 2, f"count={len(notifications)}"
+        "K120: two notifications were sent for two limits",
+        len(notifications) >= 2,
+        f"count={len(notifications)}",
+        fr="Part 6 TC_K_120_CS, the station notifies each limit it receives, so two limits produce two notifications",
     )
     check_station_payloads(ctx, "tc_k_120_cs_21")
 
