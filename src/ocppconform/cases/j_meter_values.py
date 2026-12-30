@@ -352,7 +352,8 @@ async def tc_j_04_cs(ctx: CaseContext) -> None:
     )
     for index, value in enumerate(signed, start=1):
         common.check_signed_meter_value(
-            ctx, value, f"signed value {index} is an OCMF record whose signature holds"
+            ctx, value, f"signed value {index} is an OCMF record whose signature holds",
+            fr="Part 6 TC_J_04_CS, every signed meter value is an OCMF record whose signature holds",
         )
     _check_measurands(ctx, "J04", event, "AlignedDataCtrlr", "TxEndedMeasurands")
     if ctx.part6_edition >= 4:
@@ -575,5 +576,6 @@ async def tc_j_11_cs(ctx: CaseContext) -> None:
     )
     for index, value in enumerate(signed, start=1):
         common.check_signed_meter_value(
-            ctx, value, f"signed value {index} is an OCMF record whose signature holds"
+            ctx, value, f"signed value {index} is an OCMF record whose signature holds",
+            fr="Part 6 TC_J_11_CS, every signed meter value is an OCMF record whose signature holds",
         )

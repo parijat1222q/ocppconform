@@ -223,7 +223,17 @@ def helper_module_violations() -> list[str]:
                             decorator.func, "id", getattr(decorator.func, "attr", "")
                         ) == "case":
                             found.append(f"{rel}:{node.lineno}: registered case {node.name} in a helper module")
-                if isinstance(node, ast.Call) and any(k.arg == "fr" for k in node.keywords):
+                if not isinstance(node, ast.Call):
+                    continue
+                for keyword in node.keywords:
+                    if keyword.arg != "fr":
+                        continue
+                    # Forwarding a helper's own fr parameter is the one allowed form:
+                    # the citation is written at the call site, where the case is
+                    # known, and the helper only passes it through. A literal here
+                    # would attribute a shared assertion to a case it may not serve.
+                    if isinstance(keyword.value, ast.Name) and keyword.value.id == "fr":
+                        continue
                     found.append(f"{rel}:{node.lineno}: fr= written inside a helper module")
     return found
 

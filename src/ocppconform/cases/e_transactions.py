@@ -294,7 +294,8 @@ async def tc_e_11_cs(ctx: CaseContext) -> None:
     )
     for index, value in enumerate(signed, start=1):
         common.check_signed_meter_value(
-            ctx, value, f"signed meter value {index} is an OCMF record whose signature holds"
+            ctx, value, f"signed meter value {index} is an OCMF record whose signature holds",
+            fr="Part 6 TC_E_11_CS, every signed meter value is an OCMF record whose signature holds",
         )
 
 
@@ -1442,7 +1443,7 @@ async def tc_e_33_cs(ctx: CaseContext) -> None:
     answers = common.ask_while_queued(ctx, {})
     await ctx.csms.come_back(listener)
     silence = common.SilenceWindow(ctx)
-    await common.check_station_returned(ctx, before, silence)
+    await common.check_station_returned(ctx, before, silence, fr="Part 6 TC_E_33_CS, the station reconnected to this CSMS after the outage")
     status = await common.wait_for_answer(answers, silence.remaining())
     ctx.check("ongoingIndicator is omitted", "ongoingIndicator" not in status, f"response={status}",
         fr="Part 6 TC_E_33_CS, ongoingIndicator is omitted"
@@ -1782,7 +1783,7 @@ async def tc_e_40_cs(ctx: CaseContext) -> None:
     await ctx.settle(1.8)
     await ctx.csms.come_back(listener)
     silence = common.SilenceWindow(ctx)
-    await common.check_station_returned(ctx, connections, silence)
+    await common.check_station_returned(ctx, connections, silence, fr="Part 6 TC_E_40_CS, the station reconnected to this CSMS after the outage")
     window = await common.wait_for_events(
         ctx, lambda seen: _flush_closed(seen[before:]), silence.remaining()
     )
@@ -1833,7 +1834,7 @@ async def tc_e_43_cs(ctx: CaseContext) -> None:
     await ctx.cp.unplug()
     await ctx.csms.come_back(listener)
     silence = common.SilenceWindow(ctx)
-    await common.check_station_returned(ctx, connections, silence)
+    await common.check_station_returned(ctx, connections, silence, fr="Part 6 TC_E_43_CS, the station reconnected to this CSMS after the outage")
     events = await common.wait_for_events(
         ctx,
         lambda seen: {"Started", "Ended"} <= {e.get("eventType") for e in seen[before:] if e.get("offline") is True},

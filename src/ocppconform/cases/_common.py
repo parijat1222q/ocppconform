@@ -378,7 +378,7 @@ async def station_returned(ctx: CaseContext, after: int, timeout: float) -> bool
         return False
 
 
-async def check_station_returned(ctx: CaseContext, before: int, window: "SilenceWindow") -> bool:
+async def check_station_returned(ctx: CaseContext, before: int, window: "SilenceWindow", *, fr: str | None = None) -> bool:
     """Check that the station came back to this CSMS, before anything is read from it.
 
     Every check an offline case makes is about a station that is talking to it. A station
@@ -393,6 +393,7 @@ async def check_station_returned(ctx: CaseContext, before: int, window: "Silence
         returned,
         f"connections since the outage={ctx.csms.connection_count - before}, "
         f"waited {window.seconds:.0f}s",
+        fr=fr,
     )
     return returned
 
@@ -987,7 +988,7 @@ def near_now(value: object, tolerance_seconds: float = 120.0) -> bool:
     return abs((datetime.now(timezone.utc) - moment).total_seconds()) <= tolerance_seconds
 
 
-def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str) -> bool:
+def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str, *, fr: str | None = None) -> bool:
     """Verify one sampled value's signedMeterValue as a real OCMF record.
 
     The document asks for a *signed* meter value, so the check is the signature: the record
@@ -999,17 +1000,17 @@ def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str) -> boo
 
     block = sampled.get("signedMeterValue")
     if not isinstance(block, dict):
-        ctx.check(label, False, f"no signedMeterValue block: {sampled!r}")
+        ctx.check(label, False, f"no signedMeterValue block: {sampled!r}", fr=fr)
         return False
     encoding = block.get("encodingMethod")
     if encoding != "OCMF":
-        ctx.check(label, False, f"encodingMethod={encoding!r}, not OCMF")
+        ctx.check(label, False, f"encodingMethod={encoding!r}, not OCMF", fr=fr)
         return False
     try:
         record_text = base64.b64decode(str(block.get("signedMeterData") or ""), validate=True).decode("utf-8")
         public_key = base64.b64decode(str(block.get("publicKey") or ""), validate=True)
     except (ValueError, UnicodeDecodeError) as exc:
-        ctx.check(label, False, f"signedMeterData or publicKey is not base64: {exc}")
+        ctx.check(label, False, f"signedMeterData or publicKey is not base64: {exc}", fr=fr)
         return False
     outcome = ocmf.verify(record_text, public_key)
     if outcome.verified:
@@ -1017,7 +1018,7 @@ def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str) -> boo
         # checks that one key signed everything and that it is the station's.
         meterkeys.note(public_key)
     if not outcome.verified:
-        ctx.check(label, False, f"the OCMF signature does not hold: {outcome.reason}")
+        ctx.check(label, False, f"the OCMF signature does not hold: {outcome.reason}", fr=fr)
         return False
     # The signature is checked against the key the message itself carries, so a station that
     # signed with a throwaway key passes this check. Binding that key to the station (the
