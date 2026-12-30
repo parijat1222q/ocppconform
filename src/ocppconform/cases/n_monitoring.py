@@ -175,38 +175,54 @@ async def run_n_01_cs(ctx: CaseContext) -> None:
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
 
     first = await _report(ctx, 101, criteria=["ThresholdMonitoring"])
-    ctx.check_equal("N01: the report request is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("N01: the report request is accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the GetMonitoringReportResponse: status Accepted"
+    )
     reports = _reports(ctx, 101, seen)
     ctx.check(
         "N01: only monitors of the threshold types are reported for ThresholdMonitoring",
         bool(reports) and set(_types(reports)) <= {"UpperThreshold", "LowerThreshold"},
         f"types={_types(reports)}",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the NotifyMonitoringReportRequest: only UpperThreshold"
+        "and LowerThreshold monitors for ThresholdMonitoring"
     )
     seq_nos = [report.get("seqNo") for report in reports]
     ctx.check(
         "N01: the pages are numbered from zero and the last one has tbc false",
         seq_nos == list(range(len(reports))) and reports[-1].get("tbc") in (None, False),
         f"seqNos={seq_nos} tbc={[report.get('tbc') for report in reports]}",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the NotifyMonitoringReportRequest: seqNo starts at 0"
+        "and the last page has tbc false"
     )
 
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     second = await _report(ctx, 102, criteria=["ThresholdMonitoring", "DeltaMonitoring"])
-    ctx.check_equal("N01: the report request is accepted", second.get("status"), "Accepted")
+    ctx.check_equal("N01: the report request is accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the GetMonitoringReportResponse: status Accepted for"
+        "the second request"
+    )
     types = _types(_reports(ctx, 102, seen))
     ctx.check(
         "N01: only monitors of the delta and threshold types are reported for both criteria",
         bool(types) and set(types) <= {"UpperThreshold", "LowerThreshold", "Delta"},
         f"types={types}",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the NotifyMonitoringReportRequest: Delta and threshold"
+        "monitors for both criteria"
     )
 
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     third = await _report(ctx, 103, criteria=["DeltaMonitoring", "PeriodicMonitoring"])
-    ctx.check_equal("N01: the report request is accepted", third.get("status"), "Accepted")
+    ctx.check_equal("N01: the report request is accepted", third.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the GetMonitoringReportResponse: status Accepted for"
+        "the third request"
+    )
     types = _types(_reports(ctx, 103, seen))
     ctx.check(
         "N01: only monitors of the delta and periodic types are reported for the last request",
         bool(types) and set(types) <= {"Delta", "Periodic", "PeriodicClockAligned"},
         f"types={types}",
+        fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the NotifyMonitoringReportRequest: Delta and periodic"
+        "monitors for the last request"
     )
 
 
