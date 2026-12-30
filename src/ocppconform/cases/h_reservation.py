@@ -117,11 +117,13 @@ async def run_h_01_cs(ctx: CaseContext) -> None:
         "H01: the connector reports Available once the reserved driver authorized",
         any(p.get("evseId") == ctx.cp.cfg.evse_id and p.get("connectorStatus") == "Available" for p in statuses),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_01_CS, the connector reports Available once the reserved driver authorized"
     )
     ctx.check(
         "H01: a NotifyEvent reports AvailabilityState Available with trigger Delta",
         any(event.get("trigger") == "Delta" for event in _availability_events(ctx, "Available", since=seen_event)),
         f"events={[(e.get('trigger'), e.get('actualValue')) for e in _availability_events(ctx, 'Available', since=seen_event)]}",
+        fr="Part 6 (2.0.1) TC_H_01_CS, a NotifyEvent reports AvailabilityState Available with trigger Delta"
     )
     await common.energy_transfer_started(ctx)
 
@@ -159,11 +161,13 @@ async def run_h_02_cs(ctx: CaseContext) -> None:
         "H02: no TransactionEventRequest starts a session for the other idToken",
         not common.tx_events(ctx),
         f"transactionEvents={[e.get('eventType') for e in common.tx_events(ctx)]}",
+        fr="Part 6 (2.0.1) TC_H_02_CS, no TransactionEventRequest starts a session for the other idToken"
     )
     ctx.check(
         "H02: no TransactionEventRequest reports chargingState Charging",
         not any((e.get("transactionInfo") or {}).get("chargingState") == "Charging" for e in common.tx_events(ctx)),
         f"chargingStates={[(e.get('transactionInfo') or {}).get('chargingState') for e in common.tx_events(ctx)]}",
+        fr="Part 6 (2.0.1) TC_H_02_CS, no TransactionEventRequest reports chargingState Charging"
     )
     response = await ctx.send(
         "RequestStartTransaction",
@@ -173,7 +177,9 @@ async def run_h_02_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, ctx.cp.cfg.evse_id),
         },
     )
-    ctx.check_equal("H02: RequestStartTransaction with the other idToken is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("H02: RequestStartTransaction with the other idToken is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_H_02_CS, RequestStartTransaction with the other idToken is Rejected"
+    )
 
 
 @_h(
@@ -205,8 +211,12 @@ async def run_h_03_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, ctx.cp.cfg.evse_id),
         },
     )
-    ctx.check("H03: the first reservation is held", bool(ctx.cp.reservations), f"reservations={list(ctx.cp.reservations)}")
-    ctx.check_equal("H03: the second reservation of the same EVSE is answered Occupied", response.get("status"), "Occupied")
+    ctx.check("H03: the first reservation is held", bool(ctx.cp.reservations), f"reservations={list(ctx.cp.reservations)}",
+        fr="Part 6 (2.0.1) TC_H_03_CS, the first reservation is held"
+    )
+    ctx.check_equal("H03: the second reservation of the same EVSE is answered Occupied", response.get("status"), "Occupied",
+        fr="Part 6 (2.0.1) TC_H_03_CS, the second reservation of the same EVSE is answered Occupied"
+    )
 
 
 @_h(
@@ -229,7 +239,9 @@ async def run_h_03_cs(ctx: CaseContext) -> None:
 async def run_h_04_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    ctx.check("H04: the transaction is running", bool(ctx.cp.transactions), f"transactions={list(ctx.cp.transactions)}")
+    ctx.check("H04: the transaction is running", bool(ctx.cp.transactions), f"transactions={list(ctx.cp.transactions)}",
+        fr="Part 6 (2.0.1) TC_H_04_CS, the transaction is running"
+    )
     response = await ctx.send(
         "ReserveNow",
         {
@@ -239,7 +251,9 @@ async def run_h_04_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, ctx.cp.cfg.evse_id),
         },
     )
-    ctx.check_equal("H04: the reservation of the occupied EVSE is answered Occupied", response.get("status"), "Occupied")
+    ctx.check_equal("H04: the reservation of the occupied EVSE is answered Occupied", response.get("status"), "Occupied",
+        fr="Part 6 (2.0.1) TC_H_04_CS, the reservation of the occupied EVSE is answered Occupied"
+    )
 
 
 @_h(
@@ -266,7 +280,9 @@ async def run_h_06_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "ChangeAvailability", {"operationalStatus": "Inoperative", "evse": {"id": ctx.cp.cfg.evse_id}}
     )
-    ctx.check_equal("H06: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H06: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_06_CS, ChangeAvailabilityResponse.status is Accepted"
+    )
     await ctx.settle(0.3)
     statuses = _statuses(ctx, seen)
     unavailable = [
@@ -276,6 +292,7 @@ async def run_h_06_cs(ctx: CaseContext) -> None:
         "H06: every connector of the EVSE reports Unavailable",
         len(unavailable) >= len([key for key in ctx.cp.cfg.connectors if key[0] == ctx.cp.cfg.evse_id]),
         f"statuses={[(p.get('evseId'), p.get('connectorId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_06_CS, every connector of the EVSE reports Unavailable"
     )
     reservation = await ctx.send(
         "ReserveNow",
@@ -286,7 +303,9 @@ async def run_h_06_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, ctx.cp.cfg.evse_id),
         },
     )
-    ctx.check_equal("H06: the reservation of the unavailable EVSE is answered Unavailable", reservation.get("status"), "Unavailable")
+    ctx.check_equal("H06: the reservation of the unavailable EVSE is answered Unavailable", reservation.get("status"), "Unavailable",
+        fr="Part 6 (2.0.1) TC_H_06_CS, the reservation of the unavailable EVSE is answered Unavailable"
+    )
 
 
 @_h(
@@ -326,17 +345,20 @@ async def run_h_07_cs(ctx: CaseContext) -> None:
         "H07: the connector reports Available after the reservation expired",
         any(p.get("evseId") == ctx.cp.cfg.evse_id and p.get("connectorStatus") == "Available" for p in statuses),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_07_CS, the connector reports Available after the reservation expired"
     )
     ctx.check(
         "H07: a NotifyEvent reports AvailabilityState Available after the reservation expired",
         bool(_availability_events(ctx, "Available", since=seen_event)),
         f"events={[(e.get('trigger'), e.get('actualValue')) for e in _availability_events(ctx, 'Available', since=seen_event)]}",
+        fr="Part 6 (2.0.1) TC_H_07_CS, a NotifyEvent reports AvailabilityState Available after the reservation expired"
     )
     updates = _reservation_updates(ctx)
     ctx.check(
         "H07: a ReservationStatusUpdateRequest reports the reservation Expired",
         any(u.get("reservationId") == reservation_id and u.get("reservationUpdateStatus") == "Expired" for u in updates),
         f"updates={updates}",
+        fr="Part 6 (2.0.1) TC_H_07_CS, a ReservationStatusUpdateRequest reports the reservation Expired"
     )
     await common.authorized(ctx)
     await common.energy_transfer_started(ctx)
@@ -369,8 +391,12 @@ async def run_h_13_cs(ctx: CaseContext) -> None:
             "idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": ctx.cp.cfg.id_token_type},
         },
     )
-    ctx.check_equal("H13: ReserveNow without an evseId is Rejected", response.get("status"), "Rejected")
-    ctx.check("H13: no reservation is held", not ctx.cp.reservations, f"reservations={list(ctx.cp.reservations)}")
+    ctx.check_equal("H13: ReserveNow without an evseId is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_H_13_CS, ReserveNow without an evseId is Rejected"
+    )
+    ctx.check("H13: no reservation is held", not ctx.cp.reservations, f"reservations={list(ctx.cp.reservations)}",
+        fr="Part 6 (2.0.1) TC_H_13_CS, no reservation is held"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -399,15 +425,20 @@ async def run_h_17_cs(ctx: CaseContext) -> None:
     reservation_id = await common.reserved(ctx, ctx.cp.cfg.evse_id)
     seen = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send("CancelReservation", {"reservationId": reservation_id})
-    ctx.check_equal("H17: CancelReservationResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H17: CancelReservationResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_17_CS, CancelReservationResponse.status is Accepted"
+    )
     await ctx.settle(0.3)
     statuses = _statuses(ctx, seen)
     ctx.check(
         "H17: the connector reports Available after the cancellation",
         any(p.get("evseId") == ctx.cp.cfg.evse_id and p.get("connectorStatus") == "Available" for p in statuses),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_17_CS, the connector reports Available after the cancellation"
     )
-    ctx.check("H17: no reservation is held", not ctx.cp.reservations, f"reservations={list(ctx.cp.reservations)}")
+    ctx.check("H17: no reservation is held", not ctx.cp.reservations, f"reservations={list(ctx.cp.reservations)}",
+        fr="Part 6 (2.0.1) TC_H_17_CS, no reservation is held"
+    )
 
 
 @_h(
@@ -429,7 +460,9 @@ async def run_h_17_cs(ctx: CaseContext) -> None:
 async def run_h_18_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("CancelReservation", {"reservationId": 1})
-    ctx.check_equal("H18: CancelReservation for an unknown reservationId is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("H18: CancelReservation for an unknown reservationId is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_H_18_CS, CancelReservation for an unknown reservationId is Rejected"
+    )
 
 
 @_h(
@@ -465,9 +498,12 @@ async def run_h_22_cs(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal(
-        "H22: ReserveNow is Rejected while ReservationCtrlr.Enabled is false", response.get("status"), "Rejected"
+        "H22: ReserveNow is Rejected while ReservationCtrlr.Enabled is false", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_H_22_CS, ReserveNow is Rejected while ReservationCtrlr.Enabled is false"
     )
-    ctx.check("H22: no reservation is held", not ctx.cp.reservations, f"reservations={list(ctx.cp.reservations)}")
+    ctx.check("H22: no reservation is held", not ctx.cp.reservations, f"reservations={list(ctx.cp.reservations)}",
+        fr="Part 6 (2.0.1) TC_H_22_CS, no reservation is held"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -528,18 +564,22 @@ async def run_h_08_cs(ctx: CaseContext) -> None:
     seen = len(ctx.cp_calls("StatusNotification"))
     seen_event = len(ctx.cp_calls("NotifyEvent"))
     response = await _reserve_unspecified(ctx, 10, ctx.cp.cfg.valid_id_token)
-    ctx.check_equal("H08: the unspecified reservation is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H08: the unspecified reservation is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_08_CS, the unspecified reservation is accepted"
+    )
     await ctx.settle(0.3)
     statuses = _statuses(ctx, seen)
     ctx.check(
         "H08: the connector reports Reserved",
         any(p.get("connectorStatus") == "Reserved" for p in statuses),
         f"statuses={[(p.get('evseId'), p.get('connectorId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_08_CS, the connector reports Reserved"
     )
     ctx.check(
         "H08: a NotifyEvent reports AvailabilityState Reserved",
         bool(_availability_events(ctx, "Reserved", since=seen_event)),
         f"events={[(e.get('actualValue'), e.get('component')) for e in _availability_events(ctx, 'Reserved', since=seen_event)]}",
+        fr="Part 6 (2.0.1) TC_H_08_CS, a NotifyEvent reports AvailabilityState Reserved"
     )
     await common.authorized(ctx)
     await common.energy_transfer_started(ctx)
@@ -570,9 +610,12 @@ async def run_h_09_cs(ctx: CaseContext) -> None:
         "H09: every EVSE is reserved",
         all(key in ctx.cp.reserved for key in ctx.cp.cfg.connectors),
         f"reserved={sorted(ctx.cp.reserved)}",
+        fr="Part 6 (2.0.1) TC_H_09_CS, every EVSE is reserved"
     )
     response = await _reserve_unspecified(ctx, 12, OTHER_TOKEN)
-    ctx.check_equal("H09: the unspecified reservation is answered Occupied", response.get("status"), "Occupied")
+    ctx.check_equal("H09: the unspecified reservation is answered Occupied", response.get("status"), "Occupied",
+        fr="Part 6 (2.0.1) TC_H_09_CS, the unspecified reservation is answered Occupied"
+    )
 
 
 @_h(
@@ -596,9 +639,13 @@ async def run_h_09_cs(ctx: CaseContext) -> None:
 async def run_h_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    ctx.check("H10: the transaction is running", bool(ctx.cp.transactions), f"transactions={list(ctx.cp.transactions)}")
+    ctx.check("H10: the transaction is running", bool(ctx.cp.transactions), f"transactions={list(ctx.cp.transactions)}",
+        fr="Part 6 (2.0.1) TC_H_10_CS, the transaction is running"
+    )
     response = await _reserve_unspecified(ctx, 13, OTHER_TOKEN)
-    ctx.check_equal("H10: the unspecified reservation is answered Occupied", response.get("status"), "Occupied")
+    ctx.check_equal("H10: the unspecified reservation is answered Occupied", response.get("status"), "Occupied",
+        fr="Part 6 (2.0.1) TC_H_10_CS, the unspecified reservation is answered Occupied"
+    )
 
 
 @_h(
@@ -622,15 +669,20 @@ async def run_h_10_cs(ctx: CaseContext) -> None:
 async def run_h_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("ChangeAvailability", {"operationalStatus": "Inoperative"})
-    ctx.check_equal("H12: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H12: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_12_CS, ChangeAvailabilityResponse.status is Accepted"
+    )
     await ctx.settle(0.3)
     ctx.check(
         "H12: the station is Inoperative",
         all(ctx.cp.connector_status.get(key) == "Unavailable" for key in ctx.cp.cfg.connectors),
         f"statuses={ {k: ctx.cp.connector_status.get(k) for k in ctx.cp.cfg.connectors} }",
+        fr="Part 6 (2.0.1) TC_H_12_CS, the station is Inoperative"
     )
     reservation = await _reserve_unspecified(ctx, 14, ctx.cp.cfg.valid_id_token)
-    ctx.check_equal("H12: the unspecified reservation is answered Unavailable", reservation.get("status"), "Unavailable")
+    ctx.check_equal("H12: the unspecified reservation is answered Unavailable", reservation.get("status"), "Unavailable",
+        fr="Part 6 (2.0.1) TC_H_12_CS, the unspecified reservation is answered Unavailable"
+    )
 
 
 @_h(
@@ -659,12 +711,15 @@ async def run_h_14_cs(ctx: CaseContext) -> None:
     for index, _evse_id in enumerate(evses):
         response = await _reserve_unspecified(ctx, 20 + index, f"04C{index}A1B2C3D4E5")
         statuses.append(response.get("status"))
-    ctx.check_equal("H14: every unspecified reservation is accepted", statuses, ["Accepted"] * len(evses))
+    ctx.check_equal("H14: every unspecified reservation is accepted", statuses, ["Accepted"] * len(evses),
+        fr="Part 6 (2.0.1) TC_H_14_CS, every unspecified reservation is accepted"
+    )
     await ctx.settle(0.3)
     ctx.check(
         "H14: every connector of the station reports Reserved",
         all(ctx.cp.connector_status.get(key) == "Reserved" for key in ctx.cp.cfg.connectors),
         f"statuses={ {k: ctx.cp.connector_status.get(k) for k in ctx.cp.cfg.connectors} }",
+        fr="Part 6 (2.0.1) TC_H_14_CS, every connector of the station reports Reserved"
     )
 
 
@@ -703,11 +758,14 @@ async def run_h_19_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, ctx.cp.cfg.evse_id),
         },
     )
-    ctx.check_equal("H19: the reservation carries the group idToken", response.get("status"), "Accepted")
+    ctx.check_equal("H19: the reservation carries the group idToken", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_19_CS, the reservation carries the group idToken"
+    )
     ctx.check(
         "H19: the reservation carries the group idToken",
         any(r.group_id_token == group for r in ctx.cp.reservations.values()),
         f"reservations={[r.group_id_token for r in ctx.cp.reservations.values()]}",
+        fr="Part 6 (2.0.1) TC_H_19_CS, the reservation carries the group idToken"
     )
     seen = len(ctx.cp_calls("StatusNotification"))
     await common.authorized(ctx, OTHER_TOKEN)
@@ -717,6 +775,7 @@ async def run_h_19_cs(ctx: CaseContext) -> None:
         "H19: the connector reports Available once a token of the reserved group authorized",
         any(p.get("connectorStatus") == "Available" for p in statuses),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_19_CS, the connector reports Available once a token of the reserved group authorized"
     )
     await common.energy_transfer_started(ctx)
     events = common.tx_events(ctx)
@@ -724,6 +783,7 @@ async def run_h_19_cs(ctx: CaseContext) -> None:
         "H19: the transaction reaches chargingState Charging",
         any((event.get("transactionInfo") or {}).get("chargingState") == "Charging" for event in events),
         f"chargingStates={[(e.get('transactionInfo') or {}).get('chargingState') for e in events]}",
+        fr="Part 6 (2.0.1) TC_H_19_CS, the transaction reaches chargingState Charging"
     )
 
 
@@ -759,12 +819,15 @@ async def run_h_23_cs(ctx: CaseContext) -> None:
             **common.reserve_target(ctx, ctx.cp.cfg.evse_id),
         },
     )
-    ctx.check_equal("H23: the replacement is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H23: the replacement is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_23_CS, the replacement is accepted"
+    )
     await ctx.settle(0.3)
     ctx.check(
         "H23: the EVSE is still reported Reserved",
         any(p.get("evseId") == ctx.cp.cfg.evse_id and p.get("connectorStatus") == "Reserved" for p in _statuses(ctx, seen)),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in _statuses(ctx, seen)]}",
+        fr="Part 6 (2.0.1) TC_H_23_CS, the EVSE is still reported Reserved"
     )
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     await common.authorized(ctx, OTHER_TOKEN)
@@ -797,13 +860,16 @@ async def run_h_24_cs(ctx: CaseContext) -> None:
     await common.reserved(ctx, 1, ctx.cp.cfg.valid_id_token, reservation_id=40)
     seen = len(ctx.cp_calls("StatusNotification"))
     response = await _reserve_unspecified(ctx, 41, OTHER_TOKEN, group=group)
-    ctx.check_equal("H24: the unspecified reservation with a group idToken is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H24: the unspecified reservation with a group idToken is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_24_CS, the unspecified reservation with a group idToken is accepted"
+    )
     await ctx.settle(0.3)
     free = [key for key in ctx.cp.cfg.connectors if key[0] != 1]
     ctx.check(
         "H24: the last free EVSE reports Reserved",
         all(ctx.cp.connector_status.get(key) == "Reserved" for key in free),
         f"statuses={ {k: ctx.cp.connector_status.get(k) for k in free} }",
+        fr="Part 6 (2.0.1) TC_H_24_CS, the last free EVSE reports Reserved"
     )
     ctx.csms.set_default(
         "Authorize",
@@ -811,7 +877,9 @@ async def run_h_24_cs(ctx: CaseContext) -> None:
     )
     token = "04D4E5F6A1B2C3"
     status = await ctx.cp.present_token(token, 2, 1)
-    ctx.check_equal("H24: the CSMS accepted the token of the group", status, "Accepted")
+    ctx.check_equal("H24: the CSMS accepted the token of the group", status, "Accepted",
+        fr="Part 6 (2.0.1) TC_H_24_CS, the CSMS accepted the token of the group"
+    )
     await ctx.cp.enter_parking_bay(2, 1)
     await ctx.cp.plug_in(2, 1)
     await ctx.cp.start_energy_transfer(2, 1)
@@ -821,6 +889,7 @@ async def run_h_24_cs(ctx: CaseContext) -> None:
         "H24: the transaction reaches chargingState Charging for a token of the group",
         any((event.get("transactionInfo") or {}).get("chargingState") == "Charging" for event in events),
         f"chargingStates={[(e.get('transactionInfo') or {}).get('chargingState') for e in events]}",
+        fr="Part 6 (2.0.1) TC_H_24_CS, the transaction reaches chargingState Charging for a token of the group"
     )
 
 
@@ -851,30 +920,37 @@ async def run_h_21_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "ChangeAvailability", {"operationalStatus": "Inoperative", "evse": {"id": ctx.cp.cfg.evse_id}}
     )
-    ctx.check_equal("H21: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H21: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_21_CS, ChangeAvailabilityResponse.status is Accepted"
+    )
     await ctx.settle(0.4)
     statuses = _statuses(ctx, seen)
     ctx.check(
         "H21: every connector of the EVSE reports Unavailable",
         any(p.get("evseId") == ctx.cp.cfg.evse_id and p.get("connectorStatus") == "Unavailable" for p in statuses),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_21_CS, every connector of the EVSE reports Unavailable"
     )
     updates = _reservation_updates(ctx)
     ctx.check(
         "H21: a ReservationStatusUpdateRequest reports the reservation Removed",
         any(u.get("reservationId") == reservation_id and u.get("reservationUpdateStatus") == "Removed" for u in updates),
         f"updates={updates}",
+        fr="Part 6 (2.0.1) TC_H_21_CS, a ReservationStatusUpdateRequest reports the reservation Removed"
     )
     seen = len(ctx.cp_calls("StatusNotification"))
     back = await ctx.send(
         "ChangeAvailability", {"operationalStatus": "Operative", "evse": {"id": ctx.cp.cfg.evse_id}}
     )
-    ctx.check_equal("H21: ChangeAvailabilityResponse.status is Accepted", back.get("status"), "Accepted")
+    ctx.check_equal("H21: ChangeAvailabilityResponse.status is Accepted", back.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_21_CS, ChangeAvailabilityResponse.status is Accepted"
+    )
     await ctx.settle(0.4)
     ctx.check(
         "H21: every connector of the EVSE reports Available again when it is set Operative",
         any(p.get("evseId") == ctx.cp.cfg.evse_id and p.get("connectorStatus") == "Available" for p in _statuses(ctx, seen)),
         f"statuses={[(p.get('evseId'), p.get('connectorStatus')) for p in _statuses(ctx, seen)]}",
+        fr="Part 6 (2.0.1) TC_H_21_CS, every connector of the EVSE reports Available again when it is set Operative"
     )
     await common.authorized(ctx)
     await common.energy_transfer_started(ctx)
@@ -922,18 +998,22 @@ async def run_h_15_cs(ctx: CaseContext) -> None:
             "connectorType": "cType2",
         },
     )
-    ctx.check_equal("H15: the reservation for the connector type is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("H15: the reservation for the connector type is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_15_CS, the reservation for the connector type is accepted"
+    )
     await ctx.settle(0.3)
     statuses = _statuses(ctx, seen)
     ctx.check(
         "H15: the connector of that type reports Reserved",
         any(p.get("connectorId") == 1 and p.get("connectorStatus") == "Reserved" for p in statuses),
         f"statuses={[(p.get('connectorId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_15_CS, the connector of that type reports Reserved"
     )
     ctx.check(
         "H15: the connector of the other type reports Unavailable",
         any(p.get("connectorId") == 2 and p.get("connectorStatus") == "Unavailable" for p in statuses),
         f"statuses={[(p.get('connectorId'), p.get('connectorStatus')) for p in statuses]}",
+        fr="Part 6 (2.0.1) TC_H_15_CS, the connector of the other type reports Unavailable"
     )
     await common.authorized(ctx)
     await common.energy_transfer_started(ctx)
@@ -982,7 +1062,9 @@ async def run_h_16_cs(ctx: CaseContext) -> None:
             "connectorType": "cType2",
         },
     )
-    ctx.check_equal("H16: the first reservation for the connector type is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("H16: the first reservation for the connector type is accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_H_16_CS, the first reservation for the connector type is accepted"
+    )
     second = await ctx.send(
         "ReserveNow",
         {
@@ -993,5 +1075,6 @@ async def run_h_16_cs(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal(
-        "H16: the second reservation for the same connector type is answered Occupied", second.get("status"), "Occupied"
+        "H16: the second reservation for the same connector type is answered Occupied", second.get("status"), "Occupied",
+        fr="Part 6 (2.0.1) TC_H_16_CS, the second reservation for the same connector type is answered Occupied"
     )
