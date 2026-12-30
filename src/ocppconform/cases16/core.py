@@ -894,17 +894,28 @@ async def tc_013_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     boots_before = len(ctx.cp_calls("BootNotification"))
     answer = await ctx.send("Reset", {"type": "Hard"})
-    ctx.check_equal("the station accepts the Reset", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the Reset", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_013_CS, step 6: the Charge Point responds to the Reset.req with a Reset.conf"
+    )
     await ctx.settle(0.3)
 
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Unavailable before the station boots again",
-              "Unavailable" in statuses, f"statuses {statuses}")
+              "Unavailable" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_013_CS, steps 9 and 10: the connector reports its state before the reboot"
+        "completes"
+    )
     ctx.check("the station sends BootNotification after the reset",
               len(ctx.cp_calls("BootNotification")) > boots_before,
-              f"{len(ctx.cp_calls('BootNotification')) - boots_before} BootNotification(s) after the reset")
+              f"{len(ctx.cp_calls('BootNotification')) - boots_before} BootNotification(s) after the reset",
+        fr="OCTT 1.6 (2026-02) TC_013_CS, step 7: the Charge Point sends a BootNotification.req after the hard"
+        "reset"
+    )
     ctx.check("the connector reports Available once the station is back",
-              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}")
+              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_013_CS, step 9: the Charge Point sends a StatusNotification.req per connector"
+        "once it is back"
+    )
 
 
 @case16(
@@ -931,19 +942,27 @@ async def tc_014_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     boots_before = len(ctx.cp_calls("BootNotification"))
     answer = await ctx.send("Reset", {"type": "Soft"})
-    ctx.check_equal("the station accepts the Soft Reset", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the Soft Reset", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_014_CS, step 2 tool validation: Reset.conf status is Accepted"
+    )
     # The reboot is the station's to take: wait for the boot this case asserts on rather
     # than for the reference station's fixed settle, which no real station meets.
     await ctx.wait_for_cp_call("BootNotification", count=boots_before + 1, timeout=15)
     await ctx.settle(0.2)
 
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Unavailable", "Unavailable" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Unavailable", "Unavailable" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_014_CS, the connector reports Unavailable while the station is down"
+    )
     ctx.check("the station sends BootNotification after the soft reset",
               len(ctx.cp_calls("BootNotification")) > boots_before,
-              f"{len(ctx.cp_calls('BootNotification')) - boots_before} BootNotification(s)")
+              f"{len(ctx.cp_calls('BootNotification')) - boots_before} BootNotification(s)",
+        fr="OCTT 1.6 (2026-02) TC_014_CS, the Charge Point sends a BootNotification.req after the soft reset"
+    )
     ctx.check("the connector reports Available again", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_014_CS, the connector reports Available again once the station is back"
+    )
 
 
 @case16(
