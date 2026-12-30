@@ -141,17 +141,23 @@ async def tc_003_cs(ctx: Case16Context) -> None:
     meters = ctx.cp_calls("MeterValues")
     ctx.check("the station reports meter values for the running transaction",
               bool(meters) and meters[0]["payload"].get("transactionId") == transaction_id,
-              f"{len(meters)} MeterValues, first {meters[0]['payload'] if meters else None}")
+              f"{len(meters)} MeterValues, first {meters[0]['payload'] if meters else None}",
+        fr="OCTT 1.6 (2026-02) TC_003_CS, the station reports meter values for the running transaction"
+    )
 
     stop_payload = ctx.cp_calls("StopTransaction")[0]["payload"]
     ctx.check("the StopTransaction carries the transaction id, a meterStop and a reason",
               stop_payload.get("transactionId") == transaction_id
               and stop_payload.get("meterStop") == 500
               and stop_payload.get("reason") == "Local",
-              f"payload {stop_payload}")
+              f"payload {stop_payload}",
+        fr="OCTT 1.6 (2026-02) TC_003_CS, the StopTransaction carries the transaction id, a meterStop and a reason"
+    )
 
     ctx.check("the connector reports Available once the transaction stopped",
-              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}")
+              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_003_CS, the connector reports Available once the transaction stopped"
+    )
 
 
 def _now() -> str:
@@ -574,7 +580,9 @@ async def tc_005_3_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Finishing once the transaction stopped",
-              "Finishing" in statuses, f"statuses {statuses}")
+              "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_005_3_CS, the connector reports Finishing once the transaction stopped"
+    )
 
 
 @case16(
@@ -740,6 +748,7 @@ async def tc_061_2_cs(ctx: Case16Context) -> None:
         "the transaction starts",
         len(ctx.cp_calls("StartTransaction")) >= 2,
         f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_061_2_CS, the transaction starts"
     )
 
 
@@ -769,7 +778,9 @@ async def tc_010_cs(ctx: Case16Context) -> None:
     await ctx.cp.status_notification(1, "Preparing")
 
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_010_CS, the station accepts the RemoteStartTransaction"
+    )
     await ctx.cp.plug_in(1)
     await ctx.settle(0.1)
 
@@ -826,7 +837,9 @@ async def tc_011_1_cs(ctx: Case16Context) -> None:
               fr="OCTT 1.6 (2026-02) TC_011_1_CS, step 2 tool validation: the configurationKey.key is AuthorizeRemoteTxRequests")
 
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_011_1_CS, the station accepts the RemoteStartTransaction"
+    )
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing before the cable is plugged in",
@@ -940,7 +953,9 @@ async def tc_012_cs(ctx: Case16Context) -> None:
         fr="OCTT 1.6 (2026-02) TC_012_CS, step 5 tool validation: StatusNotification.req status is Finishing"
     )
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_012_CS, the connector ends up Available"
+    )
 
 
 @case16(
@@ -1187,7 +1202,9 @@ async def tc_017_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.status_notification(1, "Available")
     answer = await ctx.send("UnlockConnector", {"connectorId": 1})
-    ctx.check_equal("the station answers UnlockConnector with NotSupported", answer.get("status"), "NotSupported")
+    ctx.check_equal("the station answers UnlockConnector with NotSupported", answer.get("status"), "NotSupported",
+        fr="OCTT 1.6 (2026-02) TC_017_2_CS, the station answers UnlockConnector with NotSupported"
+    )
 
 
 @case16(
@@ -1293,6 +1310,7 @@ async def tc_019_cs(ctx: Case16Context) -> None:
         "a request for a list of keys returns every one of them and no unknown keys",
         not listed.get("unknownKey") and all(name in returned_keys for name in wanted),
         f"asked {wanted} got {sorted(k for k in returned_keys if k)} unknown {listed.get('unknownKey')}",
+        fr="OCTT 1.6 (2026-02) TC_019_CS, a request for a list of keys returns every one of them and no unknown keys"
     )
 
 
@@ -1982,7 +2000,9 @@ async def tc_008_2_cs(ctx: Case16Context) -> None:
         "plugged in",
     )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_008_2_CS, the connector reports Charging"
+    )
 
 
 @case16(
@@ -2063,9 +2083,13 @@ async def tc_032_1_cs(ctx: Case16Context) -> None:
         "boots again"
     )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_032_1_CS, the connector reports Finishing"
+    )
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_032_1_CS, the connector ends up Available"
+    )
 
 
 @case16(
@@ -2600,7 +2624,9 @@ async def tc_043_1_cs(ctx: Case16Context) -> None:
         {"listVersion": 1, "updateType": "Full",
          "localAuthorizationList": [{"idTag": ctx.cp.cfg.id_tag, "idTagInfo": {"status": "Accepted"}}]},
     )
-    ctx.check_equal("the station answers NotSupported", answer.get("status"), "NotSupported")
+    ctx.check_equal("the station answers NotSupported", answer.get("status"), "NotSupported",
+        fr="OCTT 1.6 (2026-02) TC_043_1_CS, the station answers NotSupported"
+    )
 
 
 @case16(
@@ -2695,7 +2721,9 @@ async def tc_039_cs(ctx: Case16Context) -> None:
     stops = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
     ctx.check("the StopTransaction names the same transaction as the StartTransaction",
               bool(stops) and stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_039_CS, the StopTransaction names the same transaction as the StartTransaction"
+    )
 
 
 @case16(
@@ -2840,10 +2868,13 @@ async def tc_044_1_cs(ctx: Case16Context) -> None:
             "the image the station fetched was served whole",
             fetch is not None and fetch.status == 200 and fetch.bytes_sent > 0,
             f"status {fetch.status}, {fetch.bytes_sent} bytes" if fetch is not None else "the station never fetched the image",
+            fr="OCTT 1.6 (2026-02) TC_044_1_CS, the image the station fetched was served whole"
         )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("FirmwareStatusNotification")]
     for expected in ("Downloading", "Downloaded", "Installing", "Installed"):
-        ctx.check(f"the station reports {expected}", expected in statuses, f"statuses {statuses}")
+        ctx.check(f"the station reports {expected}", expected in statuses, f"statuses {statuses}",
+            fr="OCTT 1.6 (2026-02) TC_044_1_CS, the station reports"
+        )
 
 
 @case16(
@@ -2897,7 +2928,9 @@ async def tc_045_1_cs(ctx: Case16Context) -> None:
         fr="OCTT 1.6 (2026-02) TC_045_1_CS, step 3 tool validation: DiagnosticsStatusNotification.req status is"
         "Uploading"
     )
-    ctx.check("the station reports Uploaded", "Uploaded" in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Uploaded", "Uploaded" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_045_1_CS, the station reports Uploaded"
+    )
 
 
 @case16(
@@ -3088,13 +3121,17 @@ async def tc_046_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 9})
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the remote start for the reserved tag", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the remote start for the reserved tag", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_046_2_CS, the station accepts the remote start for the reserved tag"
+    )
     await ctx.cp.plug_in(1)
     await ctx.settle(0.1)
     starts = ctx.cp_calls("StartTransaction")
     ctx.check("the StartTransaction carries the reservation id",
               bool(starts) and starts[-1]["payload"].get("reservationId") == 9,
-              f"payload {starts[-1]['payload'] if starts else None}")
+              f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_046_2_CS, the StartTransaction carries the reservation id"
+    )
 
 
 @case16(
@@ -3119,12 +3156,16 @@ async def tc_047_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 3})
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Reserved", "Reserved" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Reserved", "Reserved" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_047_CS, the connector reports Reserved"
+    )
     await ctx.cp.expire_reservation(3)
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Available once the reservation expired",
-              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}")
+              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_047_CS, the connector reports Available once the reservation expired"
+    )
 
 
 @case16(
@@ -3149,9 +3190,13 @@ async def tc_048_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.begin_session(1, meter_start=0)
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 4})
-    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Occupied")
+    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Occupied",
+        fr="OCTT 1.6 (2026-02) TC_048_2_CS, the station refuses the reservation"
+    )
     ctx.check("the running transaction is untouched", not ctx.cp_calls("StopTransaction"),
-              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)")
+              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_048_2_CS, the running transaction is untouched"
+    )
 
 
 @case16(
@@ -3175,7 +3220,9 @@ async def tc_048_1_cs(ctx: Case16Context) -> None:
     if ctx.cp.faults.on("reserve_faulted_connector"):
         ctx.cp.connector_status[1] = "Available"
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 11})
-    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_048_1_CS, the station refuses the reservation"
+    )
 
 
 @case16(
@@ -3197,7 +3244,9 @@ async def tc_048_3_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("ChangeAvailability", {"connectorId": 1, "type": "Inoperative"})
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 12})
-    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_048_3_CS, the station refuses the reservation"
+    )
 
 
 @case16(
@@ -3218,7 +3267,9 @@ async def tc_048_3_cs(ctx: Case16Context) -> None:
 async def tc_048_4_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("ReserveNow", {"connectorId": 9, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 13})
-    ctx.check_equal("the station refuses the reservation for connector 9", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the reservation for connector 9", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_048_4_CS, the station refuses the reservation for connector 9"
+    )
 
 
 @case16(
@@ -3283,7 +3334,9 @@ async def tc_050_1_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.report_fault(1, "GroundFailure")
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 31})
-    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_050_1_CS, the station refuses the reservation"
+    )
 
 
 @case16(
@@ -3305,7 +3358,9 @@ async def tc_050_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.begin_session(1, meter_start=0)
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 32})
-    ctx.check_equal("the station answers Occupied", answer.get("status"), "Occupied")
+    ctx.check_equal("the station answers Occupied", answer.get("status"), "Occupied",
+        fr="OCTT 1.6 (2026-02) TC_050_2_CS, the station answers Occupied"
+    )
 
 
 @case16(
@@ -3327,7 +3382,9 @@ async def tc_050_3_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("ChangeAvailability", {"connectorId": 1, "type": "Inoperative"})
     answer = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 33})
-    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the reservation", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_050_3_CS, the station refuses the reservation"
+    )
 
 
 @case16(
@@ -3351,11 +3408,15 @@ async def tc_050_3_cs(ctx: Case16Context) -> None:
 async def tc_050_4_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     first = await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 34})
-    ctx.check_equal("the first reservation is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("the first reservation is accepted", first.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_050_4_CS, the first reservation is accepted"
+    )
     if ctx.cp.faults.on("accept_duplicate_reservation"):
         ctx.cp.reservations.pop(34, None)
     duplicate = await ctx.send("ReserveNow", {"connectorId": 2, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 34})
-    ctx.check_equal("the station refuses the duplicate reservation id", duplicate.get("status"), "Occupied")
+    ctx.check_equal("the station refuses the duplicate reservation id", duplicate.get("status"), "Occupied",
+        fr="OCTT 1.6 (2026-02) TC_050_4_CS, the station refuses the duplicate reservation id"
+    )
 
 
 @case16(
@@ -3380,14 +3441,18 @@ async def tc_051_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 41})
     answer = await ctx.send("CancelReservation", {"reservationId": 41})
-    ctx.check_equal("the station accepts the cancellation", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the cancellation", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_051_CS, the station accepts the cancellation"
+    )
     if not ctx.cp.faults.on("cancel_keeps_connector_reserved"):
         ctx.cp.connector_status[1] = "Available"
         await ctx.cp.status_notification(1, "Available")
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_051_CS, the connector reports Available"
+    )
 
 
 @case16(
@@ -3410,7 +3475,9 @@ async def tc_052_cs(ctx: Case16Context) -> None:
     if ctx.cp.faults.on("accept_unknown_cancellation"):
         ctx.cp.reservations[99] = {"reservationId": 99, "connectorId": 1}
     answer = await ctx.send("CancelReservation", {"reservationId": 99})
-    ctx.check_equal("the station refuses the cancellation", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the cancellation", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_052_CS, the station refuses the cancellation"
+    )
 
 
 @case16(
@@ -3501,6 +3568,7 @@ async def tc_053_2_cs(ctx: Case16Context) -> None:
         "the session starts and carries the reservation id",
         bool(starts) and starts[-1]["payload"].get("reservationId") == 52,
         f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_053_2_CS, the session starts and carries the reservation id"
     )
 
 
@@ -3577,9 +3645,13 @@ async def tc_055_cs(ctx: Case16Context) -> None:
         ctx.cp.pending_remote[1] = {"idTag": ctx.cp.cfg.id_tag}
     answer = await ctx.send("TriggerMessage", {"requestedMessage": "MeterValues", "connectorId": 1})
     ctx.check_equal("the station refuses a TriggerMessage for MeterValues with no transaction",
-                    answer.get("status"), "Rejected")
+                    answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_055_CS, the station refuses a TriggerMessage for MeterValues with no transaction"
+    )
     ctx.check("no MeterValues are sent", not ctx.cp_calls("MeterValues"),
-              f"{len(ctx.cp_calls('MeterValues'))} MeterValues")
+              f"{len(ctx.cp_calls('MeterValues'))} MeterValues",
+        fr="OCTT 1.6 (2026-02) TC_055_CS, no MeterValues are sent"
+    )
 
 
 @case16(
@@ -3605,12 +3677,16 @@ async def tc_062_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     unknown_vendor = await ctx.send("DataTransfer", {"vendorId": "com.example.unknown"})
     ctx.check_equal("the station answers an unknown vendor with UnknownVendorId",
-                    unknown_vendor.get("status"), "UnknownVendorId")
+                    unknown_vendor.get("status"), "UnknownVendorId",
+        fr="OCTT 1.6 (2026-02) TC_062_CS, the station answers an unknown vendor with UnknownVendorId"
+    )
     unknown_message = await ctx.send(
         "DataTransfer", {"vendorId": "com.example.known", "messageId": "SomethingElse", "data": "x"}
     )
     ctx.check_equal("the station answers an unknown message for a known vendor with UnknownMessageId",
-                    unknown_message.get("status"), "UnknownMessageId")
+                    unknown_message.get("status"), "UnknownMessageId",
+        fr="OCTT 1.6 (2026-02) TC_062_CS, the station answers an unknown message for a known vendor with UnknownMessageId"
+    )
 
 
 def _profile(purpose: str = "TxDefaultProfile", profile_id: int = 1) -> dict:
@@ -3649,11 +3725,15 @@ def _profile(purpose: str = "TxDefaultProfile", profile_id: int = 1) -> dict:
 async def tc_056_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("SetChargingProfile", {"connectorId": 1, "csChargingProfiles": _profile()})
-    ctx.check_equal("the station accepts a TxDefaultProfile", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a TxDefaultProfile", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_056_CS, the station accepts a TxDefaultProfile"
+    )
     ctx.check("the profile is the one the CSMS sent",
               bool(ctx.cp.charging_profiles)
               and ctx.cp.charging_profiles[0].get("chargingProfilePurpose") == "TxDefaultProfile",
-              f"profiles {ctx.cp.charging_profiles}")
+              f"profiles {ctx.cp.charging_profiles}",
+        fr="OCTT 1.6 (2026-02) TC_056_CS, the profile is the one the CSMS sent"
+    )
 
 
 @case16(
@@ -3682,10 +3762,14 @@ async def tc_057_cs(ctx: Case16Context) -> None:
         {"connectorId": 1, "csChargingProfiles": _profile("TxProfile", 2)},
     )
     ctx.check_equal("the station accepts a TxProfile for the running transaction",
-                    answer.get("status"), "Accepted")
+                    answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_057_CS, the station accepts a TxProfile for the running transaction"
+    )
     ctx.check("the profile is stored against the transaction",
               any(p.get("chargingProfilePurpose") == "TxProfile" for p in ctx.cp.charging_profiles),
-              f"profiles {[p.get('chargingProfilePurpose') for p in ctx.cp.charging_profiles]}")
+              f"profiles {[p.get('chargingProfilePurpose') for p in ctx.cp.charging_profiles]}",
+        fr="OCTT 1.6 (2026-02) TC_057_CS, the profile is stored against the transaction"
+    )
 
 
 @case16(
@@ -3709,8 +3793,12 @@ async def tc_057_cs(ctx: Case16Context) -> None:
 async def tc_058_1_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("SetChargingProfile", {"connectorId": 1, "csChargingProfiles": _profile("TxProfile", 3)})
-    ctx.check_equal("the station refuses a TxProfile with no transaction", answer.get("status"), "Rejected")
-    ctx.check("no profile is stored", not ctx.cp.charging_profiles, f"profiles {ctx.cp.charging_profiles}")
+    ctx.check_equal("the station refuses a TxProfile with no transaction", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_058_1_CS, the station refuses a TxProfile with no transaction"
+    )
+    ctx.check("no profile is stored", not ctx.cp.charging_profiles, f"profiles {ctx.cp.charging_profiles}",
+        fr="OCTT 1.6 (2026-02) TC_058_1_CS, no profile is stored"
+    )
 
 
 @case16(
@@ -3735,12 +3823,16 @@ async def tc_066_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("SetChargingProfile", {"connectorId": 1, "csChargingProfiles": _profile("TxDefaultProfile", 5)})
     answer = await ctx.send("GetCompositeSchedule", {"connectorId": 1, "duration": 600})
-    ctx.check_equal("the station accepts the request", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the request", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_066_CS, the station accepts the request"
+    )
     schedule = answer.get("chargingSchedule") or {}
     periods = schedule.get("chargingSchedulePeriod") or []
     ctx.check("the answer carries the profile that was set",
               any(abs(float(period.get("limit", 0)) - 16.0) < 0.01 for period in periods),
-              f"schedule {schedule}")
+              f"schedule {schedule}",
+        fr="OCTT 1.6 (2026-02) TC_066_CS, the answer carries the profile that was set"
+    )
 
 
 @case16(
@@ -3765,9 +3857,13 @@ async def tc_067_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.send("SetChargingProfile", {"connectorId": 1, "csChargingProfiles": _profile("TxDefaultProfile", 6)})
     answer = await ctx.send("ClearChargingProfile", {})
-    ctx.check_equal("the station accepts the clear", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the clear", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_067_CS, the station accepts the clear"
+    )
     ctx.check("the profile is gone afterwards", not ctx.cp.charging_profiles,
-              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}")
+              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}",
+        fr="OCTT 1.6 (2026-02) TC_067_CS, the profile is gone afterwards"
+    )
 
 
 @case16(
@@ -3800,8 +3896,12 @@ async def tc_058_2_cs(ctx: Case16Context) -> None:
         {"connectorId": 1, "csChargingProfiles": profile},
     )
     ctx.check_equal("the station refuses a TxProfile for another transaction",
-                    answer.get("status"), "Rejected")
-    ctx.check("no profile is stored", not ctx.cp.charging_profiles, f"profiles {ctx.cp.charging_profiles}")
+                    answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_058_2_CS, the station refuses a TxProfile for another transaction"
+    )
+    ctx.check("no profile is stored", not ctx.cp.charging_profiles, f"profiles {ctx.cp.charging_profiles}",
+        fr="OCTT 1.6 (2026-02) TC_058_2_CS, no profile is stored"
+    )
 
 
 @case16(
@@ -3828,10 +3928,14 @@ async def tc_059_cs(ctx: Case16Context) -> None:
         "RemoteStartTransaction",
         {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1, "chargingProfile": _profile("TxProfile", 8)},
     )
-    ctx.check_equal("the station accepts the remote start with a profile", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the remote start with a profile", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_059_CS, the station accepts the remote start with a profile"
+    )
     ctx.check("the profile it carried is stored",
               any(p.get("chargingProfileId") == 8 for p in ctx.cp.charging_profiles),
-              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}")
+              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}",
+        fr="OCTT 1.6 (2026-02) TC_059_CS, the profile it carried is stored"
+    )
 
 
 @case16(
@@ -3933,8 +4037,12 @@ async def tc_060_cs(ctx: Case16Context) -> None:
         "RemoteStartTransaction",
         {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1, "chargingProfile": unusable},
     )
-    ctx.check_equal("the station refuses the remote start", answer.get("status"), "Rejected")
-    ctx.check("no profile is stored", not ctx.cp.charging_profiles, f"profiles {ctx.cp.charging_profiles}")
+    ctx.check_equal("the station refuses the remote start", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_060_CS, the station refuses the remote start"
+    )
+    ctx.check("no profile is stored", not ctx.cp.charging_profiles, f"profiles {ctx.cp.charging_profiles}",
+        fr="OCTT 1.6 (2026-02) TC_060_CS, no profile is stored"
+    )
 
 
 @case16(
@@ -3978,7 +4086,9 @@ async def tc_085_cs(ctx: Case16Context) -> None:
         boot = await ctx.cp.boot()
     except Exception as exc:  # noqa: BLE001 - a refused connection is the finding
         ctx.check("the station can boot on that connection", False,
-                  f"the connection was refused: {type(exc).__name__}: {exc}")
+                  f"the connection was refused: {type(exc).__name__}: {exc}",
+            fr="OCTT 1.6 (2026-02) TC_085_CS, the station can boot on that connection"
+        )
         return
     ctx.check_equal("the station can boot on that connection", boot.get("status"), "Accepted",
         fr="OCTT 1.6 (2026-02) TC_085_CS, step 2: the BootNotification on the authenticated connection is"
@@ -4070,7 +4180,9 @@ async def tc_087_cs(ctx: Case16Context) -> None:
         boot = await ctx.cp.boot()
     except Exception as exc:  # noqa: BLE001 - a refused handshake is the finding
         ctx.check("the station boots on that connection", False,
-                  f"the connection was refused: {type(exc).__name__}: {exc}")
+                  f"the connection was refused: {type(exc).__name__}: {exc}",
+            fr="OCTT 1.6 (2026-02) TC_087_CS, the station boots on that connection"
+        )
         return
     ctx.check_equal("the station boots on that connection", boot.get("status"), "Accepted",
         fr="OCTT 1.6 (2026-02) TC_087_CS, step 2: the BootNotification on the certificate connection is answered"
@@ -4213,7 +4325,9 @@ async def tc_079_cs(ctx: Case16Context) -> None:
         fr="OCTT 1.6 (2026-02) TC_079_CS, step 3 tool validation: LogStatusNotification.req status Uploading"
         "with the requestId of the GetLog.req"
     )
-    ctx.check("the station reports Uploaded", "Uploaded" in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Uploaded", "Uploaded" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_079_CS, the station reports Uploaded"
+    )
 
 
 @case16(
@@ -4393,10 +4507,14 @@ async def tc_081_cs(ctx: Case16Context) -> None:
         f"statuses {statuses}",
         fr="Part 6 TC_081_CS, steps 3, 5 and 7 tool validations (SignedFirmwareStatusNotification status)",
     )
-    ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}")
+    ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_081_CS, the station never reports Installed"
+    )
     events = [event for event in ctx.cp.security_events if event["type"] == "InvalidFirmwareSignature"]
     ctx.check("the station records the invalid signature as a security event", bool(events),
-              f"events {[event['type'] for event in ctx.cp.security_events]}")
+              f"events {[event['type'] for event in ctx.cp.security_events]}",
+        fr="OCTT 1.6 (2026-02) TC_081_CS, the station records the invalid signature as a security event"
+    )
 
 
 @case16(
@@ -4492,9 +4610,13 @@ async def tc_075_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     pem = (tls.CERT_DIR / "root-ca-1.pem").read_text(encoding="utf-8")
     answer = await ctx.send("InstallCertificate", {"certificateType": "CentralSystemRootCertificate", "certificate": pem})
-    ctx.check_equal("the station accepts the central system root certificate", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the central system root certificate", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_075_2_CS, the station accepts the central system root certificate"
+    )
     listed = await ctx.send("GetInstalledCertificateIds", {"certificateType": "CentralSystemRootCertificate"})
-    ctx.check("the station reports it as installed", listed.get("status") == "Accepted", f"answer {listed}")
+    ctx.check("the station reports it as installed", listed.get("status") == "Accepted", f"answer {listed}",
+        fr="OCTT 1.6 (2026-02) TC_075_2_CS, the station reports it as installed"
+    )
 
 
 @case16(
@@ -4587,7 +4709,9 @@ async def tc_083_cs(ctx: Case16Context) -> None:
             fr="OCTT 1.6 (2026-02) TC_083_CS, step 5: the Charge Point sends a BootNotification.req after the reset"
         )
     except TimeoutError as exc:
-        ctx.check("the station boots again after the reset", False, str(exc))
+        ctx.check("the station boots again after the reset", False, str(exc),
+            fr="OCTT 1.6 (2026-02) TC_083_CS, the station boots again after the reset"
+        )
 
     available = {
         int(call["payload"].get("connectorId", -1))
