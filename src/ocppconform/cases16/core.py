@@ -1949,7 +1949,9 @@ async def tc_008_2_cs(ctx: Case16Context) -> None:
             "localAuthorizationList": [{"idTag": tag, "idTagInfo": {"status": "Accepted"}}],
         },
     )
-    ctx.check_equal("the station accepts the local authorization list", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the local authorization list", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_008_2_CS, step 4 tool validation: SendLocalList.conf status is Accepted"
+    )
     before = len(ctx.cp_calls("Authorize"))
 
     remote = await ctx.send("RemoteStartTransaction", {"idTag": tag, "connectorId": 1})
@@ -1957,7 +1959,10 @@ async def tc_008_2_cs(ctx: Case16Context) -> None:
                     fr="OCTT 1.6 (2026-02) TC_008_2_CS, step 6 tool validation: RemoteStartTransaction.conf status should be Accepted")
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Preparing", statuses[-1:] == ["Preparing"], f"statuses {statuses}")
+    ctx.check("the connector reports Preparing", statuses[-1:] == ["Preparing"], f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_008_2_CS, step 7: the Charge Point sends a StatusNotification.req for the"
+        "remote start"
+    )
 
     await ctx.cp.plug_in(1)
     await ctx.settle(0.1)
@@ -2683,7 +2688,10 @@ async def tc_039_cs(ctx: Case16Context) -> None:
     sent_order = [call["action"] for call in ctx.cp.calls
                   if call["action"] in ("StartTransaction", "StopTransaction") and call.get("response") is not None]
     ctx.check("both messages are sent after the reconnect, in that order",
-              sent_order == ["StartTransaction", "StopTransaction"], f"order {sent_order}")
+              sent_order == ["StartTransaction", "StopTransaction"], f"order {sent_order}",
+        fr="OCTT 1.6 (2026-02) TC_039_CS, the queued StartTransaction and StopTransaction are sent after the"
+        "reconnect, in the order the session made them"
+    )
     stops = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
     ctx.check("the StopTransaction names the same transaction as the StartTransaction",
               bool(stops) and stops[0]["payload"].get("transactionId") == transaction_id,
