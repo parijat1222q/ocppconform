@@ -3653,7 +3653,12 @@ async def tc_k_114_cs_21(ctx: CaseContext) -> None:
     await ctx.cp.notify_ev_charging_needs()
     await ctx.settle(0.4)
     needs = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingNeeds")]
-    ctx.check("K114: the station forwards the EV's needs", bool(needs), "no NotifyEVChargingNeeds was sent")
+    ctx.check(
+        "K114: the station forwards the EV's needs",
+        bool(needs),
+        "no NotifyEVChargingNeeds was sent",
+        fr="Part 6 TC_K_114_CS, tool validation on the NotifyEVChargingNeedsRequest (the request is forwarded, not dropped)",
+    )
     if needs:
         latest = needs[-1]
         forwarded = latest.get("chargingNeeds") or {}
@@ -3661,13 +3666,22 @@ async def tc_k_114_cs_21(ctx: CaseContext) -> None:
             "K114: the needs the station forwards carry the V2X parameters and the control mode the EV asked for",
             (forwarded.get("controlMode"), bool(forwarded.get("v2xChargingParameters"))),
             ("ScheduledControl", True),
+            fr="Part 6 TC_K_114_CS, tool validation on the NotifyEVChargingNeedsRequest (controlMode ScheduledControl, "
+            "v2xChargingParameters carries the V2X needs)",
         )
         ctx.check(
             "K114: the needs carry no AC and no DC parameters",
             forwarded.get("acChargingParameters") is None and forwarded.get("dcChargingParameters") is None,
             f"needs={forwarded}",
+            fr="Part 6 TC_K_114_CS, tool validation on the NotifyEVChargingNeedsRequest (acChargingParameters and "
+            "dcChargingParameters omitted)",
         )
-        ctx.check_equal("K114: the needs name the EVSE", latest.get("evseId"), ctx.cp.cfg.evse_id)
+        ctx.check_equal(
+            "K114: the needs name the EVSE",
+            latest.get("evseId"),
+            ctx.cp.cfg.evse_id,
+            fr="Part 6 TC_K_114_CS, tool validation on the NotifyEVChargingNeedsRequest (evseId is the configured evseId)",
+        )
     profile = await ctx.send(
         "SetChargingProfile",
         {
@@ -3689,16 +3703,28 @@ async def tc_k_114_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K114: the profile with three schedules is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K114: the profile with three schedules is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_114_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+    )
     await ctx.settle(0.4)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
-    ctx.check("K114: the station hands the EV one of the schedules", bool(schedules), "no NotifyEVChargingSchedule was sent")
+    ctx.check(
+        "K114: the station hands the EV one of the schedules",
+        bool(schedules),
+        "no NotifyEVChargingSchedule was sent",
+        fr="Part 6 TC_K_114_CS, tool validation on the NotifyEVChargingScheduleRequest (chargingSchedule must not be omitted)",
+    )
     if schedules:
         latest = schedules[-1]
         ctx.check(
             "K114: the station does not claim a selected schedule it cannot name",
             latest.get("selectedChargingScheduleId") in (None, 11),
             f"selectedChargingScheduleId={latest.get('selectedChargingScheduleId')}",
+            fr="Part 6 TC_K_114_CS, the requirement that the EV be told which schedule applies only where the station can "
+            "name one; a dynamic control mode leaves the choice with the EV",
         )
     check_station_payloads(ctx, "tc_k_114_cs_21")
 
@@ -3744,18 +3770,27 @@ async def tc_k_115_cs_21(ctx: CaseContext) -> None:
     await ctx.cp.notify_ev_charging_needs()
     await ctx.settle(0.4)
     needs = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingNeeds")]
-    ctx.check("K115: the station forwards the EV's needs", bool(needs), "no NotifyEVChargingNeeds was sent")
+    ctx.check(
+        "K115: the station forwards the EV's needs",
+        bool(needs),
+        "no NotifyEVChargingNeeds was sent",
+        fr="Part 6 TC_K_115_CS, tool validation on the NotifyEVChargingNeedsRequest (the request is forwarded, not dropped)",
+    )
     if needs:
         forwarded = needs[-1].get("chargingNeeds") or {}
         ctx.check_equal(
             "K115: the needs the station forwards carry the V2X parameters and a dynamic control mode",
             (forwarded.get("controlMode"), bool(forwarded.get("v2xChargingParameters"))),
             ("DynamicControl", True),
+            fr="Part 6 TC_K_115_CS, tool validation on the NotifyEVChargingNeedsRequest (controlMode DynamicControl, "
+            "v2xChargingParameters carries the V2X needs)",
         )
         ctx.check(
             "K115: the needs carry no AC and no DC parameters",
             forwarded.get("acChargingParameters") is None and forwarded.get("dcChargingParameters") is None,
             f"needs={forwarded}",
+            fr="Part 6 TC_K_115_CS, tool validation on the NotifyEVChargingNeedsRequest (acChargingParameters and "
+            "dcChargingParameters omitted)",
         )
     schedule = {
         "id": 10,
@@ -3776,15 +3811,37 @@ async def tc_k_115_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K115: the profile is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K115: the profile is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_115_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+    )
     await ctx.settle(0.4)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
-    ctx.check("K115: the station hands the EV a schedule", bool(schedules), "no NotifyEVChargingSchedule was sent")
+    ctx.check(
+        "K115: the station hands the EV a schedule",
+        bool(schedules),
+        "no NotifyEVChargingSchedule was sent",
+        fr="Part 6 TC_K_115_CS, tool validation on the NotifyEVChargingScheduleRequest (chargingSchedule must not be omitted)",
+    )
     if schedules:
         latest = schedules[-1]
-        ctx.check_equal("K115: the station names the schedule it selected", latest.get("selectedChargingScheduleId"), 10)
+        ctx.check_equal(
+            "K115: the station names the schedule it selected",
+            latest.get("selectedChargingScheduleId"),
+            10,
+            fr="Part 6 TC_K_115_CS, tool validation on the NotifyEVChargingScheduleRequest (selectedChargingScheduleId names "
+            "the schedule the station selected)",
+        )
         handed = latest.get("chargingSchedule") or {}
-        ctx.check_equal("K115: the schedule it hands over is the one the CSMS set", handed, schedule)
+        ctx.check_equal(
+            "K115: the schedule it hands over is the one the CSMS set",
+            handed,
+            schedule,
+            fr="Part 6 TC_K_115_CS, tool validation on the NotifyEVChargingScheduleRequest (the schedule handed over is the "
+            "one the CSMS set)",
+        )
     check_station_payloads(ctx, "tc_k_115_cs_21")
 
 
