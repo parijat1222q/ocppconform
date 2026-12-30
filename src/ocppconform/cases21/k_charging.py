@@ -1442,17 +1442,22 @@ async def tc_k_107_cs_21(ctx: CaseContext) -> None:
             f"K107: a {label} profile with a randomized delay is rejected",
             delayed.get("status"),
             "Rejected",
+            fr="Part 6 TC_K_107_CS, tool validations for the three purposes (status must be Rejected)",
         )
         ctx.check_equal(
             f"K107: the {label} rejection names an invalid schedule",
             (delayed.get("statusInfo") or {}).get("reasonCode"),
             "InvalidSchedule",
+            fr="Part 6 TC_K_107_CS, tool validations for the three purposes (statusInfo.reasonCode must "
+            "be InvalidSchedule)",
         )
         plain = await ctx.send("SetChargingProfile", _delay_profile(plain_id, purpose, 0))
         ctx.check_equal(
             f"K107: the same {label} profile without a delay is accepted",
             plain.get("status"),
             "Accepted",
+            fr="Part 6 TC_K_107_CS, tool validations for the three purposes (the same profile without a "
+            "delay: status must be Accepted)",
         )
     check_station_payloads(ctx, "tc_k_107_cs_21")
 
