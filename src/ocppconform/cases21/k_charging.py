@@ -1066,7 +1066,12 @@ async def tc_k_105_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K105: SetChargingProfileResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K105: SetChargingProfileResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_105_CS, step 2 tool validation (status must be Accepted)",
+    )
     await common.booted(ctx)
     report = await ctx.send(
         "GetChargingProfiles",
@@ -1359,6 +1364,7 @@ async def tc_k_104_cs_21(ctx: CaseContext) -> None:
         "K104: a station-wide priority profile with a duration is rejected",
         with_duration.get("status"),
         "Rejected",
+        fr="Part 6 TC_K_104_CS, step 2 tool validation (status must be Rejected)",
     )
     ctx.check(
         "K104: the rejection names an invalid schedule",
@@ -1375,6 +1381,7 @@ async def tc_k_104_cs_21(ctx: CaseContext) -> None:
         "K104: a priority profile whose period leaves charging-only is rejected",
         discharging.get("status"),
         "Rejected",
+        fr="Part 6 TC_K_104_CS, step 4 tool validation (status must be Rejected)",
     )
     ctx.check_equal(
         "K104: that rejection names an invalid schedule too",
@@ -2913,11 +2920,19 @@ async def tc_k_135_cs_21(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal(
-        "K135: the schedule asking for an EVSE sleep period is accepted", profile.get("status"), "Accepted"
+        "K135: the schedule asking for an EVSE sleep period is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_Q_126_CS, step 2 tool validation (status must be Accepted) with Part 2 Q10 row 7 "
+        "(a station that does not support evseSleep = true ignores it); the K_135 table asks for Rejected "
+        "and the case notes say why the requirement wins",
     )
     await ctx.settle(0.2)
     ctx.check(
-        "K135: the station does not go to sleep", ctx.cp.evse_sleep is False, f"evse_sleep={ctx.cp.evse_sleep}"
+        "K135: the station does not go to sleep",
+        ctx.cp.evse_sleep is False,
+        f"evse_sleep={ctx.cp.evse_sleep}",
+        fr="Part 2 Q10 error handling, row 7 (a station that does not support evseSleep = true ignores it)",
     )
     await ctx.cp._tx_update((ctx.cp.cfg.evse_id, 1), "ChargingStateChanged")
     await ctx.settle(0.2)
@@ -2933,6 +2948,8 @@ async def tc_k_135_cs_21(ctx: CaseContext) -> None:
         "K135: the transaction event does not claim the EVSE is sleeping",
         all(value in (None, False) for value in claims) and bool(claims),
         f"evseSleep values={claims}",
+        fr="Part 2 Q10 error handling, row 7 (the ignored evseSleep is not claimed on the transaction "
+        "event either)",
     )
     check_station_payloads(ctx, "tc_k_135_cs_21")
 
