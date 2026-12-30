@@ -1436,10 +1436,15 @@ async def tc_c_43_cs(ctx: CaseContext) -> None:
     seen = len(ctx.payloads("TransactionEvent"))
     await ctx.cp.present_token(GROUP_TOKEN)
     await ctx.settle(0.5)
+    asks = [frame.payload or {} for frame in ctx.cp_calls("Authorize")][asked:]
+    ask_tokens = [(ask.get("idToken") or {}) for ask in asks]
     ctx.check(
         "the station asks the CSMS about the refused token",
-        len(ctx.cp_calls("Authorize")) > asked,
-        "the station decided on the local list entry",
+        any(
+            token.get("idToken") == GROUP_TOKEN and token.get("type") == ctx.cp.cfg.id_token_type
+            for token in ask_tokens
+        ),
+        f"tokens={ask_tokens}",
         fr="Part 6 TC_C_43_CS, step 4 tool validation (an AuthorizeRequest for the refused token is "
         "sent instead of a decision on the local list entry)",
     )
