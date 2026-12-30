@@ -35,6 +35,9 @@ CASE_ROOTS = (
 )
 
 
+PARSE_ERRORS: set[str] = set()
+
+
 def uncited_per_file() -> dict[str, int]:
     """file -> checks in it that carry no fr= citation."""
     counts: dict[str, int] = {}
@@ -42,7 +45,11 @@ def uncited_per_file() -> dict[str, int]:
         for path in sorted(root.rglob("*.py")):
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
-            except SyntaxError:
+            except SyntaxError as exc:
+                # A file that will not parse has no countable checks. Skipping it
+                # silently made a broken file look like a fully cited one, so a
+                # parse failure is now a hard error instead of a zero.
+                PARSE_ERRORS.add(f"{path}: {exc}")
                 continue
             count = 0
             for node in ast.walk(tree):
@@ -114,7 +121,11 @@ def citation_mismatches() -> list[tuple[str, int, str, str]]:
         for path in sorted(root.rglob("*.py")):
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
-            except SyntaxError:
+            except SyntaxError as exc:
+                # A file that will not parse has no countable checks. Skipping it
+                # silently made a broken file look like a fully cited one, so a
+                # parse failure is now a hard error instead of a zero.
+                PARSE_ERRORS.add(f"{path}: {exc}")
                 continue
             rel = str(path.relative_to(ROOT))
             for func in ast.walk(tree):
@@ -168,6 +179,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     current = uncited_per_file()
+    if PARSE_ERRORS:
+        for message in sorted(PARSE_ERRORS):
+            print(f"  WILL NOT PARSE {message}", file=sys.stderr)
+        print("refusing to count: a file that will not parse has no countable checks", file=sys.stderr)
+        return 3
     ledger = load_ledger()
     total = sum(current.values())
 

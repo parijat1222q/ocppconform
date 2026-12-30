@@ -1289,6 +1289,6 @@ async def tc_o_39_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.3)
     shown = [message.get("id") for message in ctx.cp.visible_display_messages()]
     ctx.check(
-        "O39: the message stops showing once the station is available again", 3901 not in shown, f"shown={shown}"
+        "O39: the message stops showing once the station is available again", 3901 not in shown, f"shown={shown}",
         fr="Part 6 (2.0.1) TC_O_39_CS, the message is no longer shown once the station returns to Available"
     )
