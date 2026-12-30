@@ -2104,7 +2104,7 @@ async def tc_c_110_cs_21(ctx: CaseContext) -> None:
         )
         ctx.check(
             "TC_C_110: the settlement carries the time it was made",
-            bool(latest.get("settlementTime")),
+            common.near_now(latest.get("settlementTime")),
             f"payload={latest}",
             fr="Part 6 TC_C_110_CS, step 3 tool validation (settlementTime must be near the current "
             "time)",
@@ -2356,6 +2356,13 @@ async def tc_c_112_cs_21(ctx: CaseContext) -> None:
             fr="Part 6 TC_C_112_CS, step 3 tool validation (transactionId must be omitted, pspRef must "
             "be equal to the idToken from the AuthorizeRequest and status must be Canceled)",
         )
+        ctx.check(
+            "TC_C_112: the settlement carries the time it was made",
+            common.near_now(latest.get("settlementTime")),
+            f"settlementTime={latest.get('settlementTime')}",
+            fr="Part 6 TC_C_112_CS, step 3 tool validation (settlementTime must be near the current "
+            "time)",
+        )
     records = list(ctx.cp.payments.values())
     ctx.check(
         "TC_C_112: the authorization amount is released",
@@ -2441,7 +2448,8 @@ async def tc_c_113_cs_21(ctx: CaseContext) -> None:
             "TC_C_113: the settlement names the payment and the transaction",
             bool(latest.get("pspRef"))
             and latest.get("status") == "Canceled"
-            and latest.get("transactionId") == transaction_id,
+            and latest.get("transactionId") == transaction_id
+            and common.near_now(latest.get("settlementTime")),
             f"payload={latest} transaction={transaction_id}",
             fr="Part 6 TC_C_113_CS, step 4 tool validation (transactionId must be the transaction's, "
             "pspRef equal to the idToken from the TransactionEventRequest with triggerReason "

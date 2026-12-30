@@ -147,7 +147,7 @@ async def tc_c_114_cs_21(ctx: CaseContext) -> None:
         and settlement.get("transactionId") == transaction.transaction_id
         and settlement.get("pspRef") == "PAY-4242"
         and bool(settlement.get("status"))
-        and bool(settlement.get("settlementTime"))
+        and common.near_now(settlement.get("settlementTime"))
         and abs(float(settlement.get("settlementAmount") or 0) - 18.15) <= 0.01
         and bool(settlement.get("receiptUrl")),
         f"settlements={settlements}",
@@ -299,6 +299,7 @@ async def tc_c_116_cs_21(ctx: CaseContext) -> None:
         bool(settlements)
         and settlement.get("transactionId") == transaction_id
         and settlement.get("pspRef") == "PAY-4242"
+        and common.near_now(settlement.get("settlementTime"))
         and abs(float(settlement.get("settlementAmount") or 0) - 18.15) <= 0.01
         and "receiptUrl" not in settlement,
         f"settlements={settlements}",

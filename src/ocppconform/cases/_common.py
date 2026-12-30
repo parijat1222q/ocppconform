@@ -967,6 +967,24 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def near_now(value: object, tolerance_seconds: float = 120.0) -> bool:
+    """Whether a timestamp the station reported is close to the moment the check runs.
+
+    The document asks for a time "near the current time"; a presence check passes a station
+    that sends a fixed, stale or epoch timestamp, which is the failure this is for.
+    """
+    if not isinstance(value, str) or not value:
+        return False
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return abs((datetime.now(timezone.utc) - moment).total_seconds()) <= tolerance_seconds
+
+
 def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str) -> bool:
     """Verify one sampled value's signedMeterValue as a real OCMF record.
 
