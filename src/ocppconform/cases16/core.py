@@ -1159,8 +1159,12 @@ async def tc_017_1_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.status_notification(1, "Available")
     answer = await ctx.send("UnlockConnector", {"connectorId": 1})
-    ctx.check_equal("the station answers UnlockConnector with Unlocked", answer.get("status"), "Unlocked")
-    ctx.check_equal("the connector stays Available", ctx.cp.connector_status.get(1), "Available")
+    ctx.check_equal("the station answers UnlockConnector with Unlocked", answer.get("status"), "Unlocked",
+        fr="OCTT 1.6 (2026-02) TC_017_1_CS, step 2 tool validation: UnlockConnector.conf status is Unlocked"
+    )
+    ctx.check_equal("the connector stays Available", ctx.cp.connector_status.get(1), "Available",
+        fr="OCTT 1.6 (2026-02) TC_017_1_CS, 1.6 §5.15: unlocking a connector with no session leaves it Available"
+    )
 
 
 @case16(
