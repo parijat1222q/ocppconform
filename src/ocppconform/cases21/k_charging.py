@@ -1507,27 +1507,49 @@ async def tc_k_109_cs_21(ctx: CaseContext) -> None:
             "chargingProfile": {"chargingProfilePurpose": "ChargingStationExternalConstraints"},
         },
     )
-    ctx.check_equal("K109: GetChargingProfilesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K109: GetChargingProfilesResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_109_CS, step 2 tool validation (status must be Accepted)",
+    )
     await ctx.settle(0.3)
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
-    ctx.check("K109: a ReportChargingProfilesRequest was sent", bool(reports), "no report was sent")
+    ctx.check(
+        "K109: a ReportChargingProfilesRequest was sent",
+        bool(reports),
+        "no report was sent",
+        fr="Part 6 TC_K_109_CS, step 2 tool validation (the station answers with a ReportChargingProfilesRequest)",
+    )
     if reports:
         ctx.check_equal(
-            "K109: the report carries the request id of the request", reports[0].get("requestId"), 10901
+            "K109: the report carries the request id of the request",
+            reports[0].get("requestId"),
+            10901,
+            fr="Part 6 TC_K_109_CS, step 2 tool validation (requestId is the one from the GetChargingProfilesRequest)",
         )
     profiles = [profile for report in reports for profile in (report.get("chargingProfile") or [])]
-    ctx.check("K109: at least one constraint is reported", bool(profiles), "the report carried no profile")
+    ctx.check(
+        "K109: at least one constraint is reported",
+        bool(profiles),
+        "the report carried no profile",
+        fr="Part 6 TC_K_109_CS, step 2 tool validation (the report carries the external constraints the station generated)",
+    )
     purposes = {profile.get("chargingProfilePurpose") for profile in profiles}
     ctx.check_equal(
         "K109: every reported profile is an external constraint",
         purposes,
         {"ChargingStationExternalConstraints"},
+        fr="Part 6 TC_K_109_CS, step 2 tool validation (chargingProfile[*].chargingProfilePurpose must be "
+        "ChargingStationExternalConstraints)",
     )
     ids = [profile.get("id") for profile in profiles]
     ctx.check(
         "K109: every reported constraint id is inside the reserved band",
         all(isinstance(profile_id, int) and 0 < profile_id <= 10 for profile_id in ids),
         f"ids={ids}",
+        fr="Part 6 TC_K_109_CS, step 2 tool validation (chargingProfile[*].id must be <= 10, inside the band reserved "
+        "by MaxExternalConstraintsId)",
     )
     check_station_payloads(ctx, "tc_k_109_cs_21")
 
