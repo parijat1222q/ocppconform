@@ -6,7 +6,7 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 156 separate cases: most rows below are one
+The hole is a handful of shared reads, not 153 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
@@ -17,15 +17,15 @@ the rig rows into the list of actions a bench has to be able to perform, so a ma
 read what a charger needs rather than a count.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 177 of its 578 cases, and a 2.0.1 run
-does not run 115 of its 423.
+Edition 4 (2.1) external run does not run 174 of its 578 cases, and a 2.0.1 run
+does not run 112 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 156 cases stop
+Each is the same rule counted against the cases that edition registers: 153 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 177 unique case ids across both
+a coverage number unreadable. The two buckets are 174 unique case ids across both
 editions; 62 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
@@ -52,7 +52,7 @@ suite's own state rather than the station's:
 | --- | --- |
 | 1. Wire-derived substitute available | 1 |
 | 2. Partly visible - a decision per case | 78 |
-| 3. Rig action only - an omission, not a limitation | 77 |
+| 3. Rig action only - an omission, not a limitation | 74 |
 
 A case that cannot run against a real station is a limitation, not a defect. The cases below
 are not asserting the wrong thing; they are asserting something a CSMS cannot see or do. The
@@ -174,9 +174,6 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_C_43_CS | Authorization by GroupId - Invalid status with Local Authorization List | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_45_CS | Authorization by GroupId - Master pass - Not able to start transaction | C | `group_tokens` | partly: the station's own token-to-group map, which no message reports; the local list the run sent is what the station was told, not what it kept | 2 |  |
 | TC_C_46_CS | Store Authorization Data in the Authorization Cache - AuthCacheLifeTime | C | `auth`, `stop_local` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not; rig: a stop at the station itself - the same idToken presented again, or a stop button | 2 |  |
-| TC_C_47_CS | Stop Transaction with a Master Pass - All transactions | C | `master_pass_stop` | rig action `external.py` does not mirror | 3 |  |
-| TC_C_48_CS | Stop Transaction with a Master Pass - Specific transaction | C | `master_pass_stop` | rig action `external.py` does not mirror | 3 |  |
-| TC_C_49_CS | Stop Transaction with a Master Pass - Without UI | C | `master_pass_stop` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_50_CS | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Accepted | C | `install_contract_certificate`, `present_contract_certificate` | rig action `external.py` does not mirror | 3 | external |
 | TC_C_51_CS | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Rejected | C | `present_contract_certificate` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_52_CS | Authorization using Contract Certificates 15118 - Online - Central contract certificate validation - Accepted | C | `installed`, `present_contract_certificate` | rig: GetInstalledCertificateIds has no ChargingStationCertificate type, so which station certificate is installed cannot be read from the CSMS side; rig action `external.py` does not mirror | 3 | external |

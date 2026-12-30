@@ -1038,8 +1038,39 @@ async def tc_c_45_cs(ctx: CaseContext) -> None:
 
 
 async def _master_pass_stops(ctx: CaseContext, *, evse: int | None, label: str) -> None:
-    await ctx.cp.master_pass_stop(MASTER_PASS, evse_id=evse)
+    before = len(ctx.cp_calls("Authorize"))
+    # The master pass is presented at the reader, not pushed into the station: Table 84 step 1 is
+    # the AuthorizeRequest for it, and a station that stops transactions without asking the CSMS
+    # about the credential has to fail that step. The CSMS answers with a group idToken, which is
+    # what makes the credential a master pass (2.0.1 Errata 2026-11, section 6.2.8).
+    ctx.csms.set_default(
+        "Authorize",
+        {
+            "idTokenInfo": {
+                "status": "Accepted",
+                "groupIdToken": {"idToken": "GROUP-MASTER", "type": ctx.cp.cfg.id_token_type},
+            }
+        },
+    )
+    await ctx.cp.present_token(MASTER_PASS, evse, 1 if evse is not None else None)
     await ctx.settle(0.4)
+    # Table 84/85 step 1: the station authorizes the master pass with the CSMS, naming the token and
+    # its type, before it uses it to stop anything.
+    asks = [frame.payload or {} for frame in ctx.cp_calls("Authorize")][before:]
+    ask_tokens = [(ask.get("idToken") or {}) for ask in asks]
+    ctx.check(
+        f"{label}: the master pass is authorized with the CSMS",
+        any(
+            token.get("idToken") == MASTER_PASS and token.get("type") == ctx.cp.cfg.master_pass_token_type
+            if hasattr(ctx.cp.cfg, "master_pass_token_type")
+            else token.get("idToken") == MASTER_PASS
+            for token in ask_tokens
+        ),
+        f"tokens={ask_tokens}",
+        fr="Part 6 TC_C_47_CS, Table 84 step 1 tool validation (an AuthorizeRequest carrying "
+        "idToken.idToken and idToken.type of the configured master pass); TC_C_48_CS Table 85 and "
+        "TC_C_49_CS validate the same",
+    )
     stopped = [event for event in _tx(ctx) if (event.get("transactionInfo") or {}).get("stoppedReason") == "MasterPass"]
     ctx.check(f"{label}: the stop carries stoppedReason MasterPass", bool(stopped), f"stopped events={len(stopped)}")
 
