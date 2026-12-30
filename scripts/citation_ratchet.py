@@ -83,6 +83,23 @@ def _case_of_function(name: str) -> str | None:
     return f"TC_{stem.upper()}_CS"
 
 
+def _decorated_case_id(func: ast.AST) -> str | None:
+    """The id= the case decorator gives this function, when it gives one.
+
+    The function name is only a hint: tc_023_cs registers itself as TC_023_4_CS, so
+    taking the owner from the decorator is what makes the check name the right case.
+    """
+    for decorator in getattr(func, "decorator_list", []):
+        if not isinstance(decorator, ast.Call):
+            continue
+        for keyword in decorator.keywords:
+            if keyword.arg != "id":
+                continue
+            if isinstance(keyword.value, ast.Constant) and isinstance(keyword.value.value, str):
+                return keyword.value.value.upper()
+    return None
+
+
 def citation_mismatches() -> list[tuple[str, int, str, str]]:
     """Checks whose citation names a case other than the one they sit in.
 
@@ -103,7 +120,7 @@ def citation_mismatches() -> list[tuple[str, int, str, str]]:
             for func in ast.walk(tree):
                 if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
-                owner = _case_of_function(func.name)
+                owner = _decorated_case_id(func) or _case_of_function(func.name)
                 if owner is None:
                     continue
                 for node in ast.walk(func):

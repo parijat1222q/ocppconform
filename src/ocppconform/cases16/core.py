@@ -537,14 +537,23 @@ async def tc_005_3_cs(ctx: Case16Context) -> None:
 
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station does not send StopTransaction when the EV side disconnects", not stops,
-              f"{len(stops)} StopTransaction(s)")
+              f"{len(stops)} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_005_3_CS, 1.6 §4.2.4 with StopTransactionOnEVSideDisconnect false: the"
+        "transaction keeps running"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports SuspendedEV or SuspendedEVSE",
-              any(status in ("SuspendedEV", "SuspendedEVSE") for status in statuses), f"statuses {statuses}")
+              any(status in ("SuspendedEV", "SuspendedEVSE") for status in statuses), f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_005_3_CS, the connector reports a suspended state while the transaction keeps"
+        "running"
+    )
 
     answer = await ctx.send("RemoteStopTransaction", {"transactionId": transaction_id})
     ctx.check_equal("the CSMS can still stop the transaction with RemoteStopTransaction",
-                    answer.get("status"), "Accepted")
+                    answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_005_3_CS, 1.6 §5.12: the CSMS stops the transaction that the EV side"
+        "disconnect left running"
+    )
     await ctx.cp.remote_stop(transaction_id)
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
@@ -678,17 +687,23 @@ async def tc_061_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.stop_transaction(first.transaction_id, meter_stop=100)
 
     answer = await ctx.send("ClearCache", {})
-    ctx.check_equal("the station answers ClearCache with Accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("the station answers ClearCache with Accepted", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_061_2_CS, step 2 tool validation: ClearCache.conf status is Accepted"
+    )
     before = len(ctx.cp_calls("Authorize"))
 
     remote = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the remote start for that tag", remote.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the remote start for that tag", remote.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_061_2_CS, the RemoteStartTransaction for the cleared tag is answered Accepted"
+    )
     await ctx.cp.plug_in(1)
     await ctx.settle(0.1)
     ctx.check(
         "the station asks the CSMS about the tag again",
         len(ctx.cp_calls("Authorize")) > before,
         f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req after ClearCache",
+        fr="OCTT 1.6 (2026-02) TC_061_2_CS, 1.6 §4.5 ClearCache: with the cache cleared the tag is authorized by"
+        "the CSMS again"
     )
     ctx.check(
         "the transaction starts",
@@ -1304,13 +1319,23 @@ async def tc_023_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
 
     ctx.check("the station asks the CSMS about the tag", bool(ctx.cp_calls("Authorize")),
-              f"{len(ctx.cp_calls('Authorize'))} Authorize.req")
-    ctx.check_equal("the CSMS answers Invalid", answer.get("idTagInfo", {}).get("status"), "Invalid")
+              f"{len(ctx.cp_calls('Authorize'))} Authorize.req",
+        fr="OCTT 1.6 (2026-02) TC_023_4_CS, 1.6 §4.2.1: the Charge Point authorizes the idTag before it starts a"
+        "transaction"
+    )
+    ctx.check_equal("the CSMS answers Invalid", answer.get("idTagInfo", {}).get("status"), "Invalid",
+        fr="OCTT 1.6 (2026-02) TC_023_4_CS, step 4 tool validation: Authorize.conf idTagInfo.status is Invalid"
+    )
     ctx.check("the station does not start a transaction", not ctx.cp_calls("StartTransaction"),
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_023_4_CS, expected result: the Charge Point does NOT start a transaction for an"
+        "invalid idTag"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_023_4_CS, the connector returns to Available once the authorization fails"
+    )
 
 
 @case16(
