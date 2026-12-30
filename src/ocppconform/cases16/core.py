@@ -1138,17 +1138,27 @@ async def tc_018_1_cs(ctx: Case16Context) -> None:
     started = await ctx.cp.begin_session(1, meter_start=0)
     transaction_id = started.get("transactionId")
     answer = await ctx.send("UnlockConnector", {"connectorId": 1})
-    ctx.check_equal("the station answers UnlockConnector with Unlocked", answer.get("status"), "Unlocked")
+    ctx.check_equal("the station answers UnlockConnector with Unlocked", answer.get("status"), "Unlocked",
+        fr="OCTT 1.6 (2026-02) TC_018_1_CS, step 2 tool validation: UnlockConnector.conf status is Unlocked"
+    )
     await ctx.settle(0.2)
 
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction for the running transaction",
               bool(stops) and stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_018_1_CS, step 3: the Charge Point sends a StopTransaction.req for the running"
+        "transaction"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_018_1_CS, step 5 tool validation: StatusNotification.req status is Finishing"
+    )
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_018_1_CS, step 7 tool validation: StatusNotification.req status is Available"
+        "once the connector is free"
+    )
 
 
 @case16(
@@ -1178,17 +1188,24 @@ async def tc_019_cs(ctx: Case16Context) -> None:
     required = ("SupportedFeatureProfiles", "HeartbeatInterval", "MeterValueSampleInterval", "ConnectionTimeOut")
     ctx.check("a request for all keys returns the keys the supported profiles require",
               all(name in keys for name in required),
-              f"missing {[name for name in required if name not in keys]}")
+              f"missing {[name for name in required if name not in keys]}",
+        fr="OCTT 1.6 (2026-02) TC_019_CS, step 2 tool validation: GetConfiguration.conf carries the"
+        "configurationKey entries"
+    )
 
     one = await ctx.send("GetConfiguration", {"key": ["HeartbeatInterval"]})
     returned = {entry["key"]: entry["value"] for entry in one.get("configurationKey", [])}
     ctx.check("a request for a named key returns that key with its value",
               returned.get("HeartbeatInterval") == ctx.cp.configuration["HeartbeatInterval"],
-              f"returned {returned}")
+              f"returned {returned}",
+        fr="OCTT 1.6 (2026-02) TC_019_CS, step 2: a GetConfiguration.req with key names the entry it asks for"
+    )
 
     missing = await ctx.send("GetConfiguration", {"key": ["NotAKeyThisStationHas"]})
     ctx.check("a request for a key the station does not have returns it in unknownKey",
-              "NotAKeyThisStationHas" in missing.get("unknownKey", []), f"answer {missing}")
+              "NotAKeyThisStationHas" in missing.get("unknownKey", []), f"answer {missing}",
+        fr="OCTT 1.6 (2026-02) TC_019_CS, step 2 tool validation: an unknown key is returned in unknownKey"
+    )
 
     # The document's last validation step: a request for a list of keys must come back with every
     # one of them and nothing in unknownKey (OCPP 1.6 test case document 2026-02, TC_019_CS step 8).
