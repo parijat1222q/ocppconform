@@ -2516,7 +2516,10 @@ async def tc_034_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("ChangeAvailability", {"connectorId": 1, "type": "Inoperative"})
     ctx.check_equal("the connector is Unavailable before the power failure",
-                    answer.get("status"), "Accepted")
+                    answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_034_CS, 1.6 §4.2.1 ChangeAvailability: the connector is Inoperative before the"
+        "power failure"
+    )
     if ctx.cp.faults.on("unavailable_lost_on_power_failure"):
         ctx.cp.connector_status[1] = "Available"
     boots_before = len(ctx.cp_calls("BootNotification"))
@@ -2524,8 +2527,12 @@ async def tc_034_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
     ctx.check("the station boots again after the power failure",
               len(ctx.cp_calls("BootNotification")) > boots_before,
-              f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s)")
-    ctx.check_equal("the connector is still Unavailable afterwards", ctx.cp.connector_status.get(1), "Unavailable")
+              f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s)",
+        fr="OCTT 1.6 (2026-02) TC_034_CS, the station boots again once power returns"
+    )
+    ctx.check_equal("the connector is still Unavailable afterwards", ctx.cp.connector_status.get(1), "Unavailable",
+        fr="OCTT 1.6 (2026-02) TC_034_CS, 1.6 §4.2.1: a ChangeAvailability survives the restart"
+    )
 
 
 @case16(
@@ -2865,9 +2872,17 @@ async def tc_044_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.firmware_update("http://example.invalid/fw.bin")
     await ctx.settle(0.2)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("FirmwareStatusNotification")]
-    ctx.check("the station reports Downloading", "Downloading" in statuses, f"statuses {statuses}")
-    ctx.check("the station reports DownloadFailed", "DownloadFailed" in statuses, f"statuses {statuses}")
-    ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Downloading", "Downloading" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_044_2_CS, step 3 tool validation: FirmwareStatusNotification.req status is"
+        "Downloading"
+    )
+    ctx.check("the station reports DownloadFailed", "DownloadFailed" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_044_2_CS, step 5 tool validation: FirmwareStatusNotification.req status is"
+        "DownloadFailed"
+    )
+    ctx.check("the station never reports Installed", "Installed" not in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_044_2_CS, a download that failed never reaches Installed"
+    )
 
 
 @case16(
