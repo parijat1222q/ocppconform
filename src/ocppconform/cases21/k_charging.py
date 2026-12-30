@@ -1078,19 +1078,20 @@ async def tc_k_105_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_K_105_CS, step 6 tool validation (GetChargingProfilesResponse status Accepted)",
     )
-    await ctx.settle(0.3)
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
+    request_ids = [item.get("requestId") for item in reports]
+    evse_ids = [item.get("evseId") for item in reports]
     ctx.check(
         "K105: the report carries the request id of the request",
-        any(item.get("requestId") == 10501 for item in reports),
-        f"requestIds={[item.get('requestId') for item in reports]}",
+        10501 in request_ids,
+        f"requestIds={request_ids}",
         fr="Part 6 TC_K_105_CS, step 8 tool validation (requestId is the one from the "
         "GetChargingProfilesRequest in step 4)",
     )
     ctx.check(
         "K105: the report names EVSE 0",
-        any(item.get("evseId") == 0 for item in reports),
-        f"evseIds={[item.get('evseId') for item in reports]}",
+        0 in evse_ids,
+        f"evseIds={evse_ids}",
         fr="Part 6 TC_K_105_CS, step 8 tool validation (EVSEId is 0)",
     )
     profiles = [
