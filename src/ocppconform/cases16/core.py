@@ -389,19 +389,29 @@ async def tc_068_cs(ctx: Case16Context) -> None:
     outcome = await ctx.cp.swipe_tag(ctx.cp.cfg.invalid_id_tag, 1)
     stops_after_other = len(ctx.cp_calls("StopTransaction"))
     ctx.check("a different tag does not stop the transaction", stops_after_other == 0,
-              f"outcome {outcome!r}, {stops_after_other} StopTransaction(s)")
+              f"outcome {outcome!r}, {stops_after_other} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_068_CS, 1.6 §4.2.4: only the idTag that started the transaction can stop it"
+    )
 
     await ctx.cp.swipe_tag(ctx.cp.cfg.id_tag, 1)
     await ctx.settle(0.1)
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the tag that started the transaction does stop it", bool(stops),
-              f"{len(stops)} StopTransaction(s)")
+              f"{len(stops)} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_068_CS, 1.6 §4.2.4: the idTag that started the transaction stops it when it is"
+        "swiped again"
+    )
     ctx.check("the StopTransaction carries the tag that started the transaction",
               bool(stops) and stops[0]["payload"].get("idTag") == ctx.cp.cfg.id_tag
               and stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_068_CS, step 1: the StopTransaction.req carries the idTag and transactionId of"
+        "the running transaction"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_068_CS, step 3 tool validation: StatusNotification.req status is Finishing"
+    )
 
 
 @case16(
@@ -436,15 +446,26 @@ async def tc_069_cs(ctx: Case16Context) -> None:
     authorizes = ctx.cp_calls("Authorize")
     ctx.check("the station authorizes the different tag before it stops",
               any(call["payload"].get("idTag") == other_tag for call in authorizes),
-              f"authorized tags {[call['payload'].get('idTag') for call in authorizes]}")
+              f"authorized tags {[call['payload'].get('idTag') for call in authorizes]}",
+        fr="OCTT 1.6 (2026-02) TC_069_CS, step 1: the Charge Point sends an Authorize.req for the tag that was"
+        "swiped"
+    )
     ctx.check_equal("the CSMS answers with the parent tag the transaction started under",
-                    ctx.cp.cfg.parent_id_tag, "PARENT-16")
+                    ctx.cp.cfg.parent_id_tag, "PARENT-16",
+        fr="OCTT 1.6 (2026-02) TC_069_CS, step 2: the Authorize.conf carries the parentIdTag the transaction"
+        "started under"
+    )
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the StopTransaction carries the different tag",
               bool(stops) and stops[0]["payload"].get("idTag") == other_tag,
-              f"outcome {outcome!r}, payload {stops[0]['payload'] if stops else None}")
+              f"outcome {outcome!r}, payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_069_CS, step 3: the StopTransaction.req carries the idTag that stopped the"
+        "transaction"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_069_CS, step 5 tool validation: StatusNotification.req status is Finishing"
+    )
 
 
 @case16(
