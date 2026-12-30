@@ -95,7 +95,8 @@ async def run_o_01_cs(ctx: CaseContext) -> None:
     )
     get_response = await ctx.send("GetDisplayMessages", {"requestId": 101, "id": [1]})
     ctx.check_equal(
-        "O01: GetDisplayMessagesResponse status is Accepted", get_response.get("status"), "Accepted"
+        "O01: GetDisplayMessagesResponse status is Accepted", get_response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_01_CS, GetDisplayMessagesResponse status is Accepted"
     )
     await ctx.settle(0.3)
     reports = _notified(ctx, 101)
@@ -109,6 +110,7 @@ async def run_o_01_cs(ctx: CaseContext) -> None:
             for message in messages
         ),
         f"messages={messages}",
+        fr="Part 6 (2.0.1) TC_O_01_CS, the message is reported back"
     )
 
 
@@ -137,7 +139,8 @@ async def run_o_02_cs(ctx: CaseContext) -> None:
     await _installed(ctx, 2)
     response = await ctx.send("GetDisplayMessages", {"requestId": 102})
     ctx.check_equal(
-        "O02: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted"
+        "O02: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_02_CS, GetDisplayMessagesResponse status is Accepted"
     )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 102) for message in report.get("messageInfo") or []]
@@ -175,6 +178,7 @@ async def run_o_03_cs(ctx: CaseContext) -> None:
         "O03: no message is reported",
         not _notified(ctx, 103),
         f"reports={_notified(ctx, 103)}",
+        fr="Part 6 (2.0.1) TC_O_03_CS, no message is reported"
     )
 
 
@@ -203,7 +207,8 @@ async def run_o_04_cs(ctx: CaseContext) -> None:
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 104, "id": [1]})
     ctx.check_equal(
-        "O04: the cleared message is no longer reported", response.get("status"), "Unknown"
+        "O04: the cleared message is no longer reported", response.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_04_CS, the cleared message is no longer reported"
     )
 
 
@@ -266,12 +271,14 @@ async def run_o_06_cs(ctx: CaseContext) -> None:
     )
     stored = (await _held(ctx)).get(6) or {}
     ctx.check_equal(
-        "O06: the station keeps the message with its transaction id", stored.get("transactionId"), transaction_id
+        "O06: the station keeps the message with its transaction id", stored.get("transactionId"), transaction_id,
+        fr="Part 6 (2.0.1) TC_O_06_CS, the station keeps the message with its transaction id"
     )
     ctx.check(
         "O06: the driver display shows the message",
         ctx.cp.driver_display.get("message") == "Charging in progress",
         f"display={ctx.cp.driver_display}",
+        fr="Part 6 (2.0.1) TC_O_06_CS, the driver display shows the message"
     )
     # Steps 3 to 6: the transaction ends and the cable comes out. The scenario's note after
     # step 6 says the message is not displayed any more, and step 8's tool validation asks
@@ -328,6 +335,7 @@ async def run_o_07_cs(ctx: CaseContext) -> None:
         "O07: only the requested message is reported",
         [message.get("id") for message in messages] == [2],
         f"ids={[message.get('id') for message in messages]}",
+        fr="Part 6 (2.0.1) TC_O_07_CS, only the requested message is reported"
     )
 
 
@@ -368,7 +376,8 @@ async def run_o_08_cs(ctx: CaseContext) -> None:
     messages = [message for report in _notified(ctx, 108) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
     ctx.check(
-        "O08: only the messages of the requested priority are reported", ids == [1, 3], f"ids={ids}"
+        "O08: only the messages of the requested priority are reported", ids == [1, 3], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_08_CS, only the messages of the requested priority are reported"
     )
 
 
@@ -397,7 +406,9 @@ async def run_o_09_cs(ctx: CaseContext) -> None:
         message = _message(message_id, _normal_priority(ctx), f"message {message_id}")
         message["state"] = state
         response = await ctx.send("SetDisplayMessage", {"message": message})
-        ctx.check_equal(f"setup: message {message_id} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(f"setup: message {message_id} is accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2.0.1) TC_O_09_CS, the message the case installs is answered Accepted"
+        )
     response = await ctx.send("GetDisplayMessages", {"requestId": 109, "state": "Faulted"})
     ctx.check_equal("O09: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_O_09_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
@@ -506,7 +517,8 @@ async def run_o_12_cs(ctx: CaseContext) -> None:
     )
     stored = (await _held(ctx)).get(1) or {}
     ctx.check_equal(
-        "O12: the station holds the new content", (stored.get("message") or {}).get("content"), "The message was replaced"
+        "O12: the station holds the new content", (stored.get("message") or {}).get("content"), "The message was replaced",
+        fr="Part 6 (2.0.1) TC_O_12_CS, the station holds the new content"
     )
 
 
@@ -546,6 +558,7 @@ async def run_o_13_cs(ctx: CaseContext) -> None:
         "O13: the message is not on the display before its start time",
         ctx.cp.driver_display.get("message") != "Starts later",
         f"display={ctx.cp.driver_display}",
+        fr="Part 6 (2.0.1) TC_O_13_CS, the message is not on the display before its start time"
     )
     waited = 0.0
     while waited < 6.0 and ctx.cp.driver_display.get("message") != "Starts later":
@@ -555,6 +568,7 @@ async def run_o_13_cs(ctx: CaseContext) -> None:
         "O13: the message reaches the display once its start time has passed",
         ctx.cp.driver_display.get("message") == "Starts later",
         f"display={ctx.cp.driver_display} waited={waited:.1f}s",
+        fr="Part 6 (2.0.1) TC_O_13_CS, the message reaches the display once its start time has passed"
     )
 
 
@@ -590,6 +604,7 @@ async def run_o_14_cs(ctx: CaseContext) -> None:
         "O14: the message is on the display while it is valid",
         ctx.cp.driver_display.get("message") == "Ends soon",
         f"display={ctx.cp.driver_display}",
+        fr="Part 6 (2.0.1) TC_O_14_CS, the message is on the display while it is valid"
     )
     waited = 0.0
     while waited < 6.0 and 14 in await _held(ctx):
@@ -604,6 +619,7 @@ async def run_o_14_cs(ctx: CaseContext) -> None:
         "O14: the display no longer shows it",
         ctx.cp.driver_display.get("message") != "Ends soon",
         f"display={ctx.cp.driver_display}",
+        fr="Part 6 (2.0.1) TC_O_14_CS, the display no longer shows it"
     )
 
 
@@ -634,10 +650,13 @@ async def run_o_17_cs(ctx: CaseContext) -> None:
     unsupported = "NormalCycle"
     response = await ctx.send("SetDisplayMessage", {"message": _message(17, unsupported, "Unsupported priority")})
     ctx.check_equal(
-        "O17: SetDisplayMessageResponse status is NotSupportedPriority", response.get("status"), "NotSupportedPriority"
+        "O17: SetDisplayMessageResponse status is NotSupportedPriority", response.get("status"), "NotSupportedPriority",
+        fr="Part 6 (2.0.1) TC_O_17_CS, SetDisplayMessageResponse status is NotSupportedPriority"
     )
     held = await _held(ctx)
-    ctx.check("O17: the station holds no such message", 17 not in held, f"held={sorted(held)}")
+    ctx.check("O17: the station holds no such message", 17 not in held, f"held={sorted(held)}",
+        fr="Part 6 (2.0.1) TC_O_17_CS, the station holds no such message"
+    )
 
 
 @case(
@@ -670,9 +689,12 @@ async def run_o_19_cs(ctx: CaseContext) -> None:
         "O19: SetDisplayMessageResponse status is NotSupportedMessageFormat",
         response.get("status"),
         "NotSupportedMessageFormat",
+        fr="Part 6 (2.0.1) TC_O_19_CS, SetDisplayMessageResponse status is NotSupportedMessageFormat"
     )
     held = await _held(ctx)
-    ctx.check("O19: the station holds no such message", 19 not in held, f"held={sorted(held)}")
+    ctx.check("O19: the station holds no such message", 19 not in held, f"held={sorted(held)}",
+        fr="Part 6 (2.0.1) TC_O_19_CS, the station holds no such message"
+    )
 
 
 @case(
@@ -699,13 +721,16 @@ async def run_o_20_cs(ctx: CaseContext) -> None:
     await _installed(ctx, 20)
     await common.booted(ctx)
     response = await ctx.send("GetDisplayMessages", {"requestId": 120, "id": [20]})
-    ctx.check_equal("O20: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O20: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_20_CS, GetDisplayMessagesResponse status is Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 120) for message in report.get("messageInfo") or []]
     ctx.check(
         "O20: the message is reported again after the reboot",
         [message.get("id") for message in messages] == [20],
         f"ids={[message.get('id') for message in messages]}",
+        fr="Part 6 (2.0.1) TC_O_20_CS, the message is reported again after the reboot"
     )
 
 
@@ -737,6 +762,7 @@ async def run_o_22_cs(ctx: CaseContext) -> None:
         "O22: both InFront messages are accepted",
         first.get("status") == "Accepted" and second.get("status") == "Accepted",
         f"statuses={first.get('status')}, {second.get('status')}",
+        fr="Part 6 (2.0.1) TC_O_22_CS, both InFront messages are accepted"
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 122, "priority": "InFront"})
     ctx.check_equal("O22: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
@@ -787,6 +813,7 @@ async def run_o_24_cs(ctx: CaseContext) -> None:
         "O24: both AlwaysFront messages are accepted",
         first.get("status") == "Accepted" and second.get("status") == "Accepted",
         f"statuses={first.get('status')}, {second.get('status')}",
+        fr="Part 6 (2.0.1) TC_O_24_CS, both AlwaysFront messages are accepted"
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 124, "priority": "AlwaysFront"})
     ctx.check_equal("O24: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
@@ -837,6 +864,7 @@ async def run_o_27_cs(ctx: CaseContext) -> None:
         "O27: the message is not on the display before its start time",
         ctx.cp.driver_display.get("message") != "transaction starts later",
         f"display={ctx.cp.driver_display}",
+        fr="Part 6 (2.0.1) TC_O_27_CS, the message is not on the display before its start time"
     )
     waited = 0.0
     while waited < 6.0 and ctx.cp.driver_display.get("message") != "transaction starts later":
@@ -846,6 +874,7 @@ async def run_o_27_cs(ctx: CaseContext) -> None:
         "O27: the message reaches the display once its start time has passed",
         ctx.cp.driver_display.get("message") == "transaction starts later",
         f"display={ctx.cp.driver_display} waited={waited:.1f}s",
+        fr="Part 6 (2.0.1) TC_O_27_CS, the message reaches the display once its start time has passed"
     )
 
 
@@ -891,6 +920,7 @@ async def run_o_28_cs(ctx: CaseContext) -> None:
         "O28: the display no longer shows it",
         ctx.cp.driver_display.get("message") != "transaction ends soon",
         f"display={ctx.cp.driver_display}",
+        fr="Part 6 (2.0.1) TC_O_28_CS, the display no longer shows it"
     )
 
 
@@ -924,6 +954,7 @@ async def run_o_30_cs(ctx: CaseContext) -> None:
         "O30: both transaction InFront messages are accepted",
         first.get("status") == "Accepted" and second.get("status") == "Accepted",
         f"statuses={first.get('status')}, {second.get('status')}",
+        fr="Part 6 (2.0.1) TC_O_30_CS, both transaction InFront messages are accepted"
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 130, "priority": "InFront"})
     ctx.check_equal("O30: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
@@ -974,6 +1005,7 @@ async def run_o_32_cs(ctx: CaseContext) -> None:
         "O32: both transaction AlwaysFront messages are accepted",
         first.get("status") == "Accepted" and second.get("status") == "Accepted",
         f"statuses={first.get('status')}, {second.get('status')}",
+        fr="Part 6 (2.0.1) TC_O_32_CS, both transaction AlwaysFront messages are accepted"
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 132, "priority": "AlwaysFront"})
     ctx.check_equal("O32: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
@@ -1009,9 +1041,13 @@ async def run_o_32_cs(ctx: CaseContext) -> None:
 async def run_o_33_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("GetDisplayMessages", {"requestId": 133, "id": [7]})
-    ctx.check_equal("O33: GetDisplayMessagesResponse status is Unknown", response.get("status"), "Unknown")
+    ctx.check_equal("O33: GetDisplayMessagesResponse status is Unknown", response.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_33_CS, GetDisplayMessagesResponse status is Unknown"
+    )
     await ctx.settle(0.2)
-    ctx.check("O33: no message is reported", not _notified(ctx, 133), f"reports={_notified(ctx, 133)}")
+    ctx.check("O33: no message is reported", not _notified(ctx, 133), f"reports={_notified(ctx, 133)}",
+        fr="Part 6 (2.0.1) TC_O_33_CS, no message is reported"
+    )
 
 
 @case(
@@ -1069,9 +1105,13 @@ async def run_o_35_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _installed(ctx, 35)
     report = await ctx.send("GetDisplayMessages", {"requestId": 135, "id": [35], "priority": "AlwaysFront"})
-    ctx.check_equal("O35: GetDisplayMessagesResponse status is Unknown", report.get("status"), "Unknown")
+    ctx.check_equal("O35: GetDisplayMessagesResponse status is Unknown", report.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_35_CS, GetDisplayMessagesResponse status is Unknown"
+    )
     await ctx.settle(0.2)
-    ctx.check("O35: no message is reported", not _notified(ctx, 135), f"reports={_notified(ctx, 135)}")
+    ctx.check("O35: no message is reported", not _notified(ctx, 135), f"reports={_notified(ctx, 135)}",
+        fr="Part 6 (2.0.1) TC_O_35_CS, no message is reported"
+    )
 
 
 async def _state_message(ctx: CaseContext, message_id: int, state: str, content: str) -> None:
@@ -1107,10 +1147,13 @@ async def run_o_36_cs(ctx: CaseContext) -> None:
         "O36: the message is not on the display while the station is idle",
         ctx.cp.driver_display.get("message") != "charging only",
         f"display={ctx.cp.driver_display} state={ctx.cp.display_state()}",
+        fr="Part 6 (2.0.1) TC_O_36_CS, the message is not on the display while the station is idle"
     )
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.4)
-    ctx.check_equal("O36: the message is on the display while the station is charging", ctx.cp.driver_display.get("message"), "charging only")
+    ctx.check_equal("O36: the message is on the display while the station is charging", ctx.cp.driver_display.get("message"), "charging only",
+        fr="Part 6 (2.0.1) TC_O_36_CS, the message is on the display while the station is charging"
+    )
 
 
 @case(
@@ -1135,13 +1178,16 @@ async def run_o_36_cs(ctx: CaseContext) -> None:
 async def run_o_37_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _state_message(ctx, 37, "Idle", "idle only")
-    ctx.check_equal("O37: the message is on the display while the station is idle", ctx.cp.driver_display.get("message"), "idle only")
+    ctx.check_equal("O37: the message is on the display while the station is idle", ctx.cp.driver_display.get("message"), "idle only",
+        fr="Part 6 (2.0.1) TC_O_37_CS, the message is on the display while the station is idle"
+    )
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.4)
     ctx.check(
         "O37: the message is gone once the station is charging",
         ctx.cp.driver_display.get("message") != "idle only",
         f"display={ctx.cp.driver_display} state={ctx.cp.display_state()}",
+        fr="Part 6 (2.0.1) TC_O_37_CS, the message is gone once the station is charging"
     )
 
 
@@ -1238,6 +1284,7 @@ async def tc_o_18_cs(ctx: CaseContext) -> None:
         "O18: SetDisplayMessageResponse status is NotSupportedState",
         response.get("status"),
         "NotSupportedState",
+        fr="Part 6 (2.0.1) TC_O_18_CS, SetDisplayMessageResponse status is NotSupportedState"
     )
 
 

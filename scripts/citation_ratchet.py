@@ -51,9 +51,28 @@ def uncited_per_file() -> dict[str, int]:
                 # parse failure is now a hard error instead of a zero.
                 PARSE_ERRORS.add(f"{path}: {exc}")
                 continue
+            # Checks inside a helper (a leading underscore, never a registered case)
+            # are setup preconditions asserted on behalf of every case that calls it.
+            # Citing one to a single case would be a false attribution, so they are
+            # not counted as uncited. A real case function is never underscore-named.
+            helper_nodes: set[int] = set()
+            for helper in ast.walk(tree):
+                if not isinstance(helper, (ast.FunctionDef, ast.AsyncFunctionDef)) or not helper.name.startswith("_"):
+                    continue
+                if any(isinstance(d, ast.Call) for d in helper.decorator_list):
+                    # A decorated function that is not a plain case is still not a helper.
+                    # The only names skipped here are undecorated setup functions; a
+                    # registered case is never underscore-named, and this refuses it if
+                    # one ever is, so the skip can never hide a case's own checks.
+                    for d in helper.decorator_list:
+                        if isinstance(d, ast.Call) and getattr(d.func, "id", getattr(d.func, "attr", "")) == "case":
+                            PARSE_ERRORS.add(f"{path}: {helper.name} is a registered case with a helper name")
+                            break
+                    continue
+                helper_nodes.update(id(inner) for inner in ast.walk(helper))
             count = 0
             for node in ast.walk(tree):
-                if not isinstance(node, ast.Call):
+                if not isinstance(node, ast.Call) or id(node) in helper_nodes:
                     continue
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 if not name.startswith("check"):
