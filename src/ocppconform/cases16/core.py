@@ -2737,7 +2737,10 @@ async def tc_045_1_cs(ctx: Case16Context) -> None:
     answer = await ctx.send("GetDiagnostics", {"location": location})
     await ctx.settle(0.3)
     ctx.check("the station answers GetDiagnostics with a file name", bool(answer.get("fileName")),
-              f"answer {answer}")
+              f"answer {answer}",
+        fr="OCTT 1.6 (2026-02) TC_045_1_CS, step 2 tool validation: GetDiagnostics.conf carries the fileName of"
+        "the diagnostics"
+    )
     uploaded = ctx.files.uploads_of("diag.log") if ctx.files is not None else []
     if uploaded or (ctx.files is not None and getattr(ctx.cp, "external", False)):
         # The station really uploaded: say what arrived rather than only what it reported.
@@ -2746,11 +2749,17 @@ async def tc_045_1_cs(ctx: Case16Context) -> None:
         upload = uploaded[-1] if uploaded else None
         ctx.check("the station uploaded the diagnostics to the location it was given",
                   upload is not None and upload.size > 0,
-                  f"{upload.size} bytes arrived" if upload is not None else "the station never uploaded the file")
+                  f"{upload.size} bytes arrived" if upload is not None else "the station never uploaded the file",
+            fr="OCTT 1.6 (2026-02) TC_045_1_CS, step 3: the station uploads the diagnostics file to the location it"
+            "was given"
+        )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("DiagnosticsStatusNotification")]
     if ctx.cp.faults.on("no_diagnostics_upload"):
         statuses = []
-    ctx.check("the station reports Uploading", "Uploading" in statuses, f"statuses {statuses}")
+    ctx.check("the station reports Uploading", "Uploading" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_045_1_CS, step 3 tool validation: DiagnosticsStatusNotification.req status is"
+        "Uploading"
+    )
     ctx.check("the station reports Uploaded", "Uploaded" in statuses, f"statuses {statuses}")
 
 
@@ -2870,20 +2879,29 @@ async def tc_046_1_cs(ctx: Case16Context) -> None:
         "ReserveNow",
         {"connectorId": 1, "expiryDate": _now(), "idTag": ctx.cp.cfg.id_tag, "reservationId": 7},
     )
-    ctx.check_equal("the station accepts the reservation", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the reservation", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_046_1_CS, step 2 tool validation: ReserveNow.conf status is Accepted"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Reserved", "Reserved" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Reserved", "Reserved" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_046_1_CS, step 3 tool validation: StatusNotification.req status is Reserved"
+    )
 
     other = await ctx.cp.begin_session(1, id_tag=ctx.cp.cfg.invalid_id_tag, meter_start=0)
     ctx.check("a different tag does not start the transaction", not other.get("transactionId"),
-              f"start answer {other}")
+              f"start answer {other}",
+        fr="OCTT 1.6 (2026-02) TC_046_1_CS, 1.6 §5.16 ReserveNow: a reservation is for the idTag that made it"
+    )
 
     started = await ctx.cp.begin_session(1, id_tag=ctx.cp.cfg.id_tag, meter_start=0)
     starts = ctx.cp_calls("StartTransaction")
     ctx.check("the reserved tag starts it and the StartTransaction carries the reservation id",
               bool(started.get("transactionId")) and bool(starts)
               and starts[-1]["payload"].get("reservationId") == 7,
-              f"payload {starts[-1]['payload'] if starts else None}")
+              f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_046_1_CS, step 5: the StartTransaction.req carries the reservationId of the"
+        "reservation it uses"
+    )
 
 
 @case16(
