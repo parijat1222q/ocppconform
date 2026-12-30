@@ -3816,9 +3816,14 @@ async def tc_072_cs(ctx: Case16Context) -> None:
     second = await ctx.send("SetChargingProfile", {"connectorId": 1, "csChargingProfiles": low})
     ctx.check("the station accepts both profiles",
               first.get("status") == "Accepted" and second.get("status") == "Accepted",
-              f"answers {first.get('status')}, {second.get('status')}")
+              f"answers {first.get('status')}, {second.get('status')}",
+        fr="OCTT 1.6 (2026-02) TC_072_CS, step 2 tool validation: SetChargingProfile.conf status is Accepted for"
+        "both profiles"
+    )
     levels = [int(p.get("stackLevel", 0)) for p in ctx.cp.charging_profiles]
-    ctx.check("both are stored in stack level order", levels == sorted(levels), f"levels {levels}")
+    ctx.check("both are stored in stack level order", levels == sorted(levels), f"levels {levels}",
+        fr="OCTT 1.6 (2026-02) TC_072_CS, 1.6 §5.6 SetChargingProfile: profiles are stored by stackLevel"
+    )
 
 
 @case16(
@@ -4049,7 +4054,10 @@ async def tc_087_cs(ctx: Case16Context) -> None:
 async def tc_073_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("ChangeConfiguration", {"key": "BasicAuthPassword", "value": "new-secret-2016"})
-    ctx.check_equal("the station accepts the new password", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the new password", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_073_CS, step 2 tool validation: ChangeConfiguration.conf status is Accepted"
+        "for AuthorizationKey"
+    )
     ctx.csms.cfg.basic_auth_password = "new-secret-2016"
     failures_before = len(ctx.csms.auth_failures)
     await ctx.cp.disconnect_network()
@@ -4060,7 +4068,9 @@ async def tc_073_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
     ctx.check("the station reconnects with the new password",
               len(ctx.csms.auth_failures) == failures_before,
-              f"{len(ctx.csms.auth_failures) - failures_before} rejected handshake(s)")
+              f"{len(ctx.csms.auth_failures) - failures_before} rejected handshake(s)",
+        fr="OCTT 1.6 (2026-02) TC_073_CS, the station reconnects with the new basic authentication password"
+    )
 
 
 @case16(
@@ -4087,10 +4097,16 @@ async def tc_077_cs(ctx: Case16Context) -> None:
         ctx.cp.record_security_event("InvalidChargePointCertificate", "certificate not valid")
     await ctx.settle(0.05)
     ctx.check("the station records the security event", bool(ctx.cp.security_events),
-              f"events {ctx.cp.security_events}")
+              f"events {ctx.cp.security_events}",
+        fr="OCTT 1.6 (2026-02) TC_077_CS, 1.6 security profile 3: the station records the security event it"
+        "detects"
+    )
     sent_security = [call for call in ctx.cp.calls if call["action"] == "SecurityEvent"]
     ctx.check("the station sends no message for it, because 1.6 has none", not sent_security,
-              f"{len(sent_security)} SecurityEvent message(s)")
+              f"{len(sent_security)} SecurityEvent message(s)",
+        fr="OCTT 1.6 (2026-02) TC_077_CS, 1.6 has no SecurityEventNotification, so the event is recorded and not"
+        "sent"
+    )
 
 
 @case16(
@@ -4185,10 +4201,15 @@ async def tc_079_cs(ctx: Case16Context) -> None:
 async def tc_078_cs(ctx: Case16Context) -> None:
     connected = getattr(ctx.cp, "connect_error", None) is None and ctx.cp.socket is not None
     ctx.check("the station refuses the connection", not connected,
-              f"connect_error {getattr(ctx.cp, 'connect_error', None)}")
+              f"connect_error {getattr(ctx.cp, 'connect_error', None)}",
+        fr="OCTT 1.6 (2026-02) TC_078_CS, 1.6 security profile 3: the station refuses a CSMS whose certificate"
+        "it cannot validate"
+    )
     events = [event for event in ctx.cp.security_events if event["type"] == "InvalidCsmsCertificate"]
     ctx.check("the station records the invalid CSMS certificate as a security event", bool(events),
-              f"events {[event['type'] for event in ctx.cp.security_events]}")
+              f"events {[event['type'] for event in ctx.cp.security_events]}",
+        fr="OCTT 1.6 (2026-02) TC_078_CS, the refusal is recorded as a security event"
+    )
 
 
 @case16(
