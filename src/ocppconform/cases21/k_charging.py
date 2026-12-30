@@ -3324,16 +3324,39 @@ async def tc_k_108_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K108: the profile with a randomized delay is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K108: the profile with a randomized delay is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_108_CS, step 2 tool validation (status must be Accepted)",
+    )
 
     async def second_period_start() -> float | None:
         answer = await ctx.send(
             "GetCompositeSchedule",
-            {"evseId": ctx.cp.cfg.evse_id, "duration": 134400, "chargingRateUnit": "A"},
+            # The table asks for 129600 and expects the schedule to last that long.
+            {"evseId": ctx.cp.cfg.evse_id, "duration": 129600, "chargingRateUnit": "A"},
         )
-        ctx.check_equal("K108: the composite schedule is accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            "K108: the composite schedule is accepted",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_108_CS, step 4 tool validation (status must be Accepted)",
+        )
         schedule = answer.get("schedule") or {}
+        ctx.check_equal(
+            "K108: the composite schedule lasts as long as the table says",
+            schedule.get("duration"),
+            129600,
+            fr="Part 6 TC_K_108_CS, step 4 tool validation (schedule.duration must be 129600)",
+        )
         periods = schedule.get("chargingSchedulePeriod") or []
+        ctx.check_equal(
+            "K108: the composite schedule starts at period 0",
+            (periods[0] if periods else {}).get("startPeriod"),
+            0,
+            fr="Part 6 TC_K_108_CS, step 4 tool validation (chargingSchedulePeriod[0].startPeriod must be 0)",
+        )
         return periods[1].get("startPeriod") if len(periods) > 1 else None
 
     await common.energy_transfer_started(ctx)
@@ -3342,6 +3365,8 @@ async def tc_k_108_cs_21(ctx: CaseContext) -> None:
         "K108: the first transaction's second period starts after the delay",
         first is not None and 28800 <= first <= 28800 + 5760 + 5,
         f"startPeriod={first}",
+        fr="Part 6 TC_K_108_CS, step 4 tool validation (chargingSchedulePeriod[1].startPeriod sits inside the range the "
+        "profile's randomizedDelay allows)",
     )
     await common.stop_authorized(ctx)
     await ctx.settle(0.3)
@@ -3351,6 +3376,9 @@ async def tc_k_108_cs_21(ctx: CaseContext) -> None:
         "K108: the second transaction's second period starts at a different offset",
         first is not None and second is not None and abs(second - first) > 1,
         f"first={first} second={second}",
+        fr="Part 6 TC_K_108_CS, tool validation on the second transaction (chargingSchedulePeriod[1].startPeriod must "
+        "not be within the range the first transaction's delay produced: the delay is drawn per "
+        "transaction)",
     )
     check_station_payloads(ctx, "tc_k_108_cs_21")
 
