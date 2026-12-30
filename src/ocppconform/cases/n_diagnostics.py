@@ -422,11 +422,14 @@ async def run_n_63_cs(ctx: CaseContext) -> None:
             "InstallCertificate",
             {"certificateType": certificate_type, "certificate": (CERT_DIR / f"{name}.pem").read_text(encoding="utf-8")},
         )
-        ctx.check_equal(f"setup: the {certificate_type} is installed", response.get("status"), "Accepted")
+        ctx.check_equal(f"setup: the {certificate_type} is installed", response.get("status"), "Accepted",
+            fr="Part 6 (2.0.1) TC_N_63_CS, setup: the  is installed"
+        )
     ctx.check_equal(
         "setup: the station holds the contract certificate",
         ctx.cp.install_contract_certificate((CERT_DIR / "contract-cert-valid.pem").read_text(encoding="utf-8")),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_N_63_CS, setup: the station holds the contract certificate"
     )
     hash_data = ctx.cp.contract_certificate_hash_data()[0]
     # One action carries both flags: report says what the station holds, clear removes it.
@@ -434,25 +437,31 @@ async def run_n_63_cs(ctx: CaseContext) -> None:
         "CustomerInformation",
         {"requestId": 6301, "report": True, "clear": True, "customerCertificate": hash_data},
     )
-    ctx.check_equal("N63: CustomerInformationResponse.status is Accepted", first.get("status"), "Accepted")
+    ctx.check_equal("N63: CustomerInformationResponse.status is Accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_63_CS, N63: CustomerInformationResponse.status is Accepted"
+    )
     await ctx.settle(0.3)
     first_reports = [payload for payload in _customer(ctx) if payload.get("requestId") == 6301]
     ctx.check(
         "N63: the first report carries the certificate data",
         any(payload.get("data") for payload in first_reports),
         f"reports={first_reports}",
+        fr="Part 6 (2.0.1) TC_N_63_CS, N63: the first report carries the certificate data"
     )
     second = await ctx.send(
         "CustomerInformation",
         {"requestId": 6302, "report": True, "clear": False, "customerCertificate": hash_data},
     )
-    ctx.check_equal("N63: the second CustomerInformationResponse.status is Accepted", second.get("status"), "Accepted")
+    ctx.check_equal("N63: the second CustomerInformationResponse.status is Accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_63_CS, N63: the second CustomerInformationResponse.status is Accepted"
+    )
     await ctx.settle(0.3)
     second_reports = [payload for payload in _customer(ctx) if payload.get("requestId") == 6302]
     ctx.check(
         "N63: the second report carries no data",
         bool(second_reports) and all(not payload.get("data") for payload in second_reports),
         f"reports={second_reports}",
+        fr="Part 6 (2.0.1) TC_N_63_CS, N63: the second report carries no data"
     )
 
 
