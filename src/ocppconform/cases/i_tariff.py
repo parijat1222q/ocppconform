@@ -90,7 +90,9 @@ async def run_i_01_cs(ctx: CaseContext) -> None:
     authorize = ctx.cp_calls("Authorize")
     ctx.check(
         "I01: the AuthorizeRequest carries the configured idToken",
-        bool(authorize) and (authorize[-1].payload or {}).get("idToken", {}).get("idToken") == ctx.cp.cfg.valid_id_token,
+        bool(authorize)
+        and (authorize[-1].payload or {}).get("idToken", {}).get("idToken") == ctx.cp.cfg.valid_id_token
+        and (authorize[-1].payload or {}).get("idToken", {}).get("type") == ctx.cp.cfg.id_token_type,
         f"AuthorizeRequest={authorize[-1].payload if authorize else None}",
     )
     ctx.check_equal(
@@ -99,7 +101,7 @@ async def run_i_01_cs(ctx: CaseContext) -> None:
     started = _started_event(ctx)
     ctx.check(
         "I01: the TransactionEventRequest carries triggerReason Authorized and eventType Started",
-        started.get("triggerReason") == "Authorized",
+        started.get("triggerReason") == "Authorized" and started.get("eventType") == "Started",
         f"started={started.get('triggerReason')} events={[e.get('eventType') for e in common.tx_events(ctx)]}",
     )
     # The next transaction event is answered with an updated personal message, which is
