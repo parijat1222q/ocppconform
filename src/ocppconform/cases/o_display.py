@@ -752,12 +752,18 @@ async def run_o_24_cs(ctx: CaseContext) -> None:
         f"statuses={first.get('status')}, {second.get('status')}",
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 124, "priority": "AlwaysFront"})
-    ctx.check_equal("O24: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O24: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_24_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 124) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
-    ctx.check("O24: both are reported back", ids == [31, 32], f"ids={ids}")
-    ctx.check_equal("O24: the display shows the newer one", ctx.cp.driver_display.get("message"), "second always front")
+    ctx.check("O24: both are reported back", ids == [31, 32], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_24_CS, both messages the station holds are reported with their ids"
+    )
+    ctx.check_equal("O24: the display shows the newer one", ctx.cp.driver_display.get("message"), "second always front",
+        fr="Part 6 (2.0.1) TC_O_24_CS, the message with the higher priority is the one the display shows"
+    )
 
 
 @case(
@@ -876,12 +882,18 @@ async def run_o_30_cs(ctx: CaseContext) -> None:
         f"statuses={first.get('status')}, {second.get('status')}",
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 130, "priority": "InFront"})
-    ctx.check_equal("O30: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O30: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_30_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 130) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
-    ctx.check("O30: both are reported back", ids == [33, 34], f"ids={ids}")
-    ctx.check_equal("O30: the display shows the newer one", ctx.cp.driver_display.get("message"), "second for the tx")
+    ctx.check("O30: both are reported back", ids == [33, 34], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_30_CS, both messages the station holds are reported with their ids"
+    )
+    ctx.check_equal("O30: the display shows the newer one", ctx.cp.driver_display.get("message"), "second for the tx",
+        fr="Part 6 (2.0.1) TC_O_30_CS, the message with the higher priority is the one the display shows"
+    )
 
 
 @case(
