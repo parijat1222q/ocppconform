@@ -99,22 +99,29 @@ async def tc_r_100_cs_21(ctx: CaseContext) -> None:
     await _clear_all(ctx)
     types = list(ctx.cp.cfg.der_control_types)[:2]
     default = await ctx.send("SetDERControl", _control("control1", is_default=True, control_type=types[0]))
-    ctx.check_equal("R100: the default control is accepted", default.get("status"), "Accepted")
+    ctx.check_equal("R100: the default control is accepted", default.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_100_CS, the default control is accepted"
+    )
     scheduled = await ctx.send(
         "SetDERControl",
         _control("control2", is_default=False, control_type=types[1], start_in=24 * 3600),
     )
-    ctx.check_equal("R100: the scheduled control is accepted", scheduled.get("status"), "Accepted")
+    ctx.check_equal("R100: the scheduled control is accepted", scheduled.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_100_CS, the scheduled control is accepted"
+    )
     # Step 9: the table reboots the station with a Reset and requires the answer, then reads
     # the two sets back separately - the default control in the field for its own type, and
     # the other type's field omitted.
     reset = await ctx.send("Reset", {"type": "Immediate"})
-    ctx.check_equal("R100: the reset is accepted", reset.get("status"), "Accepted")
+    ctx.check_equal("R100: the reset is accepted", reset.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_100_CS, the reset is accepted"
+    )
     await common.booted(ctx)
     for request_id, is_default, expected in ((10001, True, "control1"), (10002, False, "control2")):
         response = await ctx.send("GetDERControl", {"requestId": request_id, "isDefault": is_default})
         ctx.check_equal(
-            f"R100: GetDERControlResponse for the {is_default} set is Accepted", response.get("status"), "Accepted"
+            f"R100: GetDERControlResponse for the {is_default} set is Accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2.1) TC_R_100_CS, GetDERControlResponse for the  set is Accepted"
         )
         await common.wait_until(
             lambda rid=request_id: any(
@@ -180,18 +187,26 @@ async def tc_r_103_cs_21(ctx: CaseContext) -> None:
         "VoltVar",
     )
     set_response = await ctx.send("SetDERControl", _control("control1", is_default=False, control_type=unsupported))
-    ctx.check_equal("R103: SetDERControlResponse status is NotSupported", set_response.get("status"), "NotSupported")
+    ctx.check_equal("R103: SetDERControlResponse status is NotSupported", set_response.get("status"), "NotSupported",
+        fr="Part 6 (2.1) TC_R_103_CS, SetDERControlResponse status is NotSupported"
+    )
     get_response = await ctx.send(
         "GetDERControl", {"requestId": 10301, "isDefault": False, "controlType": unsupported}
     )
-    ctx.check_equal("R103: GetDERControlResponse status is NotSupported", get_response.get("status"), "NotSupported")
+    ctx.check_equal("R103: GetDERControlResponse status is NotSupported", get_response.get("status"), "NotSupported",
+        fr="Part 6 (2.1) TC_R_103_CS, GetDERControlResponse status is NotSupported"
+    )
     clear_response = await ctx.send("ClearDERControl", {"isDefault": False})
-    ctx.check_equal("R103: ClearDERControlResponse status is Accepted", clear_response.get("status"), "Accepted")
+    ctx.check_equal("R103: ClearDERControlResponse status is Accepted", clear_response.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_103_CS, ClearDERControlResponse status is Accepted"
+    )
     after = await ctx.send(
         "GetDERControl",
         {"requestId": 10302, "isDefault": False, "controlType": supported[0] if supported else "FixedVar"},
     )
-    ctx.check_equal("R103: GetDERControlResponse status is NotFound", after.get("status"), "NotFound")
+    ctx.check_equal("R103: GetDERControlResponse status is NotFound", after.get("status"), "NotFound",
+        fr="Part 6 (2.1) TC_R_103_CS, GetDERControlResponse status is NotFound"
+    )
     # Step 10: a control type the station does support, cleared while it holds none of them.
     by_type = await ctx.send(
         "ClearDERControl",
@@ -205,10 +220,13 @@ async def tc_r_103_cs_21(ctx: CaseContext) -> None:
     )
     # Step 12: an id the station never held.
     missing = await ctx.send("ClearDERControl", {"isDefault": False, "controlId": "12345"})
-    ctx.check_equal("R103: clearing a control it does not hold is NotFound", missing.get("status"), "NotFound")
+    ctx.check_equal("R103: clearing a control it does not hold is NotFound", missing.get("status"), "NotFound",
+        fr="Part 6 (2.1) TC_R_103_CS, clearing a control it does not hold is NotFound"
+    )
     unsupported_clear = await ctx.send("ClearDERControl", {"isDefault": False, "controlType": unsupported})
     ctx.check_equal(
-        "R103: clearing an unsupported control type is NotSupported", unsupported_clear.get("status"), "NotSupported"
+        "R103: clearing an unsupported control type is NotSupported", unsupported_clear.get("status"), "NotSupported",
+        fr="Part 6 (2.1) TC_R_103_CS, clearing an unsupported control type is NotSupported"
     )
     check_station_payloads(ctx, "R103")
 
@@ -236,14 +254,21 @@ async def tc_r_104_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
     first = await ctx.send("SetDERControl", _control("control1", is_default=True, priority=5))
-    ctx.check_equal("R104: the first default control is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("R104: the first default control is accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_104_CS, the first default control is accepted"
+    )
     second = await ctx.send("SetDERControl", _control("control2", is_default=True, priority=4))
-    ctx.check_equal("R104: the new control is accepted", second.get("status"), "Accepted")
+    ctx.check_equal("R104: the new control is accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_104_CS, the new control is accepted"
+    )
     ctx.check_equal(
-        "R104: the response names the control it superseded", second.get("supersededIds"), ["control1"]
+        "R104: the response names the control it superseded", second.get("supersededIds"), ["control1"],
+        fr="Part 6 (2.1) TC_R_104_CS, the response names the control it superseded"
     )
     response = await ctx.send("GetDERControl", {"requestId": 10401, "isDefault": True})
-    ctx.check_equal("R104: GetDERControlResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("R104: GetDERControlResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_104_CS, GetDERControlResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     entries = [
         entry
@@ -256,6 +281,7 @@ async def tc_r_104_cs_21(ctx: CaseContext) -> None:
         by_id.get("control1", {}).get("isSuperseded") is True
         and by_id.get("control2", {}).get("isSuperseded") is False,
         f"entries={entries}",
+        fr="Part 6 (2.1) TC_R_104_CS, the report shows the old control as superseded and the new one as not"
     )
     # Steps 13 to 19: the same supersede on the scheduled set. The table sets control3 at
     # priority 5 and control4 at priority 4, both isDefault false, with start times two and
@@ -366,7 +392,9 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
     first = await ctx.send(
         "SetDERControl", _control("control1", is_default=False, priority=6, start_in=0, duration=300)
     )
-    ctx.check_equal("R105: the first control is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("R105: the first control is accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_105_CS, the first control is accepted"
+    )
     await common.wait_until(
         lambda: any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
         timeout=30.0,
@@ -375,11 +403,14 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
         "R105: the first control starts and is reported as started",
         any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
         f"notifications={_start_stop(ctx)}",
+        fr="Part 6 (2.1) TC_R_105_CS, the first control starts and is reported as started"
     )
     second = await ctx.send(
         "SetDERControl", _control("control2", is_default=False, priority=5, start_in=60, duration=60)
     )
-    ctx.check_equal("R105: the second control is accepted", second.get("status"), "Accepted")
+    ctx.check_equal("R105: the second control is accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_105_CS, the second control is accepted"
+    )
     await common.wait_until(
         lambda: any(p.get("controlId") == "control2" and p.get("started") is True for p in _start_stop(ctx)),
         timeout=90.0,
@@ -392,6 +423,7 @@ async def tc_r_105_cs_21(ctx: CaseContext) -> None:
             for p in notifications
         ),
         f"notifications={notifications}",
+        fr="Part 6 (2.1) TC_R_105_CS, the second control starts and names the control it superseded"
     )
     await common.wait_until(
         lambda: any(p.get("controlId") == "control2" and p.get("started") is False for p in _start_stop(ctx)),
@@ -443,7 +475,9 @@ async def tc_r_106_cs_21(ctx: CaseContext) -> None:
     first = await ctx.send(
         "SetDERControl", _control("control1", is_default=False, priority=5, start_in=0, duration=60)
     )
-    ctx.check_equal("R106: the first control is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("R106: the first control is accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_106_CS, the first control is accepted"
+    )
     await common.wait_until(
         lambda: any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
         timeout=30.0,
@@ -452,17 +486,23 @@ async def tc_r_106_cs_21(ctx: CaseContext) -> None:
         "R106: the running control starts",
         any(p.get("controlId") == "control1" and p.get("started") is True for p in _start_stop(ctx)),
         f"notifications={_start_stop(ctx)}",
+        fr="Part 6 (2.1) TC_R_106_CS, the running control starts"
     )
     second = await ctx.send(
         "SetDERControl", _control("control2", is_default=False, priority=6, start_in=20, duration=7200)
     )
-    ctx.check_equal("R106: the new control is accepted", second.get("status"), "Accepted")
+    ctx.check_equal("R106: the new control is accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_106_CS, the new control is accepted"
+    )
     ctx.check_equal(
-        "R106: the new control is the one reported as superseded", second.get("supersededIds"), ["control2"]
+        "R106: the new control is the one reported as superseded", second.get("supersededIds"), ["control2"],
+        fr="Part 6 (2.1) TC_R_106_CS, the new control is the one reported as superseded"
     )
     await ctx.settle(0.3)
     response = await ctx.send("GetDERControl", {"requestId": 10601, "isDefault": False})
-    ctx.check_equal("R106: GetDERControlResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("R106: GetDERControlResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_106_CS, GetDERControlResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     entries = {
         entry.get("id"): entry
@@ -474,6 +514,7 @@ async def tc_r_106_cs_21(ctx: CaseContext) -> None:
         entries.get("control1", {}).get("isSuperseded") is False
         and entries.get("control2", {}).get("isSuperseded") is True,
         f"entries={entries}",
+        fr="Part 6 (2.1) TC_R_106_CS, the report shows the running control active and the new one superseded"
     )
     # Step 15: control1 ends when its own duration runs out, and the station says so.
     await common.wait_until(
@@ -528,30 +569,43 @@ async def tc_r_102_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _clear_all(ctx)
     empty = await ctx.send("GetDERControl", {"requestId": 10200})
-    ctx.check_equal("R102: an empty station answers NotFound", empty.get("status"), "NotFound")
+    ctx.check_equal("R102: an empty station answers NotFound", empty.get("status"), "NotFound",
+        fr="Part 6 (2.1) TC_R_102_CS, an empty station answers NotFound"
+    )
     for control_id, control_type in (("control1", "FixedVar"), ("control2", "LimitMaxDischarge")):
         response = await ctx.send(
             "SetDERControl", _control(control_id, is_default=True, control_type=control_type)
         )
-        ctx.check_equal(f"R102: {control_id} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(f"R102: {control_id} is accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2.1) TC_R_102_CS, is accepted"
+        )
     for control_id, control_type in (("control3", "FixedVar"), ("control4", "LimitMaxDischarge")):
         response = await ctx.send(
             "SetDERControl", _control(control_id, is_default=False, control_type=control_type, start_in=24 * 3600)
         )
-        ctx.check_equal(f"R102: {control_id} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(f"R102: {control_id} is accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2.1) TC_R_102_CS, is accepted"
+        )
     cleared = await ctx.send("ClearDERControl", {"isDefault": True, "controlType": "FixedVar"})
-    ctx.check_equal("R102: clearing one control type is Accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal("R102: clearing one control type is Accepted", cleared.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_102_CS, clearing one control type is Accepted"
+    )
     defaults = await ctx.send("GetDERControl", {"requestId": 10201, "isDefault": True})
-    ctx.check_equal("R102: the default controls are reported", defaults.get("status"), "Accepted")
+    ctx.check_equal("R102: the default controls are reported", defaults.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_102_CS, the default controls are reported"
+    )
     await ctx.settle(0.4)
     fields = _report_fields(ctx, 10201)
     ctx.check(
         "R102: the report omits the cleared type and keeps the other",
         "fixedVar" not in fields and fields.get("limitMaxDischarge") == ["control2"],
         f"fields={fields}",
+        fr="Part 6 (2.1) TC_R_102_CS, the report omits the cleared type and keeps the other"
     )
     scheduled = await ctx.send("GetDERControl", {"requestId": 10202, "isDefault": False})
-    ctx.check_equal("R102: the scheduled controls are reported", scheduled.get("status"), "Accepted")
+    ctx.check_equal("R102: the scheduled controls are reported", scheduled.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_102_CS, the scheduled controls are reported"
+    )
     await ctx.settle(0.4)
     scheduled_fields = _report_fields(ctx, 10202)
     ctx.check(
@@ -559,6 +613,7 @@ async def tc_r_102_cs_21(ctx: CaseContext) -> None:
         scheduled_fields.get("fixedVar") == ["control3"]
         and scheduled_fields.get("limitMaxDischarge") == ["control4"],
         f"fields={scheduled_fields}",
+        fr="Part 6 (2.1) TC_R_102_CS, the scheduled controls of both types are still reported"
     )
     check_station_payloads(ctx, "R102")
 
@@ -616,7 +671,9 @@ async def tc_r_108_cs_21(ctx: CaseContext) -> None:
         response = await ctx.send(
             "SetDERControl", _control(f"control{index}", is_default=False, priority=6, control_type=control_type)
         )
-        ctx.check_equal(f"R108: control{index} of type {control_type} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(f"R108: control{index} of type {control_type} is accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2.1) TC_R_108_CS, control of type  is accepted"
+        )
         await common.wait_until(lambda t=control_type: bool(_alarms(t, ended=False)), timeout=10.0)
         started = _alarms(control_type, ended=False)
         ctx.check(
@@ -627,7 +684,9 @@ async def tc_r_108_cs_21(ctx: CaseContext) -> None:
             "alarmEnded false or absent, timestamp is the current time)",
         )
     cleared = await ctx.send("ClearDERControl", {"isDefault": False})
-    ctx.check_equal("R108: the clear is accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal("R108: the clear is accepted", cleared.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_R_108_CS, the clear is accepted"
+    )
     await common.wait_until(lambda: bool(_alarms(types[-1], ended=True)), timeout=10.0)
     ended = _alarms(types[-1], ended=True)
     ctx.check(
