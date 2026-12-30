@@ -136,11 +136,13 @@ async def tc_g_01_cs(ctx: CaseContext) -> None:
         "StatusNotificationRequest reports Occupied",
         bool(last) and last[2] == "Occupied",
         f"statuses={_statuses(ctx)}",
+        fr="Part 6 (2.0.1) TC_G_01_CS, StatusNotificationRequest reports Occupied"
     )
     ctx.check(
         "NotifyEventRequest reports AvailabilityState Occupied",
         any(event.get("actualValue") == "Occupied" for event in _availability_events(ctx)),
         f"events={[e.get('actualValue') for e in _availability_events(ctx)]}",
+        fr="Part 6 (2.0.1) TC_G_01_CS, NotifyEventRequest reports AvailabilityState Occupied"
     )
 
 
@@ -159,11 +161,14 @@ async def tc_g_02_cs(ctx: CaseContext) -> None:
     await ctx.cp.unplug()
     await ctx.settle(0.3)
     last = _last_status(ctx)
-    ctx.check("StatusNotificationRequest reports Available", bool(last) and last[2] == "Available", f"statuses={_statuses(ctx)}")
+    ctx.check("StatusNotificationRequest reports Available", bool(last) and last[2] == "Available", f"statuses={_statuses(ctx)}",
+        fr="Part 6 (2.0.1) TC_G_02_CS, StatusNotificationRequest reports Available"
+    )
     ctx.check(
         "NotifyEventRequest reports AvailabilityState Available",
         any(event.get("actualValue") == "Available" for event in _availability_events(ctx)),
         f"events={[e.get('actualValue') for e in _availability_events(ctx)]}",
+        fr="Part 6 (2.0.1) TC_G_02_CS, NotifyEventRequest reports AvailabilityState Available"
     )
 
 
@@ -204,11 +209,13 @@ async def tc_g_03_cs(ctx: CaseContext) -> None:
         "every connector of that EVSE ends Unavailable",
         bool(now) and all(status == "Unavailable" for status in now.values()),
         f"final statuses={now}",
+        fr="Part 6 (2.0.1) TC_G_03_CS, every connector of that EVSE ends Unavailable"
     )
     ctx.check(
         "the EVSE was Available before it was made inoperative",
         any(status == "Available" for (evse, _), status in was.items() if evse == 1),
         f"statuses before the change={was}",
+        fr="Part 6 (2.0.1) TC_G_03_CS, the EVSE was Available before it was made inoperative"
     )
 
 
@@ -232,6 +239,7 @@ async def tc_g_04_cs(ctx: CaseContext) -> None:
         "every connector of that EVSE reports Available",
         bool(reported) and all(s[2] == "Available" for s in reported),
         f"statuses={_statuses(ctx, before)}",
+        fr="Part 6 (2.0.1) TC_G_04_CS, every connector of that EVSE reports Available"
     )
     # Table 162 names two messages at step 3: the StatusNotification and a NotifyEvent with
     # trigger Delta, actualValue Available, the EVSE or Connector component and its evse id.
@@ -262,11 +270,13 @@ async def tc_g_05_cs(ctx: CaseContext) -> None:
         "every connector ends Unavailable",
         len(now) >= 2 and all(status == "Unavailable" for status in now.values()),
         f"final statuses={now}",
+        fr="Part 6 (2.0.1) TC_G_05_CS, every connector ends Unavailable"
     )
     ctx.check(
         "the station was reporting Available before it was made inoperative",
         any(status == "Available" for status in was.values()),
         f"statuses before the change={was}",
+        fr="Part 6 (2.0.1) TC_G_05_CS, the station was reporting Available before it was made inoperative"
     )
 
 
@@ -290,6 +300,7 @@ async def tc_g_06_cs(ctx: CaseContext) -> None:
         "every connector reports Available",
         len(reported) >= 2 and all(s[2] == "Available" for s in reported),
         f"statuses={reported}",
+        fr="Part 6 (2.0.1) TC_G_06_CS, every connector reports Available"
     )
     # Table 164 names the NotifyEvent beside the StatusNotification, with the component being
     # the ChargingStation, an EVSE or a Connector.
@@ -319,6 +330,7 @@ async def tc_g_07_cs(ctx: CaseContext) -> None:
         "that connector reports Unavailable",
         any(s == (1, 1, "Unavailable") for s in reported),
         f"statuses={reported}",
+        fr="Part 6 (2.0.1) TC_G_07_CS, that connector reports Unavailable"
     )
 
 
@@ -338,7 +350,9 @@ async def tc_g_08_cs(ctx: CaseContext) -> None:
     events_before = len(ctx.cp_calls("NotifyEvent"))
     before = await _operative(ctx, evse={"id": 1, "connectorId": 1}, label="G08")
     reported = _statuses(ctx, before)
-    ctx.check("that connector reports Available", any(s == (1, 1, "Available") for s in reported), f"statuses={reported}")
+    ctx.check("that connector reports Available", any(s == (1, 1, "Available") for s in reported), f"statuses={reported}",
+        fr="Part 6 (2.0.1) TC_G_08_CS, that connector reports Available"
+    )
     # Table 166 names the NotifyEvent too, and requires its component to carry both the EVSE id
     # and the connector id.
     ctx.check(
@@ -365,6 +379,7 @@ async def tc_g_09_cs(ctx: CaseContext) -> None:
         "no connector is reported Unavailable",
         not any(s[2] == "Unavailable" for s in _statuses(ctx, before)),
         f"statuses={_statuses(ctx, before)}",
+        fr="Part 6 (2.0.1) TC_G_09_CS, no connector is reported Unavailable"
     )
 
 
@@ -382,7 +397,9 @@ async def tc_g_10_cs(ctx: CaseContext) -> None:
     await _inoperative(ctx, evse={"id": 1}, expect="Accepted", label="G10 setup")
     await _inoperative(ctx, evse={"id": 1}, expect="Accepted", label="G10")
     last = _last_status(ctx)
-    ctx.check("the connectors stay Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}")
+    ctx.check("the connectors stay Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}",
+        fr="Part 6 (2.0.1) TC_G_10_CS, the connectors stay Unavailable"
+    )
 
 
 async def _scheduled_case(
@@ -430,7 +447,9 @@ async def tc_g_11_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("StatusNotification"))
     response = await _change(ctx, "Inoperative", evse={"id": 1})
-    ctx.check_equal("G11: ChangeAvailabilityResponse status is Scheduled", response.get("status"), "Scheduled")
+    ctx.check_equal("G11: ChangeAvailabilityResponse status is Scheduled", response.get("status"), "Scheduled",
+        fr="Part 6 (2.0.1) TC_G_11_CS, ChangeAvailabilityResponse status is Scheduled"
+    )
     await common.stop_authorized(ctx)
     await ctx.settle(0.5)
     if ctx.part6_edition >= 4:
@@ -443,6 +462,7 @@ async def tc_g_11_cs(ctx: CaseContext) -> None:
             "G11: the connector is reported Unavailable after the transaction is stopped",
             any(status[2] == "Unavailable" for status in after_stop),
             f"statuses={after_stop}",
+            fr="Part 6 (2.0.1) TC_G_11_CS, the connector is reported Unavailable after the transaction is stopped"
         )
     await common.ev_disconnected(ctx)
     await ctx.settle(1.2)
@@ -451,6 +471,7 @@ async def tc_g_11_cs(ctx: CaseContext) -> None:
         "G11: the connector is reported Unavailable once the transaction has ended",
         any(status[2] == "Unavailable" for status in reported),
         f"statuses={reported}",
+        fr="Part 6 (2.0.1) TC_G_11_CS, the connector is reported Unavailable once the transaction has ended"
     )
     if ctx.part6_edition >= 4:
         # The NotifyEvent that goes with it has to name the EVSE and connector.
@@ -465,6 +486,7 @@ async def tc_g_11_cs(ctx: CaseContext) -> None:
             "G11: the AvailabilityState NotifyEvent names the EVSE and connector in its component",
             any(((event.get("component") or {}).get("evse") or {}).get("id") == 1 for event in events),
             f"components={[event.get('component') for event in events]}",
+            fr="Part 6 (2.0.1) TC_G_11_CS, the AvailabilityState NotifyEvent names the EVSE and connector in its component"
         )
 
 
@@ -480,7 +502,9 @@ async def tc_g_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = await _operative(ctx, evse=None, label="G12")
     ctx.check("no connector is reported Unavailable", not any(s[2] == "Unavailable" for s in _statuses(ctx, before)),
-              f"statuses={_statuses(ctx, before)}")
+              f"statuses={_statuses(ctx, before)}",
+        fr="Part 6 (2.0.1) TC_G_12_CS, no connector is reported Unavailable"
+    )
 
 
 @_g(
@@ -498,7 +522,9 @@ async def tc_g_13_cs(ctx: CaseContext) -> None:
     events_before = len(ctx.cp_calls("NotifyEvent"))
     await _inoperative(ctx, evse=None, expect="Accepted", label="G13")
     last = _last_status(ctx)
-    ctx.check("the connectors stay Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}")
+    ctx.check("the connectors stay Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}",
+        fr="Part 6 (2.0.1) TC_G_13_CS, the connectors stay Unavailable"
+    )
     # Table 171 names the NotifyEvent beside the StatusNotification, with the ChargingStation as
     # the component: the station reports the state again even though nothing changed.
     ctx.check(
@@ -537,7 +563,9 @@ async def tc_g_15_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = await _operative(ctx, evse={"id": 1, "connectorId": 1}, label="G15")
     ctx.check("no connector is reported Unavailable", not any(s[2] == "Unavailable" for s in _statuses(ctx, before)),
-              f"statuses={_statuses(ctx, before)}")
+              f"statuses={_statuses(ctx, before)}",
+        fr="Part 6 (2.0.1) TC_G_15_CS, no connector is reported Unavailable"
+    )
 
 
 @_g(
@@ -554,7 +582,9 @@ async def tc_g_16_cs(ctx: CaseContext) -> None:
     await _inoperative(ctx, evse={"id": 1, "connectorId": 1}, expect="Accepted", label="G16 setup")
     await _inoperative(ctx, evse={"id": 1, "connectorId": 1}, expect="Accepted", label="G16")
     last = _last_status(ctx)
-    ctx.check("the connector stays Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}")
+    ctx.check("the connector stays Unavailable", bool(last) and last[2] == "Unavailable", f"statuses={_statuses(ctx)}",
+        fr="Part 6 (2.0.1) TC_G_16_CS, the connector stays Unavailable"
+    )
 
 
 @_g(
@@ -589,6 +619,7 @@ async def tc_g_17_cs(ctx: CaseContext) -> None:
             "G17: the AvailabilityState NotifyEvent names the EVSE and connector in its component",
             bool(named),
             f"components={[event.get('component') for event in events]}",
+            fr="Part 6 (2.0.1) TC_G_17_CS, the AvailabilityState NotifyEvent names the EVSE and connector in its component"
         )
 
 
@@ -690,6 +721,7 @@ async def tc_g_19_cs(ctx: CaseContext) -> None:
         "the boot sends a StartupOfTheDevice or ResetOrReboot security event",
         any(t in ("StartupOfTheDevice", "ResetOrReboot") for t in types),
         f"types={types}",
+        fr="Part 6 (2.0.1) TC_G_19_CS, the boot sends a StartupOfTheDevice or ResetOrReboot security event"
     )
 
 
@@ -752,11 +784,14 @@ async def tc_g_20_cs(ctx: CaseContext) -> None:
         if ((event.get("component") or {}).get("name") == "ConnectorPlugRetentionLock")
         and ((event.get("variable") or {}).get("name") == "Problem")
     ]
-    ctx.check("G20: the station reports the lock problem as an event", bool(lock), f"events={events}")
+    ctx.check("G20: the station reports the lock problem as an event", bool(lock), f"events={events}",
+        fr="Part 6 (2.0.1) TC_G_20_CS, the station reports the lock problem as an event"
+    )
     ctx.check(
         "G20: the event names the lock component and variable with the value true",
         bool(lock) and lock[-1].get("actualValue") == "true" and lock[-1].get("trigger") == "Delta",
         f"event={lock[-1] if lock else None}",
+        fr="Part 6 (2.0.1) TC_G_20_CS, the event names the lock component and variable with the value true"
     )
     # The cable goes in without asserting the connector's status: a station whose lock has
     # failed reports Faulted when the cable is plugged, and this case's assertions are about
@@ -780,4 +815,5 @@ async def tc_g_20_cs(ctx: CaseContext) -> None:
         "G20: no charge starts through that connector",
         "Charging" not in states,
         f"chargingStates={states}",
+        fr="Part 6 (2.0.1) TC_G_20_CS, no charge starts through that connector"
     )

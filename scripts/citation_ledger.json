@@ -5,7 +5,6 @@
  "src/ocppconform/cases/e_edition4.py": 10,
  "src/ocppconform/cases/e_transactions.py": 4,
  "src/ocppconform/cases/f_remote_control.py": 31,
- "src/ocppconform/cases/g_availability.py": 27,
  "src/ocppconform/cases/i_tariff.py": 10,
  "src/ocppconform/cases/j_meter_values.py": 24,
  "src/ocppconform/cases/k_charging_profiles.py": 7,
