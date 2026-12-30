@@ -1369,10 +1369,14 @@ async def tc_c_40_cs(ctx: CaseContext) -> None:
         and stop_token.get("type") == ctx.cp.cfg.id_token_type,
         f"triggerReasons={[event.get('triggerReason') for event in events]} stop={stopped[:1]}",
         fr="Part 6 TC_C_40_CS, step 4 tool validation (TransactionEventRequest with triggerReason "
-        "StopAuthorized carrying idToken.idToken and idToken.type of the token that ended the session). "
-        "The table also requires eventType Updated there; our station ends the transaction at its "
-        "TxStopPoint, and TC_C_39_CS Table 78 asks for no eventType at all on the same event, so the "
-        "eventType is not asserted here until that contradiction is settled.",
+        "StopAuthorized carrying idToken.idToken and idToken.type of the token that ended the session; "
+        "Part 2 E07.FR.02 has the idToken as SHOULD, and the table's tool validation makes it required, "
+        "so the case requires it). The table also requires eventType Updated there. Part 2 E07 describes "
+        "both shapes: its main scenario sends eventType Ended with triggerReason StopAuthorized "
+        "directly, and its alternative scenario 'StopAuthorized in Update event first, then end "
+        "transaction' sends eventType Updated with triggerReason StopAuthorized and then Ended with "
+        "ChargingStateChanged. Part 2 allows either, so the table's Updated is a narrowing it cannot "
+        "make on its own and the eventType is not asserted here.",
     )
     ctx.check(
         "no AuthorizeRequest is needed for a token the cache knows",

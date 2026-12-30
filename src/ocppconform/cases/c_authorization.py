@@ -843,6 +843,11 @@ async def _group_stop(ctx: CaseContext, *, cached: bool, label: str) -> None:
         and stop_token.get("idToken") == OTHER_VALID
         and stop_token.get("type") == ctx.cp.cfg.id_token_type,
         f"events={[e.get('triggerReason') for e in events]} stop={stop[:1]}",
+        fr="Part 6 TC_C_39_CS, Table 78 step 8 tool validation (a TransactionEventRequest with "
+        "triggerReason StopAuthorized and idToken.idToken and idToken.type of the token that ended the "
+        "session; Part 2 E07.FR.02 has the idToken as SHOULD). Part 2 E07 allows both eventType shapes "
+        "for this stop - Ended with triggerReason StopAuthorized, or an Updated StopAuthorized followed "
+        "by Ended with ChargingStateChanged - so either is accepted here.",
     )
     if not cached:
         # The group token's own AuthorizeRequest (Table 78 step 6): the station asks the CSMS about
