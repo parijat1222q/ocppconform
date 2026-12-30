@@ -8,7 +8,6 @@
  "src/ocppconform/cases/j_meter_values.py": 24,
  "src/ocppconform/cases/k_charging_profiles.py": 7,
  "src/ocppconform/cases/k_edition4.py": 109,
- "src/ocppconform/cases/l_firmware.py": 32,
  "src/ocppconform/cases/m_certificates.py": 33,
  "src/ocppconform/cases/m_edition4.py": 16,
  "src/ocppconform/cases/n_diagnostics.py": 6,
