@@ -1951,7 +1951,12 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
     transaction_id = None
     for transaction in ctx.cp.transactions.values():
         transaction_id = transaction.transaction_id
-    ctx.check("K118: a transaction is running", transaction_id is not None, "no transaction")
+    ctx.check(
+        "K118: a transaction is running",
+        transaction_id is not None,
+        "no transaction",
+        fr="Part 6 TC_K_118_CS, preconditions (a transaction is in progress before priority charging is used)",
+    )
 
     unknown = await ctx.send(
         "UsePriorityCharging", {"transactionId": "not-a-transaction", "activate": True}
@@ -1960,11 +1965,13 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: priority charging for an unknown transaction is rejected as a transaction not found",
         unknown.get("status"),
         "Rejected",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (an unknown transactionId is rejected)",
     )
     ctx.check_equal(
         "K118: the refusal names the missing transaction",
         (unknown.get("statusInfo") or {}).get("reasonCode"),
         "TxNotFound",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (statusInfo.reasonCode TxNotFound)",
     )
     without_profile = await ctx.send(
         "UsePriorityCharging", {"transactionId": transaction_id, "activate": True}
@@ -1973,6 +1980,8 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: a transaction without a priority profile has no profile to switch to",
         without_profile.get("status"),
         "NoProfile",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (no priority profile installed gives "
+        "NoProfile)",
     )
     profile = await ctx.send(
         "SetChargingProfile",
@@ -1991,9 +2000,20 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K118: the priority profile itself is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K118: the priority profile itself is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_118_CS, the profile the case installs before priority charging can be used (status Accepted)",
+    )
     on = await ctx.send("UsePriorityCharging", {"transactionId": transaction_id, "activate": True})
-    ctx.check_equal("K118: priority charging for the running transaction is accepted", on.get("status"), "Accepted")
+    ctx.check_equal(
+        "K118: priority charging for the running transaction is accepted",
+        on.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (a running transaction with a priority "
+        "profile is accepted)",
+    )
     await ctx.settle(0.3)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyPriorityCharging")]
     activated = [item for item in notifications if item.get("activated") is True]
@@ -2001,15 +2021,24 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: the station notifies the CSMS that priority charging is on",
         any(item.get("transactionId") == transaction_id for item in activated),
         f"notifications={notifications}",
+        fr="Part 6 TC_K_118_CS, tool validation on the NotifyPriorityChargingRequest (activated true for the running "
+        "transaction)",
     )
     off = await ctx.send("UsePriorityCharging", {"transactionId": transaction_id, "activate": False})
-    ctx.check_equal("K118: turning it off again is accepted", off.get("status"), "Accepted")
+    ctx.check_equal(
+        "K118: turning it off again is accepted",
+        off.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest with activate false (status Accepted)",
+    )
     await ctx.settle(0.3)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyPriorityCharging")]
     ctx.check(
         "K118: the station notifies the CSMS that priority charging is off",
         any(item.get("activated") is False and item.get("transactionId") == transaction_id for item in notifications),
         f"notifications={notifications}",
+        fr="Part 6 TC_K_118_CS, tool validation on the NotifyPriorityChargingRequest (activated false for the running "
+        "transaction)",
     )
     check_station_payloads(ctx, "tc_k_118_cs_21")
 
