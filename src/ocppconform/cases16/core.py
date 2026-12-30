@@ -121,17 +121,20 @@ async def tc_003_cs(ctx: Case16Context) -> None:
     order = [call["action"] for call in ctx.cp.calls]
     ctx.check("the station authorizes the tag before it starts the transaction",
               order.index("Authorize") < order.index("StartTransaction") if "Authorize" in order and "StartTransaction" in order else False,
-              f"order {order}")
+              f"order {order}",
+              fr="OCTT 1.6 (2026-02) TC_003_CS, steps 3 and 5: the Authorize.req comes before the StartTransaction.req")
 
     start_payload = ctx.cp_calls("StartTransaction")[0]["payload"]
     ctx.check("the StartTransaction carries the tag, the connector and a meterStart",
               start_payload.get("idTag") == ctx.cp.cfg.id_tag
               and start_payload.get("connectorId") == 1
               and start_payload.get("meterStart") == 0,
-              f"payload {start_payload}")
+              f"payload {start_payload}",
+              fr="OCTT 1.6 (2026-02) TC_003_CS, step 5: StartTransaction.req carries the idTag, the connectorId and a meterStart")
 
     ctx.check("the connector reports Charging once the transaction started",
-              "Charging" in statuses, f"statuses {statuses}")
+              "Charging" in statuses, f"statuses {statuses}",
+              fr="OCTT 1.6 (2026-02) TC_003_CS, step 7 tool validation: StatusNotification.req status is Charging")
 
     meters = ctx.cp_calls("MeterValues")
     ctx.check("the station reports meter values for the running transaction",
@@ -1680,7 +1683,8 @@ async def tc_008_2_cs(ctx: Case16Context) -> None:
     before = len(ctx.cp_calls("Authorize"))
 
     remote = await ctx.send("RemoteStartTransaction", {"idTag": tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the RemoteStartTransaction", remote.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStartTransaction", remote.get("status"), "Accepted",
+                    fr="OCTT 1.6 (2026-02) TC_008_2_CS, step 6 tool validation: RemoteStartTransaction.conf status should be Accepted")
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing", statuses[-1:] == ["Preparing"], f"statuses {statuses}")
@@ -1691,12 +1695,16 @@ async def tc_008_2_cs(ctx: Case16Context) -> None:
         "the station does not ask the CSMS about a tag it holds locally",
         len(ctx.cp_calls("Authorize")) == before,
         f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req",
+        fr="OCTT 1.6 (2026-02) TC_008_2_CS, the note after step 6: the Charge Point does NOT send an Authorize.req for a tag it "
+        "holds in the local authorization list",
     )
     starts = ctx.cp_calls("StartTransaction")
     ctx.check(
         "the cable starts the transaction for that tag",
         bool(starts) and starts[-1]["payload"].get("idTag") == tag,
         f"payload {starts[-1]['payload'] if starts else None}",
+        fr="OCTT 1.6 (2026-02) TC_008_2_CS, step 9: the Charge Point sends a StartTransaction.req for the idTag after the cable is "
+        "plugged in",
     )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}")

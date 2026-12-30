@@ -68,17 +68,19 @@ CROSSREF_PATH = ROOT / "scripts" / "citation_crossrefs.json"
 
 
 def _case_of_function(name: str) -> str | None:
-    """tc_b_41_cs -> TC_B_41_CS; tc_k_119_cs_21 -> TC_K_119_CS."""
+    """tc_b_41_cs -> TC_B_41_CS; tc_008_2_cs -> TC_008_2_CS; tc_k_119_cs_21 -> TC_K_119_CS."""
     if not name.startswith("tc_"):
         return None
-    parts = name.split("_")
-    if len(parts) < 3 or parts[-1] not in ("cs", "21"):
+    stem = name[3:]
+    for suffix in ("_cs_21", "_cs"):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+            break
+    else:
         return None
-    number = parts[2]
-    block = parts[1]
-    if not number.isdigit():
+    if not stem or not any(char.isdigit() for char in stem):
         return None
-    return f"TC_{block.upper()}_{number}_CS"
+    return f"TC_{stem.upper()}_CS"
 
 
 def citation_mismatches() -> list[tuple[str, int, str, str]]:
@@ -114,7 +116,7 @@ def citation_mismatches() -> list[tuple[str, int, str, str]]:
                         if keyword.arg != "fr":
                             continue
                         text = _literal(keyword.value)
-                        for cited in set(re.findall(r"TC_[A-Za-z0-9]+_[0-9]+_CS", text)):
+                        for cited in set(re.findall(r"TC_[A-Za-z0-9]+(?:_[0-9]+)?_CS", text)):
                             if cited.upper() != owner:
                                 found.append((rel, node.lineno, owner, cited.upper()))
     return found
