@@ -130,6 +130,7 @@ async def tc_q_101_cs_21(ctx: CaseContext) -> None:
         "TC_Q_101: the needs carry the V2X charging parameters",
         _v2x.powers_match(ctx, parameters),
         f"v2xChargingParameters={parameters}",
+        fr="Part 6 (2.1) TC_Q_101_CS, TC_Q_101: the needs carry the V2X charging parameters"
     )
     profile = await ctx.send(
         "SetChargingProfile",
@@ -151,13 +152,16 @@ async def tc_q_101_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_Q_101: the transaction profile is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_101: the transaction profile is accepted", profile.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_101_CS, TC_Q_101: the transaction profile is accepted"
+    )
     await ctx.settle(0.5)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
     ctx.check(
         "TC_Q_101: the transaction profile the CSMS answers with is accepted and handed to the EV",
         bool(schedules) and (schedules[-1].get("evseId") == ctx.cp.cfg.evse_id),
         f"schedules={schedules}",
+        fr="Part 6 (2.1) TC_Q_101_CS, TC_Q_101: the transaction profile the CSMS answers with is accepted and handed to the EV"
     )
     check_station_payloads(ctx, "tc_q_101_cs_21")
 
@@ -238,11 +242,13 @@ async def tc_q_103_cs_21(ctx: CaseContext) -> None:
         "TC_Q_103: the transaction ends as an abnormal condition",
         ended.get("triggerReason") == "AbnormalCondition" and info.get("transactionId") == transaction.transaction_id,
         f"ended={ended}",
+        fr="Part 6 (2.1) TC_Q_103_CS, TC_Q_103: the transaction ends as an abnormal condition"
     )
     ctx.check_equal(
         "TC_Q_103: the transaction names a rejected energy transfer as the reason it stopped",
         info.get("stoppedReason"),
         "ReqEnergyTransferRejected",
+        fr="Part 6 (2.1) TC_Q_103_CS, TC_Q_103: the transaction names a rejected energy transfer as the reason it stopped"
     )
     check_station_payloads(ctx, "tc_q_103_cs_21")
 
@@ -301,6 +307,7 @@ async def tc_q_102_cs_21(ctx: CaseContext) -> None:
         "TC_Q_102: the station asks for plain charging rather than a bidirectional transfer",
         requested in plain_modes and requested == ctx.cp.cfg.v2x_charging_only_request,
         f"requestedEnergyTransfer={requested}",
+        fr="Part 6 (2.1) TC_Q_102_CS, TC_Q_102: the station asks for plain charging rather than a bidirectional transfer"
     )
     available = list(needs.get("availableEnergyTransfer") or [])
     ac_family = str(requested).startswith("AC")
@@ -313,6 +320,7 @@ async def tc_q_102_cs_21(ctx: CaseContext) -> None:
         if ac_family
         else ("DC" in available and "DC_BPT" in available),
         f"availableEnergyTransfer={available}",
+        fr="Part 6 (2.1) TC_Q_102_CS, TC_Q_102: the needs offer a plain mode together with its bidirectional twin"
     )
     parameters = needs.get("v2xChargingParameters") or {}
     ctx.check(
@@ -320,6 +328,7 @@ async def tc_q_102_cs_21(ctx: CaseContext) -> None:
         needs.get("controlMode") == "ScheduledControl"
         and _v2x.powers_match(ctx, parameters),
         f"needs={needs}",
+        fr="Part 6 (2.1) TC_Q_102_CS, TC_Q_102: the needs keep the V2X charging parameters and the control mode"
     )
     await ctx.settle(0.4)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
@@ -330,6 +339,7 @@ async def tc_q_102_cs_21(ctx: CaseContext) -> None:
             "TC_Q_102: the station hands the schedule it follows to the CSMS",
             bool(schedules),
             f"NotifyEVChargingSchedule count={len(schedules)}",
+            fr="Part 6 (2.1) TC_Q_102_CS, TC_Q_102: the station hands the schedule it follows to the CSMS"
         )
     check_station_payloads(ctx, "tc_q_102_cs_21")
 
@@ -419,7 +429,9 @@ async def tc_q_104_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_Q_104: the transaction profile with two steps is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_104: the transaction profile with two steps is accepted", profile.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_104_CS, TC_Q_104: the transaction profile with two steps is accepted"
+    )
     await ctx.settle(0.5)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
     payload = schedules[-1] if schedules else {}
@@ -435,6 +447,7 @@ async def tc_q_104_cs_21(ctx: CaseContext) -> None:
         and second.get("startPeriod") == 300
         and (second.get("limit") or 0) <= 2000,
         f"schedule={schedule}",
+        fr="Part 6 (2.1) TC_Q_104_CS, TC_Q_104: the schedule handed to the EV carries both steps inside the CSMS limits"
     )
     check_station_payloads(ctx, "tc_q_104_cs_21")
 
@@ -514,7 +527,9 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_Q_107: the charging only profile is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_107: the charging only profile is accepted", profile.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the charging only profile is accepted"
+    )
     await ctx.settle(0.4)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
     iso = str(ctx.cp.cfg.ev_protocol).strip().upper() != "CHADEMO"
@@ -523,12 +538,14 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
             "TC_Q_107: the station hands the charging only schedule to the EV",
             bool(schedules),
             f"NotifyEVChargingSchedule count={len(schedules)}",
+            fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the station hands the charging only schedule to the EV"
         )
     answer = await ctx.csms.call(
         "NotifyAllowedEnergyTransfer", {"transactionId": ctx.cp.transaction.transaction_id, "allowedEnergyTransfer": ["DC", "DC_BPT"]}
     )
     ctx.check_equal(
-        "TC_Q_107: the station accepts the allowed modes the CSMS names", answer.get("status"), "Accepted"
+        "TC_Q_107: the station accepts the allowed modes the CSMS names", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the station accepts the allowed modes the CSMS names"
     )
     await ctx.settle(0.8)
     frames = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingNeeds")]
@@ -569,6 +586,7 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
         "TC_Q_107: the station accepts the renegotiated profile under the same id",
         renegotiated.get("status"),
         "Accepted",
+        fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the station accepts the renegotiated profile under the same id"
     )
     await ctx.settle(0.5)
     after = ctx.cp_calls("NotifyEVChargingSchedule")
@@ -577,6 +595,7 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
             "TC_Q_107: the station hands the renegotiated schedule to the EV",
             len(after) >= 2,
             f"NotifyEVChargingSchedule count={len(after)}",
+            fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the station hands the renegotiated schedule to the EV"
         )
     check_station_payloads(ctx, "tc_q_107_cs_21")
 
@@ -646,7 +665,8 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal(
-        "TC_Q_117: the dynamic station-wide profile with a setpoint is accepted", answer.get("status"), "Accepted"
+        "TC_Q_117: the dynamic station-wide profile with a setpoint is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_117_CS, TC_Q_117: the dynamic station-wide profile with a setpoint is accepted"
     )
     reported_answer, reported = await _profiles_of_purpose(ctx, 71, evse_id, "ChargingStationMaxProfile")
     profile = next((item for item in reported if item.get("id") == 123), {})
@@ -667,6 +687,7 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
         and periods[0].get("startPeriod") == 0
         and periods[0].get("setpoint") == first_setpoint,
         f"profile={profile}",
+        fr="Part 6 (2.1) TC_Q_117_CS, TC_Q_117: the station reports that profile with the setpoint it carries"
     )
     await ctx.settle(3.5)
     update_moment = datetime.now(timezone.utc)
@@ -674,7 +695,9 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
     update = await ctx.csms.call(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"setpoint": second_setpoint}}
     )
-    ctx.check_equal("TC_Q_117: the pushed setpoint is accepted", update.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_117: the pushed setpoint is accepted", update.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_117_CS, TC_Q_117: the pushed setpoint is accepted"
+    )
     reported_answer, reported = await _profiles_of_purpose(ctx, 72, evse_id, "ChargingStationMaxProfile")
     profile = next((item for item in reported if item.get("id") == 123), {})
     schedule = profile.get("chargingSchedule") or {}
@@ -693,6 +716,7 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
         and periods[0].get("setpoint") == second_setpoint
         and _near(profile.get("dynUpdateTime"), update_moment, 1.5),
         f"profile={profile}",
+        fr="Part 6 (2.1) TC_Q_117_CS, TC_Q_117: the pushed setpoint replaces it and the report shows the new one"
     )
     check_station_payloads(ctx, "tc_q_117_cs_21")
 
@@ -768,7 +792,9 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
     }
     for profile, label in ((base, "the profile underneath"), (frequency, "the frequency-support profile")):
         answer = await ctx.csms.call("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
-        ctx.check_equal(f"TC_Q_118: {label} is accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(f"TC_Q_118: {label} is accepted", answer.get("status"), "Accepted",
+            fr="Part 6 (2.1) TC_Q_118_CS, TC_Q_118:  is accepted"
+        )
     first = await ctx.csms.call(
         "GetCompositeSchedule", {"evseId": evse_id, "duration": 20, "chargingRateUnit": "W"}
     )
@@ -779,6 +805,7 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
         and first_period.get("operationMode") == "CentralFrequency"
         and first_period.get("setpoint") == round(8.0 * multiplier, 3),
         f"period={first_period}",
+        fr="Part 6 (2.1) TC_Q_118_CS, TC_Q_118: the composite schedule follows the setpoint while the dynamic schedule lasts"
     )
     await ctx.settle(35.0)
     second = await ctx.csms.call(
@@ -791,5 +818,6 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
         and second_period.get("operationMode") == "ChargingOnly"
         and second_period.get("limit") == round(6.0 * multiplier, 3),
         f"period={second_period}",
+        fr="Part 6 (2.1) TC_Q_118_CS, TC_Q_118: the composite schedule falls back to the profile underneath once it has expired"
     )
     check_station_payloads(ctx, "tc_q_118_cs_21")
