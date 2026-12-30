@@ -2871,20 +2871,53 @@ async def tc_k_129_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     sent = _profile_with(1291, "PriorityCharging")
     answer = await ctx.send("SetChargingProfile", sent)
-    ctx.check_equal("K129: the priority profile is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "K129: the priority profile is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_129_CS, step 2 tool validation (status Accepted)",
+    )
     await common.booted(ctx)
     response = await ctx.send(
         "GetChargingProfiles", {"requestId": 12901, "chargingProfile": {"chargingProfileId": [1291]}}
     )
-    ctx.check_equal("K129: the profile is still there after the reboot", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K129: the profile is still there after the reboot",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (GetChargingProfilesResponse status Accepted)",
+    )
     await ctx.settle(0.3)
+    reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
+    request_ids = [item.get("requestId") for item in reports]
+    evse_ids = [item.get("evseId") for item in reports]
+    ctx.check(
+        "K129: the report carries the request id of the request",
+        12901 in request_ids,
+        f"requestIds={request_ids}",
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (requestId is the one from the "
+        "GetChargingProfilesRequest in step 4)",
+    )
+    ctx.check(
+        "K129: the report names EVSE 0",
+        0 in evse_ids,
+        f"evseIds={evse_ids}",
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (EVSEId is 0)",
+    )
     reported = _reported_profile(ctx, 12901)
     expected = sent["chargingProfile"]
-    ctx.check_equal("K129: the station reports the profile as it was set", reported.get("id"), expected.get("id"))
+    ctx.check_equal(
+        "K129: the station reports the profile as it was set",
+        reported.get("id"),
+        expected.get("id"),
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (the same profile is reported as sent in step 1)",
+    )
     ctx.check_equal(
         "K129: the reported purpose is the one that was set",
         reported.get("chargingProfilePurpose"),
         expected.get("chargingProfilePurpose"),
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (the reported chargingProfile is the configured profile, "
+        "purpose included)",
     )
     # The reported profile carries its schedule as an array in 2.1, the set request as one
     # object, so both sides go through _schedule(): the assertion is still "the schedule
@@ -2893,6 +2926,8 @@ async def tc_k_129_cs_21(ctx: CaseContext) -> None:
         "K129: the reported schedule is the one that was set",
         _schedule(reported),
         _schedule(expected),
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (the same profile is reported as sent in step 1, schedule "
+        "included)",
     )
     check_station_payloads(ctx, "tc_k_129_cs_21")
 
