@@ -50,6 +50,12 @@ def uncited_per_file() -> dict[str, int]:
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 if not name.startswith("check"):
                     continue
+                # check_station_payloads validates payload schemas against the message
+                # definitions; it asserts nothing about a requirement, so it carries no
+                # citation by design. Counting it as an uncited check would inflate the
+                # backlog with one entry per case and hide the checks that do assert.
+                if name == "check_station_payloads":
+                    continue
                 if not any(keyword.arg == "fr" for keyword in node.keywords):
                     count += 1
             if count:

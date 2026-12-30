@@ -1195,7 +1195,12 @@ async def tc_k_100_cs_21(ctx: CaseContext) -> None:
         before = ctx.csms.connection_count
         await ctx.csms.go_away(listener)
         await ctx.settle(0.2)
-        ctx.check(f"K100: the station is offline ({seconds}s)", not ctx.cp.online, f"online={ctx.cp.online}")
+        ctx.check(
+            f"K100: the station is offline ({seconds}s)",
+            not ctx.cp.online,
+            f"online={ctx.cp.online}",
+            fr="Part 6 TC_K_100_CS, the station stops sending heartbeats when the CSMS is not reachable",
+        )
         waited = 0.0
         while waited < seconds:
             await ctx.settle(0.2)
@@ -2884,6 +2889,8 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
         and first[0].get("setpoint") == 10.0
         and first[0].get("limit") is None,
         f"period={first[0]}",
+        fr="Part 6 TC_K_125_CS, tool validation on the ReportChargingProfilesRequest (operationMode and "
+        "setpoint are kept, and no limit is reported alongside a setpoint)",
     )
     second = _schedule(profiles.get(1252)).get("chargingSchedulePeriod") or [{}]
     ctx.check(
@@ -2892,11 +2899,15 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
         and second[0].get("limit") == 8.0
         and second[0].get("setpoint") is None,
         f"period={second[0]}",
+        fr="Part 6 TC_K_125_CS, tool validation on the ReportChargingProfilesRequest (operationMode and limit "
+        "are kept, and no setpoint is reported alongside limits)",
     )
     ctx.check(
         "K125: both profiles carry the time they were set",
         all((profiles.get(profile_id) or {}).get("dynUpdateTime") for profile_id in (1251, 1252)),
         f"profiles={sorted(profiles)}",
+        fr="Part 6 TC_K_125_CS, tool validation on the ReportChargingProfilesRequest (dynUpdateTime is present "
+        "on a dynamic profile)",
     )
     check_station_payloads(ctx, "tc_k_125_cs_21")
 
@@ -2955,11 +2966,18 @@ def _unsupported_purpose_case(case_id: str, purpose: str, table: str) -> None:
     async def body(ctx: CaseContext) -> None:
         await common.booted(ctx)
         answer = await ctx.send("SetChargingProfile", _profile_with(int(number), purpose))
-        ctx.check_equal(f"K{number}: a {purpose} profile is rejected", answer.get("status"), "Rejected")
+        ctx.check_equal(
+            f"K{number}: a {purpose} profile is rejected",
+            answer.get("status"),
+            "Rejected",
+            fr=f"Part 6 {case_id}, tool validation on the SetChargingProfileResponse (status must be Rejected)",
+        )
         ctx.check_equal(
             f"K{number}: the rejection names an unsupported purpose",
             (answer.get("statusInfo") or {}).get("reasonCode"),
             "UnsupportedPurpose",
+            fr=f"Part 6 {case_id}, tool validation on the SetChargingProfileResponse (statusInfo.reasonCode "
+            "UnsupportedPurpose or omitted)",
         )
         check_station_payloads(ctx, "body")
 
@@ -3004,11 +3022,18 @@ def _unsupported_feature_case(case_id: str, feature: str, label: str, schedule_e
         answer = await ctx.send(
             "SetChargingProfile", _profile_with(int(number), "TxDefaultProfile", **schedule_extra)
         )
-        ctx.check_equal(f"K{number}: a profile asking for {label} is rejected", answer.get("status"), "Rejected")
+        ctx.check_equal(
+            f"K{number}: a profile asking for {label} is rejected",
+            answer.get("status"),
+            "Rejected",
+            fr=f"Part 6 {case_id}, tool validation on the SetChargingProfileResponse (status must be Rejected)",
+        )
         ctx.check_equal(
             f"K{number}: the rejection names an invalid schedule",
             (answer.get("statusInfo") or {}).get("reasonCode"),
             "InvalidSchedule",
+            fr=f"Part 6 {case_id}, tool validation on the SetChargingProfileResponse (statusInfo.reasonCode "
+            "InvalidSchedule or omitted)",
         )
         check_station_payloads(ctx, "body")
 
@@ -3370,11 +3395,18 @@ async def tc_k_136_cs_21(ctx: CaseContext) -> None:
         and parsed.utcoffset() == timedelta(0)
         and abs((parsed - expected).total_seconds()) < 60,
         f"reported={start} expected about {expected.isoformat()}",
+        fr="Part 6 TC_K_136_CS, tool validation on the ReportChargingProfilesRequest (a profile set with "
+        "useLocalTime is reported with its start converted to the Zulu instant)",
     )
     composite = await ctx.send(
         "GetCompositeSchedule", {"evseId": 0, "duration": 900, "chargingRateUnit": "A"}
     )
-    ctx.check_equal("K136: the composite schedule answers", composite.get("status"), "Accepted")
+    ctx.check_equal(
+        "K136: the composite schedule answers",
+        composite.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_136_CS, the GetCompositeSchedule query after the local-time profile is installed",
+    )
     check_station_payloads(ctx, "tc_k_136_cs_21")
 
 
