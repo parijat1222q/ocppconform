@@ -1633,7 +1633,12 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("TransactionEvent"))
     statuses_before = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send("Reset", {"type": "Immediate"})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "ResetResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2.0.1) Table 38, TC_B_22_CS, step 2: a Reset with type Immediate is answered Accepted",
+    )
     await ctx.settle(0.6)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
@@ -1642,11 +1647,14 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         and ended[-1].get("triggerReason") == "ResetCommand"
         and (ended[-1].get("transactionInfo") or {}).get("stoppedReason") == "ImmediateReset",
         f"ended events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
+        fr="Part 6 (2.0.1) Table 38, TC_B_22_CS, step 3: the transaction ends with triggerReason ResetCommand and stoppedReason "
+        "ImmediateReset",
     )
     ctx.check(
         "the Ended event carries no idToken",
         bool(ended) and "idToken" not in ended[-1],
         f"idToken={ended[-1].get('idToken') if ended else None}",
+        fr="Part 6 (2.0.1) Table 38, TC_B_22_CS, step 3: the Ended event a reset causes carries no idToken",
     )
     ctx.check_equal(
         "the boot reason is RemoteReset",
@@ -1664,6 +1672,7 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         "the connector that had the cable is reported Occupied",
         statuses.get(1),
         "Occupied",
+        fr="Part 6 (2.0.1) Table 38, TC_B_22_CS, step 7: the connector that had the cable reports Occupied after the reset",
     )
     if ctx.part6_edition >= 4:
         # Edition 4 lets the other connectors of the same EVSE report Available or

@@ -2,7 +2,7 @@
  "src/ocppconform/cases/_common.py": 22,
  "src/ocppconform/cases/a_edition4.py": 9,
  "src/ocppconform/cases/a_security.py": 72,
- "src/ocppconform/cases/b_provisioning.py": 83,
+ "src/ocppconform/cases/b_provisioning.py": 79,
  "src/ocppconform/cases/c_authorization.py": 70,
  "src/ocppconform/cases/c_edition4.py": 31,
  "src/ocppconform/cases/d_local_list.py": 28,
