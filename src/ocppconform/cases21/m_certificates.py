@@ -431,22 +431,29 @@ async def tc_m_100_cs_21(ctx: CaseContext) -> None:
         "TC_M_100: the station forwards each certificate the EV installs",
         len(calls) == 3,
         f"Get15118EVCertificateRequests={calls}",
+        fr="Part 6 TC_M_100_CS, tool validations on the three requests (a Get15118EVCertificateRequest is sent for "
+        "each certificate the EV installs)",
     )
     ctx.check_equal(
         "TC_M_100: the first two requests install and the third updates",
         [call.get("action") for call in calls],
         ["Install", "Install", "Update"],
+        fr="Part 6 TC_M_100_CS, tool validations on the three requests (action Install, Install, Update)",
     )
     chains = [call.get("maximumContractCertificateChains") for call in calls]
     ctx.check(
         "TC_M_100: every request says how many chains the station can hold",
         bool(chains) and all(value == ctx.cp.cfg.number_of_supported_ev_certificates for value in chains),
         f"maximumContractCertificateChains={chains}",
+        fr="Part 6 TC_M_100_CS, tool validations on the three requests (maximumContractCertificateChains is 5, the "
+        "number of chains this station is configured to hold)",
     )
     ctx.check(
         "TC_M_100: the station accepts every installation the CSMS confirms",
         len(results) == 3 and all(result.get("status") == "Accepted" for result in results),
         f"results={results}",
+        fr="Part 6 TC_M_100_CS, main scenario (the station takes each certificate the CSMS answers with an accepted "
+        "installation)",
     )
     check_station_payloads(ctx, "tc_m_100_cs_21")
 
