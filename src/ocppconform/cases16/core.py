@@ -1277,13 +1277,21 @@ async def tc_019_cs(ctx: Case16Context) -> None:
 async def tc_021_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("ChangeConfiguration", {"key": "HeartbeatInterval", "value": "120"})
-    ctx.check_equal("the station accepts a change to a writable key", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a change to a writable key", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_021_CS, step 2 tool validation: ChangeConfiguration.conf status is Accepted"
+    )
     read_back = await ctx.send("GetConfiguration", {"key": ["HeartbeatInterval"]})
     values = {entry["key"]: entry["value"] for entry in read_back.get("configurationKey", [])}
     ctx.check_equal("the new value is what GetConfiguration reports afterwards",
-                    values.get("HeartbeatInterval"), "120")
+                    values.get("HeartbeatInterval"), "120",
+        fr="OCTT 1.6 (2026-02) TC_021_CS, 1.6 §4.6: the value a ChangeConfiguration wrote is the one"
+        "GetConfiguration reads back"
+    )
     refused = await ctx.send("ChangeConfiguration", {"key": "NotAKeyThisStationHas", "value": "1"})
-    ctx.check_equal("the station refuses a key it does not have", refused.get("status"), "NotSupported")
+    ctx.check_equal("the station refuses a key it does not have", refused.get("status"), "NotSupported",
+        fr="OCTT 1.6 (2026-02) TC_021_CS, tool validation on the ChangeConfiguration.conf: an unknown key is"
+        "answered NotSupported"
+    )
 
 
 @case16(
