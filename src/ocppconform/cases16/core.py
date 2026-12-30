@@ -1466,10 +1466,14 @@ async def tc_031_cs(ctx: Case16Context) -> None:
 async def tc_024_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_024_CS, step 4 tool validation: RemoteStartTransaction.conf status is Accepted"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing before the lock is attempted",
-              "Preparing" in statuses, f"statuses {statuses}")
+              "Preparing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_024_CS, step 7 tool validation: StatusNotification.req status is Preparing"
+    )
 
     await ctx.cp.lock_failure(1)
     await ctx.settle(0.1)
@@ -1477,9 +1481,14 @@ async def tc_024_cs(ctx: Case16Context) -> None:
               if call["payload"].get("status") == "Faulted"]
     ctx.check("the connector reports Faulted with errorCode ConnectorLockFailure",
               bool(faults) and faults[0].get("errorCode") == "ConnectorLockFailure",
-              f"faulted payloads {faults}")
+              f"faulted payloads {faults}",
+        fr="OCTT 1.6 (2026-02) TC_024_CS, step 9 tool validation: errorCode is ConnectorLockFailure and status"
+        "is Faulted"
+    )
     ctx.check("the station does not start a transaction", not ctx.cp_calls("StartTransaction"),
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_024_CS, expected result: the Charging Station does NOT start a transaction"
+    )
 
 
 @case16(
@@ -1506,11 +1515,16 @@ async def tc_026_cs(ctx: Case16Context) -> None:
     started = await ctx.cp.begin_session(1, meter_start=0)
     transaction_id = started.get("transactionId")
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station refuses the RemoteStartTransaction", answer.get("status"), "Rejected")
+    ctx.check_equal("the station refuses the RemoteStartTransaction", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_026_CS, step 2 tool validation: RemoteStartTransaction.conf status is Rejected"
+    )
     ctx.check("the running transaction is left alone",
               transaction_id in ctx.cp.transactions and not ctx.cp_calls("StopTransaction"),
               f"transactions {list(ctx.cp.transactions)}, "
-              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)")
+              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_026_CS, the rejected remote start leaves the running session untouched"
+        "(Reusable State Charging)"
+    )
 
 
 @case16(
@@ -1535,9 +1549,15 @@ async def tc_027_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 0})
     ctx.check_equal("the station refuses a RemoteStartTransaction for connector 0",
-                    answer.get("status"), "Rejected")
+                    answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_027_CS, step 2 tool validation: RemoteStartTransaction.conf status is Rejected"
+        "(or a CallError)"
+    )
     ctx.check("no transaction is started", not ctx.cp_calls("StartTransaction"),
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_027_CS, step 1 tool validation: connectorId is 0, which is not a connector, so"
+        "no transaction starts"
+    )
 
 
 @case16(
@@ -1564,9 +1584,14 @@ async def tc_028_cs(ctx: Case16Context) -> None:
     transaction_id = started.get("transactionId")
     answer = await ctx.send("RemoteStopTransaction", {"transactionId": transaction_id + 999})
     ctx.check_equal("the station refuses a RemoteStopTransaction for an unknown transaction id",
-                    answer.get("status"), "Rejected")
+                    answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_028_CS, step 2 tool validation: RemoteStopTransaction.conf status is Rejected"
+    )
     ctx.check("the running transaction is not stopped", not ctx.cp_calls("StopTransaction"),
-              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)")
+              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_028_CS, step 1: the request names an unknown transactionId, so the running"
+        "transaction is untouched"
+    )
 
 
 @case16(
