@@ -3352,14 +3352,25 @@ async def tc_054_cs(ctx: Case16Context) -> None:
     beat_answer = await ctx.send("TriggerMessage", {"requestedMessage": "Heartbeat"})
     await ctx.settle(0.2)
     ctx.check_equal("the station accepts a TriggerMessage for BootNotification",
-                    boot_answer.get("status"), "Accepted")
+                    boot_answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_054_CS, step 2 tool validation: TriggerMessage.conf status is Accepted"
+    )
     boots_sent = len(ctx.cp_calls("BootNotification")) - boots_before
     ctx.check("the station sends the BootNotification it was asked for", boots_sent >= 1,
-              f"{boots_sent} BootNotification(s) after the trigger")
-    ctx.check_equal("the station accepts a TriggerMessage for Heartbeat", beat_answer.get("status"), "Accepted")
+              f"{boots_sent} BootNotification(s) after the trigger",
+        fr="OCTT 1.6 (2026-02) TC_054_CS, step 3: the Charge Point sends the BootNotification.req the"
+        "TriggerMessage asked for"
+    )
+    ctx.check_equal("the station accepts a TriggerMessage for Heartbeat", beat_answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_054_CS, step 5 tool validation: TriggerMessage.conf status is Accepted for"
+        "Heartbeat"
+    )
     beats_sent = len(ctx.cp_calls("Heartbeat")) - beats_before
     ctx.check("the station sends the Heartbeat it was asked for", beats_sent >= 1,
-              f"{beats_sent} Heartbeat(s) after the trigger")
+              f"{beats_sent} Heartbeat(s) after the trigger",
+        fr="OCTT 1.6 (2026-02) TC_054_CS, step 6: the Charge Point sends the Heartbeat.req the TriggerMessage"
+        "asked for"
+    )
 
 
 @case16(
@@ -3766,16 +3777,23 @@ async def tc_085_cs(ctx: Case16Context) -> None:
         headers = {}
     ctx.check("the station connects with basic authentication",
               str(headers.get("authorization", "")).lower().startswith("basic "),
-              f"headers {list(headers)}")
+              f"headers {list(headers)}",
+        fr="OCTT 1.6 (2026-02) TC_085_CS, 1.6 §4.1: the station connects with HTTP basic authentication"
+    )
     ctx.check("the CSMS accepted the handshake", not ctx.csms.auth_failures,
-              f"{len(ctx.csms.auth_failures)} rejected handshake(s)")
+              f"{len(ctx.csms.auth_failures)} rejected handshake(s)",
+        fr="OCTT 1.6 (2026-02) TC_085_CS, the CSMS accepts the basic authentication handshake"
+    )
     try:
         boot = await ctx.cp.boot()
     except Exception as exc:  # noqa: BLE001 - a refused connection is the finding
         ctx.check("the station can boot on that connection", False,
                   f"the connection was refused: {type(exc).__name__}: {exc}")
         return
-    ctx.check_equal("the station can boot on that connection", boot.get("status"), "Accepted")
+    ctx.check_equal("the station can boot on that connection", boot.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_085_CS, step 2: the BootNotification on the authenticated connection is"
+        "answered Accepted"
+    )
 
 
 @case16(
