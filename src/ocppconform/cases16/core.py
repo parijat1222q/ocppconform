@@ -990,7 +990,9 @@ async def tc_015_cs(ctx: Case16Context) -> None:
     await ctx.cp.begin_session(1, meter_start=0)
     boots_before = len(ctx.cp_calls("BootNotification"))
     answer = await ctx.send("Reset", {"type": "Hard"})
-    ctx.check_equal("the station accepts the Reset", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the Reset", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_015_CS, step 2 tool validation: Reset.conf status is Accepted"
+    )
     # A station takes as long as it takes to reboot; waiting for the boot is what the case
     # asserts on, where a fixed settle is only the reference station's timing.
     await ctx.wait_for_cp_call("BootNotification", count=boots_before + 1, timeout=15)
@@ -999,13 +1001,20 @@ async def tc_015_cs(ctx: Case16Context) -> None:
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction with reason HardReset",
               bool(stops) and stops[0]["payload"].get("reason") == "HardReset",
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_015_CS, step 3 tool validation: StopTransaction.req reason is HardReset"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_015_CS, step 5 tool validation: StatusNotification.req status is Finishing"
+    )
     ctx.check("the station boots again and the connector ends up Available",
               len(ctx.cp_calls("BootNotification")) > boots_before and statuses and statuses[-1] == "Available",
               f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s), last status "
-              f"{statuses[-1] if statuses else None}")
+              f"{statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_015_CS, steps 7 and 9: the Charge Point boots again and reports the connector"
+        "state"
+    )
 
 
 @case16(
@@ -1033,18 +1042,26 @@ async def tc_016_cs(ctx: Case16Context) -> None:
     await ctx.cp.begin_session(1, meter_start=0)
     boots_before = len(ctx.cp_calls("BootNotification"))
     answer = await ctx.send("Reset", {"type": "Soft"})
-    ctx.check_equal("the station accepts the Soft Reset", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the Soft Reset", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_016_CS, step 2 tool validation: Reset.conf status is Accepted"
+    )
     await ctx.wait_for_cp_call("BootNotification", count=boots_before + 1, timeout=15)
     await ctx.settle(0.2)
 
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction with reason SoftReset",
               bool(stops) and stops[0]["payload"].get("reason") == "SoftReset",
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_016_CS, step 3 tool validation: StopTransaction.req reason is SoftReset"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_016_CS, step 5 tool validation: StatusNotification.req status is Finishing"
+    )
     ctx.check("the connector ends up Available after the reboot",
-              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}")
+              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_016_CS, step 9: the connector reports Available once the station is back"
+    )
 
 
 @case16(
