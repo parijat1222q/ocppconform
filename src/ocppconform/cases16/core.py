@@ -2450,7 +2450,10 @@ async def tc_042_1_cs(ctx: Case16Context) -> None:
     ctx.cp.local_auth_supported = False
     await ctx.cp.boot()
     answer = await ctx.send("GetLocalListVersion", {})
-    ctx.check_equal("the station answers with listVersion -1", answer.get("listVersion"), -1)
+    ctx.check_equal("the station answers with listVersion -1", answer.get("listVersion"), -1,
+        fr="OCTT 1.6 (2026-02) TC_042_1_CS, step 2 tool validation: GetLocalListVersion.conf listVersion is -1"
+        "when no list is stored"
+    )
 
 
 @case16(
@@ -2773,9 +2776,15 @@ async def tc_041_cs(ctx: Case16Context) -> None:
     faulted = [call["payload"] for call in ctx.cp_calls("StatusNotification")
                if call["payload"].get("status") == "Faulted"]
     ctx.check("the connector reports Faulted", bool(faulted),
-              f"statuses {[c['payload'].get('status') for c in ctx.cp_calls('StatusNotification')]}")
+              f"statuses {[c['payload'].get('status') for c in ctx.cp_calls('StatusNotification')]}",
+        fr="OCTT 1.6 (2026-02) TC_041_CS, 1.6 §4.8 StatusNotification: the connector reports Faulted when it"
+        "detects the fault"
+    )
     ctx.check_equal("the StatusNotification carries the error code that names the fault",
-                    faulted[0].get("errorCode") if faulted else None, "GroundFailure")
+                    faulted[0].get("errorCode") if faulted else None, "GroundFailure",
+        fr="OCTT 1.6 (2026-02) TC_041_CS, tool validation on the StatusNotification.req: the errorCode names the"
+        "fault"
+    )
 
 
 @case16(
