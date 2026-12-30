@@ -605,13 +605,21 @@ async def tc_007_cs(ctx: Case16Context) -> None:
 
     ctx.check("the station does not authorize a cached tag with the CSMS",
               len(ctx.cp_calls("Authorize")) == before,
-              f"{len(ctx.cp_calls('Authorize')) - before} extra Authorize.req")
+              f"{len(ctx.cp_calls('Authorize')) - before} extra Authorize.req",
+        fr="OCTT 1.6 (2026-02) TC_007_1_CS, 1.6 §4.2.2: a tag in the authorization cache starts without an"
+        "Authorize.req"
+    )
     ctx.check("the station still starts the transaction",
               len(ctx.cp_calls("StartTransaction")) >= 2,
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_007_1_CS, the transaction starts for the cached tag"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing and then Charging",
-              "Preparing" in statuses and "Charging" in statuses, f"statuses {statuses}")
+              "Preparing" in statuses and "Charging" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_007_1_CS, the connector reports Preparing and then Charging as the session"
+        "starts"
+    )
 
 
 @case16(
@@ -643,7 +651,9 @@ async def tc_061_cs(ctx: Case16Context) -> None:
     await ctx.cp.stop_transaction(first.transaction_id, meter_stop=100)
 
     answer = await ctx.send("ClearCache", {})
-    ctx.check_equal("the station answers ClearCache with Accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("the station answers ClearCache with Accepted", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_061_1_CS, step 2 tool validation: ClearCache.conf status is Accepted"
+    )
     before = len(ctx.cp_calls("Authorize"))
 
     await ctx.cp.begin_session(1, meter_start=0)
@@ -651,10 +661,15 @@ async def tc_061_cs(ctx: Case16Context) -> None:
 
     ctx.check("the station authorizes the tag again after the cache was cleared",
               len(ctx.cp_calls("Authorize")) > before,
-              f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req after ClearCache")
+              f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req after ClearCache",
+        fr="OCTT 1.6 (2026-02) TC_061_1_CS, 1.6 §4.5 ClearCache: with the cache cleared the tag is authorized by"
+        "the CSMS again"
+    )
     ctx.check("the station still starts the transaction",
               len(ctx.cp_calls("StartTransaction")) >= 2,
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_061_1_CS, the transaction starts once the CSMS accepts the tag"
+    )
 
 
 @case16(
