@@ -1511,7 +1511,12 @@ async def tc_i_116_cs_21(ctx: CaseContext) -> None:
         }
 
     answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff("Test System1", 0.10)})
-    ctx.check_equal("TC_I_116: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_116: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_116_CS, step 2 tool validation (status Accepted)",
+    )
     await common.energy_transfer_started(ctx)
     transaction = ctx.cp.transaction
     if transaction is None:
@@ -1534,23 +1539,34 @@ async def tc_i_116_cs_21(ctx: CaseContext) -> None:
         "TC_I_116: the running cost is reported while the default tariff applies",
         bool(before),
         f"running-cost amounts={before}",
+        fr="Part 6 TC_I_116_CS, tool validation on the running-cost reports under the default tariff (triggerReason "
+        "RunningCost, costDetails not omitted)",
     )
     ctx.check(
         "TC_I_116: a minute of charging costs what the default tariff says",
         any(0.10 <= amount <= 0.20 for amount in before),
         f"running-cost amounts={before}",
+        fr="Part 6 TC_I_116_CS, tool validation on the running-cost reports under the default tariff "
+        "(costDetails.totalCost.chargingTime.exclTax between 0.10 and 0.20, chargingPeriods omitted)",
     )
     answer = await ctx.csms.call(
         "ChangeTransactionTariff",
         {"transactionId": transaction.transaction_id, "tariff": tariff("Test System99", 1.00)},
     )
-    ctx.check_equal("TC_I_116: the tariff change is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_116: the tariff change is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_116_CS, ChangeTransactionTariff tool validation (status Accepted)",
+    )
     await ctx.settle(0.4)
     changes = [event for event in common.tx_events(ctx) if event.get("triggerReason") == "TariffChanged"]
     ctx.check_equal(
         "TC_I_116: the transaction reports the new tariff",
         ((changes[-1].get("transactionInfo") or {}) if changes else {}).get("tariffId"),
         "Test System99",
+        fr="Part 6 TC_I_116_CS, tool validation on the change (triggerReason TariffChanged with "
+        "transactionInfo.tariffId Test System99)",
     )
     await ctx.collect(["TransactionEvent"], 65.0)
     after = charging_costs()[len(before) :]
@@ -1558,6 +1574,8 @@ async def tc_i_116_cs_21(ctx: CaseContext) -> None:
         "TC_I_116: a minute of charging costs what the new tariff says",
         any(1.00 <= amount <= 2.00 for amount in after),
         f"running-cost amounts after the change={after}",
+        fr="Part 6 TC_I_116_CS, tool validation on the running-cost reports after the change "
+        "(totalCost.currency EUR with the charging-time cost at the new tariff's rate)",
     )
     check_station_payloads(ctx, "I116")
 
@@ -1995,7 +2013,12 @@ async def tc_i_120_cs_21(ctx: CaseContext) -> None:
         "reservationTime": {"prices": [{"priceMinute": 6.0}], "taxRates": _tax_rates(("t20_0", 20.0))},
     }
     answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
-    ctx.check_equal("TC_I_120: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_120: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_120_CS, step 2 tool validation (status Accepted)",
+    )
     expiry = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
     reserved = await ctx.csms.call(
         "ReserveNow",
@@ -2005,7 +2028,12 @@ async def tc_i_120_cs_21(ctx: CaseContext) -> None:
             "idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": ctx.cp.cfg.id_token_type},
         },
     )
-    ctx.check_equal("TC_I_120: the reservation is accepted", reserved.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_120: the reservation is accepted",
+        reserved.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_120_CS, step 4 tool validation (status Accepted)",
+    )
     await ctx.settle(30.0)
     await common.energy_transfer_started(ctx)
     started = [event for event in common.tx_events(ctx) if event.get("eventType") == "Started"]
@@ -2033,16 +2061,22 @@ async def tc_i_120_cs_21(ctx: CaseContext) -> None:
         "TC_I_120: the running report carries the fixed cost of the session",
         priced("fixed", 10.0, 1.05, "t5_0"),
         f"fixed={total.get('fixed')}",
+        fr="Part 6 TC_I_120_CS, tool validation on the running-cost report (totalCost.fixed.exclTax 10.00, inclTax "
+        "exclTax * 1.05, fixed.taxRates[0].type t5_0, tax 5.0)",
     )
     ctx.check(
         "TC_I_120: the running report carries the fixed cost of the reservation",
         priced("reservationFixed", 20.0, 1.05, "t5_0"),
         f"reservationFixed={total.get('reservationFixed')}",
+        fr="Part 6 TC_I_120_CS, tool validation on the running-cost report (totalCost.reservationFixed.exclTax 20.00, "
+        "inclTax exclTax * 1.05, taxRates[0].type t5_0)",
     )
     ctx.check(
         "TC_I_120: the running report carries the time the EVSE was held",
         priced("reservationTime", 3.0, 1.2, "t20_0"),
         f"reservationTime={total.get('reservationTime')}",
+        fr="Part 6 TC_I_120_CS, tool validation on the running-cost report (totalCost.reservationTime priced at the "
+        "reservation-time rate with taxRates[0].type t20_0)",
     )
     usage = (reports[0].get("totalUsage") or {}) if reports else {}
     ctx.check(
@@ -2053,6 +2087,8 @@ async def tc_i_120_cs_21(ctx: CaseContext) -> None:
         and int(usage.get("reservationTime") or 0) == 1
         and "chargingPeriods" not in reports[0],
         f"totalUsage={usage}",
+        fr="Part 6 TC_I_120_CS, tool validation on the running-cost report (totalUsage carries energy, chargingTime "
+        "and idleTime, totalUsage.reservationTime 1, costDetails.chargingPeriods omitted)",
     )
     await common.stop_authorized(ctx)
     await common.ev_disconnected(ctx)
@@ -2070,6 +2106,9 @@ async def tc_i_120_cs_21(ctx: CaseContext) -> None:
         and periods[0].get("startPeriod") == ((started[-1].get("timestamp")) if started else None)
         and str(((periods[0].get("dimensions") or [{}])[0]).get("type")) == "ChargingTime",
         f"final total={final_total} periods={periods}",
+        fr="Part 6 TC_I_120_CS, tool validation on the Ended report (totalCost.reservationFixed.exclTax 20.00, "
+        "reservationTime priced, chargingPeriods[0].tariffId Test System1 starting at TxStartDateTime "
+        "with a ChargingTime dimension)",
     )
     check_station_payloads(ctx, "I120")
 
