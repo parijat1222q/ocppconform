@@ -261,7 +261,9 @@ async def run_o_06_cs(ctx: CaseContext) -> None:
     message = _message(6, _normal_priority(ctx), "Charging in progress")
     message["transactionId"] = transaction_id
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("O06: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O06: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_06_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     stored = (await _held(ctx)).get(6) or {}
     ctx.check_equal(
         "O06: the station keeps the message with its transaction id", stored.get("transactionId"), transaction_id
@@ -317,7 +319,9 @@ async def run_o_07_cs(ctx: CaseContext) -> None:
     await _installed(ctx, 1)
     await _installed(ctx, 2)
     response = await ctx.send("GetDisplayMessages", {"requestId": 107, "id": [2]})
-    ctx.check_equal("O07: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O07: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_07_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 107) for message in report.get("messageInfo") or []]
     ctx.check(
