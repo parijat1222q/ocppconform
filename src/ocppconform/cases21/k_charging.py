@@ -3274,7 +3274,12 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K106: the recurring default profile is accepted", default.get("status"), "Accepted")
+    ctx.check_equal(
+        "K106: the recurring default profile is accepted",
+        default.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_106_CS, the recurring TxDefaultProfile with a randomized delay is installed (status Accepted)",
+    )
     await common.energy_transfer_started(ctx)
 
     async def composite(duration: int) -> dict:
@@ -3282,7 +3287,12 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
             "GetCompositeSchedule",
             {"evseId": ctx.cp.cfg.evse_id, "duration": duration, "chargingRateUnit": "A"},
         )
-        ctx.check_equal("K106: the composite schedule is accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            "K106: the composite schedule is accepted",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_106_CS, tool validation on the GetCompositeScheduleResponse (status Accepted)",
+        )
         return answer.get("schedule") or {}
 
     def period(schedule: dict, index: int) -> dict:
@@ -3290,20 +3300,37 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
         return periods[index] if len(periods) > index else {}
 
     first = await composite(134400)
-    ctx.check_equal("K106: the composite schedule lasts as long as asked", first.get("duration"), 134400)
-    ctx.check_equal("K106: the composite schedule starts at period 0 with the first limit", period(first, 0).get("startPeriod"), 0)
-    ctx.check_equal("K106: the first period keeps the schedule's first limit", period(first, 0).get("limit"), 6.0)
+    ctx.check_equal(
+        "K106: the composite schedule lasts as long as asked",
+        first.get("duration"),
+        134400,
+        fr="Part 6 TC_K_106_CS, tool validation on the GetCompositeScheduleResponse (duration is the requested duration)",
+    )
+    ctx.check_equal(
+        "K106: the composite schedule starts at period 0 with the first limit",
+        period(first, 0).get("startPeriod"),
+        0,
+        fr="Part 6 TC_K_106_CS, the composite schedule the station reports for a recurring profile with a randomized delay",
+    )
+    ctx.check_equal(
+        "K106: the first period keeps the schedule's first limit",
+        period(first, 0).get("limit"),
+        6.0,
+        fr="Part 6 TC_K_106_CS, the first period keeps the limit the schedule sets at startPeriod 0",
+    )
     second_start = period(first, 1).get("startPeriod")
     ctx.check(
         "K106: the second period starts within the range the delay allows",
         second_start is not None and 1 <= second_start <= 1 + 5760 + 5,
         f"startPeriod={second_start}",
+        fr="Part 6 TC_K_106_CS, the randomized delay moves the second period by no more than randomizedDelay",
     )
     third_start = period(first, 2).get("startPeriod")
     ctx.check(
         "K106: the third period keeps the schedule's own spacing plus the delay",
         third_start is not None and 28800 <= third_start <= 28800 + 5760 + 5,
         f"startPeriod={third_start}",
+        fr="Part 6 TC_K_106_CS, the randomized delay moves each period by no more than randomizedDelay",
     )
     tx_profile = await ctx.send(
         "SetChargingProfile",
@@ -3329,7 +3356,12 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K106: the transaction profile is accepted", tx_profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K106: the transaction profile is accepted",
+        tx_profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_106_CS, the TxProfile with a randomized delay is installed over the default (status Accepted)",
+    )
     second = await composite(134400)
     merged = second.get("chargingSchedulePeriod") or []
 
@@ -3344,18 +3376,21 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
         "K106: the transaction schedule starts at period 0 with its first limit",
         0.0 in starts_with_limit(3.0),
         f"periods={merged}",
+        fr="Part 6 TC_K_106_CS, the TxProfile replaces the default in the composite schedule and starts at period 0",
     )
     zero_starts = [start for start in starts_with_limit(0.0) if start >= 9000]
     ctx.check(
         "K106: the zero period starts within the range the delay allows",
         bool(zero_starts) and 9600 <= min(zero_starts) <= 9600 + 5760 + 5,
         f"starts={zero_starts} periods={merged}",
+        fr="Part 6 TC_K_106_CS, the randomized delay moves the zero period by no more than randomizedDelay",
     )
     last_starts = starts_with_limit(2.0)
     ctx.check(
         "K106: the transaction profile's last limit reaches the composite",
         bool(last_starts) and min(last_starts) >= 19200,
         f"starts={last_starts} periods={merged}",
+        fr="Part 6 TC_K_106_CS, the TxProfile's last period reaches the composite schedule at its own startPeriod",
     )
     check_station_payloads(ctx, "tc_k_106_cs_21")
 
