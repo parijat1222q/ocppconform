@@ -376,7 +376,9 @@ async def run_n_47_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     response = await _report(ctx, 471)
-    ctx.check_equal("N47: the report request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("N47: the report request is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_47_CS, tool validation on the GetMonitoringReportResponse: status Accepted"
+    )
     reports = _reports(ctx, 471, seen)
     monitors = [monitor for report in reports for monitor in report.get("monitor") or []]
     by_component = {}
@@ -387,16 +389,21 @@ async def run_n_47_cs(ctx: CaseContext) -> None:
         "N47: the report carries the Delta monitor for AvailabilityState of the ChargingStation",
         by_component.get("ChargingStation") == "Delta",
         f"reported={by_component}",
+        fr="Part 6 (2.0.1) TC_N_47_CS, the report carries the Delta monitor for AvailabilityState of the"
+        "ChargingStation"
     )
     ctx.check(
         "N47: the report carries the Delta monitor for AvailabilityState of the EVSE",
         by_component.get("EVSE") == "Delta",
         f"reported={by_component}",
+        fr="Part 6 (2.0.1) TC_N_47_CS, the report carries the Delta monitor for AvailabilityState of the EVSE"
     )
     ctx.check(
         "N47: the report answers with the requestId it was asked with",
         bool(reports) and all(report.get("requestId") == 471 for report in reports),
         f"requestIds={[report.get('requestId') for report in reports]}",
+        fr="Part 6 (2.0.1) TC_N_47_CS, tool validation on the NotifyMonitoringReportRequest: requestId is the"
+        "one of the GetMonitoringReportRequest"
     )
 
 
@@ -1079,6 +1086,8 @@ async def run_n_41_cs(ctx: CaseContext) -> None:
         "N41: the station holds a preconfigured monitor",
         original is not None,
         f"monitors={[(m.id, m.config) for m in ctx.cp.monitors.for_variable(component, AVAILABILITY)]}",
+        fr="Part 6 (2.0.1) TC_N_41_CS, the station holds a preconfigured (not Custom) monitor before the case"
+        "changes it"
     )
     if original is None:
         return
@@ -1087,9 +1096,14 @@ async def run_n_41_cs(ctx: CaseContext) -> None:
     changed = await _set_monitors(
         ctx, _monitoring_data({"name": "EVSE", "evse": {"id": ctx.cp.cfg.evse_id}}, AVAILABILITY, original.type, original.value, changed_severity, id=original.id)
     )
-    ctx.check_equal("N41: the change to that monitor is accepted", (changed[0] if changed else {}).get("status"), "Accepted")
+    ctx.check_equal("N41: the change to that monitor is accepted", (changed[0] if changed else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_41_CS, tool validation on the"
+        "SetMonitoringLevelResponse/SetVariableMonitoringResponse: the change is Accepted"
+    )
     response = await ctx.send("SetMonitoringBase", {"monitoringBase": "FactoryDefault"})
-    ctx.check_equal("N41: SetMonitoringBaseResponse.status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("N41: SetMonitoringBaseResponse.status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_41_CS, tool validation on the SetMonitoringBaseResponse: status Accepted"
+    )
     restored = next(
         (m for m in await _held(ctx, component, AVAILABILITY) if m.id == original.id),
         None,
@@ -1098,6 +1112,8 @@ async def run_n_41_cs(ctx: CaseContext) -> None:
         "N41: FactoryDefault brings the monitor back as it was configured",
         restored is not None and restored.severity == original_severity,
         f"restored={None if restored is None else (restored.id, restored.severity)} original={original_severity}",
+        fr="Part 6 (2.0.1) TC_N_41_CS, monitoringBase FactoryDefault restores the preconfigured monitors as they"
+        "were"
     )
 
 
