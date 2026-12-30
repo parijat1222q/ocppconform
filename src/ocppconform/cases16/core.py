@@ -2476,7 +2476,10 @@ async def tc_042_2_cs(ctx: Case16Context) -> None:
     if ctx.cp.faults.on("empty_list_reports_version_one"):
         ctx.cp.local_auth_version = 1
     answer = await ctx.send("GetLocalListVersion", {})
-    ctx.check_equal("the station answers with listVersion 0", answer.get("listVersion"), 0)
+    ctx.check_equal("the station answers with listVersion 0", answer.get("listVersion"), 0,
+        fr="OCTT 1.6 (2026-02) TC_042_2_CS, step 2 tool validation: GetLocalListVersion.conf listVersion is 0"
+        "when an empty list is stored"
+    )
 
 
 @case16(
