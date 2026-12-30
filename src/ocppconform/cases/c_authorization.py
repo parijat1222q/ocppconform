@@ -974,7 +974,18 @@ async def tc_c_44_cs(ctx: CaseContext) -> None:
     await ctx.cp.start_energy_transfer()
     before = len(ctx.cp_calls("TransactionEvent"))
     await ctx.cp.present_token(INVALID)
-    ctx.check("an AuthorizeRequest is sent for the cached invalid token", bool(_authorize_calls(ctx)), "the cache was trusted")
+    asks = [(payload or {}).get("idToken") or {} for payload in _authorize_calls(ctx)]
+    ctx.check(
+        "an AuthorizeRequest is sent for the cached invalid token",
+        any(
+            token.get("idToken") == INVALID
+            and token.get("type") == ctx.cp.token_types.get(INVALID, ctx.cp.cfg.id_token_type)
+            for token in asks
+        ),
+        f"tokens={asks}",
+        fr="Part 6 TC_C_44_CS, Table 81 step 4 tool validation (an AuthorizeRequest carrying "
+        "idToken.idToken and idToken.type of the cached token the local list holds as invalid)",
+    )
     events = _tx(ctx, before)
     ctx.check(
         "the transaction keeps running",
