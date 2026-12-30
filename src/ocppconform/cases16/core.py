@@ -3942,12 +3942,19 @@ async def tc_085_cs(ctx: Case16Context) -> None:
 async def tc_086_cs(ctx: Case16Context) -> None:
     socket = ctx.cp.socket
     ctx.check("the connection is TLS", socket is not None and socket.tls is not None,
-              f"tls {getattr(socket, 'tls', None)}")
+              f"tls {getattr(socket, 'tls', None)}",
+        fr="OCTT 1.6 (2026-02) TC_086_CS, 1.6 security profile 2: the connection to the CSMS is TLS"
+    )
     certificate = getattr(getattr(socket, "tls", None), "peer_certificate", None)
     ctx.check("the station accepts the server certificate", certificate is not None,
-              f"certificate {certificate}")
+              f"certificate {certificate}",
+        fr="OCTT 1.6 (2026-02) TC_086_CS, the station accepts the CSMS server certificate"
+    )
     boot = await ctx.cp.boot()
-    ctx.check_equal("the station boots on that connection", boot.get("status"), "Accepted")
+    ctx.check_equal("the station boots on that connection", boot.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_086_CS, step 2: the BootNotification on the TLS connection is answered"
+        "Accepted"
+    )
 
 
 @case16(
@@ -4331,12 +4338,19 @@ async def tc_074_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     chain = (tls.CERT_DIR / "chain-valid.pem").read_text(encoding="utf-8")
     answer = await ctx.send("CertificateSigned", {"certificateChain": chain})
-    ctx.check_equal("the station accepts the signed certificate", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the signed certificate", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_074_CS, step 2 tool validation: CertificateSigned.conf status is Accepted"
+    )
     ctx.check("the station holds it as its station certificate",
               "ChargingStationCertificate" in ctx.cp.certificates,
-              f"certificates {list(ctx.cp.certificates)}")
+              f"certificates {list(ctx.cp.certificates)}",
+        fr="OCTT 1.6 (2026-02) TC_074_CS, the station stores the certificate it was sent as its station"
+        "certificate"
+    )
     empty = await ctx.send("CertificateSigned", {"certificateChain": ""})
-    ctx.check_equal("the station rejects an empty chain", empty.get("status"), "Rejected")
+    ctx.check_equal("the station rejects an empty chain", empty.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_074_CS, an empty certificateChain is answered Rejected"
+    )
 
 
 @case16(
