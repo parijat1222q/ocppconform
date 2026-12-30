@@ -1,0 +1,8 @@
+{
+ "TC_A_09_CS->TC_A_01_CS": "A_09's username rule is stated in A_01 step 1; A_09 cites it rather than restating it",
+ "TC_B_13_CS->TC_B_12_CS": "B_13 reuses B_12's post-scenario check of the reports it receives",
+ "TC_B_41_CS->TC_B_21_CS": "B_41's table lists no fields for its ResetResponse, so the Scheduled status is cited from B_21 step 2",
+ "TC_E_105_CS->TC_E_107_CS": "E_105 reports the same TransactionEvent shape E_107 defines for a time limit",
+ "TC_K_135_CS->TC_Q_126_CS": "Part 2 Q10 row 7 states the requirement K_135 tests; the Part 2 requirement outranks the K_135 table's column",
+ "TC_N_105_CS->TC_N_106_CS": "N_105 and N_106 read the same event stream; the second case defines the stream shape both use"
+}

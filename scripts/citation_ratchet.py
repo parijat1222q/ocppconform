@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 import pathlib
 import sys
 
@@ -63,6 +64,78 @@ def uncited_per_file() -> dict[str, int]:
     return counts
 
 
+CROSSREF_PATH = ROOT / "scripts" / "citation_crossrefs.json"
+
+
+def _case_of_function(name: str) -> str | None:
+    """tc_b_41_cs -> TC_B_41_CS; tc_k_119_cs_21 -> TC_K_119_CS."""
+    if not name.startswith("tc_"):
+        return None
+    parts = name.split("_")
+    if len(parts) < 3 or parts[-1] not in ("cs", "21"):
+        return None
+    number = parts[2]
+    block = parts[1]
+    if not number.isdigit():
+        return None
+    return f"TC_{block.upper()}_{number}_CS"
+
+
+def citation_mismatches() -> list[tuple[str, int, str, str]]:
+    """Checks whose citation names a case other than the one they sit in.
+
+    A check inside tc_b_41_cs that cites TC_B_26_CS is either a deliberate
+    cross-reference or a citation pasted into the wrong case. The first kind is
+    rare and has a reason; the second kind is what this catches. Deliberate ones
+    are recorded in scripts/citation_crossrefs.json, so a new one has to be
+    written down before it passes.
+    """
+    found: list[tuple[str, int, str, str]] = []
+    for root in CASE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError:
+                continue
+            rel = str(path.relative_to(ROOT))
+            for func in ast.walk(tree):
+                if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                owner = _case_of_function(func.name)
+                if owner is None:
+                    continue
+                for node in ast.walk(func):
+                    if not isinstance(node, ast.Call):
+                        continue
+                    name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+                    if not name.startswith("check"):
+                        continue
+                    for keyword in node.keywords:
+                        if keyword.arg != "fr":
+                            continue
+                        text = _literal(keyword.value)
+                        for cited in set(re.findall(r"TC_[A-Za-z0-9]+_[0-9]+_CS", text)):
+                            if cited.upper() != owner:
+                                found.append((rel, node.lineno, owner, cited.upper()))
+    return found
+
+
+def _literal(node: ast.AST) -> str:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(
+            part.value for part in node.values if isinstance(part, ast.Constant) and isinstance(part.value, str)
+        )
+    return ""
+
+
+def load_crossrefs() -> dict[str, str]:
+    if not CROSSREF_PATH.exists():
+        return {}
+    return json.loads(CROSSREF_PATH.read_text(encoding="utf-8"))
+
+
 def load_ledger() -> dict[str, int]:
     if not LEDGER.exists():
         return {}
@@ -78,6 +151,19 @@ def main(argv: list[str] | None = None) -> int:
     current = uncited_per_file()
     ledger = load_ledger()
     total = sum(current.values())
+
+    crossrefs = load_crossrefs()
+    unrecorded = [
+        (path, line, owner, cited)
+        for path, line, owner, cited in citation_mismatches()
+        if f"{owner}->{cited}" not in crossrefs
+    ]
+    for path, line, owner, cited in unrecorded:
+        print(
+            f"  CITES ANOTHER CASE {path}:{line}: {owner} cites {cited}. If that is deliberate, record "
+            f"{owner}->{cited} in scripts/citation_crossrefs.json with the reason.",
+            file=sys.stderr,
+        )
 
     if args.write:
         if args.check:
@@ -107,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  GREW  {path}: {was} -> {now}")
     for path, (was, now) in sorted(fixed.items()):
         print(f"  shrank {path}: {was} -> {now} (run --write to record it)")
-    if args.check and grown:
+    if args.check and (grown or unrecorded):
         return 1
     return 0
 
