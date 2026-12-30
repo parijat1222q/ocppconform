@@ -217,11 +217,18 @@ async def tc_i_103_cs_21(ctx: CaseContext) -> None:
         await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": _tariff("Test System1", 1.0)})
     except Exception as exc:  # noqa: BLE001 - the call error is the outcome under test
         error = exc
-    ctx.check("TC_I_103: the tariff is refused with a call error", error is not None, "no call error was raised")
-    ctx.check_equal(
+    ctx.check(
+        "TC_I_103: the tariff is refused with a call error",
+        error is not None,
+        "no call error was raised",
+        fr="Part 6 TC_I_103_CS, tool validation (ErrorCode must be NotSupported or NotImplemented)",
+    )
+    ctx.check(
         "TC_I_103: the error code says the message is not supported",
-        getattr(error, "code", None),
-        "NotSupported",
+        getattr(error, "code", None) in ("NotSupported", "NotImplemented"),
+        f"code={getattr(error, 'code', None)}",
+        fr="Part 6 TC_I_103_CS, tool validation (ErrorCode must be NotSupported or NotImplemented); the "
+        "table allows either, so the case takes either",
     )
     check_station_payloads(ctx, "I103")
 
@@ -250,7 +257,12 @@ async def tc_i_104_cs_21(ctx: CaseContext) -> None:
     answer = await ctx.csms.call(
         "SetDefaultTariff", {"evseId": 0, "tariff": _tariff("Test System1", 1.0)}
     )
-    ctx.check_equal("TC_I_104: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_104: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_104_CS, step 2 tool validation (status Accepted)",
+    )
     await common.energy_transfer_started(ctx)
     events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
     tariffs = [
@@ -262,6 +274,8 @@ async def tc_i_104_cs_21(ctx: CaseContext) -> None:
         "TC_I_104: the transaction carries the tariff that applies",
         "Test System1" in tariffs,
         f"tariffIds={tariffs}",
+        fr="Part 6 TC_I_104_CS, tool validation (one of the TransactionEventRequests carries "
+        "transactionInfo.tariffId Test System1)",
     )
     check_station_payloads(ctx, "I104")
 
@@ -426,7 +440,12 @@ async def tc_i_105_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_I_105: the tariff with conditions is refused", answer.get("status"), "ConditionNotSupported")
+    ctx.check_equal(
+        "TC_I_105: the tariff with conditions is refused",
+        answer.get("status"),
+        "ConditionNotSupported",
+        fr="Part 6 TC_I_105_CS, tool validation (status must be ConditionNotSupported)",
+    )
     check_station_payloads(ctx, "I105")
 
 
@@ -1139,6 +1158,7 @@ async def tc_i_114_cs_21(ctx: CaseContext) -> None:
         "TC_I_114: a transaction tariff with price conditions is refused",
         answer.get("status"),
         "ConditionNotSupported",
+        fr="Part 6 TC_I_114_CS, tool validation (status must be ConditionNotSupported)",
     )
     check_station_payloads(ctx, "I114")
 
@@ -1212,7 +1232,12 @@ async def tc_i_107_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("TC_I_107: the default tariff is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_107: the default tariff is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_107_CS, step 2 tool validation (status Accepted)",
+    )
     await common.ev_connected_pre_session(ctx)
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}, "tariff": _driver_tariff()})
     await ctx.csms.call(
@@ -1227,6 +1252,8 @@ async def tc_i_107_cs_21(ctx: CaseContext) -> None:
         and all(event.get("trigger") in ("Alerting", "Delta") for event in problems)
         and all(str(event.get("actualValue")) == "true" for event in problems),
         f"problem events={problems}",
+        fr="Part 6 TC_I_107_CS, tool validation (trigger Alerting or Delta, component TariffCostCtrlr, "
+        "variable Problem, actualValue true)",
     )
     started = [event for event in common.tx_events(ctx) if event.get("eventType") == "Started"]
     charging = [
@@ -1238,11 +1265,14 @@ async def tc_i_107_cs_21(ctx: CaseContext) -> None:
         "TC_I_107: the session delivers energy",
         bool(started) and bool(charging),
         f"started={bool(started)} charging={bool(charging)}",
+        fr="Part 6 TC_I_107_CS, tool validation (the Charging Station SHALL deliver energy)",
     )
     ctx.check_equal(
         "TC_I_107: the session runs on the default tariff",
         ((started[-1].get("transactionInfo") or {}) if started else {}).get("tariffId"),
         "Test System1A",
+        fr="Part 6 TC_I_107_CS, main scenario with TariffCostCtrlr.HandleFailedTariff UseDefaultTariff "
+        "(the session continues on the default tariff)",
     )
     check_station_payloads(ctx, "I107")
 
@@ -1298,6 +1328,8 @@ async def tc_i_108_cs_21(ctx: CaseContext) -> None:
         and all(event.get("trigger") in ("Alerting", "Delta") for event in problems)
         and all(str(event.get("actualValue")) == "true" for event in problems),
         f"problem events={problems}",
+        fr="Part 6 TC_I_108_CS, tool validation (trigger Alerting or Delta, component TariffCostCtrlr, "
+        "variable Problem, actualValue true)",
     )
     await ctx.cp.start_energy_transfer()
     await ctx.settle(0.4)
@@ -1318,6 +1350,7 @@ async def tc_i_108_cs_21(ctx: CaseContext) -> None:
         "TC_I_108: the station never reports the session as charging",
         not_charging,
         f"charging events={charging}",
+        fr="Part 6 TC_I_108_CS, tool validation (the Charging Station SHALL not deliver energy)",
     )
     if not hasattr(ctx.cp, "evs"):
         ctx.skip(
@@ -1329,6 +1362,7 @@ async def tc_i_108_cs_21(ctx: CaseContext) -> None:
         "TC_I_108: no energy is delivered",
         not ctx.cp.evs[ctx.cp._key()].energy_transfer,
         f"energy transfer={ctx.cp.evs[ctx.cp._key()].energy_transfer}",
+        fr="Part 6 TC_I_108_CS, tool validation (the Charging Station SHALL not deliver energy)",
     )
     check_station_payloads(ctx, "I108")
 
