@@ -391,7 +391,12 @@ async def tc_b_03_cs(ctx: CaseContext) -> None:
     if not boots:
         raise CaseAborted("no BootNotificationRequest on the wire")
     ctx.check_schema("BootNotificationRequest", boots[0].payload or {}, label="the first BootNotificationRequest validates")
-    ctx.check_equal("the first BootNotificationResponse is Rejected", ctx.cp.registration_status, "Rejected")
+    ctx.check_equal(
+        "the first BootNotificationResponse is Rejected",
+        ctx.cp.registration_status,
+        "Rejected",
+        fr="Part 6 (2.0.1) TC_B_03_CS (Table 18), step 2: the OCTT answers the BootNotificationRequest with status Rejected",
+    )
     first_t = boots[0].t
     await asyncio.sleep(interval * 0.6)
     boots = ctx.cp_calls("BootNotification")
@@ -403,6 +408,8 @@ async def tc_b_03_cs(ctx: CaseContext) -> None:
         "no OCPP message is sent between the Rejected response and the retry",
         not between and not early,
         f"between={between}, retry after {(second.t - first_t) if second else 0:.2f}s",
+        fr="Part 6 (2.0.1) TC_B_03_CS (Table 18), B03.FR.02: after a Rejected response the station sends nothing until the interval "
+        "has passed",
     )
     deadline = asyncio.get_running_loop().time() + interval + 3.0
     while asyncio.get_running_loop().time() < deadline and len(ctx.cp_calls("BootNotification")) < 2:
@@ -416,15 +423,25 @@ async def tc_b_03_cs(ctx: CaseContext) -> None:
         "the retry happens no earlier than the interval from the Rejected response",
         gap >= interval * 0.95,
         f"retry after {gap:.2f}s, interval was {interval}s",
+        fr="Part 6 (2.0.1) TC_B_03_CS (Table 18), B03.FR.04: the station retries the boot no earlier than the interval the "
+        "BootNotificationResponse gave",
     )
     ctx.check_schema("BootNotificationRequest", boots[1].payload or {}, label="the second BootNotificationRequest validates")
     await ctx.settle(0.3)
-    ctx.check_equal("the second BootNotificationRequest is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal(
+        "the second BootNotificationRequest is accepted",
+        ctx.cp.registration_status,
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_03_CS (Table 18), B03.FR.06: a retried boot that the CSMS accepts puts the station in normal "
+        "operation",
+    )
     status = ctx.cp_calls("StatusNotification")
     ctx.check(
         "connectors are reported only after the accepted boot",
         len(status) == len(ctx.cp.cfg.connectors) and all(f.t > boots[1].t for f in status),
         f"{len(status)} status message(s)",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, step 5: the station reports the state of all connectors only once its boot is "
+        "accepted",
     )
 
 
