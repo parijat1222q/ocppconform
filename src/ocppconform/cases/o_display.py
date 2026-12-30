@@ -1035,11 +1035,18 @@ async def run_o_34_cs(ctx: CaseContext) -> None:
     message = _message(34, _normal_priority(ctx), "charging only")
     message["state"] = "Charging"
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("setup: the message is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("setup: the message is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_34_CS, the message the case installs is answered Accepted"
+    )
     report = await ctx.send("GetDisplayMessages", {"requestId": 134, "id": [34], "state": "Idle"})
-    ctx.check_equal("O34: GetDisplayMessagesResponse status is Unknown", report.get("status"), "Unknown")
+    ctx.check_equal("O34: GetDisplayMessagesResponse status is Unknown", report.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_34_CS, tool validation on the GetDisplayMessagesResponse: an id the station does"
+        "not hold is answered Unknown"
+    )
     await ctx.settle(0.2)
-    ctx.check("O34: no message is reported", not _notified(ctx, 134), f"reports={_notified(ctx, 134)}")
+    ctx.check("O34: no message is reported", not _notified(ctx, 134), f"reports={_notified(ctx, 134)}",
+        fr="Part 6 (2.0.1) TC_O_34_CS, no NotifyDisplayMessages is sent for a message the station does not hold"
+    )
 
 
 @case(
