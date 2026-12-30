@@ -34,7 +34,7 @@
  "src/ocppconform/cases21/i_tariff.py": 66,
  "src/ocppconform/cases21/k_charging.py": 207,
  "src/ocppconform/cases21/m_certificates.py": 16,
- "src/ocppconform/cases21/n_diagnostics.py": 25,
+ "src/ocppconform/cases21/n_diagnostics.py": 22,
  "src/ocppconform/cases21/o_display.py": 30,
  "src/ocppconform/cases21/q_bpt.py": 30,
  "src/ocppconform/cases21/q_external_control.py": 18,
