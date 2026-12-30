@@ -131,12 +131,17 @@ async def run_d_01_cs(ctx: CaseContext) -> None:
         "SendLocalList",
         {"versionNumber": lower, "updateType": "Full", "localAuthorizationList": [_data(TOKEN_C)]},
     )
-    ctx.check_equal("D01: a Full update with a lower version number is accepted", response.get("status"), "Accepted")
-    ctx.check_equal("D01: GetLocalListVersion returns the version that was sent", await _version(ctx), lower)
+    ctx.check_equal("D01: a Full update with a lower version number is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_D_01_CS, a Full update with a lower version number is accepted"
+    )
+    ctx.check_equal("D01: GetLocalListVersion returns the version that was sent", await _version(ctx), lower,
+        fr="Part 6 (2.0.1) TC_D_01_CS, GetLocalListVersion returns the version that was sent"
+    )
     ctx.check(
         "D01: the list holds only the token the Full update carried",
         _tokens(ctx) == {TOKEN_C},
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_01_CS, the list holds only the token the Full update carried"
     )
 
 
@@ -167,17 +172,23 @@ async def run_d_02_cs(ctx: CaseContext) -> None:
         "SendLocalList",
         {"versionNumber": higher, "updateType": "Differential", "localAuthorizationList": [_data(TOKEN_B)]},
     )
-    ctx.check_equal("D02: the differential update is accepted", response.get("status"), "Accepted")
-    ctx.check_equal("D02: GetLocalListVersion returns the version that was sent", await _version(ctx), higher)
+    ctx.check_equal("D02: the differential update is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_D_02_CS, the differential update is accepted"
+    )
+    ctx.check_equal("D02: GetLocalListVersion returns the version that was sent", await _version(ctx), higher,
+        fr="Part 6 (2.0.1) TC_D_02_CS, GetLocalListVersion returns the version that was sent"
+    )
     ctx.check(
         "D02: the token from the differential update is in the list",
         TOKEN_B in _tokens(ctx),
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_02_CS, the token from the differential update is in the list"
     )
     ctx.check(
         "D02: the entry the list already held is still there",
         TOKEN_A in _tokens(ctx),
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_02_CS, the entry the list already held is still there"
     )
 
 
@@ -211,17 +222,23 @@ async def run_d_03_cs(ctx: CaseContext) -> None:
             "localAuthorizationList": [{"idToken": {"idToken": TOKEN_A, "type": "ISO14443"}}],
         },
     )
-    ctx.check_equal("D03: the differential update is accepted", response.get("status"), "Accepted")
-    ctx.check_equal("D03: GetLocalListVersion returns the version that was sent", await _version(ctx), seeded + 1)
+    ctx.check_equal("D03: the differential update is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_D_03_CS, the differential update is accepted"
+    )
+    ctx.check_equal("D03: GetLocalListVersion returns the version that was sent", await _version(ctx), seeded + 1,
+        fr="Part 6 (2.0.1) TC_D_03_CS, GetLocalListVersion returns the version that was sent"
+    )
     ctx.check(
         "D03: the token sent without idTokenInfo is removed",
         TOKEN_A not in _tokens(ctx),
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_03_CS, the token sent without idTokenInfo is removed"
     )
     ctx.check(
         "D03: the other entry is still in the list",
         TOKEN_B in _tokens(ctx),
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_03_CS, the other entry is still in the list"
     )
 
 
@@ -247,12 +264,17 @@ async def run_d_04_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     response = await ctx.send("SendLocalList", {"versionNumber": seeded, "updateType": "Full"})
-    ctx.check_equal("D04: the empty Full update is accepted", response.get("status"), "Accepted")
-    ctx.check_equal("D04: the version number is unchanged", await _version(ctx), seeded)
+    ctx.check_equal("D04: the empty Full update is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_D_04_CS, the empty Full update is accepted"
+    )
+    ctx.check_equal("D04: the version number is unchanged", await _version(ctx), seeded,
+        fr="Part 6 (2.0.1) TC_D_04_CS, the version number is unchanged"
+    )
     ctx.check(
         "D04: the list is empty",
         _tokens(ctx) == set(),
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_04_CS, the list is empty"
     )
 
 
@@ -278,12 +300,17 @@ async def run_d_05_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     response = await ctx.send("SendLocalList", {"versionNumber": seeded + 1, "updateType": "Differential"})
-    ctx.check_equal("D05: the empty differential update is accepted", response.get("status"), "Accepted")
-    ctx.check_equal("D05: GetLocalListVersion returns the version that was sent", await _version(ctx), seeded + 1)
+    ctx.check_equal("D05: the empty differential update is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_D_05_CS, the empty differential update is accepted"
+    )
+    ctx.check_equal("D05: GetLocalListVersion returns the version that was sent", await _version(ctx), seeded + 1,
+        fr="Part 6 (2.0.1) TC_D_05_CS, GetLocalListVersion returns the version that was sent"
+    )
     ctx.check(
         "D05: the entries are still in the list",
         _tokens(ctx) == {TOKEN_A, TOKEN_B},
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_05_CS, the entries are still in the list"
     )
 
 
@@ -312,12 +339,17 @@ async def run_d_06_cs(ctx: CaseContext) -> None:
         "SendLocalList",
         {"versionNumber": seeded - 1, "updateType": "Differential", "localAuthorizationList": [_data(TOKEN_C)]},
     )
-    ctx.check_equal("D06: the response status is VersionMismatch", response.get("status"), "VersionMismatch")
-    ctx.check_equal("D06: the version number is unchanged", await _version(ctx), seeded)
+    ctx.check_equal("D06: the response status is VersionMismatch", response.get("status"), "VersionMismatch",
+        fr="Part 6 (2.0.1) TC_D_06_CS, the response status is VersionMismatch"
+    )
+    ctx.check_equal("D06: the version number is unchanged", await _version(ctx), seeded,
+        fr="Part 6 (2.0.1) TC_D_06_CS, the version number is unchanged"
+    )
     ctx.check(
         "D06: the token in the refused update is not in the list",
         TOKEN_C not in _tokens(ctx),
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_06_CS, the token in the refused update is not in the list"
     )
 
 
@@ -353,7 +385,9 @@ async def run_d_07_cs(ctx: CaseContext, require_remote_reset: bool = True) -> No
     await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     boots = ctx.payloads("BootNotification")
     reset = await ctx.send("Reset", {"type": "Immediate"})
-    ctx.check_equal("D07: ResetResponse.status is Accepted", reset.get("status"), "Accepted")
+    ctx.check_equal("D07: ResetResponse.status is Accepted", reset.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_D_07_CS, ResetResponse.status is Accepted"
+    )
     deadline = 0.0
     while deadline < 3.0 and not any(b.get("reason") == "RemoteReset" for b in boots[1:]):
         await ctx.settle(0.1)
@@ -364,15 +398,18 @@ async def run_d_07_cs(ctx: CaseContext, require_remote_reset: bool = True) -> No
             "D07: the station boots with reason RemoteReset",
             any(b.get("reason") == "RemoteReset" for b in boots[1:]),
             f"reasons {[b.get('reason') for b in boots]}",
+            fr="Part 6 (2.0.1) TC_D_07_CS, the station boots with reason RemoteReset"
         )
     await ctx.settle(0.4)
     ctx.check_equal(
-        "D07: GetLocalListVersion still reports the version the list had before the reboot", await _version(ctx), 5
+        "D07: GetLocalListVersion still reports the version the list had before the reboot", await _version(ctx), 5,
+        fr="Part 6 (2.0.1) TC_D_07_CS, GetLocalListVersion still reports the version the list had before the reboot"
     )
     ctx.check(
         "D07: the entries are still in the list after the reboot",
         _tokens(ctx) == {TOKEN_A, TOKEN_B},
         f"tokens={sorted(_tokens(ctx))}",
+        fr="Part 6 (2.0.1) TC_D_07_CS, the entries are still in the list after the reboot"
     )
 
 
@@ -399,7 +436,8 @@ async def run_d_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     ctx.check_equal(
-        "D08: GetLocalListVersion returns the version of the list the station holds", await _version(ctx), 5
+        "D08: GetLocalListVersion returns the version of the list the station holds", await _version(ctx), 5,
+        fr="Part 6 (2.0.1) TC_D_08_CS, GetLocalListVersion returns the version of the list the station holds"
     )
 
 
@@ -431,5 +469,9 @@ async def run_d_10_cs(ctx: CaseContext) -> None:
     # was reading out of the reference station. So the check reads it the way a CSMS reads it and
     # runs against a real station too, rather than skipping for a table it never had to see.
     disabled = (await common.get_variable(ctx, "LocalAuthListCtrlr", "Enabled")).get("attributeValue")
-    ctx.check("D10: setup: the local list is disabled", str(disabled).lower() == "false", f"Enabled={disabled}")
-    ctx.check_equal("D10: GetLocalListVersion returns 0 while the local list is disabled", await _version(ctx), 0)
+    ctx.check("D10: setup: the local list is disabled", str(disabled).lower() == "false", f"Enabled={disabled}",
+        fr="Part 6 (2.0.1) TC_D_10_CS, setup: the local list is disabled"
+    )
+    ctx.check_equal("D10: GetLocalListVersion returns 0 while the local list is disabled", await _version(ctx), 0,
+        fr="Part 6 (2.0.1) TC_D_10_CS, GetLocalListVersion returns 0 while the local list is disabled"
+    )
