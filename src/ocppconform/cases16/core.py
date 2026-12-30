@@ -2200,14 +2200,19 @@ async def tc_037_1_cs(ctx: Case16Context) -> None:
         started = await ctx.cp.begin_session(1, id_tag=tag, meter_start=0)
     await ctx.settle(0.1)
     ctx.check("the station starts the transaction while offline",
-              bool(started.get("transactionId")), f"start answer {started}")
+              bool(started.get("transactionId")), f"start answer {started}",
+        fr="OCTT 1.6 (2026-02) TC_037_1_CS, 1.6 §4.2.3 with LocalAuthorizeOffline: the station starts the"
+        "session while offline"
+    )
 
     await ctx.cp.reconnect()
     await ctx.settle(0.2)
     starts = ctx.cp_calls("StartTransaction")
     ctx.check("the queued StartTransaction is sent after the reconnect",
               any(call.get("queued") or call["response"] is not None for call in starts) and bool(starts),
-              f"{len(starts)} StartTransaction(s)")
+              f"{len(starts)} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_037_1_CS, the queued StartTransaction is sent once the link is back"
+    )
 
 
 @case16(
@@ -2610,9 +2615,14 @@ async def tc_043_3_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     entries = [{"idTag": f"TAG-16-BULK{i}", "idTagInfo": {"status": "Accepted"}} for i in range(5)]
     answer = await ctx.send("SendLocalList", {"listVersion": 3, "updateType": "Full", "localAuthorizationList": entries})
-    ctx.check_equal("the station refuses a list longer than it can store", answer.get("status"), "Failed")
+    ctx.check_equal("the station refuses a list longer than it can store", answer.get("status"), "Failed",
+        fr="OCTT 1.6 (2026-02) TC_043_3_CS, step 4 tool validation: SendLocalList.conf status is Failed when the"
+        "list exceeds LocalAuthListMaxLength"
+    )
     version = await ctx.send("GetLocalListVersion", {})
-    ctx.check_equal("the version it reports does not move", version.get("listVersion"), 0)
+    ctx.check_equal("the version it reports does not move", version.get("listVersion"), 0,
+        fr="OCTT 1.6 (2026-02) TC_043_3_CS, a refused list leaves the stored listVersion unchanged"
+    )
 
 
 @case16(
