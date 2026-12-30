@@ -255,18 +255,22 @@ async def tc_c_05_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("TransactionEvent"))
     statuses_before = len(ctx.cp_calls("StatusNotification"))
     result = await ctx.cp.present_token(INVALID)
-    ctx.check_equal("C05: the CSMS answered Invalid", result, "Invalid")
+    ctx.check_equal("C05: the CSMS answered Invalid", result, "Invalid",
+        fr="Part 6 TC_C_05_CS, the CSMS answered Invalid"
+    )
     calls = _authorize_calls(ctx)
     ctx.check(
         "C05: an AuthorizeRequest carries the presented idToken",
         bool(calls) and (calls[-1].get("idToken") or {}).get("idToken") == INVALID,
         f"AuthorizeRequest={calls[-1] if calls else None}",
+        fr="Part 6 TC_C_05_CS, an AuthorizeRequest carries the presented idToken"
     )
     await ctx.settle(0.4)
     ctx.check_equal(
         "C05: no TransactionEventRequest follows the refused authorization",
         len(ctx.cp_calls("TransactionEvent")),
         before,
+        fr="Part 6 TC_C_05_CS, no TransactionEventRequest follows the refused authorization"
     )
     statuses = [
         (frame.payload or {}).get("connectorStatus")
@@ -276,6 +280,7 @@ async def tc_c_05_cs(ctx: CaseContext) -> None:
         "C05: the connector is not reported Occupied, the cable lock kept the EV off it",
         "Occupied" not in statuses,
         f"statuses after the token={statuses}",
+        fr="Part 6 TC_C_05_CS, the connector is not reported Occupied, the cable lock kept the EV off it"
     )
 
 
@@ -348,7 +353,9 @@ async def tc_c_04_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("TransactionEvent"))
     status = await ctx.cp.present_token(OTHER_VALID)
-    ctx.check_equal("the different idToken is authorized", status, "Accepted")
+    ctx.check_equal("the different idToken is authorized", status, "Accepted",
+        fr="Part 6 TC_C_04_CS, the different idToken is authorized"
+    )
     await ctx.settle(0.4)
     new_events = _tx(ctx, before)
     stopped = [event for event in new_events if event.get("triggerReason") in ("StopAuthorized", "Deauthorized")]
@@ -356,6 +363,7 @@ async def tc_c_04_cs(ctx: CaseContext) -> None:
         "the running transaction is not stopped by it",
         not stopped and ctx.cp.transaction is not None,
         f"events after the second token={[e.get('triggerReason') for e in new_events]}",
+        fr="Part 6 TC_C_04_CS, the running transaction is not stopped by it"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 withdraws Edition 3's prohibition on the AuthorizeRequest (step 1 is exactly
@@ -365,11 +373,13 @@ async def tc_c_04_cs(ctx: CaseContext) -> None:
             "C04: no TransactionEventRequest after the second token carries an idToken",
             not [event for event in new_events if event.get("idToken")],
             f"events={[(e.get('triggerReason'), (e.get('idToken') or {}).get('idToken')) for e in new_events]}",
+            fr="Part 6 TC_C_04_CS, no TransactionEventRequest after the second token carries an idToken"
         )
         ctx.check(
             "C04: the station has not sent a TransactionEventRequest with eventType Ended",
             not [event for event in _tx(ctx) if event.get("eventType") == "Ended"],
             f"eventTypes={[e.get('eventType') for e in _tx(ctx)]}",
+            fr="Part 6 TC_C_04_CS, the station has not sent a TransactionEventRequest with eventType Ended"
         )
 
 
@@ -394,19 +404,25 @@ async def tc_c_08_cs(ctx: CaseContext) -> None:
     await _seed_cache(ctx, ctx.cp.cfg.valid_id_token, "Accepted")
     await common.ev_connected_pre_session(ctx)
     status = await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    ctx.check_equal("the cached token is accepted", status, "Accepted")
+    ctx.check_equal("the cached token is accepted", status, "Accepted",
+        fr="Part 6 TC_C_08_CS, the cached token is accepted"
+    )
     ctx.check(
         "no AuthorizeRequest is sent for a cached token",
         not _authorize_calls(ctx),
         f"AuthorizeRequests={_authorize_calls(ctx)}",
+        fr="Part 6 TC_C_08_CS, no AuthorizeRequest is sent for a cached token"
     )
     ctx.check(
         "a TransactionEventRequest starts the transaction",
         any(event.get("triggerReason") == "Authorized" for event in _tx(ctx)),
         f"triggerReasons={[e.get('triggerReason') for e in _tx(ctx)]}",
+        fr="Part 6 TC_C_08_CS, a TransactionEventRequest starts the transaction"
     )
     await ctx.cp.start_energy_transfer()
-    ctx.check("energy transfer starts", (ctx.cp.transaction or None) is not None and ctx.cp.transaction.charging_state == "Charging", "no charging state")
+    ctx.check("energy transfer starts", (ctx.cp.transaction or None) is not None and ctx.cp.transaction.charging_state == "Charging", "no charging state",
+        fr="Part 6 TC_C_08_CS, energy transfer starts"
+    )
 
 
 @_auth_case(
@@ -509,6 +525,7 @@ async def tc_c_12_cs(ctx: CaseContext) -> None:
         not refused and (bool(started) or running_before),
         f"events after the token={[(e.get('eventType'), e.get('triggerReason')) for e in events]}, "
         f"a transaction was already running={running_before}",
+        fr="Part 6 TC_C_12_CS, the transaction starts"
     )
 
 
@@ -534,6 +551,7 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
         "a TransactionEventRequest with triggerReason Authorized is sent",
         any(event.get("triggerReason") == "Authorized" for event in events),
         f"triggerReasons={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 TC_C_13_CS, a TransactionEventRequest with triggerReason Authorized is sent"
     )
     # On the wire, not in the station's own bookkeeping: ctx.cp.transaction is the reference
     # station's object, which an external station does not have, so reading it made the case
@@ -543,6 +561,7 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
         "the transaction starts before the cable is plugged",
         any((event.get("transactionInfo") or {}).get("transactionId") for event in events),
         f"transactionIds={[(e.get('transactionInfo') or {}).get('transactionId') for e in events]}",
+        fr="Part 6 TC_C_13_CS, the transaction starts before the cable is plugged"
     )
 
 
@@ -571,8 +590,12 @@ async def tc_c_57_cs(ctx: CaseContext) -> None:
     await _seed_cache(ctx, INVALID, "Invalid")
     await common.ev_connected_pre_session(ctx)
     status = await ctx.cp.present_token(INVALID)
-    ctx.check("no AuthorizeRequest is sent", not _authorize_calls(ctx), f"AuthorizeRequests={len(_authorize_calls(ctx))}")
-    ctx.check_in("the authorization is refused", status, ("Invalid", "Blocked", "Expired"))
+    ctx.check("no AuthorizeRequest is sent", not _authorize_calls(ctx), f"AuthorizeRequests={len(_authorize_calls(ctx))}",
+        fr="Part 6 TC_C_57_CS, no AuthorizeRequest is sent"
+    )
+    ctx.check_in("the authorization is refused", status, ("Invalid", "Blocked", "Expired"),
+        fr="Part 6 TC_C_57_CS, the authorization is refused"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4 adds the remote-start scenario (steps 1-2) and its post scenario validation
         # that the station does not start charging (step 5). Its prerequisite also requires an
@@ -583,16 +606,20 @@ async def tc_c_57_cs(ctx: CaseContext) -> None:
             {"idToken": {"idToken": INVALID, "type": "ISO14443"}, "remoteStartId": 57, "evseId": ctx.cp.cfg.evse_id},
         )
         await ctx.settle(0.4)
-        ctx.check_in("C57: the remote start with the cached invalid idToken is refused", response.get("status"), ("Rejected", "Occupied"))
+        ctx.check_in("C57: the remote start with the cached invalid idToken is refused", response.get("status"), ("Rejected", "Occupied"),
+            fr="Part 6 TC_C_57_CS, the remote start with the cached invalid idToken is refused"
+        )
         ctx.check(
             "C57: the remote start sends no AuthorizeRequest",
             not _authorize_calls(ctx),
             f"AuthorizeRequests={len(_authorize_calls(ctx))}",
+            fr="Part 6 TC_C_57_CS, the remote start sends no AuthorizeRequest"
         )
         ctx.check(
             "C57: the station does not start charging",
             not ctx.cp.transactions,
             f"running transactions={list(ctx.cp.transactions)}",
+            fr="Part 6 TC_C_57_CS, the station does not start charging"
         )
 
 
@@ -613,12 +640,15 @@ async def tc_c_32_cs(ctx: CaseContext) -> None:
     await _seed_cache(ctx, ctx.cp.cfg.valid_id_token, "Accepted")
     await ctx.send("Reset", {"type": "Immediate"})
     await ctx.settle(1.0)
-    ctx.check_equal("the station is booted again", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the station is booted again", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 TC_C_32_CS, the station is booted again"
+    )
     await common.authorized(ctx, expect_authorize=False)
     ctx.check(
         "the cached token authorizes after a reboot",
         any(event.get("triggerReason") == "Authorized" for event in _tx(ctx)),
         f"triggerReasons={[e.get('triggerReason') for e in _tx(ctx)]}",
+        fr="Part 6 TC_C_32_CS, the cached token authorizes after a reboot"
     )
 
 
@@ -647,7 +677,9 @@ async def tc_c_33_cs(ctx: CaseContext) -> None:
     ctx.csms.set_default("TransactionEvent", {})
     await common.ev_connected_pre_session(ctx)
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    ctx.check("the first presentation asks the CSMS", len(_authorize_calls(ctx)) == 1, f"{len(_authorize_calls(ctx))} AuthorizeRequest(s)")
+    ctx.check("the first presentation asks the CSMS", len(_authorize_calls(ctx)) == 1, f"{len(_authorize_calls(ctx))} AuthorizeRequest(s)",
+        fr="Part 6 TC_C_33_CS, the first presentation asks the CSMS"
+    )
     await ctx.cp.stop_local()
     await ctx.cp.unplug()
     await ctx.settle(0.2)
@@ -657,6 +689,7 @@ async def tc_c_33_cs(ctx: CaseContext) -> None:
         "the second presentation does not",
         len(_authorize_calls(ctx)) == 1,
         f"{len(_authorize_calls(ctx))} AuthorizeRequest(s) after the second presentation",
+        fr="Part 6 TC_C_33_CS, the second presentation does not"
     )
 
 
@@ -701,6 +734,7 @@ async def tc_c_34_cs(ctx: CaseContext) -> None:
                 for event in _tx(ctx)
             ),
             f"events={[(e.get('eventType'), e.get('triggerReason')) for e in _tx(ctx)]}",
+            fr="Part 6 TC_C_34_CS, the invalid token ends the transaction with triggerReason Deauthorized"
         )
     await ctx.cp.stop_local()
     await ctx.cp.unplug()
@@ -713,6 +747,7 @@ async def tc_c_34_cs(ctx: CaseContext) -> None:
         "after the CSMS rejects it, the next presentation asks the CSMS",
         len(_authorize_calls(ctx)) > before_authorize,
         f"{len(_authorize_calls(ctx)) - before_authorize} AuthorizeRequest(s) on the second presentation",
+        fr="Part 6 TC_C_34_CS, after the CSMS rejects it, the next presentation asks the CSMS"
     )
 
 
@@ -763,12 +798,15 @@ async def tc_c_37_cs(ctx: CaseContext) -> None:
     # that instead of the clear.
     await common.ev_connected_pre_session(ctx)
     response = await ctx.send("ClearCache", {})
-    ctx.check_equal("ClearCacheResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("ClearCacheResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 TC_C_37_CS, ClearCacheResponse status is Accepted"
+    )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
     ctx.check(
         "the next presentation sends an AuthorizeRequest",
         bool(_authorize_calls(ctx)),
         "the cache survived ClearCache",
+        fr="Part 6 TC_C_37_CS, the next presentation sends an AuthorizeRequest"
     )
 
 
@@ -787,7 +825,9 @@ async def tc_c_37_cs(ctx: CaseContext) -> None:
 async def tc_c_38_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("ClearCache", {})
-    ctx.check_equal("ClearCacheResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("ClearCacheResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 TC_C_38_CS, ClearCacheResponse status is Rejected"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -890,6 +930,7 @@ async def tc_c_39_cs(ctx: CaseContext) -> None:
         "the first token starts the transaction",
         any(payload.get("eventType") == "Started" for payload in _tx(ctx)),
         "no transaction was started",
+        fr="Part 6 TC_C_39_CS, the first token starts the transaction"
     )
 
 
@@ -909,7 +950,9 @@ async def tc_c_39_cs(ctx: CaseContext) -> None:
 async def tc_c_41_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _group_stop(ctx, cached=True, label="C41")
-    ctx.check("both presentations are served from the cache", not _authorize_calls(ctx), "the station asked the CSMS")
+    ctx.check("both presentations are served from the cache", not _authorize_calls(ctx), "the station asked the CSMS",
+        fr="Part 6 TC_C_41_CS, both presentations are served from the cache"
+    )
 
 
 @_auth_case(
@@ -940,13 +983,16 @@ async def tc_c_42_cs(ctx: CaseContext) -> None:
         {"idTokenInfo": {"status": "Invalid", "groupIdToken": {"idToken": GROUP_ID, "type": "ISO14443"}}},
     )
     status = await ctx.cp.present_token(INVALID)
-    ctx.check_equal("the invalid group token is refused", status, "Invalid")
+    ctx.check_equal("the invalid group token is refused", status, "Invalid",
+        fr="Part 6 TC_C_42_CS, the invalid group token is refused"
+    )
     events = _tx(ctx, before)
     ctx.check(
         "the transaction keeps running",
         ctx.cp.transaction is not None
         and not any(event.get("triggerReason") in ("StopAuthorized", "Deauthorized") for event in events),
         f"events={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 TC_C_42_CS, the transaction keeps running"
     )
 
 
@@ -992,6 +1038,7 @@ async def tc_c_44_cs(ctx: CaseContext) -> None:
         ctx.cp.transaction is not None
         and not any(event.get("triggerReason") in ("StopAuthorized", "Deauthorized") for event in events),
         f"events={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 TC_C_44_CS, the transaction keeps running"
     )
 
 
@@ -1027,6 +1074,7 @@ async def tc_c_45_cs(ctx: CaseContext) -> None:
         "C45: the station takes the master pass group idToken from the AuthorizeResponse",
         ctx.cp.group_tokens.get(MASTER_PASS),
         MASTER_PASS,
+        fr="Part 6 TC_C_45_CS, the station takes the master pass group idToken from the AuthorizeResponse"
     )
     await common.ev_connected_pre_session(ctx)
     await ctx.cp.start_energy_transfer()
@@ -1136,6 +1184,7 @@ async def tc_c_47_cs(ctx: CaseContext) -> None:
             "C47: each transaction's last TransactionEventRequest is an Ended MasterPass stop",
             len(ended) == 2,
             f"last events={[(e.get('eventType'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in last.values()]}",
+            fr="Part 6 TC_C_47_CS, each transaction's last TransactionEventRequest is an Ended MasterPass stop"
         )
         ctx.check_equal(
             "C47: each stopped transaction's Ended event carries the master pass idToken once",
@@ -1146,9 +1195,14 @@ async def tc_c_47_cs(ctx: CaseContext) -> None:
                 and (event.get("idToken") or {}).get("idToken") == MASTER_PASS
             ),
             2,
+            fr="Part 6 TC_C_47_CS, each stopped transaction's Ended event carries the master pass idToken once"
         )
-    ctx.check_equal("every transaction has ended", len(ctx.cp.transactions), 0)
-    ctx.check("both EVSEs are free again", not ctx.cp.transactions, f"running transactions={list(ctx.cp.transactions)}")
+    ctx.check_equal("every transaction has ended", len(ctx.cp.transactions), 0,
+        fr="Part 6 TC_C_47_CS, every transaction has ended"
+    )
+    ctx.check("both EVSEs are free again", not ctx.cp.transactions, f"running transactions={list(ctx.cp.transactions)}",
+        fr="Part 6 TC_C_47_CS, both EVSEs are free again"
+    )
 
 
 @_auth_case(
@@ -1186,6 +1240,7 @@ async def tc_c_48_cs(ctx: CaseContext) -> None:
         "the other EVSE keeps charging",
         (2, 1) in ctx.cp.transactions,
         f"running transactions={list(ctx.cp.transactions)}",
+        fr="Part 6 TC_C_48_CS, the other EVSE keeps charging"
     )
 
 
@@ -1233,6 +1288,7 @@ async def tc_c_49_cs(ctx: CaseContext) -> None:
         {1, 2} <= stopped_evses,
         f"EVSEs with a MasterPass stop={sorted(e for e in stopped_evses if e is not None)}, "
         f"events={[(e.get('evse'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in _tx(ctx)]}",
+        fr="Part 6 TC_C_49_CS, every transaction ends with stoppedReason MasterPass"
     )
 
 
@@ -1260,14 +1316,18 @@ async def tc_c_46_cs(ctx: CaseContext) -> None:
     await _seed_cache(ctx, ctx.cp.cfg.valid_id_token, "Accepted")
     await common.ev_connected_pre_session(ctx)
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    ctx.check("the cache entry is used while it is fresh", not _authorize_calls(ctx), "the station asked the CSMS")
+    ctx.check("the cache entry is used while it is fresh", not _authorize_calls(ctx), "the station asked the CSMS",
+        fr="Part 6 TC_C_46_CS, the cache entry is used while it is fresh"
+    )
     await ctx.cp.stop_local()
     await ctx.cp.unplug()
     await ctx.cp.plug_in()
     # Age the entry past AuthCacheCtrlr.LifeTime; the station's own clock check
     # is what this case is about, so the age is set rather than slept through.
     entry = ctx.cp.auth.cache.entries.get(ctx.cp.cfg.valid_id_token)
-    ctx.check("the cache entry is present", entry is not None, "no cache entry was stored")
+    ctx.check("the cache entry is present", entry is not None, "no cache entry was stored",
+        fr="Part 6 TC_C_46_CS, the cache entry is present"
+    )
     if entry is not None:
         entry.cached_at -= ctx.cp.auth.cache.lifetime + 60
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
@@ -1277,6 +1337,7 @@ async def tc_c_46_cs(ctx: CaseContext) -> None:
         f"the stale entry was still trusted (lifetime={ctx.cp.auth.cache.lifetime}, "
         f"entries={len(ctx.cp.auth.cache.entries)}, local_list={ctx.cp.auth.local_list.describe() if hasattr(ctx.cp.auth.local_list, 'describe') else '?'}, "
         f"events={ctx.cp.events[-4:]})",
+        fr="Part 6 TC_C_46_CS, after LifeTime it is not"
     )
 
 
@@ -1672,6 +1733,7 @@ async def tc_c_17_cs(ctx: CaseContext) -> None:
                 for event in suspending
             ),
             f"events={[(e.get('triggerReason'), e.get('offline')) for e in suspending]}",
+            fr="Part 6 TC_C_17_CS, the suspending event has triggerReason ChargingStateChanged and is not offline"
         )
 
 
@@ -1770,20 +1832,27 @@ async def tc_c_14_cs(ctx: CaseContext) -> None:
         "C14: the station takes the master pass group idToken from the AuthorizeResponse",
         ctx.cp.group_tokens.get(MASTER_PASS),
         MASTER_PASS,
+        fr="Part 6 TC_C_14_CS, the station takes the master pass group idToken from the AuthorizeResponse"
     )
     await ctx.settle(0.5)
     events = _tx(ctx)[seen:]
     stops = [event for event in events if event.get("triggerReason") == "StopAuthorized"]
-    ctx.check("C14: the running transaction is stopped", bool(stops) and ctx.cp.transaction is None, f"events={[e.get('triggerReason') for e in events]}")
+    ctx.check("C14: the running transaction is stopped", bool(stops) and ctx.cp.transaction is None, f"events={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 TC_C_14_CS, the running transaction is stopped"
+    )
     if stops:
         token = (stops[-1].get("idToken") or {}).get("idToken")
-        ctx.check_equal("C14: the stop names the master pass token", token, MASTER_PASS)
+        ctx.check_equal("C14: the stop names the master pass token", token, MASTER_PASS,
+            fr="Part 6 TC_C_14_CS, the stop names the master pass token"
+        )
     ended = [
         event
         for event in events
         if (event.get("transactionInfo") or {}).get("stoppedReason") == "MasterPass"
     ]
-    ctx.check("C14: the transaction ends with stoppedReason MasterPass", bool(ended), f"events={[e.get('transactionInfo') for e in events]}")
+    ctx.check("C14: the transaction ends with stoppedReason MasterPass", bool(ended), f"events={[e.get('transactionInfo') for e in events]}",
+        fr="Part 6 TC_C_14_CS, the transaction ends with stoppedReason MasterPass"
+    )
 
 
 @_auth_case(
@@ -1816,13 +1885,17 @@ async def tc_c_100_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
     await ctx.settle(0.4)
-    ctx.check("C100: the transaction starts on the token", ctx.cp.transaction is not None, "no transaction started")
+    ctx.check("C100: the transaction starts on the token", ctx.cp.transaction is not None, "no transaction started",
+        fr="Part 6 TC_C_100_CS, the transaction starts on the token"
+    )
     seen = len(_tx(ctx))
     await ctx.cp.ev_connect_timeout()
     await ctx.settle(0.5)
     events = _tx(ctx)[seen:]
     timeouts = [event for event in events if event.get("triggerReason") == "EVConnectTimeout"]
-    ctx.check("C100: the station reports EVConnectTimeout", bool(timeouts), f"events={[e.get('triggerReason') for e in events]}")
+    ctx.check("C100: the station reports EVConnectTimeout", bool(timeouts), f"events={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 TC_C_100_CS, the station reports EVConnectTimeout"
+    )
     ended = [
         event
         for event in timeouts
@@ -1833,6 +1906,7 @@ async def tc_c_100_cs(ctx: CaseContext) -> None:
         "C100: the transaction ends with stoppedReason Timeout",
         bool(ended),
         f"events={[(e.get('eventType'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in timeouts]}",
+        fr="Part 6 TC_C_100_CS, the transaction ends with stoppedReason Timeout"
     )
 
 
