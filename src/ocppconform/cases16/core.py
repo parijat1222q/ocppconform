@@ -55,21 +55,29 @@ async def tc_001_cs(ctx: Case16Context) -> None:
 
     boots = ctx.cp_calls("BootNotification")
     ctx.check("the station sends a BootNotification when it powers up", len(boots) >= 1,
-              f"{len(boots)} BootNotification(s) sent")
+              f"{len(boots)} BootNotification(s) sent",
+              fr="OCTT 1.6 (2026-02) TC_001_CS, step 1: the Charge Point sends a BootNotification.req after the power cycle")
     ctx.check("the station sends BootNotification again after the interval the CSMS gave",
-              len(boots) >= 2, f"{len(boots)} BootNotification(s) sent")
+              len(boots) >= 2, f"{len(boots)} BootNotification(s) sent",
+              fr="OCTT 1.6 (2026-02) TC_001_CS, step 3 tool validation: send BootNotification after the interval specified in "
+              "the BootNotification.conf from step 2")
     ctx.check("the second BootNotification is the one the CSMS accepts",
-              ctx.cp.registration_status == "Accepted", f"status {ctx.cp.registration_status!r}")
+              ctx.cp.registration_status == "Accepted", f"status {ctx.cp.registration_status!r}",
+              fr="OCTT 1.6 (2026-02) TC_001_CS, step 4 tool validation: the BootNotification.conf status is Accepted")
 
     status_calls = ctx.cp_calls("StatusNotification")
     connector0 = [call for call in status_calls if call["payload"].get("connectorId") == 0]
     ctx.check("the station reports connector 0 as Available after the accepted boot",
               bool(connector0) and connector0[0]["payload"].get("status") == "Available",
-              f"connector 0 statuses {[c['payload'].get('status') for c in connector0]}")
+              f"connector 0 statuses {[c['payload'].get('status') for c in connector0]}",
+              fr="OCTT 1.6 (2026-02) TC_001_CS, step 5 tool validation: StatusNotification.req status is Available, sent per "
+              "connector and for connectorId 0")
 
     heartbeats = ctx.cp_calls("Heartbeat")
     ctx.check("the station sends a Heartbeat once the CSMS interval has passed",
-              len(heartbeats) >= 1, f"{len(heartbeats)} Heartbeat(s) sent")
+              len(heartbeats) >= 1, f"{len(heartbeats)} Heartbeat(s) sent",
+              fr="OCTT 1.6 (2026-02) TC_001_CS, step 7 tool validation: send a Heartbeat.req every x seconds, where x is the "
+              "interval from step 4")
 
 
 @case16(
@@ -196,21 +204,29 @@ async def tc_002_cs(ctx: Case16Context) -> None:
     await ctx.settle(1.6)
 
     ctx.check_equal("the CSMS answers the first BootNotification with Pending",
-                    boots["first_status"], "Pending")
+                    boots["first_status"], "Pending",
+                    fr="OCTT 1.6 (2026-02) TC_002_CS, step 2 tool validation: the BootNotification.conf status is Pending")
     ctx.check("the station answers GetConfiguration while it is pending",
               bool(exchange.get("configuration", {}).get("configurationKey")),
-              f"answer {exchange.get('configuration')}")
+              f"answer {exchange.get('configuration')}",
+              fr="OCTT 1.6 (2026-02) TC_002_CS, steps 3 and 4: the station answers GetConfiguration while the boot is Pending")
     ctx.check_equal("the station accepts the ChangeConfiguration it is sent while pending",
-                    exchange.get("changed", {}).get("status"), "Accepted")
+                    exchange.get("changed", {}).get("status"), "Accepted",
+                    fr="OCTT 1.6 (2026-02) TC_002_CS, step 6 tool validation: ChangeConfiguration.conf status is Accepted")
     ctx.check("the station sends BootNotification again after the interval the CSMS gave",
               len(ctx.cp_calls("BootNotification")) >= 2,
-              f"{len(ctx.cp_calls('BootNotification'))} BootNotification(s)")
+              f"{len(ctx.cp_calls('BootNotification'))} BootNotification(s)",
+              fr="OCTT 1.6 (2026-02) TC_002_CS, step 7 tool validation: send BootNotification after the interval specified in "
+              "the BootNotification.conf from step 2")
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the station reports connector 0 as Available once the boot is accepted",
-              "Available" in statuses, f"statuses {statuses}")
+              "Available" in statuses, f"statuses {statuses}",
+              fr="OCTT 1.6 (2026-02) TC_002_CS, step 9 tool validation: StatusNotification.req status is Available")
     ctx.check("the station sends a Heartbeat once the CSMS interval has passed",
               len(ctx.cp_calls("Heartbeat")) >= 1,
-              f"{len(ctx.cp_calls('Heartbeat'))} Heartbeat(s)")
+              f"{len(ctx.cp_calls('Heartbeat'))} Heartbeat(s)",
+              fr="OCTT 1.6 (2026-02) TC_002_CS, step 11 tool validation: send a Heartbeat.req every x seconds, "
+              "where x is the interval from step 8")
 
 
 @case16(
