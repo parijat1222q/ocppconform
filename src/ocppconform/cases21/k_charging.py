@@ -1579,22 +1579,37 @@ async def tc_k_110_cs_21(ctx: CaseContext) -> None:
 
     at_top = await ctx.send("SetChargingProfile", profile(99))
     ctx.check_equal(
-        "K110: a profile at the top of the reserved band is rejected", at_top.get("status"), "Rejected"
+        "K110: a profile at the top of the reserved band is rejected",
+        at_top.get("status"),
+        "Rejected",
+        fr="Part 6 TC_K_110_CS, step 2 tool validation (status must be Rejected)",
     )
     ctx.check_equal(
         "K110: the rejection names an invalid profile id",
         (at_top.get("statusInfo") or {}).get("reasonCode"),
         "InvalidProfileId",
+        fr="Part 6 TC_K_110_CS, step 2 tool validation (statusInfo.reasonCode must be InvalidProfileId)",
     )
     inside = await ctx.send("SetChargingProfile", profile(50))
-    ctx.check_equal("K110: a profile inside the reserved band is rejected too", inside.get("status"), "Rejected")
+    ctx.check_equal(
+        "K110: a profile inside the reserved band is rejected too",
+        inside.get("status"),
+        "Rejected",
+        fr="Part 6 TC_K_110_CS, step 4 tool validation (status must be Rejected)",
+    )
     ctx.check_equal(
         "K110: that rejection names an invalid profile id as well",
         (inside.get("statusInfo") or {}).get("reasonCode"),
         "InvalidProfileId",
+        fr="Part 6 TC_K_110_CS, step 4 tool validation (statusInfo.reasonCode must be InvalidProfileId)",
     )
     above = await ctx.send("SetChargingProfile", profile(100))
-    ctx.check_equal("K110: a profile id above the band is accepted", above.get("status"), "Accepted")
+    ctx.check_equal(
+        "K110: a profile id above the band is accepted",
+        above.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_110_CS, step 6 tool validation (status must be Accepted)",
+    )
     check_station_payloads(ctx, "tc_k_110_cs_21")
 
 
