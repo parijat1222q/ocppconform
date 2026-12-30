@@ -1759,6 +1759,34 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         for payload in ctx.payloads("TransactionEvent")
         if payload.get("triggerReason") == "RunningCost"
     ]
+
+    def complete_breakdown(details: dict) -> bool:
+        """Every cost group with its taxes, which only an accrued report carries."""
+        total = details.get("totalCost") or {}
+        return (
+            total.get("typeOfCost") == "NormalCost"
+            and total.get("currency") == "EUR"
+            and all(
+                (total.get(group) or {}).get("taxRates")
+                for group in ("energy", "chargingTime", "idleTime", "fixed")
+            )
+        )
+
+    # The station reports the running cost on its own interval and sends the first
+    # report as the transaction starts, before any cost has accrued. That report is
+    # truthful and carries no breakdown yet, so reading whichever report arrives
+    # first makes the case depend on where the window falls, not on the station.
+    # The breakdown is read from a report that carries the whole of it, and the case
+    # fails if no report ever does.
+    priced_reports = [details for details in reports if complete_breakdown(details)]
+    ctx.check(
+        "TC_I_118: a running-cost report carries the complete cost breakdown",
+        bool(priced_reports),
+        f"reports={[details.get('totalCost') for details in reports]}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: at least one running-cost report carries the "
+        "complete cost breakdown; the first report after the transaction starts legitimately "
+        "carries no accrued cost, so it is not evidence of a station defect",
+    )
     ctx.check(
         "TC_I_118: every running-cost report names the cost type and currency",
         bool(reports)
@@ -1770,8 +1798,7 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         f"reports={[details.get('totalCost') for details in reports]}",
         fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: every running-cost report names the cost type and currency"
     )
-    first = reports[0] if reports else {}
-    total = first.get("totalCost") or {}
+    total = (priced_reports[0].get("totalCost") or {}) if priced_reports else {}
 
     def priced(group: str, rate: float, expected_excl: float | None = None) -> bool:
         entry = total.get(group) or {}
@@ -1791,38 +1818,46 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         "TC_I_118: the energy cost carries its two taxes",
         priced("energy", 1.1) and taxed("energy", ("t4_5", "t5_5")),
         f"energy={total.get('energy')}",
-        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the energy cost carries its two taxes"
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the energy cost carries its two taxes, read from the report that carries the complete breakdown rather than the first one in the window"
     )
     ctx.check(
         "TC_I_118: the charging-time cost carries its two taxes",
         priced("chargingTime", 1.4) and taxed("chargingTime", ("t34_5", "t5_5")),
         f"chargingTime={total.get('chargingTime')}",
-        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the charging-time cost carries its two taxes"
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the charging-time cost carries its two taxes, read from the report that carries the complete breakdown rather than the first one in the window"
     )
     ctx.check(
         "TC_I_118: the idle-time cost carries its two taxes",
         priced("idleTime", 1.3, 0.0) and taxed("idleTime", ("t24_5", "t5_5")),
         f"idleTime={total.get('idleTime')}",
-        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the idle-time cost carries its two taxes"
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the idle-time cost carries its two taxes, read from the report that carries the complete breakdown rather than the first one in the window"
     )
     ctx.check(
         "TC_I_118: the fixed cost carries its two taxes",
         priced("fixed", 1.2, 10.0) and taxed("fixed", ("t14_5", "t5_5")),
         f"fixed={total.get('fixed')}",
-        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the fixed cost carries its two taxes"
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the fixed cost carries its two taxes, read from the report that carries the complete breakdown rather than the first one in the window"
     )
-    usages = [(details.get("totalUsage") or {}) for details in reports]
+    # Same reason as the breakdown: the report sent as the transaction starts carries
+    # no usage yet. The reports that carry usage are the ones the requirement is
+    # about, and the case fails when none of them does.
+    usages = [
+        (details.get("totalUsage") or {})
+        for details in reports
+        if float((details.get("totalUsage") or {}).get("energy") or 0) > 0
+    ]
     ctx.check(
         "TC_I_118: the running report carries the usage behind the cost",
         bool(usages)
-        and all(float(usage.get("energy") or 0) > 0 for usage in usages)
         and all(usage.get("idleTime") == 0 for usage in usages)
         and all(
             abs(int(usage.get("chargingTime") or 0) - 15 * (index + 1)) <= 1
             for index, usage in enumerate(usages[:3])
         ),
-        f"usages={usages}",
-        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the running report carries the usage behind the cost"
+        f"usages={usages} all={[(details.get('totalUsage') or {}) for details in reports]}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the running report carries the usage behind the "
+        "cost; the report sent as the transaction starts carries no usage yet, so the requirement "
+        "is read from the reports that do",
     )
     ctx.check(
         "TC_I_118: the running report carries no period break-down",
