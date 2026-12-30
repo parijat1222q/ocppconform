@@ -2597,7 +2597,12 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
             },
         ),
     )
-    ctx.check_equal("K123: a dynamic profile with two periods is rejected", two_periods.get("status"), "Rejected")
+    ctx.check_equal(
+        "K123: a dynamic profile with two periods is rejected",
+        two_periods.get("status"),
+        "Rejected",
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (a dynamic profile has exactly one period)",
+    )
     two_schedules = await ctx.send(
         "SetChargingProfile",
         {
@@ -2622,7 +2627,12 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K123: a dynamic profile with two schedules is rejected", two_schedules.get("status"), "Rejected")
+    ctx.check_equal(
+        "K123: a dynamic profile with two schedules is rejected",
+        two_schedules.get("status"),
+        "Rejected",
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (a dynamic profile has exactly one schedule)",
+    )
     late_start = await ctx.send(
         "SetChargingProfile",
         payload(
@@ -2636,6 +2646,8 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: a dynamic profile whose period does not start at 0 is rejected",
         late_start.get("status"),
         "Rejected",
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (the first period of a dynamic profile "
+        "starts at 0)",
     )
     relative_interval = await ctx.send(
         "SetChargingProfile",
@@ -2645,13 +2657,25 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: an update interval on a relative profile is rejected",
         relative_interval.get("status"),
         "Rejected",
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (dynUpdateInterval is only allowed on a "
+        "dynamic profile)",
     )
     relative = await ctx.send("SetChargingProfile", payload(123, chargingProfileKind="Relative"))
-    ctx.check_equal("K123: a relative profile without an update interval is accepted", relative.get("status"), "Accepted")
+    ctx.check_equal(
+        "K123: a relative profile without an update interval is accepted",
+        relative.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_123_CS, a relative profile with no dynUpdateInterval is a valid profile (status Accepted)",
+    )
     update = await ctx.send(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"limit": 6.0}}
     )
-    ctx.check_equal("K123: an update for a schedule that is not dynamic is rejected", update.get("status"), "Rejected")
+    ctx.check_equal(
+        "K123: an update for a schedule that is not dynamic is rejected",
+        update.get("status"),
+        "Rejected",
+        fr="Part 6 TC_K_123_CS, tool validation on the UpdateDynamicScheduleRequest (the profile named must be dynamic)",
+    )
     check_station_payloads(ctx, "tc_k_123_cs_21")
 
 
