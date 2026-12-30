@@ -63,17 +63,21 @@ async def tc_s_102_cs_21(ctx: CaseContext) -> None:
         "RequestBatterySwap",
         {"requestId": 10201, "idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}},
     )
-    ctx.check_equal("TC_S_102: the swap is rejected", (answer or {}).get("status"), "Rejected")
+    ctx.check_equal("TC_S_102: the swap is rejected", (answer or {}).get("status"), "Rejected",
+        fr="Part 6 (2.1) TC_S_102_CS, TC_S_102: the swap is rejected"
+    )
     ctx.check_equal(
         "TC_S_102: the refusal names the missing battery",
         ((answer or {}).get("statusInfo") or {}).get("reasonCode"),
         "NoBatteryAvailable",
+        fr="Part 6 (2.1) TC_S_102_CS, TC_S_102: the refusal names the missing battery"
     )
     no_swap = await common.absent(ctx, "BatterySwap")
     ctx.check(
         "TC_S_102: the station reports no swap",
         no_swap,
         f"swaps={len(ctx.cp_calls('BatterySwap'))}",
+        fr="Part 6 (2.1) TC_S_102_CS, TC_S_102: the station reports no swap"
     )
     check_station_payloads(ctx, "S102")
 
@@ -110,7 +114,9 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
     model.set_value("BatterySwapCtrlr", "TargetSoc", "80")
     model.set_value("BatterySwapCtrlr", "MaxSoc", "90")
     answer = await ctx.csms.call("GetBaseReport", {"requestId": 5, "reportBase": "FullInventory"})
-    ctx.check_equal("TC_S_104: the full inventory report is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("TC_S_104: the full inventory report is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: the full inventory report is accepted"
+    )
     ctx.check(
         "TC_S_104: the acceptance carries no error",
         (answer.get("statusInfo") or {}).get("reasonCode") in (None, "NoError"),
@@ -154,6 +160,7 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
         "TC_S_104: the report carries the transaction settings",
         "TxCtrlr" in components and "BatterySwapCtrlr" in components,
         f"components={sorted(components)}",
+        fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: the report carries the transaction settings"
     )
 
     async def set_variable(name: str, value: str) -> str:
@@ -172,16 +179,20 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
         return str(((reply.get("setVariableResult") or [{}])[0]).get("attributeStatus"))
 
     ctx.check_equal(
-        "TC_S_104: a target above the maximum is refused", await set_variable("TargetSoc", "91"), "Rejected"
+        "TC_S_104: a target above the maximum is refused", await set_variable("TargetSoc", "91"), "Rejected",
+        fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: a target above the maximum is refused"
     )
     ctx.check_equal(
-        "TC_S_104: a maximum below the target is refused", await set_variable("MaxSoc", "79"), "Rejected"
+        "TC_S_104: a maximum below the target is refused", await set_variable("MaxSoc", "79"), "Rejected",
+        fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: a maximum below the target is refused"
     )
     ctx.check_equal(
-        "TC_S_104: a target below the maximum is accepted", await set_variable("TargetSoc", "79"), "Accepted"
+        "TC_S_104: a target below the maximum is accepted", await set_variable("TargetSoc", "79"), "Accepted",
+        fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: a target below the maximum is accepted"
     )
     ctx.check_equal(
-        "TC_S_104: a maximum equal to the target is accepted", await set_variable("MaxSoc", "79"), "Accepted"
+        "TC_S_104: a maximum equal to the target is accepted", await set_variable("MaxSoc", "79"), "Accepted",
+        fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: a maximum equal to the target is accepted"
     )
     check_station_payloads(ctx, "S104")
 
@@ -249,6 +260,7 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         "TC_N_108: the periodic monitor with a stream is accepted",
         result.get("status") == "Accepted" and result.get("id") is not None and result.get("type") == "Periodic",
         f"result={result}",
+        fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the periodic monitor with a stream is accepted"
     )
     monitor_id = result.get("id")
     await ctx.settle(0.4)
@@ -258,6 +270,7 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         bool(opened)
         and ((opened[-1].get("constantStreamData") or {}).get("variableMonitoringId")) == monitor_id,
         f"open requests={opened}",
+        fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the stream is opened for the monitor"
     )
     cleared = await ctx.csms.call("ClearVariableMonitoring", {"id": [monitor_id]})
     cleared_result = (cleared.get("clearMonitoringResult") or [{}])[0]
@@ -265,6 +278,7 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         "TC_N_108: the station accepts the request that clears the monitor",
         cleared_result.get("status") == "Accepted" and cleared_result.get("id") == monitor_id,
         f"result={cleared_result}",
+        fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the station accepts the request that clears the monitor"
     )
     await ctx.settle(0.4)
     closed = ctx.payloads("ClosePeriodicEventStream")
@@ -272,6 +286,7 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         "TC_N_108: the stream is closed when the monitor is cleared",
         bool(closed) and closed[-1].get("id") == monitor_id,
         f"close requests={closed}",
+        fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the stream is closed when the monitor is cleared"
     )
     # The document's post-scenario validation: once the stream is closed, nothing more may
     # arrive on it (Errata 2026-11 6.2.56, pages 755/756).
@@ -282,6 +297,7 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         "TC_N_108: no stream message follows the close",
         none_after,
         f"stream messages after the close={len(after)}",
+        fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: no stream message follows the close"
     )
     check_station_payloads(ctx, "tc_n_108_cs_21")
 
@@ -414,12 +430,15 @@ async def tc_n_01_cs_21(ctx: CaseContext) -> None:
     answer = await ctx.csms.call(
         "GetMonitoringReport", {"requestId": 21, "monitoringCriteria": ["ThresholdMonitoring"]}
     )
-    ctx.check_equal("TC_N_01: the report is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("TC_N_01: the report is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_N_01_CS, TC_N_01: the report is accepted"
+    )
     thresholds = await _monitoring_report(ctx, ["ThresholdMonitoring"], 21)
     ctx.check(
         "TC_N_01: a threshold report carries only thresholds",
         bool(thresholds) and all(item in ("UpperThreshold", "LowerThreshold") for item in thresholds),
         f"types={thresholds}",
+        fr="Part 6 (2.1) TC_N_01_CS, TC_N_01: a threshold report carries only thresholds"
     )
     mixed = await _monitoring_report(ctx, ["ThresholdMonitoring", "DeltaMonitoring"], 22)
     ctx.check(
@@ -428,12 +447,14 @@ async def tc_n_01_cs_21(ctx: CaseContext) -> None:
         and "Delta" in mixed
         and "Periodic" not in mixed,
         f"types={mixed}",
+        fr="Part 6 (2.1) TC_N_01_CS, TC_N_01: a report for thresholds and deltas carries both"
     )
     periodic = await _monitoring_report(ctx, ["DeltaMonitoring", "PeriodicMonitoring"], 23)
     ctx.check(
         "TC_N_01: a report for deltas and periodic monitors carries both",
         "Delta" in periodic and "Periodic" in periodic,
         f"types={periodic}",
+        fr="Part 6 (2.1) TC_N_01_CS, TC_N_01: a report for deltas and periodic monitors carries both"
     )
     check_station_payloads(ctx, "tc_n_01_cs_21")
 
@@ -471,18 +492,21 @@ async def tc_n_104_cs_21(ctx: CaseContext) -> None:
         "TC_N_104: the threshold report is accepted or empty",
         answer.get("status") in ("Accepted", "EmptyResultSet"),
         f"status={answer.get('status')}",
+        fr="Part 6 (2.1) TC_N_104_CS, TC_N_104: the threshold report is accepted or empty"
     )
     thresholds = await _monitoring_report(ctx, ["ThresholdMonitoring"], 104)
     ctx.check(
         "TC_N_104: the threshold report carries no delta monitors",
         all(item in ("UpperThreshold", "LowerThreshold") for item in thresholds),
         f"types={thresholds}",
+        fr="Part 6 (2.1) TC_N_104_CS, TC_N_104: the threshold report carries no delta monitors"
     )
     deltas = await _monitoring_report(ctx, ["DeltaMonitoring"], 105)
     ctx.check(
         "TC_N_104: the delta report carries the target-delta monitor",
         any(item.startswith("TargetDelta") for item in deltas),
         f"types={deltas}",
+        fr="Part 6 (2.1) TC_N_104_CS, TC_N_104: the delta report carries the target-delta monitor"
     )
     check_station_payloads(ctx, "tc_n_104_cs_21")
 
@@ -532,6 +556,7 @@ async def tc_s_105_cs_21(ctx: CaseContext) -> None:
         "TC_S_105: the station reports the state of charge of each slot",
         result.get("attributeStatus") in ("Accepted", "Success") and 0 <= soc < 96,
         f"result={result}",
+        fr="Part 6 (2.1) TC_S_105_CS, TC_S_105: the station reports the state of charge of each slot"
     )
     for name, value in (("TargetSoc", str(soc + 2)), ("MaxSoc", str(soc + 4))):
         reply = await ctx.csms.call(
@@ -547,7 +572,9 @@ async def tc_s_105_cs_21(ctx: CaseContext) -> None:
             },
         )
         status = ((reply.get("setVariableResult") or [{}])[0]).get("attributeStatus")
-        ctx.check_equal(f"TC_S_105: the {name} is accepted", status, "Accepted")
+        ctx.check_equal(f"TC_S_105: the {name} is accepted", status, "Accepted",
+            fr="Part 6 (2.1) TC_S_105_CS, TC_S_105: the  is accepted"
+        )
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)
     await ctx.cp.charge_battery(evse_id, percent_per_second=10.0)
@@ -565,6 +592,7 @@ async def tc_s_105_cs_21(ctx: CaseContext) -> None:
         "TC_S_105: the slot is freed when the battery reaches the target",
         bool(events) and statuses[-1:] == ["Available"],
         f"statuses={statuses} events={events[:1]}",
+        fr="Part 6 (2.1) TC_S_105_CS, TC_S_105: the slot is freed when the battery reaches the target"
     )
     stopped = [
         payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "EnergyLimitReached"

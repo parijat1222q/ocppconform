@@ -22,6 +22,5 @@
  "src/ocppconform/cases21/q_external_control.py": 12,
  "src/ocppconform/cases21/q_v2x.py": 4,
  "src/ocppconform/cases21/r_der.py": 35,
- "src/ocppconform/cases21/s_battery.py": 24,
  "src/ocppconform/cases21/shared_core_conditional.py": 2
 }
