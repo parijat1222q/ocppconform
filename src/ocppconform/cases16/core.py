@@ -497,12 +497,21 @@ async def tc_005_2_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
 
     ctx.check("the station sends StopTransaction when the EV side disconnects",
-              bool(ctx.cp_calls("StopTransaction")), f"{len(ctx.cp_calls('StopTransaction'))} stop(s)")
+              bool(ctx.cp_calls("StopTransaction")), f"{len(ctx.cp_calls('StopTransaction'))} stop(s)",
+        fr="OCTT 1.6 (2026-02) TC_005_2_CS, 1.6 §4.2.4 with StopTransactionOnEVSideDisconnect true: the"
+        "transaction is stopped"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Finishing or Available",
-              any(status in ("Finishing", "Available") for status in statuses), f"statuses {statuses}")
+              any(status in ("Finishing", "Available") for status in statuses), f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_005_2_CS, the connector reports Finishing or Available once the transaction"
+        "ended"
+    )
     ctx.check("the station does not release the connector", not ctx.cp.unlock_events,
-              f"unlocked connectors {ctx.cp.unlock_events}")
+              f"unlocked connectors {ctx.cp.unlock_events}",
+        fr="OCTT 1.6 (2026-02) TC_005_2_CS, 1.6 §4.2.4 with UnlockConnectorOnEVSideDisconnect false: the"
+        "connector is not released"
+    )
 
 
 @case16(
@@ -3859,17 +3868,26 @@ async def tc_087_cs(ctx: Case16Context) -> None:
     if session is not None and session.socket.tls is not None:
         certificate = session.socket.tls.peer_certificate
     ctx.check("the CSMS received a client certificate", certificate is not None,
-              f"certificate {certificate}")
+              f"certificate {certificate}",
+        fr="OCTT 1.6 (2026-02) TC_087_CS, 1.6 §4.1: with security profile 3 the station connects with a client"
+        "certificate"
+    )
     ctx.check("the client certificate is the one the station was given",
               certificate is not None and certificate.common_name == ctx.cp.cfg.identity,
-              f"commonName {getattr(certificate, 'common_name', None)!r}")
+              f"commonName {getattr(certificate, 'common_name', None)!r}",
+        fr="OCTT 1.6 (2026-02) TC_087_CS, the client certificate the CSMS receives is the one the station was"
+        "given"
+    )
     try:
         boot = await ctx.cp.boot()
     except Exception as exc:  # noqa: BLE001 - a refused handshake is the finding
         ctx.check("the station boots on that connection", False,
                   f"the connection was refused: {type(exc).__name__}: {exc}")
         return
-    ctx.check_equal("the station boots on that connection", boot.get("status"), "Accepted")
+    ctx.check_equal("the station boots on that connection", boot.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_087_CS, step 2: the BootNotification on the certificate connection is answered"
+        "Accepted"
+    )
 
 
 @case16(
