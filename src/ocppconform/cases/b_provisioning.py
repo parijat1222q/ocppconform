@@ -474,7 +474,12 @@ async def tc_b_30_cs(ctx: CaseContext) -> None:
         await ctx.cp.cold_boot()
     else:
         await ctx.cp.boot("PowerUp")
-    ctx.check_equal("the boot response is Rejected", ctx.cp.registration_status, "Rejected")
+    ctx.check_equal(
+        "the boot response is Rejected",
+        ctx.cp.registration_status,
+        "Rejected",
+        fr="Part 6 (2.0.1) TC_B_30_CS, step 2: the OCTT answers the BootNotificationRequest with status Rejected",
+    )
     response = await ctx.send("GetBaseReport", {"requestId": 1, "reportBase": "FullInventory"})
     # The station's answer to a CSMS request travels cp->csms, so a check that looked for
     # it among the csms->cp CALLRESULTs could never fail. The answer being a CALLERROR
@@ -488,9 +493,17 @@ async def tc_b_30_cs(ctx: CaseContext) -> None:
             "the station answers GetBaseReport with CALLERROR SecurityError or has disconnected",
             response.get("__error__") == "SecurityError" or not ctx.cp.online,
             f"error={response.get('__error__')} online={ctx.cp.online}",
+            fr="Part 6 (2.0.1) TC_B_30_CS, step 4 with the Edition 4 note: a station that has disconnected after the "
+            "Rejected boot is conformant, otherwise the request is answered SecurityError",
         )
     else:
-        ctx.check_equal("GetBaseReport is answered with CALLERROR SecurityError", response.get("__error__"), "SecurityError")
+        ctx.check_equal(
+            "GetBaseReport is answered with CALLERROR SecurityError",
+            response.get("__error__"),
+            "SecurityError",
+            fr="Part 6 (2.0.1) TC_B_30_CS, step 4: a request from the CSMS while the boot is Rejected is answered with "
+            "CALLERROR SecurityError",
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -1241,11 +1254,19 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
 async def tc_b_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "ConfigurationInventory", request_id=7)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal(
+        "GetBaseReportResponse status is Accepted",
+        result["response"].get("status"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_12_CS, tool validation on the GetBaseReportResponse: status Accepted for reportBase "
+        "ConfigurationInventory",
+    )
     ctx.check_equal(
         "the NotifyReport carries the requestId of the request",
         (result["reports"][0] if result["reports"] else {}).get("requestId"),
         7,
+        fr="Part 6 (2.0.1) TC_B_12_CS, tool validation on the NotifyReportRequest: requestId is the requestId of the "
+        "GetBaseReportRequest",
     )
     _report_shape_checks(ctx, result, "ConfigurationInventory")
     mutabilities = {
@@ -1255,6 +1276,7 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
         "every reported variable is ReadWrite or WriteOnly",
         mutabilities <= {"ReadWrite", "WriteOnly"},
         f"mutability values={sorted(m for m in mutabilities if m)}",
+        fr="Part 6 (2.0.1) TC_B_12_CS, a ConfigurationInventory report carries only ReadWrite and WriteOnly variables",
     )
 
 
