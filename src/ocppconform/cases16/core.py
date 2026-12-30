@@ -799,18 +799,29 @@ async def tc_011_1_cs(ctx: Case16Context) -> None:
 async def tc_011_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("RemoteStartTransaction", {"idTag": ctx.cp.cfg.id_tag, "connectorId": 1})
-    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStartTransaction", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_011_2_CS, step 4 tool validation: RemoteStartTransaction.conf status is"
+        "Accepted"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing after the RemoteStartTransaction",
-              "Preparing" in statuses, f"statuses {statuses}")
+              "Preparing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_011_2_CS, step 5 tool validation: StatusNotification.req status is Preparing"
+    )
 
     await ctx.cp.remote_start_timeout(1, seconds=0.3)
     await ctx.settle(0.1)
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Available once ConnectionTimeOut has passed",
-              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}")
+              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_011_2_CS, step 7 tool validation: StatusNotification.req status is Available"
+        "once ConnectionTimeOut has passed"
+    )
     ctx.check("no transaction is started", not ctx.cp_calls("StartTransaction"),
-              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)")
+              f"{len(ctx.cp_calls('StartTransaction'))} StartTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_011_2_CS, expected result: no transaction starts because the cable never"
+        "arrived"
+    )
 
 
 @case16(
@@ -1404,7 +1415,9 @@ async def tc_030_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.status_notification(1, "Available")
     answer = await ctx.send("UnlockConnector", {"connectorId": 1})
-    ctx.check_equal("the station answers UnlockConnector with UnlockFailed", answer.get("status"), "UnlockFailed")
+    ctx.check_equal("the station answers UnlockConnector with UnlockFailed", answer.get("status"), "UnlockFailed",
+        fr="OCTT 1.6 (2026-02) TC_030_CS, step 2 tool validation: UnlockConnector.conf status is UnlockFailed"
+    )
     await ctx.settle(0.3)
     reported = [call["payload"] for call in ctx.cp_calls("StatusNotification")
                 if (call["payload"] or {}).get("connectorId") == 1]
@@ -1415,6 +1428,8 @@ async def tc_030_cs(ctx: Case16Context) -> None:
         "the connector reports Faulted after the failed unlock, and the CSMS answers",
         bool(reported) and reported[-1].get("status") in allowed,
         f"statuses {[payload.get('status') for payload in reported]}",
+        fr="OCTT 1.6 (2026-02) TC_030_CS, steps 3 and 4: the connector reports Faulted or keeps its current"
+        "status, as the document allows"
     )
 
 
