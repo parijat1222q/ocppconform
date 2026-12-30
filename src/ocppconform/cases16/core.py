@@ -4232,15 +4232,22 @@ async def tc_083_cs(ctx: Case16Context) -> None:
     await cp.boot()
 
     answer = await ctx.send("ChangeConfiguration", {"key": "SecurityProfile", "value": "2"})
-    ctx.check_in("the station accepts the higher security profile", answer.get("status"), ("Accepted", "RebootRequired"))
+    ctx.check_in("the station accepts the higher security profile", answer.get("status"), ("Accepted", "RebootRequired"),
+        fr="OCTT 1.6 (2026-02) TC_083_CS, step 2 tool validation: ChangeConfiguration.conf status is Accepted or"
+        "RebootRequired"
+    )
 
     reset = await ctx.send("Reset", {"type": "Hard"})
-    ctx.check_equal("the station accepts a hard reset", reset.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a hard reset", reset.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_083_CS, step 4 tool validation: Reset.conf status is Accepted"
+    )
 
     try:
         await csms.wait_for_calls("BootNotification", 2, timeout=5.0)
         booted = csms.last("BootNotification")
-        ctx.check_equal("the station boots again after the reset", (booted or {}).get("response", {}).get("status"), "Accepted")
+        ctx.check_equal("the station boots again after the reset", (booted or {}).get("response", {}).get("status"), "Accepted",
+            fr="OCTT 1.6 (2026-02) TC_083_CS, step 5: the Charge Point sends a BootNotification.req after the reset"
+        )
     except TimeoutError as exc:
         ctx.check("the station boots again after the reset", False, str(exc))
 
@@ -4253,6 +4260,8 @@ async def tc_083_cs(ctx: Case16Context) -> None:
         "the station reports every connector Available after the reboot",
         set(cp.cfg.connectors) <= available,
         f"available {sorted(available)}, connectors {list(cp.cfg.connectors)}",
+        fr="OCTT 1.6 (2026-02) TC_083_CS, step 6: the Charge Point reports the state of its connectors after the"
+        "reboot"
     )
 
     async def drop() -> None:
@@ -4269,6 +4278,8 @@ async def tc_083_cs(ctx: Case16Context) -> None:
         "the station does not come back on security profile 1",
         len(csms.connections) == accepted_before and not cp.online.is_set(),
         f"attempts: {errors}",
+        fr="OCTT 1.6 (2026-02) TC_083_CS, 1.6 §4.6: the station uses the security profile it was given, not the"
+        "one it is leaving"
     )
 
     # The CSMS comes up on profile 2, which is the profile the station now has.
@@ -4283,10 +4294,17 @@ async def tc_083_cs(ctx: Case16Context) -> None:
     except Exception as exc:  # noqa: BLE001 - a station that cannot get back is the finding
         came_back = False
         detail = f"{type(exc).__name__}: {exc}"
-    ctx.check("the station reconnects using security profile 2", came_back, detail or f"url {cp.url}")
+    ctx.check("the station reconnects using security profile 2", came_back, detail or f"url {cp.url}",
+        fr="OCTT 1.6 (2026-02) TC_083_CS, the station reconnects with the higher security profile"
+    )
     ctx.check("the CSMS sees the connection arrive over TLS", csms.tls_connections >= 1,
-              f"tls connections {csms.tls_connections}")
-    ctx.check_equal("the station boots on the upgraded connection", cp.registration_status, "Accepted")
+              f"tls connections {csms.tls_connections}",
+        fr="OCTT 1.6 (2026-02) TC_083_CS, the connection to the CSMS uses TLS, which is what security profile 2"
+        "means"
+    )
+    ctx.check_equal("the station boots on the upgraded connection", cp.registration_status, "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_083_CS, step 5: the boot on the upgraded connection is answered Accepted"
+    )
 
 
 @case16(
