@@ -4334,8 +4334,16 @@ async def tc_083_cs(ctx: Case16Context) -> None:
 async def tc_084_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     ctx.check_equal("the station is connected with security profile 2",
-                    ctx.cp.configuration.get("SecurityProfile"), "2")
+                    ctx.cp.configuration.get("SecurityProfile"), "2",
+        fr="OCTT 1.6 (2026-02) TC_084_CS, the station is connected with security profile 2 before the downgrade"
+        "is attempted"
+    )
     answer = await ctx.send("ChangeConfiguration", {"key": "SecurityProfile", "value": "1"})
-    ctx.check_equal("the station rejects the lower security profile", answer.get("status"), "Rejected")
+    ctx.check_equal("the station rejects the lower security profile", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_084_CS, 1.6 §4.6 ChangeConfiguration: a station refuses to lower its security"
+        "profile"
+    )
     ctx.check_equal("the station keeps its security profile",
-                    ctx.cp.configuration.get("SecurityProfile"), "2")
+                    ctx.cp.configuration.get("SecurityProfile"), "2",
+        fr="OCTT 1.6 (2026-02) TC_084_CS, the rejected change leaves SecurityProfile at 2"
+    )
