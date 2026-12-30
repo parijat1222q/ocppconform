@@ -1283,13 +1283,27 @@ async def tc_k_52_cs_21(ctx: CaseContext) -> None:
             "chargingProfile": {"chargingProfilePurpose": "ChargingStationExternalConstraints"},
         },
     )
-    ctx.check_equal("K52: GetChargingProfilesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K52: GetChargingProfilesResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_52_CS, tool validation on the GetChargingProfilesResponse (status Accepted)",
+    )
     await ctx.settle(0.3)
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
-    ctx.check("K52: a ReportChargingProfilesRequest was sent", bool(reports), "no report was sent")
+    ctx.check(
+        "K52: a ReportChargingProfilesRequest was sent",
+        bool(reports),
+        "no report was sent",
+        fr="Part 6 TC_K_52_CS, the station answers a GetChargingProfiles query with a ReportChargingProfilesRequest",
+    )
     if reports:
         ctx.check_equal(
-            "K52: the report carries the request id of the request", reports[0].get("requestId"), 5201
+            "K52: the report carries the request id of the request",
+            reports[0].get("requestId"),
+            5201,
+            fr="Part 6 TC_K_52_CS, tool validation on the ReportChargingProfilesRequest (requestId is the requestId of the "
+            "GetChargingProfilesRequest)",
         )
     purposes = [
         profile.get("chargingProfilePurpose")
@@ -1300,6 +1314,8 @@ async def tc_k_52_cs_21(ctx: CaseContext) -> None:
         "K52: at least one ChargingStationExternalConstraints profile is reported",
         "ChargingStationExternalConstraints" in purposes,
         f"purposes={purposes}",
+        fr="Part 6 TC_K_52_CS, the query filters on chargingProfilePurpose ChargingStationExternalConstraints and the report "
+        "carries the profiles that match",
     )
     check_station_payloads(ctx, "tc_k_52_cs_21")
 
@@ -3263,9 +3279,20 @@ async def tc_k_136_cs_21(ctx: CaseContext) -> None:
         "K136: SetVariables accepts the time offset and names the component and variable it set",
         zone.get("attributeStatus"),
         "Accepted",
+        fr="Part 6 TC_K_136_CS, tool validation on the SetVariablesResponse (attributeStatus Accepted for ClockCtrlr.TimeOffset)",
     )
-    ctx.check_equal("K136: the variable set is the clock's offset", (zone.get("component") or {}).get("name"), "ClockCtrlr")
-    ctx.check_equal("K136: the variable set is TimeOffset", (zone.get("variable") or {}).get("name"), "TimeOffset")
+    ctx.check_equal(
+        "K136: the variable set is the clock's offset",
+        (zone.get("component") or {}).get("name"),
+        "ClockCtrlr",
+        fr="Part 6 TC_K_136_CS, tool validation on the SetVariablesResponse (the result names the component it set)",
+    )
+    ctx.check_equal(
+        "K136: the variable set is TimeOffset",
+        (zone.get("variable") or {}).get("name"),
+        "TimeOffset",
+        fr="Part 6 TC_K_136_CS, tool validation on the SetVariablesResponse (the result names the variable it set)",
+    )
     local_start = (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=2, minutes=10)).replace(tzinfo=timezone(timedelta(hours=2)))
     profile = await ctx.send(
         "SetChargingProfile",
@@ -3286,11 +3313,21 @@ async def tc_k_136_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K136: the local-time profile is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K136: the local-time profile is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_136_CS, the profile with useLocalTime true and a local startSchedule is installed (status Accepted)",
+    )
     report = await ctx.send(
         "GetChargingProfiles", {"requestId": 13601, "chargingProfile": {"chargingProfileId": [1361]}}
     )
-    ctx.check_equal("K136: the profile can be read back", report.get("status"), "Accepted")
+    ctx.check_equal(
+        "K136: the profile can be read back",
+        report.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_136_CS, the GetChargingProfiles query for the local-time profile is answered",
+    )
     await ctx.settle(0.3)
     reported = _reported_profile(ctx, 13601)
     start = _schedule(reported).get("startSchedule")
