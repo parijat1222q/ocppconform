@@ -35,7 +35,7 @@
  "src/ocppconform/cases21/k_charging.py": 207,
  "src/ocppconform/cases21/m_certificates.py": 16,
  "src/ocppconform/cases21/n_diagnostics.py": 34,
- "src/ocppconform/cases21/o_display.py": 32,
+ "src/ocppconform/cases21/o_display.py": 30,
  "src/ocppconform/cases21/q_bpt.py": 30,
  "src/ocppconform/cases21/q_external_control.py": 18,
  "src/ocppconform/cases21/q_v2x.py": 58,
