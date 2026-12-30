@@ -524,10 +524,31 @@ async def tc_b_06_cs(ctx: CaseContext) -> None:
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
     result = results[0]
-    ctx.check_equal("attributeStatus is Accepted", result.get("attributeStatus"), "Accepted")
-    ctx.check_equal("attributeType echoes Actual", result.get("attributeType"), "Actual")
-    ctx.check_equal("attributeValue is 300", result.get("attributeValue"), "300")
-    ctx.check_equal("component and variable names are echoed", (result.get("component", {}).get("name"), result.get("variable", {}).get("name")), ("OCPPCommCtrlr", "OfflineThreshold"))
+    ctx.check_equal(
+        "attributeStatus is Accepted",
+        result.get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_06_CS (Table 20), step 2: GetVariablesResponse attributeStatus Accepted",
+    )
+    ctx.check_equal(
+        "attributeType echoes Actual",
+        result.get("attributeType"),
+        "Actual",
+        fr="Part 6 (2.0.1) TC_B_06_CS (Table 20), step 2: GetVariablesResponse attributeType Actual",
+    )
+    ctx.check_equal(
+        "attributeValue is 300",
+        result.get("attributeValue"),
+        "300",
+        fr="Part 6 (2.0.1) TC_B_06_CS (Table 20), step 2: GetVariablesResponse attributeValue 300 for OCPPCommCtrlr.OfflineThreshold",
+    )
+    ctx.check_equal(
+        "component and variable names are echoed",
+        (result.get("component", {}).get("name"), result.get("variable", {}).get("name")),
+        ("OCPPCommCtrlr", "OfflineThreshold"),
+        fr="Part 6 (2.0.1) TC_B_06_CS (Table 20), step 2: GetVariablesResponse names component OCPPCommCtrlr and variable "
+        "OfflineThreshold",
+    )
 
 
 @case(
@@ -576,6 +597,7 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
         "the values the case asserts are established first: both SetVariables are Accepted",
         [result.get("attributeStatus") for result in set_results],
         ["Accepted", "Accepted"],
+        fr="Part 6 (2.0.1) TC_B_07_CS (Table 21), the values the table asserts are the ones the case sets before it reads them",
     )
     results = await _get(
         ctx,
@@ -584,15 +606,26 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
             ("AuthCtrlr", "LocalAuthorizeOffline", None, "Actual"),
         ],
     )
-    ctx.check_equal("the response carries one result per requested variable", len(results), 2)
+    ctx.check_equal(
+        "the response carries one result per requested variable",
+        len(results),
+        2,
+        fr="Part 6 (2.0.1) TC_B_07_CS (Table 21), step 2: GetVariablesResponse carries GetVariableResultType[0] and [1]",
+    )
     statuses = [result.get("attributeStatus") for result in results]
     ctx.check(
         "both results are Accepted",
         statuses == ["Accepted", "Accepted"],
         f"attributeStatus values={statuses}",
+        fr="Part 6 (2.0.1) TC_B_07_CS (Table 21), step 2: both results have attributeStatus Accepted",
     )
     values = {result.get("variable", {}).get("name"): result.get("attributeValue") for result in results}
-    ctx.check_equal("OfflineThreshold reads 300 and LocalAuthorizeOffline reads true", values, wanted)
+    ctx.check_equal(
+        "OfflineThreshold reads 300 and LocalAuthorizeOffline reads true",
+        values,
+        wanted,
+        fr="Part 6 (2.0.1) TC_B_07_CS (Table 21), step 2: OfflineThreshold reads 300 and AuthCtrlr.LocalAuthorizeOffline reads true",
+    )
     restore = [
         (component, variable, originals[variable], "Actual")
         for component, variable in variables
