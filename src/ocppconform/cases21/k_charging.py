@@ -2680,7 +2680,12 @@ async def tc_k_124_cs_21(ctx: CaseContext) -> None:
                 "chargingProfile": {"chargingProfilePurpose": "ChargingStationExternalConstraints"},
             },
         )
-        ctx.check_equal(f"K124: GetChargingProfiles answers {answer.get('status')}", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            f"K124: GetChargingProfiles answers {answer.get('status')}",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_124_CS, the GetChargingProfiles query for external constraints is answered",
+        )
         await ctx.settle(0.3)
         return [
             profile
@@ -2690,15 +2695,27 @@ async def tc_k_124_cs_21(ctx: CaseContext) -> None:
         ]
 
     first = await reported(12401)
-    ctx.check("K124: the report carries an external constraint", bool(first), "no constraint reported")
+    ctx.check(
+        "K124: the report carries an external constraint",
+        bool(first),
+        "no constraint reported",
+        fr="Part 6 TC_K_124_CS, tool validation on the ReportChargingProfilesRequest (the constraint the EMS set is reported)",
+    )
     if first:
         periods = _schedule(first[0]).get("chargingSchedulePeriod") or [{}]
         ctx.check_equal(
             "K124: the report carries the external constraint with the limit the EMS set",
             periods[0].get("limit"),
             6.0,
+            fr="Part 6 TC_K_124_CS, tool validation on the ReportChargingProfilesRequest (chargingSchedulePeriod limit is the "
+            "limit the EMS set)",
         )
-        ctx.check_equal("K124: the first constraint starts at period 0", periods[0].get("startPeriod"), 0)
+        ctx.check_equal(
+            "K124: the first constraint starts at period 0",
+            periods[0].get("startPeriod"),
+            0,
+            fr="Part 6 TC_K_124_CS, tool validation on the ReportChargingProfilesRequest (the first period starts at 0)",
+        )
     first_id = first[0].get("id") if first else None
     await ctx.cp.apply_external_limit(7.0)
     second = await reported(12402)
@@ -2713,10 +2730,18 @@ async def tc_k_124_cs_21(ctx: CaseContext) -> None:
         "K124: the second report carries a different constraint with the new limit",
         bool(fresh),
         f"first_id={first_id} second={[(p.get('id'), p.get('chargingSchedule')) for p in second]}",
+        fr="Part 6 TC_K_124_CS, a second external constraint from the EMS is reported as a different profile, not as a "
+        "change to the first",
     )
     if fresh:
         periods = _schedule(fresh[0]).get("chargingSchedulePeriod") or [{}]
-        ctx.check_equal("K124: the new limit is the one the EMS set", periods[0].get("limit"), 7.0)
+        ctx.check_equal(
+            "K124: the new limit is the one the EMS set",
+            periods[0].get("limit"),
+            7.0,
+            fr="Part 6 TC_K_124_CS, tool validation on the ReportChargingProfilesRequest (the new constraint carries the new "
+            "limit)",
+        )
     check_station_payloads(ctx, "tc_k_124_cs_21")
 
 
@@ -2781,13 +2806,24 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
     }
     for label, payload in (("the setpoint profile", setpoint_profile), ("the limits profile", limits_profile)):
         answer = await ctx.send("SetChargingProfile", payload)
-        ctx.check_equal(f"K125: {label} is accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            f"K125: {label} is accepted",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_125_CS, the dynamic ChargingStationMaxProfile with a setpoint or with limits is installed "
+            "(status Accepted)",
+        )
     if ctx.cp.faults.on("dynamic_profile_flattened"):
         for stored in ctx.cp.charging_profiles.values():
             for period in (_schedule(stored).get("chargingSchedulePeriod") or []):
                 period.pop("operationMode", None)
     answer = await ctx.send("GetChargingProfiles", {"requestId": 12501, "evseId": 0, "chargingProfile": {}})
-    ctx.check_equal("K125: GetChargingProfiles answers", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "K125: GetChargingProfiles answers",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_125_CS, the GetChargingProfiles query for the station's dynamic profiles is answered",
+    )
     await ctx.settle(0.4)
     profiles = {
         profile.get("id"): profile
@@ -2795,7 +2831,12 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
         if (frame.payload or {}).get("requestId") == 12501
         for profile in ((frame.payload or {}).get("chargingProfile") or [])
     }
-    ctx.check_equal("K125: both profiles are reported for the station", sorted(profiles), [1251, 1252])
+    ctx.check_equal(
+        "K125: both profiles are reported for the station",
+        sorted(profiles),
+        [1251, 1252],
+        fr="Part 6 TC_K_125_CS, tool validation on the ReportChargingProfilesRequest (both dynamic profiles are reported)",
+    )
     first = _schedule(profiles.get(1251)).get("chargingSchedulePeriod") or [{}]
     ctx.check(
         "K125: the setpoint profile keeps its operation mode and its setpoint without a limit",
