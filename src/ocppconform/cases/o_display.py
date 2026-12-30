@@ -356,9 +356,14 @@ async def run_o_08_cs(ctx: CaseContext) -> None:
         response = await ctx.send(
             "SetDisplayMessage", {"message": _message(message_id, priority, f"message {message_id}")}
         )
-        ctx.check_equal(f"setup: message {message_id} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(f"setup: message {message_id} is accepted", response.get("status"), "Accepted",
+            fr="Part 6 (2.0.1) TC_O_08_CS, the case installs the messages it queries, each SetDisplayMessage"
+            "answered Accepted"
+        )
     response = await ctx.send("GetDisplayMessages", {"requestId": 108, "priority": _normal_priority(ctx)})
-    ctx.check_equal("O08: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O08: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_08_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 108) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
@@ -394,11 +399,15 @@ async def run_o_09_cs(ctx: CaseContext) -> None:
         response = await ctx.send("SetDisplayMessage", {"message": message})
         ctx.check_equal(f"setup: message {message_id} is accepted", response.get("status"), "Accepted")
     response = await ctx.send("GetDisplayMessages", {"requestId": 109, "state": "Faulted"})
-    ctx.check_equal("O09: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O09: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_09_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 109) for message in report.get("messageInfo") or []]
     ids = [message.get("id") for message in messages]
-    ctx.check("O09: only the messages in the requested state are reported", ids == [2], f"ids={ids}")
+    ctx.check("O09: only the messages in the requested state are reported", ids == [2], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_09_CS, only the messages in the requested state are reported"
+    )
 
 
 @case(
