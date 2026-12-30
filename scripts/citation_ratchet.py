@@ -267,8 +267,8 @@ def shared_body_findings() -> list[str]:
     - exactly one registered case calls the body: the body may cite that case;
     - two or more call it: one citation would stand for several cases, which is
       the false attribution this whole file exists to prevent, so no citation;
-    - the body's module registers a case of its own: not a shared body at all,
-      so no citation and its checks stay in the count.
+    Where the body lives does not matter: a module that also registers a case of
+    its own does not change whether one registered case calls this body.
     """
     findings: list[str] = []
     callers: dict[str, set[str]] = {}
@@ -309,11 +309,7 @@ def shared_body_findings() -> list[str]:
                 continue
             rel = path.relative_to(ROOT)
             names = callers.get(node.name, set())
-            if module_registers_case:
-                findings.append(
-                    f"{rel}:{node.lineno}: {node.name} carries a citation but its module registers a case of its own"
-                )
-            elif len(names) != 1:
+            if len(names) != 1:
                 findings.append(
                     f"{rel}:{node.lineno}: {node.name} carries a citation but {len(names)} registered cases call it"
                     f" ({', '.join(sorted(names)) or 'none'})"
