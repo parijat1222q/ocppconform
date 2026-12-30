@@ -1172,6 +1172,8 @@ async def run_o_38_cs(ctx: CaseContext) -> None:
         "O38: the message is not on the display while the station is operative",
         ctx.cp.driver_display.get("message") != "out of service",
         f"display={ctx.cp.driver_display} state={ctx.cp.display_state()}",
+        fr="Part 6 (2.0.1) TC_O_38_CS, a message for state Unavailable is not shown while the connector is"
+        "operative"
     )
     await ctx.send("ChangeAvailability", {"operationalStatus": "Inoperative", "evse": {"id": 1, "connectorId": 1}})
     await ctx.settle(0.5)
@@ -1179,6 +1181,8 @@ async def run_o_38_cs(ctx: CaseContext) -> None:
         "O38: the message is on the display while the connector is inoperative",
         ctx.cp.driver_display.get("message"),
         "out of service",
+        fr="Part 6 (2.0.1) TC_O_38_CS, the message for state Unavailable is shown once the connector is"
+        "inoperative"
     )
     await ctx.send("ChangeAvailability", {"operationalStatus": "Operative", "evse": {"id": 1, "connectorId": 1}})
     await ctx.settle(0.5)
@@ -1186,6 +1190,7 @@ async def run_o_38_cs(ctx: CaseContext) -> None:
         "O38: the message is gone once the connector is operative again",
         ctx.cp.driver_display.get("message") != "out of service",
         f"display={ctx.cp.driver_display} state={ctx.cp.display_state()}",
+        fr="Part 6 (2.0.1) TC_O_38_CS, the message is no longer shown when the connector becomes operative again"
     )
 
 
