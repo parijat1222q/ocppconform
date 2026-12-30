@@ -116,7 +116,9 @@ async def tc_003_cs(ctx: Case16Context) -> None:
 
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing when the cable is plugged in",
-              "Preparing" in statuses, f"statuses {statuses}")
+              "Preparing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_003_CS, step 1 tool validation: StatusNotification.req status is Preparing"
+    )
 
     order = [call["action"] for call in ctx.cp.calls]
     ctx.check("the station authorizes the tag before it starts the transaction",
@@ -768,7 +770,10 @@ async def tc_010_cs(ctx: Case16Context) -> None:
 
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing when the cable is plugged in",
-              "Preparing" in statuses, f"statuses {statuses}")
+              "Preparing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_010_CS, step 3 tool validation: StatusNotification.req with the configured"
+        "connectorId"
+    )
     ctx.check("the station authorizes the tag the CSMS named",
               any(call["payload"].get("idTag") == ctx.cp.cfg.id_tag for call in ctx.cp_calls("Authorize")),
               f"authorized {[c['payload'].get('idTag') for c in ctx.cp_calls('Authorize')]}",
@@ -780,7 +785,10 @@ async def tc_010_cs(ctx: Case16Context) -> None:
               and starts[0]["payload"].get("connectorId") == 1,
               f"payload {starts[0]['payload'] if starts else None}",
               fr="OCTT 1.6 (2026-02) TC_010_CS, step 9: the StartTransaction.req names the idTag and the connectorId")
-    ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Charging", "Charging" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_010_CS, step 11: the Charge Point sends a StatusNotification.req once the"
+        "transaction started"
+    )
 
 
 @case16(
