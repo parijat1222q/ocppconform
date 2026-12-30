@@ -334,6 +334,34 @@ def shared_body_findings() -> list[str]:
     return findings
 
 
+def malformed_citations() -> list[str]:
+    """An fr= whose text has a gap where the check's own words had a value.
+
+    A check title assembled at run time (f"the {kind} is refused") loses its
+    interpolated part when a citation is derived from it, leaving a double space:
+    "the  is refused". The citation then says something the check does not, and
+    nothing else notices, because a citation is never read by an assertion.
+    """
+    found: list[str] = []
+    for root in CASE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                PARSE_ERRORS.add(f"{path}: {exc}")
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                for keyword in node.keywords:
+                    if keyword.arg != "fr" or not isinstance(keyword.value, ast.Constant):
+                        continue
+                    text = str(keyword.value.value)
+                    if "  " in text:
+                        found.append(f"{path.relative_to(ROOT)}:{node.lineno}: fr= has a gap: {text[:90]!r}")
+    return found
+
+
 def misplaced_citations() -> list[str]:
     """fr= on a call to a bare local function.
 
@@ -382,6 +410,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  SHARED BODY {message}", file=sys.stderr)
         print("refusing to count: a shared body cites only the one case that calls it", file=sys.stderr)
         return 6
+    malformed = malformed_citations()
+    if malformed:
+        for message in malformed:
+            print(f"  MALFORMED CITATION {message}", file=sys.stderr)
+        print("refusing to count: a citation with a gap names nothing the check says", file=sys.stderr)
+        return 7
     misplaced = misplaced_citations()
     if misplaced:
         for message in misplaced:

@@ -171,7 +171,7 @@ async def tc_q_100_cs_21(ctx: CaseContext) -> None:
             f"Q100: the {event_type} event carries the configured V2X measurands and the imported energy",
             set(configured) <= seen and "Energy.Active.Import.Register" in seen,
             f"measurands={sorted(seen)} configured={configured}",
-            fr="Part 6 (2.1) TC_Q_100_CS, the  event carries the configured V2X measurands and the imported energy"
+            fr="Part 6 (2.1) TC_Q_100_CS, the charging event carries the configured V2X measurands and the imported energy"
         )
     check_station_payloads(ctx, "tc_q_100_cs_21")
 
@@ -639,13 +639,13 @@ async def tc_q_127_cs_21(ctx: CaseContext) -> None:
     for index, (label, values) in enumerate(families, start=1):
         answer = await ctx.send("SetChargingProfile", payload(1270 + index, **values))
         ctx.check_equal(f"Q127: a period with {label} is rejected", answer.get("status"), "Rejected",
-            fr="Part 6 (2.1) TC_Q_127_CS, a period with  is rejected"
+            fr="Part 6 (2.1) TC_Q_127_CS, a period with an invalid value is rejected"
         )
         ctx.check_equal(
             f"Q127: the {label} rejection names an invalid schedule",
             (answer.get("statusInfo") or {}).get("reasonCode"),
             "InvalidSchedule",
-            fr="Part 6 (2.1) TC_Q_127_CS, the  rejection names an invalid schedule"
+            fr="Part 6 (2.1) TC_Q_127_CS, the period rejection names an invalid schedule"
         )
     empty = await ctx.send("SetChargingProfile", payload(1279))
     ctx.check_equal("Q127: an Idle period that asks for nothing is accepted", empty.get("status"), "Accepted",
@@ -969,7 +969,7 @@ async def tc_q_119_cs_21(ctx: CaseContext) -> None:
             response.get("status") == "Rejected"
             and (response.get("statusInfo") or {}).get("reasonCode") == reason,
             f"response={response}",
-            fr="Part 6 (2.1) TC_Q_119_CS, TC_Q_119:  is refused as"
+            fr="Part 6 (2.1) TC_Q_119_CS, the profile is refused as"
         )
     accepted = await answer(profile_id=799)
     ctx.check_equal("TC_Q_119: a complete profile is accepted", accepted.get("status"), "Accepted",
@@ -1170,7 +1170,7 @@ async def tc_q_122_cs_21(ctx: CaseContext) -> None:
             profile_response.get("status") == "Rejected"
             and (profile_response.get("statusInfo") or {}).get("reasonCode") == "MissingDevModelInfo",
             f"response={profile_response}",
-            fr="Part 6 (2.1) TC_Q_122_CS, TC_Q_122: an empty  refuses the profile"
+            fr="Part 6 (2.1) TC_Q_122_CS, an empty schedule refuses the profile"
         )
     restored = await set_thresholds(defaults)
     statuses = [item.get("attributeStatus") for item in restored.get("setVariableResult") or []]

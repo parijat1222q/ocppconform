@@ -121,7 +121,7 @@ async def tc_r_100_cs_21(ctx: CaseContext) -> None:
         response = await ctx.send("GetDERControl", {"requestId": request_id, "isDefault": is_default})
         ctx.check_equal(
             f"R100: GetDERControlResponse for the {is_default} set is Accepted", response.get("status"), "Accepted",
-            fr="Part 6 (2.1) TC_R_100_CS, GetDERControlResponse for the  set is Accepted"
+            fr="Part 6 (2.1) TC_R_100_CS, GetDERControlResponse for the requested set is Accepted"
         )
         await common.wait_until(
             lambda rid=request_id: any(
@@ -672,7 +672,7 @@ async def tc_r_108_cs_21(ctx: CaseContext) -> None:
             "SetDERControl", _control(f"control{index}", is_default=False, priority=6, control_type=control_type)
         )
         ctx.check_equal(f"R108: control{index} of type {control_type} is accepted", response.get("status"), "Accepted",
-            fr="Part 6 (2.1) TC_R_108_CS, control of type  is accepted"
+            fr="Part 6 (2.1) TC_R_108_CS, control of the requested type is accepted"
         )
         await common.wait_until(lambda t=control_type: bool(_alarms(t, ended=False)), timeout=10.0)
         started = _alarms(control_type, ended=False)

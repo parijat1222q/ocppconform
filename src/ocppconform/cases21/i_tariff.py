@@ -604,7 +604,7 @@ async def tc_i_110_cs_21(ctx: CaseContext) -> None:
             tariff["validFrom"] = (now + timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
         answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
         ctx.check_equal(f"TC_I_110: tariff {suffix} is accepted", answer.get("status"), "Accepted",
-            fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: tariff  is accepted"
+            fr="Part 6 (2.1) TC_I_110_CS, TC_I_110: the tariff is accepted"
         )
     first = await ctx.csms.call("ClearTariffs", {"evseId": 0, "tariffIds": ["Test System1B", "Test System1A"]})
     results = first.get("clearTariffsResult") or []

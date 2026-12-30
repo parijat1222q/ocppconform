@@ -423,7 +423,7 @@ async def run_n_63_cs(ctx: CaseContext) -> None:
             {"certificateType": certificate_type, "certificate": (CERT_DIR / f"{name}.pem").read_text(encoding="utf-8")},
         )
         ctx.check_equal(f"setup: the {certificate_type} is installed", response.get("status"), "Accepted",
-            fr="Part 6 (2.0.1) TC_N_63_CS, setup: the  is installed"
+            fr="Part 6 (2.0.1) TC_N_63_CS, setup: the requested certificate is installed"
         )
     ctx.check_equal(
         "setup: the station holds the contract certificate",

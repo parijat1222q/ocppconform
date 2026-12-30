@@ -305,7 +305,7 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
                 f"A05: a certificate with a {label} is refused",
                 any(kind == "InvalidCsmsCertificate" for _url, kind, _detail in refusals),
                 f"recorded TLS failures={refusals}",
-                fr="Part 6 (2023-06-30) TC_A_05_CS, a certificate with a  is refused"
+                fr="Part 6 (2023-06-30) TC_A_05_CS, a certificate with a wrong subject key identifier is refused"
             )
             reported = [
                 frame
@@ -314,7 +314,7 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
             ]
             if len(reported) > len(reported_before):
                 ctx.check(f"A05: the {label} refusal is reported with InvalidCsmsCertificate", True, "",
-                    fr="Part 6 (2023-06-30) TC_A_05_CS, the  refusal is reported with InvalidCsmsCertificate"
+                    fr="Part 6 (2023-06-30) TC_A_05_CS, the certificate refusal is reported with InvalidCsmsCertificate"
                 )
             else:
                 pending.append(label)

@@ -573,7 +573,7 @@ async def tc_s_105_cs_21(ctx: CaseContext) -> None:
         )
         status = ((reply.get("setVariableResult") or [{}])[0]).get("attributeStatus")
         ctx.check_equal(f"TC_S_105: the {name} is accepted", status, "Accepted",
-            fr="Part 6 (2.1) TC_S_105_CS, TC_S_105: the  is accepted"
+            fr="Part 6 (2.1) TC_S_105_CS, the request is accepted"
         )
     await common.ev_connected_pre_session(ctx)
     await common.energy_transfer_started(ctx)

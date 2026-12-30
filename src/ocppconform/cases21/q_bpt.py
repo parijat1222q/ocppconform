@@ -793,7 +793,7 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
     for profile, label in ((base, "the profile underneath"), (frequency, "the frequency-support profile")):
         answer = await ctx.csms.call("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
         ctx.check_equal(f"TC_Q_118: {label} is accepted", answer.get("status"), "Accepted",
-            fr="Part 6 (2.1) TC_Q_118_CS, TC_Q_118:  is accepted"
+            fr="Part 6 (2.1) TC_Q_118_CS, the profile is accepted"
         )
     first = await ctx.csms.call(
         "GetCompositeSchedule", {"evseId": evse_id, "duration": 20, "chargingRateUnit": "W"}

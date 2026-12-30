@@ -427,7 +427,7 @@ async def tc_q_113_cs_21(ctx: CaseContext) -> None:
     for profile, label in ((base, "the profile underneath"), (external, "the external-limit profile")):
         answer = await ctx.csms.call("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
         ctx.check_equal(f"TC_Q_113: {label} is accepted", answer.get("status"), "Accepted",
-            fr="Part 6 (2.1) TC_Q_113_CS, TC_Q_113:  is accepted"
+            fr="Part 6 (2.1) TC_Q_113_CS, the control is accepted"
         )
     first = await ctx.csms.call("GetCompositeSchedule", {"evseId": evse_id, "duration": 20})
     first_period = ((first.get("schedule") or {}).get("chargingSchedulePeriod") or [{}])[0]

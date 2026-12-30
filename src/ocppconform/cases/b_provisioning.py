@@ -1634,7 +1634,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         f"{'out' if unplugged else 'still plugged in'}",
         expected_status in statuses[-3:],
         f"statuses after the reset={statuses}",
-        fr="Part 6 (2.0.1) TC_B_21_CS, the connector is reported  because the cable is"
+        fr="Part 6 (2.0.1) TC_B_21_CS, the connector is reported Unavailable because the cable is"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 splits step 9 by connector: the one that held the transaction reports
