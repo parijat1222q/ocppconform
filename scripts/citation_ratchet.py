@@ -43,6 +43,8 @@ def uncited_per_file() -> dict[str, int]:
     counts: dict[str, int] = {}
     for root in CASE_ROOTS:
         for path in sorted(root.rglob("*.py")):
+            if _is_helper_module(path):
+                continue
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
             except SyntaxError as exc:
@@ -191,6 +193,41 @@ def load_ledger() -> dict[str, int]:
     return json.loads(LEDGER.read_text(encoding="utf-8"))
 
 
+def _is_helper_module(path: Path) -> bool:
+    """A shared helper module, not a case module: _common.py, _schema_checks.py.
+
+    Its checks are preconditions every calling case inherits, so citing one to a
+    single case is the same false attribution as an underscore-named helper
+    function. Two guards keep the skip from hiding a case: no registered case may
+    live in such a module, and an fr= written inside one is refused outright.
+    """
+    return path.stem.startswith("_") and not path.stem.startswith("__")
+
+
+def helper_module_violations() -> list[str]:
+    found: list[str] = []
+    for root in CASE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            if not _is_helper_module(path):
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                PARSE_ERRORS.add(f"{path}: {exc}")
+                continue
+            rel = path.relative_to(ROOT)
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    for decorator in node.decorator_list:
+                        if isinstance(decorator, ast.Call) and getattr(
+                            decorator.func, "id", getattr(decorator.func, "attr", "")
+                        ) == "case":
+                            found.append(f"{rel}:{node.lineno}: registered case {node.name} in a helper module")
+                if isinstance(node, ast.Call) and any(k.arg == "fr" for k in node.keywords):
+                    found.append(f"{rel}:{node.lineno}: fr= written inside a helper module")
+    return found
+
+
 def misplaced_citations() -> list[str]:
     """fr= on a call to a bare local function.
 
@@ -227,6 +264,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  WILL NOT PARSE {message}", file=sys.stderr)
         print("refusing to count: a file that will not parse has no countable checks", file=sys.stderr)
         return 3
+    helper_problems = helper_module_violations()
+    if helper_problems:
+        for message in helper_problems:
+            print(f"  HELPER MODULE {message}", file=sys.stderr)
+        print("refusing to count: a shared helper module carries no case and no citation", file=sys.stderr)
+        return 5
     misplaced = misplaced_citations()
     if misplaced:
         for message in misplaced:

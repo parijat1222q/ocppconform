@@ -1,5 +1,4 @@
 {
- "src/ocppconform/cases/_common.py": 22,
  "src/ocppconform/cases/a_edition4.py": 9,
  "src/ocppconform/cases/c_edition4.py": 30,
  "src/ocppconform/cases/e_edition4.py": 10,
@@ -11,7 +10,6 @@
  "src/ocppconform/cases/p_custom_data.py": 2,
  "src/ocppconform/cases/p_data_transfer.py": 3,
  "src/ocppconform/cases16/schema_checks.py": 1,
- "src/ocppconform/cases21/_schema_checks.py": 2,
  "src/ocppconform/cases21/i_tariff.py": 44,
  "src/ocppconform/cases21/n_diagnostics.py": 2,
  "src/ocppconform/cases21/q_v2x.py": 4,
