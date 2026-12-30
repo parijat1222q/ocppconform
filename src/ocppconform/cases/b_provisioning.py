@@ -180,11 +180,13 @@ async def tc_b_01_cs(ctx: CaseContext) -> None:
             f"connectorStatus is a ConnectorStatusEnumType value (connector {connector[1]})",
             payload.get("connectorStatus"),
             CONNECTOR_STATUSES,
+            fr="Part 6 (2.0.1) TC_B_01_CS, connectorStatus is a ConnectorStatusEnumType value (connector )"
         )
         ctx.check(
             f"timestamp parses as RFC 3339 (connector {connector[1]})",
             common.parse_timestamp(payload.get("timestamp")) is not None,
             f"timestamp={payload.get('timestamp')!r}",
+            fr="Part 6 (2.0.1) TC_B_01_CS, timestamp parses as RFC 3339 (connector )"
         )
     ctx.check(
         "every reported connector is Available after boot",
@@ -650,6 +652,7 @@ async def tc_b_07_cs(ctx: CaseContext) -> None:
             "the values the station was configured with are put back",
             [result.get("attributeStatus") for result in restored],
             ["Accepted"] * len(restore),
+            fr="Part 6 (2.0.1) TC_B_07_CS, the values the station was configured with are put back"
         )
 
 
@@ -684,7 +687,9 @@ async def tc_b_32_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_B_32_CS, tool validation on the GetVariablesResponse: an unknown component is answered "
         "UnknownComponent",
     )
-    ctx.check_equal("the unknown component name is echoed back", results[0].get("component", {}).get("name"), "UnknownComponent")
+    ctx.check_equal("the unknown component name is echoed back", results[0].get("component", {}).get("name"), "UnknownComponent",
+        fr="Part 6 (2.0.1) TC_B_32_CS, the unknown component name is echoed back"
+    )
 
 
 @case(
@@ -1181,6 +1186,7 @@ async def tc_b_39_cs(ctx: CaseContext) -> None:
         "the value is unchanged",
         (got[0] if got else {}).get("attributeValue"),
         (before[0] if before else {}).get("attributeValue"),
+        fr="Part 6 (2.0.1) TC_B_39_CS, the value is unchanged"
     )
 
 
@@ -1322,7 +1328,9 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
 async def tc_b_13_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "FullInventory", request_id=9)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_13_CS, GetBaseReportResponse status is Accepted"
+    )
     _report_shape_checks(ctx, result, "FullInventory")
     mutabilities = {
         (entry.get("variableAttribute") or [{}])[0].get("mutability") for entry in result["entries"]
@@ -1331,6 +1339,7 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
         "ReadOnly variables are included",
         "ReadOnly" in mutabilities,
         f"mutability values={sorted(m for m in mutabilities if m)}",
+        fr="Part 6 (2.0.1) TC_B_13_CS, ReadOnly variables are included"
     )
 
 
@@ -1360,9 +1369,12 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
         "GetBaseReportResponse status is NotSupported for SummaryInventory",
         result["response"].get("status"),
         "NotSupported",
+        fr="Part 6 (2.0.1) TC_B_15_CS, GetBaseReportResponse status is NotSupported for SummaryInventory"
     )
     await ctx.settle(0.3)
-    ctx.check("no NotifyReportRequest follows", not result["reports"], f"{len(result['reports'])} NotifyReportRequest(s)")
+    ctx.check("no NotifyReportRequest follows", not result["reports"], f"{len(result['reports'])} NotifyReportRequest(s)",
+        fr="Part 6 (2.0.1) TC_B_15_CS, no NotifyReportRequest follows"
+    )
 
 
 @case(
@@ -1471,6 +1483,7 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
             "B53: every reported component/variable follows Edition 4's rule set",
             not problems,
             f"problems={problems[:8]}{'...' if len(problems) > 8 else ''}",
+            fr="Part 6 (2.0.1) TC_B_53_CS, every reported component/variable follows Edition 4's rule set"
         )
 
 
@@ -1523,10 +1536,14 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_20_CS, ResetResponse status is Accepted"
+    )
     await ctx.settle(0.6)
     boots = ctx.cp_calls("BootNotification")
-    ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)")
+    ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)",
+        fr="Part 6 (2.0.1) TC_B_20_CS, a BootNotificationRequest follows the reboot"
+    )
     # No boot-reason check here: Table 36's tool validations are step 2 (ResetResponse Accepted)
     # and step 5 (StatusNotification plus NotifyEvent). Tables 38 and 39 name "reason RemoteReset"
     # at their own steps; Table 36 does not.
@@ -1535,6 +1552,7 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
         "every connector is reported Available with a NotifyEvent delta",
         bool(status) and (status[-1].payload or {}).get("connectorStatus") == "Available",
         f"last status={(status[-1].payload if status else None)}",
+        fr="Part 6 (2.0.1) TC_B_20_CS, every connector is reported Available with a NotifyEvent delta"
     )
 
 
@@ -1578,6 +1596,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         "the transaction is not ended by the reset itself",
         len(ctx.cp_calls("TransactionEvent")),
         events_before,
+        fr="Part 6 (2.0.1) TC_B_21_CS, the transaction is not ended by the reset itself"
     )
     await common.stop_authorized(ctx)
     # Errata 2026-11 6.2.2: "If the TxStopPoint contains EnergyTransfer, PowerPathClosed, or
@@ -1615,6 +1634,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         f"{'out' if unplugged else 'still plugged in'}",
         expected_status in statuses[-3:],
         f"statuses after the reset={statuses}",
+        fr="Part 6 (2.0.1) TC_B_21_CS, the connector is reported  because the cable is"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 splits step 9 by connector: the one that held the transaction reports
@@ -1631,11 +1651,13 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
             f"B21: the connector that held the transaction reports {expected_status}",
             latest.get(involved),
             expected_status,
+            fr="Part 6 (2.0.1) TC_B_21_CS, the connector that held the transaction reports"
         )
         ctx.check(
             "B21: other connectors of the same EVSE report Available or Unavailable",
             bool(others) and all(value in ("Available", "Unavailable") for value in others.values()),
             f"other connectors={others}",
+            fr="Part 6 (2.0.1) TC_B_21_CS, other connectors of the same EVSE report Available or Unavailable"
         )
         reported = [
             event
@@ -1649,6 +1671,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
             any(event.get("actualValue") in ("Available", "Unavailable") for event in reported)
             or any(event.get("actualValue") == "Occupied" for event in reported),
             f"availability events={[event.get('actualValue') for event in reported]}",
+            fr="Part 6 (2.0.1) TC_B_21_CS, a NotifyEvent reports the AvailabilityState of each connector"
         )
 
 
@@ -1733,6 +1756,7 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
             "B22: other connectors of the same EVSE report Available or Unavailable",
             bool(others) and all(value in ("Available", "Unavailable") for value in others.values()),
             f"other connectors={others}",
+            fr="Part 6 (2.0.1) TC_B_22_CS, other connectors of the same EVSE report Available or Unavailable"
         )
         availability = [
             event.get("actualValue")
@@ -1745,9 +1769,12 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
             "B22: the AvailabilityState NotifyEvent covers the connector and the others",
             "Occupied" in availability and any(value in ("Available", "Unavailable") for value in availability),
             f"availability values={availability}",
+            fr="Part 6 (2.0.1) TC_B_22_CS, the AvailabilityState NotifyEvent covers the connector and the others"
         )
     else:
-        ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available")
+        ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available",
+            fr="Part 6 (2.0.1) TC_B_22_CS, the other connector is reported Available"
+        )
 
 
 @case(
@@ -1781,7 +1808,9 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.3)
     statuses_before = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle"})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_23_CS, ResetResponse status is Accepted"
+    )
     await ctx.settle(0.6)
     ctx.check_equal(
         "the boot reason is RemoteReset",
@@ -1793,8 +1822,12 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
         (f.payload or {}).get("connectorId"): (f.payload or {}).get("connectorStatus")
         for f in ctx.cp_calls("StatusNotification")[statuses_before:]
     }
-    ctx.check_equal("the unavailable connector is still reported Unavailable after the reboot", statuses.get(1), "Unavailable")
-    ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available")
+    ctx.check_equal("the unavailable connector is still reported Unavailable after the reboot", statuses.get(1), "Unavailable",
+        fr="Part 6 (2.0.1) TC_B_23_CS, the unavailable connector is still reported Unavailable after the reboot"
+    )
+    ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available",
+        fr="Part 6 (2.0.1) TC_B_23_CS, the other connector is reported Available"
+    )
 
 
 @case(
@@ -1879,11 +1912,13 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
             "B41: each connector that held a transaction reports Occupied",
             all(latest.get(key) == "Occupied" for key in involved),
             f"involved connectors={ {key: latest.get(key) for key in sorted(involved)} }",
+            fr="Part 6 (2.0.1) TC_B_41_CS, each connector that held a transaction reports Occupied"
         )
         ctx.check(
             "B41: the station reports the state of every connector it has",
             all(key in latest for key in involved),
             f"reported connectors={sorted(latest)}",
+            fr="Part 6 (2.0.1) TC_B_41_CS, the station reports the state of every connector it has"
         )
         others = {key: value for key, value in latest.items() if key not in involved and key[0] in (1, 2)}
         if others:
@@ -1891,6 +1926,7 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
                 "B41: other connectors of those EVSEs report Available or Unavailable",
                 all(value in ("Available", "Unavailable") for value in others.values()),
                 f"other connectors={others}",
+                fr="Part 6 (2.0.1) TC_B_41_CS, other connectors of those EVSEs report Available or Unavailable"
             )
         else:
             ctx.note(
@@ -1927,14 +1963,19 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("BootNotification"))
     statuses_before = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_25_CS, ResetResponse status is Accepted"
+    )
     await ctx.settle(0.5)
-    ctx.check_equal("no BootNotificationRequest follows: only the EVSE restarted", len(ctx.cp_calls("BootNotification")), before)
+    ctx.check_equal("no BootNotificationRequest follows: only the EVSE restarted", len(ctx.cp_calls("BootNotification")), before,
+        fr="Part 6 (2.0.1) TC_B_25_CS, no BootNotificationRequest follows: only the EVSE restarted"
+    )
     status = ctx.cp_calls("StatusNotification")[statuses_before:]
     ctx.check_equal(
         "the EVSE connectors are reported Available",
         (status[-1].payload or {}).get("connectorStatus") if status else None,
         "Available",
+        fr="Part 6 (2.0.1) TC_B_25_CS, the EVSE connectors are reported Available"
     )
 
 
@@ -1978,8 +2019,11 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
         "the EVSE restarts only after the transaction has ended",
         ctx.cp.transaction is None,
         "a transaction is still running",
+        fr="Part 6 (2.0.1) TC_B_26_CS, the EVSE restarts only after the transaction has ended"
     )
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), before)
+    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), before,
+        fr="Part 6 (2.0.1) TC_B_26_CS, the station does not reboot"
+    )
 
 
 @case(
@@ -2011,7 +2055,9 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
     boots = len(ctx.cp_calls("BootNotification"))
     before = len(ctx.cp_calls("TransactionEvent"))
     response = await ctx.send("Reset", {"type": "Immediate", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_27_CS, ResetResponse status is Accepted"
+    )
     await ctx.settle(0.5)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
@@ -2020,8 +2066,11 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         and ended[-1].get("triggerReason") == "ResetCommand"
         and (ended[-1].get("transactionInfo") or {}).get("stoppedReason") == "ImmediateReset",
         f"ended={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
+        fr="Part 6 (2.0.1) TC_B_27_CS, a TransactionEventRequest ends the transaction with ResetCommand and ImmediateReset"
     )
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), boots)
+    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), boots,
+        fr="Part 6 (2.0.1) TC_B_27_CS, the station does not reboot"
+    )
 
 
 @case(
@@ -2049,9 +2098,13 @@ async def tc_b_28_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     boots = len(ctx.cp_calls("BootNotification"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_B_28_CS, ResetResponse status is Rejected"
+    )
     await ctx.settle(0.4)
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), boots)
+    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), boots,
+        fr="Part 6 (2.0.1) TC_B_28_CS, the station does not reboot"
+    )
 
 
 @case(
@@ -2079,9 +2132,13 @@ async def tc_b_29_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
-    ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_B_29_CS, ResetResponse status is Rejected"
+    )
     await ctx.settle(0.3)
-    ctx.check("the transaction keeps running", ctx.cp.transaction is not None, "the transaction was ended")
+    ctx.check("the transaction keeps running", ctx.cp.transaction is not None, "the transaction was ended",
+        fr="Part 6 (2.0.1) TC_B_29_CS, the transaction keeps running"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -2120,7 +2177,9 @@ def _profile(slot: int, url: str, security_profile: int = 1) -> dict:
 async def tc_b_43_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("SetNetworkProfile", _profile(999, "ws://127.0.0.1:1/CP001"))
-    ctx.check_equal("SetNetworkProfileResponse status is Rejected for configurationSlot 999", response.get("status"), "Rejected")
+    ctx.check_equal("SetNetworkProfileResponse status is Rejected for configurationSlot 999", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_B_43_CS, SetNetworkProfileResponse status is Rejected for configurationSlot 999"
+    )
 
 
 @case(
@@ -2172,9 +2231,12 @@ async def tc_b_45_cs(ctx: CaseContext) -> None:
         "the station connects to the new profile",
         session is not None and session.listener is not None and session.listener.port == second.port,
         f"session port={getattr(getattr(session, 'listener', None), 'port', None)}, expected {second.port}",
+        fr="Part 6 (2.0.1) TC_B_45_CS, the station connects to the new profile"
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 (2.0.1) TC_B_45_CS, the boot on the new connection is accepted"
+    )
     # A case that opens a listener owns closing it. Closing this one also sends the station back
     # to the profile it started on, because the station is on it: a listener left open is state
     # the next case inherits, and the next case has no way to know the station is not where the
@@ -2313,7 +2375,9 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
     # which serial that is before the new root is installed.
     old_root_serial = ctx.cp.roots[0].serial if ctx.cp.roots else None
     response = await _install_csms_root(ctx, "root-ca-2.pem")
-    ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_47_CS, InstallCertificate of the new root is Accepted"
+    )
     second = await ctx.csms.add_listener(tls_options=ServerOptions())
     before = ctx.csms.connection_count
     await ctx.send("SetNetworkProfile", _profile(RESERVED_SLOT, f"{second.url}/CP001", security_profile=2))
@@ -2324,6 +2388,7 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
         "the connection with the new root fails and the station falls back",
         bool(failures) and any("fell back" in event for event in ctx.cp.events),
         f"events={ctx.cp.events[-4:]}",
+        fr="Part 6 (2.0.1) TC_B_47_CS, the connection with the new root fails and the station falls back"
     )
     try:
         await ctx.csms.wait_for_cp(timeout=8.0, after=before)
@@ -2340,6 +2405,7 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
         "GetInstalledCertificateIds still lists the old CSMS root",
         old_root_serial is not None and str(old_root_serial).upper() in listed,
         f"old serial={old_root_serial}, installed serials={serials}",
+        fr="Part 6 (2.0.1) TC_B_47_CS, GetInstalledCertificateIds still lists the old CSMS root"
     )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
@@ -2391,6 +2457,7 @@ async def tc_b_49_cs(ctx: CaseContext) -> None:
         "the station falls back to the previous profile",
         any("fell back" in event for event in ctx.cp.events),
         f"events={ctx.cp.events[-4:]}",
+        fr="Part 6 (2.0.1) TC_B_49_CS, the station falls back to the previous profile"
     )
     await ctx.csms.reopen_listener(primary)
     try:
@@ -2401,6 +2468,7 @@ async def tc_b_49_cs(ctx: CaseContext) -> None:
         "the station keeps retrying and reconnects once the CSMS is back",
         session is not None,
         "no reconnection within 10s",
+        fr="Part 6 (2.0.1) TC_B_49_CS, the station keeps retrying and reconnects once the CSMS is back"
     )
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
@@ -2434,7 +2502,9 @@ async def tc_b_50_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     old_root_serial = ctx.cp.roots[0].serial if ctx.cp.roots else None
     response = await _install_csms_root(ctx, "root-ca-2.pem")
-    ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("InstallCertificate of the new root is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_B_50_CS, InstallCertificate of the new root is Accepted"
+    )
     second = await ctx.csms.add_listener(
         tls_options=ServerOptions(cert="csms-server-unknown.pem", key="csms-server-unknown.key")
     )
@@ -2449,9 +2519,12 @@ async def tc_b_50_cs(ctx: CaseContext) -> None:
         "the station connects to the new profile",
         session is not None and session.listener is not None and session.listener.port == second.port,
         f"session port={getattr(getattr(session, 'listener', None), 'port', None)}, expected {second.port}",
+        fr="Part 6 (2.0.1) TC_B_50_CS, the station connects to the new profile"
     )
     await ctx.settle(0.4)
-    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 (2.0.1) TC_B_50_CS, the boot on the new connection is accepted"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4 deleted steps 10-11 and the AS-2 AdditionalRootCertificateCheck prerequisite,
         # so the document no longer asks whether the old root is still listed. Asserting it under
@@ -2466,6 +2539,7 @@ async def tc_b_50_cs(ctx: CaseContext) -> None:
         "GetInstalledCertificateIds no longer lists the old CSMS root",
         old_root_serial is not None and str(old_root_serial).upper() not in serials,
         f"old serial={old_root_serial}, installed serials={serials}",
+        fr="Part 6 (2.0.1) TC_B_50_CS, GetInstalledCertificateIds no longer lists the old CSMS root"
     )
 
 
@@ -2561,6 +2635,7 @@ async def tc_b_51_cs(ctx: CaseContext) -> None:
             "B51: the other connector of the same EVSE reports Available or Unavailable",
             statuses.get(2) in ("Available", "Unavailable"),
             f"other connector={statuses.get(2)!r}",
+            fr="Part 6 (2.0.1) TC_B_51_CS, the other connector of the same EVSE reports Available or Unavailable"
         )
         events = [
             event
@@ -2577,9 +2652,12 @@ async def tc_b_51_cs(ctx: CaseContext) -> None:
                 for event in events
             ),
             f"components={[event.get('component') for event in events]}",
+            fr="Part 6 (2.0.1) TC_B_51_CS, the AvailabilityState NotifyEvent names the EVSE and connector"
         )
     else:
-        ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available")
+        ctx.check_equal("the other connector is reported Available", statuses.get(2), "Available",
+            fr="Part 6 (2.0.1) TC_B_51_CS, the other connector is reported Available"
+        )
 
 
 @case(
@@ -2630,6 +2708,7 @@ async def tc_b_52_cs(ctx: CaseContext) -> None:
                 for event in events
             ),
             f"components={[event.get('component') for event in events]}",
+            fr="Part 6 (2.0.1) TC_B_52_CS, the AvailabilityState NotifyEvent names the EVSE and connector"
         )
         ctx.note(
             "Edition 4 makes the other connectors' Unavailable report optional here, so it is "
@@ -2725,18 +2804,21 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
             "B57: the next reconnection waits at least twice the step-2 time",
             second_gap >= first_gap * 2.0,
             f"second reconnection took {second_gap:.2f}s versus {first_gap:.2f}s",
+            fr="Part 6 (2.0.1) TC_B_57_CS, the next reconnection waits at least twice the step-2 time"
         )
         attempts = ctx.cp.device_model.get_int("OCPPCommCtrlr", "NetworkProfileConnectionAttempts")
         ctx.check(
             "B57: NetworkProfileConnectionAttempts is 3",
             attempts == 3,
             f"NetworkProfileConnectionAttempts={attempts}",
+            fr="Part 6 (2.0.1) TC_B_57_CS, NetworkProfileConnectionAttempts is 3"
         )
     else:
         ctx.check(
             "after a refused attempt the next reconnection waits longer",
             second_gap >= first_gap * 2.5,
             f"second reconnection took {second_gap:.2f}s versus {first_gap:.2f}s",
+            fr="Part 6 (2.0.1) TC_B_57_CS, after a refused attempt the next reconnection waits longer"
         )
     for _ in range(60):
         if ctx.cp.registration_status == "Accepted":
@@ -2746,6 +2828,7 @@ async def tc_b_57_cs(ctx: CaseContext) -> None:
         "the station reconnects once the CSMS accepts again",
         session is not None and ctx.cp.registration_status == "Accepted",
         f"session={session is not None}, registration={ctx.cp.registration_status}",
+        fr="Part 6 (2.0.1) TC_B_57_CS, the station reconnects once the CSMS accepts again"
     )
 
 
@@ -2788,10 +2871,13 @@ async def tc_b_19_cs(ctx: CaseContext) -> None:
             "precondition not met: the station accepts the Active component criterion, so it has no "
             "criterion it does not support for this case to send"
         )
-    ctx.check_equal("B19: GetReportResponse status is NotSupported", status, "NotSupported")
+    ctx.check_equal("B19: GetReportResponse status is NotSupported", status, "NotSupported",
+        fr="Part 6 (2.0.1) TC_B_19_CS, GetReportResponse status is NotSupported"
+    )
     info = response.get("statusInfo") or {}
     ctx.check(
         "B19: the reason code, when present, names an unsupported or invalid parameter",
         not info or info.get("reasonCode") in ("UnsupportedParam", "InvalidValue"),
         f"statusInfo={info}",
+        fr="Part 6 (2.0.1) TC_B_19_CS, the reason code, when present, names an unsupported or invalid parameter"
     )
