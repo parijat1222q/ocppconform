@@ -47,6 +47,10 @@ def _tariff(tariff_id: str, price_kwh: float, valid_from: datetime | None = None
         "the clear removes the tariff it names",
         "both tariffs are accepted again",
         "the station still reports the one with the latest validFrom",
+        "the second clear removes the tariff it names",
+        "the station reports the other tariff once its validFrom is the later one",
+        "the third clear removes every tariff",
+        "without a validFrom the station reports the tariff it was given last",
     ),
     fault=FaultSpec(
         name="tariff_valid_from_ignored_21",
@@ -65,25 +69,44 @@ async def tc_i_100_cs_21(ctx: CaseContext) -> None:
 
     async def assignment() -> dict:
         answer = await ctx.csms.call("GetTariffs", {"evseId": 0})
-        ctx.check_equal("TC_I_100: GetTariffs answers Accepted", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            "TC_I_100: GetTariffs answers Accepted",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_I_100_CS, tool validations for steps 6, 14, 22 and 30 (GetTariffsResponse "
+            "status must be Accepted)",
+        )
         assignments = answer.get("tariffAssignments") or [{}]
         return assignments[0]
 
     first = await set_tariff(_tariff("Test System1A", 1.00))
-    ctx.check_equal("TC_I_100: the first tariff is accepted", first.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_100: the first tariff is accepted",
+        first.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_100_CS, step 2 tool validation (SetDefaultTariffResponse status Accepted)",
+    )
     second_valid_from = now - timedelta(hours=1)
     second = await set_tariff(_tariff("Test System1B", 2.00, second_valid_from))
-    ctx.check_equal("TC_I_100: the later tariff is accepted", second.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_100: the later tariff is accepted",
+        second.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_100_CS, step 4 tool validation (SetDefaultTariffResponse status Accepted)",
+    )
     top = await assignment()
     ctx.check_equal(
         "TC_I_100: the station reports the tariff with the latest validFrom",
         top.get("tariffId"),
         "Test System1B",
+        fr="Part 6 TC_I_100_CS, step 6 tool validation (tariffAssignments[0].tariffId Test System1B)",
     )
     ctx.check_equal(
         "TC_I_100: the reported validFrom is the one that was sent",
         top.get("validFrom"),
         second_valid_from.isoformat().replace("+00:00", "Z"),
+        fr="Part 6 TC_I_100_CS, step 6 tool validation (tariffAssignments[0].validFrom is the "
+        "tariff.validFrom sent in step 4)",
     )
     cleared = await ctx.csms.call("ClearTariffs", {"evseId": 0, "tariffIds": ["Test System1B"]})
     results = (cleared.get("clearTariffsResult") or [{}])[0]
@@ -91,16 +114,71 @@ async def tc_i_100_cs_21(ctx: CaseContext) -> None:
         "TC_I_100: the clear removes the tariff it names",
         (results.get("tariffId"), results.get("status")),
         ("Test System1B", "Accepted"),
+        fr="Part 6 TC_I_100_CS, step 8 tool validation (clearTariffsResult.tariffId Test System1B, "
+        "status Accepted)",
     )
     await set_tariff(_tariff("Test System1A", 1.00, now - timedelta(hours=2)))
     third_valid_from = now - timedelta(hours=1)
     third = await set_tariff(_tariff("Test System1B", 2.00, third_valid_from))
-    ctx.check_equal("TC_I_100: both tariffs are accepted again", third.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_I_100: both tariffs are accepted again",
+        third.get("status"),
+        "Accepted",
+        fr="Part 6 TC_I_100_CS, steps 10 and 12 tool validations (SetDefaultTariffResponse status "
+        "Accepted)",
+    )
     top = await assignment()
     ctx.check_equal(
         "TC_I_100: the station still reports the one with the latest validFrom",
         (top.get("tariffId"), top.get("validFrom")),
         ("Test System1B", third_valid_from.isoformat().replace("+00:00", "Z")),
+        fr="Part 6 TC_I_100_CS, step 14 tool validation (tariffAssignments[0].tariffId Test System1B, "
+        "validFrom is the tariff.validFrom sent in step 11)",
+    )
+    # The table's third round gives the other tariff the later validFrom, so the station has to
+    # switch which one it reports rather than staying on the id it reported before.
+    cleared = await ctx.csms.call("ClearTariffs", {"evseId": 0, "tariffIds": ["Test System1B"]})
+    results = (cleared.get("clearTariffsResult") or [{}])[0]
+    ctx.check_equal(
+        "TC_I_100: the second clear removes the tariff it names",
+        (results.get("tariffId"), results.get("status")),
+        ("Test System1B", "Accepted"),
+        fr="Part 6 TC_I_100_CS, step 16 tool validation (clearTariffsResult.tariffId Test System1B, "
+        "status Accepted)",
+    )
+    fourth_valid_from = now - timedelta(minutes=30)
+    await set_tariff(_tariff("Test System1A", 1.00, fourth_valid_from))
+    await set_tariff(_tariff("Test System1B", 2.00, now - timedelta(hours=1)))
+    top = await assignment()
+    ctx.check_equal(
+        "TC_I_100: the station reports the other tariff once its validFrom is the later one",
+        (top.get("tariffId"), top.get("validFrom")),
+        ("Test System1A", fourth_valid_from.isoformat().replace("+00:00", "Z")),
+        fr="Part 6 TC_I_100_CS, step 22 tool validation (tariffAssignments[0].tariffId Test System1A, "
+        "validFrom is the tariff.validFrom sent in step 17)",
+    )
+    # Fourth round: neither tariff carries a validFrom, and the table has the station report the
+    # one it was given last. Both are cleared first: I07.FR.04 refuses a tariffId that is already
+    # present, so re-setting the two ids only works from an empty list.
+    cleared = await ctx.csms.call("ClearTariffs", {"evseId": 0})
+    results = {item.get("tariffId"): item.get("status") for item in (cleared.get("clearTariffsResult") or [])}
+    ctx.check_equal(
+        "TC_I_100: the third clear removes every tariff",
+        results,
+        {"Test System1A": "Accepted", "Test System1B": "Accepted"},
+        fr="Part 6 TC_I_100_CS, step 24 tool validation (clearTariffsResult status Accepted) with "
+        "OCPP 2.1 Edition 2 Part 2 I07.FR.04 (a tariffId that is already present is refused with "
+        "DuplicateTariffId, so the round starts from an empty list)",
+    )
+    await set_tariff(_tariff("Test System1A", 1.00))
+    await set_tariff(_tariff("Test System1B", 2.00))
+    top = await assignment()
+    ctx.check_equal(
+        "TC_I_100: without a validFrom the station reports the tariff it was given last",
+        (top.get("tariffId"), top.get("validFrom")),
+        ("Test System1B", None),
+        fr="Part 6 TC_I_100_CS, step 30 tool validation (tariffAssignments[0].tariffId Test System1B, "
+        "validFrom omitted)",
     )
     check_station_payloads(ctx, "I100")
 

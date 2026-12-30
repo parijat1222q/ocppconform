@@ -3087,6 +3087,16 @@ class ReferenceChargePoint:
                 # Two tariffs with the same id and no validFrom cannot both apply.
                 return {"status": "DuplicateTariffId"}
         stored = dict(tariff, evseId=evse_id)
+        if not stored.get("validFrom"):
+            # I07.FR.22: a tariff installed with no validFrom replaces the tariff that was
+            # there with no validFrom too, so only the new one applies. Two tariffs with
+            # different ids both lacking a validFrom are not both in force.
+            for other_id in [
+                key
+                for key, other in self.tariffs.get(evse_id, {}).items()
+                if not other.get("validFrom") and key != tariff_id
+            ]:
+                del self.tariffs[evse_id][other_id]
         self.tariffs.setdefault(evse_id, {})[tariff_id] = stored
         return {"status": "Accepted"}
 
@@ -3197,7 +3207,11 @@ class ReferenceChargePoint:
         # A default tariff that is in use is cleared but stays valid where it is used.
         running = {key[0] for key in self.transactions}
         in_use: dict[str, dict] = {}
-        for running_evse in running or {evse_id}:
+        # I07.FR.24 keeps a cleared tariff only for a transaction that is using it. With no
+        # transaction on the EVSE nothing is in use, and a cleared tariff stays cleared: the
+        # old fallback to {evse_id} kept the in-force tariff alive and GetTariffs reported it
+        # again after the CSMS had removed it.
+        for running_evse in running:
             applied = self.tariff_id_for(running_evse)
             if applied and applied in held:
                 in_use[applied] = held[applied]
