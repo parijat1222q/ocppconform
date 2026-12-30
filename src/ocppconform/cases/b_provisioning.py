@@ -664,7 +664,13 @@ async def tc_b_32_cs(ctx: CaseContext) -> None:
     results = await _get(ctx, [("UnknownComponent", "OfflineThreshold", None, None)])
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
-    ctx.check_equal("attributeStatus is UnknownComponent", results[0].get("attributeStatus"), "UnknownComponent")
+    ctx.check_equal(
+        "attributeStatus is UnknownComponent",
+        results[0].get("attributeStatus"),
+        "UnknownComponent",
+        fr="Part 6 (2.0.1) TC_B_32_CS, tool validation on the GetVariablesResponse: an unknown component is answered "
+        "UnknownComponent",
+    )
     ctx.check_equal("the unknown component name is echoed back", results[0].get("component", {}).get("name"), "UnknownComponent")
 
 
@@ -692,8 +698,20 @@ async def tc_b_33_cs(ctx: CaseContext) -> None:
     results = await _get(ctx, [("OCPPCommCtrlr", "UnknownVariable", None, None)])
     if not results:
         raise CaseAborted("GetVariablesResponse carried no getVariableResult")
-    ctx.check_equal("attributeStatus is UnknownVariable", results[0].get("attributeStatus"), "UnknownVariable")
-    ctx.check_equal("the variable name is echoed back", results[0].get("variable", {}).get("name"), "UnknownVariable")
+    ctx.check_equal(
+        "attributeStatus is UnknownVariable",
+        results[0].get("attributeStatus"),
+        "UnknownVariable",
+        fr="Part 6 (2.0.1) TC_B_33_CS, tool validation on the GetVariablesResponse: an unknown variable is answered "
+        "UnknownVariable",
+    )
+    ctx.check_equal(
+        "the variable name is echoed back",
+        results[0].get("variable", {}).get("name"),
+        "UnknownVariable",
+        fr="Part 6 (2.0.1) TC_B_33_CS, tool validation on the GetVariablesResponse: the variable name of the request "
+        "is echoed back",
+    )
 
 
 @case(
@@ -819,14 +837,26 @@ async def tc_b_09_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "600", "Actual")])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal("SetVariablesResponse attributeStatus is Accepted", results[0].get("attributeStatus"), "Accepted")
+    ctx.check_equal(
+        "SetVariablesResponse attributeStatus is Accepted",
+        results[0].get("attributeStatus"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_09_CS, tool validation on the SetVariablesResponse: attributeStatus Accepted",
+    )
     ctx.check_equal(
         "attributeType echoes Actual and the component and variable names come back",
         (results[0].get("attributeType"), results[0].get("component", {}).get("name"), results[0].get("variable", {}).get("name")),
         ("Actual", "OCPPCommCtrlr", "OfflineThreshold"),
+        fr="Part 6 (2.0.1) TC_B_09_CS, tool validation on the SetVariablesResponse: attributeType and the component "
+        "and variable names of the request are echoed back",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, "Actual")])
-    ctx.check_equal("GetVariables then returns the new value", (got[0] if got else {}).get("attributeValue"), "600")
+    ctx.check_equal(
+        "GetVariables then returns the new value",
+        (got[0] if got else {}).get("attributeValue"),
+        "600",
+        fr="Part 6 (2.0.1) TC_B_09_CS, the value the SetVariables request wrote is the one GetVariables reads back",
+    )
 
 
 @case(
@@ -907,8 +937,20 @@ async def tc_b_35_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("UnknownComponent", "OfflineThreshold", "300", None)])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal("attributeStatus is UnknownComponent", results[0].get("attributeStatus"), "UnknownComponent")
-    ctx.check_equal("the component name is echoed back", results[0].get("component", {}).get("name"), "UnknownComponent")
+    ctx.check_equal(
+        "attributeStatus is UnknownComponent",
+        results[0].get("attributeStatus"),
+        "UnknownComponent",
+        fr="Part 6 (2.0.1) TC_B_35_CS, tool validation on the SetVariablesResponse: an unknown component is answered "
+        "UnknownComponent",
+    )
+    ctx.check_equal(
+        "the component name is echoed back",
+        results[0].get("component", {}).get("name"),
+        "UnknownComponent",
+        fr="Part 6 (2.0.1) TC_B_35_CS, tool validation on the SetVariablesResponse: the component name of the request "
+        "is echoed back",
+    )
 
 
 @case(
@@ -932,8 +974,20 @@ async def tc_b_36_cs(ctx: CaseContext) -> None:
     results = await _set(ctx, [("OCPPCommCtrlr", "UnknownVariable", "300", None)])
     if not results:
         raise CaseAborted("SetVariablesResponse carried no setVariableResult")
-    ctx.check_equal("attributeStatus is UnknownVariable", results[0].get("attributeStatus"), "UnknownVariable")
-    ctx.check_equal("the variable name is echoed back", results[0].get("variable", {}).get("name"), "UnknownVariable")
+    ctx.check_equal(
+        "attributeStatus is UnknownVariable",
+        results[0].get("attributeStatus"),
+        "UnknownVariable",
+        fr="Part 6 (2.0.1) TC_B_36_CS, tool validation on the SetVariablesResponse: an unknown variable is answered "
+        "UnknownVariable",
+    )
+    ctx.check_equal(
+        "the variable name is echoed back",
+        results[0].get("variable", {}).get("name"),
+        "UnknownVariable",
+        fr="Part 6 (2.0.1) TC_B_36_CS, tool validation on the SetVariablesResponse: the variable name of the request "
+        "is echoed back",
+    )
 
 
 @case(
