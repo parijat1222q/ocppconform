@@ -979,7 +979,7 @@ async def tc_c_44_cs(ctx: CaseContext) -> None:
         "an AuthorizeRequest is sent for the cached invalid token",
         any(
             token.get("idToken") == INVALID
-            and token.get("type") == ctx.cp.token_types.get(INVALID, ctx.cp.cfg.id_token_type)
+            and token.get("type") == ctx.cp.cfg.id_token_type
             for token in asks
         ),
         f"tokens={asks}",
