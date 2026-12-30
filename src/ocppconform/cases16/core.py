@@ -2328,16 +2328,23 @@ async def tc_037_3_cs(ctx: Case16Context) -> None:
     await ctx.cp.disconnect_network()
     started = await ctx.cp.begin_session(1, meter_start=0)
     ctx.check("the station starts the session while offline", bool(started.get("transactionId")),
-              f"start answer {started}")
+              f"start answer {started}",
+        fr="OCTT 1.6 (2026-02) TC_037_3_CS, 1.6 §4.2.4 offline behaviour: the session starts locally"
+    )
     await ctx.cp.reconnect()
     await ctx.settle(0.2)
 
     stops = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
     ctx.check("the station stops the transaction once the CSMS refuses the tag", bool(stops),
-              f"{len(stops)} StopTransaction(s) answered")
+              f"{len(stops)} StopTransaction(s) answered",
+        fr="OCTT 1.6 (2026-02) TC_037_3_CS, 1.6 §4.2.3 with StopTransactionOnInvalidId true: the Invalid answer"
+        "stops the transaction"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_037_3_CS, the connector reports Available once the transaction stopped"
+    )
 
 
 @case16(
@@ -2467,15 +2474,23 @@ async def tc_043_2_cs(ctx: Case16Context) -> None:
         {"listVersion": 2, "updateType": "Full",
          "localAuthorizationList": [{"idTag": ctx.cp.cfg.id_tag, "idTagInfo": {"status": "Accepted"}}]},
     )
-    ctx.check_equal("the station accepts a list at the current version", first.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a list at the current version", first.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_043_2_CS, step 4 tool validation: SendLocalList.conf status is Accepted for"
+        "the current version"
+    )
     stale = await ctx.send(
         "SendLocalList",
         {"listVersion": 1, "updateType": "Full",
          "localAuthorizationList": [{"idTag": ctx.cp.cfg.invalid_id_tag, "idTagInfo": {"status": "Accepted"}}]},
     )
-    ctx.check_equal("the station refuses a list with an older version", stale.get("status"), "VersionMismatch")
+    ctx.check_equal("the station refuses a list with an older version", stale.get("status"), "VersionMismatch",
+        fr="OCTT 1.6 (2026-02) TC_043_2_CS, 1.6 §5.9 SendLocalList: a list older than the stored version is"
+        "answered VersionMismatch"
+    )
     version = await ctx.send("GetLocalListVersion", {})
-    ctx.check_equal("the station still reports the newer version", version.get("listVersion"), 2)
+    ctx.check_equal("the station still reports the newer version", version.get("listVersion"), 2,
+        fr="OCTT 1.6 (2026-02) TC_043_2_CS, the refused update leaves the stored listVersion where it was"
+    )
 
 
 @case16(
