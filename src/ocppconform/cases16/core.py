@@ -3432,10 +3432,15 @@ async def tc_053_2_cs(ctx: Case16Context) -> None:
     answer = await ctx.send(
         "ReserveNow", {"connectorId": 1, "expiryDate": _now(), "idTag": parent, "reservationId": 52}
     )
-    ctx.check_equal("the station accepts the reservation for the parent tag", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the reservation for the parent tag", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_053_2_CS, step 2 tool validation: ReserveNow.conf status is Accepted"
+    )
     child = "TAG-16-CHILD1"
     remote = await ctx.send("RemoteStartTransaction", {"idTag": child, "connectorId": 1})
-    ctx.check_equal("the station accepts the remote start for the child tag", remote.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the remote start for the child tag", remote.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_053_2_CS, 1.6 §5.13: a remote start for a child tag uses its parent's"
+        "reservation"
+    )
     await ctx.cp.plug_in(1)
     await ctx.settle(0.1)
     starts = ctx.cp_calls("StartTransaction")
@@ -4436,15 +4441,21 @@ async def tc_076_cs(ctx: Case16Context) -> None:
         {"certificateHashData": {"hashAlgorithm": "SHA256", "issuerNameHash": "configured",
                                  "issuerKeyHash": "configured", "serialNumber": "01"}},
     )
-    ctx.check_equal("the station accepts the deletion", deletion.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the deletion", deletion.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_076_CS, step 2 tool validation: DeleteCertificate.conf status is Accepted"
+    )
     listed = await ctx.send("GetInstalledCertificateIds", {"certificateType": "CentralSystemRootCertificate"})
-    ctx.check("the certificate is no longer reported", listed.get("status") == "NotFound", f"answer {listed}")
+    ctx.check("the certificate is no longer reported", listed.get("status") == "NotFound", f"answer {listed}",
+        fr="OCTT 1.6 (2026-02) TC_076_CS, the deleted certificate is no longer in the list the station reports"
+    )
     again = await ctx.send(
         "DeleteCertificate",
         {"certificateHashData": {"hashAlgorithm": "SHA256", "issuerNameHash": "configured",
                                  "issuerKeyHash": "configured", "serialNumber": "01"}},
     )
-    ctx.check_equal("deleting it again answers NotFound", again.get("status"), "NotFound")
+    ctx.check_equal("deleting it again answers NotFound", again.get("status"), "NotFound",
+        fr="OCTT 1.6 (2026-02) TC_076_CS, deleting a certificate the station no longer holds answers NotFound"
+    )
 
 
 @case16(
