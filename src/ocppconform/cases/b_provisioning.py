@@ -121,19 +121,30 @@ async def tc_b_01_cs(ctx: CaseContext) -> None:
         await ctx.cp.boot("PowerUp")
     calls = ctx.cp_calls()
     first = calls[0].action if calls else None
-    ctx.check("the first charge-point message is a BootNotificationRequest", first == "BootNotification", f"first was {first!r}")
+    ctx.check(
+        "the first charge-point message is a BootNotificationRequest",
+        first == "BootNotification",
+        f"first was {first!r}",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, step 3: the station sends a BootNotificationRequest when it boots",
+    )
 
     boots = ctx.cp_calls("BootNotification")
     if not boots:
         raise CaseAborted("no BootNotificationRequest on the wire")
     payload = boots[0].payload or {}
     ctx.check_schema("BootNotificationRequest", payload)
-    ctx.check_equal("BootNotificationRequest.reason is PowerUp", payload.get("reason"), "PowerUp")
+    ctx.check_equal(
+        "BootNotificationRequest.reason is PowerUp",
+        payload.get("reason"),
+        "PowerUp",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, step 3: the boot that follows a power cycle carries reason PowerUp",
+    )
     station = payload.get("chargingStation") or {}
     ctx.check(
         "chargingStation.model and vendorName are present",
         bool(station.get("model")) and bool(station.get("vendorName")),
         f"chargingStation={station!r}",
+        fr="Part 6 (2.0.1) TC_B_01_CS, B01.FR.01: the station provides general information about itself on startup",
     )
     frames = ctx.frames()
     result_index = next(
@@ -143,11 +154,22 @@ async def tc_b_01_cs(ctx: CaseContext) -> None:
     between = [
         f.action for f in frames[1:result_index] if f.direction == "cp->csms" and f.kind == "CALL"
     ] if result_index else []
-    ctx.check("no other charge-point message arrives before the BootNotificationResponse", not between, f"sent in between: {between}")
+    ctx.check(
+        "no other charge-point message arrives before the BootNotificationResponse",
+        not between,
+        f"sent in between: {between}",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, steps 3 and 4: the station waits for the BootNotificationResponse before anything else",
+    )
 
     await ctx.settle(0.2)
     status = ctx.cp_calls("StatusNotification")
-    ctx.check_equal("every configured connector is reported once", len(status), len(ctx.cp.cfg.connectors))
+    ctx.check_equal(
+        "every configured connector is reported once",
+        len(status),
+        len(ctx.cp.cfg.connectors),
+        fr="Part 6 (2.0.1) TC_B_01_CS, post scenario validation: a message to report the state of a connector has been "
+        "received for all connectors",
+    )
     for frame in status:
         payload = frame.payload or {}
         connector = (payload.get("evseId"), payload.get("connectorId"))
@@ -168,18 +190,22 @@ async def tc_b_01_cs(ctx: CaseContext) -> None:
         "every reported connector is Available after boot",
         bool(status) and all((f.payload or {}).get("connectorStatus") == "Available" for f in status),
         f"statuses={[(f.payload or {}).get('connectorStatus') for f in status]}",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, description: the station ends booted and in idle mode, so its connectors report Available",
     )
     deltas = [event for event in _notify_events(ctx) if event.get("variable", {}).get("name") == "AvailabilityState"]
     ctx.check(
         "each connector status change is also reported as a NotifyEvent AvailabilityState delta",
         len(deltas) >= len(ctx.cp.cfg.connectors) and all(event.get("trigger") == "Delta" for event in deltas),
         f"{len(deltas)} AvailabilityState event(s)",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, step 5: each connector state the station reports is also a NotifyEvent "
+        "AvailabilityState with trigger Delta",
     )
     security = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check(
         "a SecurityEventNotification with StartupOfTheDevice or ResetOrReboot is sent",
         any(kind in common.SECURITY_STARTUP_EVENTS for kind in security),
         f"types={security}",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, step 7: the station sends a SecurityEventNotification as part of the boot",
     )
 
 
