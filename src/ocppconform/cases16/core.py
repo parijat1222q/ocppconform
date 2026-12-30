@@ -307,9 +307,14 @@ async def tc_004_2_cs(ctx: Case16Context) -> None:
 
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Preparing while the EV has not started",
-              "Preparing" in statuses, f"statuses {statuses}")
+              "Preparing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_004_2_CS, step 3 tool validation: StatusNotification.req status is Preparing"
+    )
     ctx.check("the connector reports Available once ConnectionTimeOut has passed",
-              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}")
+              statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_004_2_CS, step 5 tool validation: StatusNotification.req status is Available"
+        "once ConnectionTimeOut passed"
+    )
 
 
 @case16(
@@ -4380,10 +4385,15 @@ async def tc_075_1_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     pem = (tls.CERT_DIR / "root-ca-1.pem").read_text(encoding="utf-8")
     answer = await ctx.send("InstallCertificate", {"certificateType": "ManufacturerRootCertificate", "certificate": pem})
-    ctx.check_equal("the station accepts the manufacturer root certificate", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the manufacturer root certificate", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_075_1_CS, step 2 tool validation: InstallCertificate.conf status is Accepted"
+    )
     listed = await ctx.send("GetInstalledCertificateIds", {"certificateType": "ManufacturerRootCertificate"})
     ctx.check("the station reports it as installed", listed.get("status") == "Accepted",
-              f"answer {listed}")
+              f"answer {listed}",
+        fr="OCTT 1.6 (2026-02) TC_075_1_CS, the certificate the station was given is the one"
+        "GetInstalledCertificateIds reports"
+    )
 
 
 @case16(
