@@ -2072,20 +2072,30 @@ async def tc_036_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
     answered = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
     ctx.check("the transaction is not reported while the station is offline", not answered,
-              f"{len(answered)} StopTransaction(s) answered while offline")
+              f"{len(answered)} StopTransaction(s) answered while offline",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, 1.6 §4.2.4 offline behaviour: nothing reaches the CSMS while the link"
+        "is down"
+    )
 
     boots_before = len(ctx.cp_calls("BootNotification"))
     await ctx.cp.reconnect()
     await ctx.settle(0.2)
     ctx.check("the station boots again when the link comes back",
               len(ctx.cp_calls("BootNotification")) > boots_before,
-              f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the reconnect")
+              f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the reconnect",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, the station reconnects and boots when the link comes back"
+    )
     answered_stops = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
     ctx.check("the queued StopTransaction is sent after the reconnect", bool(answered_stops),
-              f"{len(answered_stops)} StopTransaction(s) answered after the reconnect")
+              f"{len(answered_stops)} StopTransaction(s) answered after the reconnect",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, the StopTransaction queued while offline is sent once the link is back"
+    )
     ctx.check("the queued StopTransaction names the running transaction",
               bool(answered_stops) and answered_stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {answered_stops[0]['payload'] if answered_stops else None}")
+              f"payload {answered_stops[0]['payload'] if answered_stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, the queued StopTransaction.req carries the transactionId of the"
+        "transaction it ends"
+    )
 
 
 @case16(
@@ -2201,19 +2211,31 @@ async def tc_037_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.disconnect_network()
     started = await ctx.cp.begin_session(1, meter_start=0)
     ctx.check("the station starts the session while offline", bool(started.get("transactionId")),
-              f"start answer {started}")
+              f"start answer {started}",
+        fr="OCTT 1.6 (2026-02) TC_037_2_CS, 1.6 §4.2.4 offline behaviour: the station starts a session it can"
+        "serve locally"
+    )
     await ctx.cp.reconnect()
     await ctx.settle(0.2)
 
     answers = [call["response"] for call in ctx.cp_calls("StartTransaction") if call.get("response")]
     statuses_answered = [answer.get("idTagInfo", {}).get("status") for answer in answers]
     ctx.check("the CSMS answers the queued StartTransaction with Invalid after the reconnect",
-              "Invalid" in statuses_answered, f"answers {statuses_answered}")
+              "Invalid" in statuses_answered, f"answers {statuses_answered}",
+        fr="OCTT 1.6 (2026-02) TC_037_2_CS, 1.6 §4.2.3 with StopTransactionOnInvalidId: an Invalid answer ends"
+        "the transaction"
+    )
     connector_statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports SuspendedEVSE", "SuspendedEVSE" in connector_statuses,
-              f"statuses {connector_statuses}")
+              f"statuses {connector_statuses}",
+        fr="OCTT 1.6 (2026-02) TC_037_2_CS, the connector reports SuspendedEVSE while the authorization is"
+        "unresolved"
+    )
     ctx.check("the station does not stop the transaction", not ctx.cp_calls("StopTransaction"),
-              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)")
+              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_037_2_CS, StopTransactionOnInvalidId decides whether the Invalid answer stops"
+        "the transaction"
+    )
 
 
 @case16(
