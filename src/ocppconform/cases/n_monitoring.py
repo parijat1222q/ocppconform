@@ -262,7 +262,9 @@ async def run_n_02_cs(ctx: CaseContext) -> None:
             {"component": {"name": "EVSE", "evse": {"id": evse_id}}},
         ],
     )
-    ctx.check_equal("N02: the report request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("N02: the report request is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_02_CS, tool validation on the GetMonitoringReportResponse: status Accepted"
+    )
     reports = _reports(ctx, 201, seen)
     monitors = [monitor for report in reports for monitor in report.get("monitor") or []]
     delta = [
@@ -272,8 +274,14 @@ async def run_n_02_cs(ctx: CaseContext) -> None:
         and (monitor.get("variableMonitoring") or [{}])[0].get("type") == "Delta"
     ]
     names = {(monitor.get("component") or {}).get("name") for monitor in delta}
-    ctx.check("N02: a Delta monitor for AvailabilityState is reported for the ChargingStation", "ChargingStation" in names, f"names={names}")
-    ctx.check("N02: a Delta monitor for AvailabilityState is reported for the EVSE", "EVSE" in names, f"names={names}")
+    ctx.check("N02: a Delta monitor for AvailabilityState is reported for the ChargingStation", "ChargingStation" in names, f"names={names}",
+        fr="Part 6 (2.0.1) TC_N_02_CS, the Delta monitor for AvailabilityState is reported for the"
+        "ChargingStation component"
+    )
+    ctx.check("N02: a Delta monitor for AvailabilityState is reported for the EVSE", "EVSE" in names, f"names={names}",
+        fr="Part 6 (2.0.1) TC_N_02_CS, the Delta monitor for AvailabilityState is reported for the EVSE"
+        "component"
+    )
     outside = [
         monitor
         for monitor in monitors
@@ -321,12 +329,20 @@ async def run_n_03_cs(ctx: CaseContext) -> None:
     ]
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     first = await _report(ctx, 301, criteria=["ThresholdMonitoring"], component_variables=selection)
-    ctx.check_equal("N03: a selection that matches no monitor is answered EmptyResultSet", first.get("status"), "EmptyResultSet")
-    ctx.check("N03: no report is sent for that selection", not _reports(ctx, 301, seen), f"reports={_reports(ctx, 301, seen)}")
+    ctx.check_equal("N03: a selection that matches no monitor is answered EmptyResultSet", first.get("status"), "EmptyResultSet",
+        fr="Part 6 (2.0.1) TC_N_03_CS, tool validation on the GetMonitoringReportResponse: a selection matching"
+        "no monitor is answered EmptyResultSet"
+    )
+    ctx.check("N03: no report is sent for that selection", not _reports(ctx, 301, seen), f"reports={_reports(ctx, 301, seen)}",
+        fr="Part 6 (2.0.1) TC_N_03_CS, no NotifyMonitoringReport is sent when the selection matches nothing"
+    )
 
     seen = len(ctx.cp_calls("NotifyMonitoringReport"))
     second = await _report(ctx, 302, criteria=["DeltaMonitoring"], component_variables=selection)
-    ctx.check_equal("N03: the selection that matches is accepted", second.get("status"), "Accepted")
+    ctx.check_equal("N03: the selection that matches is accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_03_CS, tool validation on the GetMonitoringReportResponse: a selection that"
+        "matches is answered Accepted"
+    )
     monitors = [monitor for report in _reports(ctx, 302, seen) for monitor in report.get("monitor") or []]
     ctx.check(
         "N03: the reported monitors are Delta monitors of the named components",
