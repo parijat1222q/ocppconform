@@ -564,6 +564,8 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
         and (stream_data.get("params") or {}).get("interval") == 10
         and (stream_data.get("params") or {}).get("values") == 30,
         f"OpenPeriodicEventStreamRequests={[frame.payload for frame in opened]}",
+        fr="Part 6 TC_N_109_CS, step 3 tool validation (constantStreamData.id not omitted, "
+        "variableMonitoringId is the id from step 2, params.interval 10)",
     )
     if not opened:
         return
@@ -574,9 +576,16 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
         "TC_N_109: the station sends the stream values at the interval the monitor asked for",
         bool(first) and all(frame.payload is not None for frame in first),
         f"NotifyPeriodicEventStreams={len(first)}",
+        fr="Part 6 TC_N_109_CS, tool validation on the stream messages (id is the stream the station "
+        "opened in step 3)",
     )
     adjust = await ctx.csms.call("AdjustPeriodicEventStream", {"id": stream_id, "params": {"interval": 15}})
-    ctx.check_equal("TC_N_109: the station accepts the adjusted interval", adjust.get("status"), "Accepted")
+    ctx.check_equal(
+        "TC_N_109: the station accepts the adjusted interval",
+        adjust.get("status"),
+        "Accepted",
+        fr="Part 6 TC_N_109_CS, AdjustPeriodicEventStream tool validation (status must be Accepted)",
+    )
     before = len(ctx.cp_calls("NotifyPeriodicEventStream"))
     await ctx.settle(16.0)
     after = len(ctx.cp_calls("NotifyPeriodicEventStream"))
@@ -584,6 +593,8 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
         "TC_N_109: the stream keeps being sent after the adjustment",
         after > before,
         f"before={before} after={after}",
+        fr="Part 6 TC_N_109_CS, tool validation after the adjustment (the stream keeps being sent, "
+        "with the id of the stream the station opened)",
     )
     ctx.check(
         "TC_N_109: the stream messages carry the stream the station opened",
@@ -594,5 +605,7 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
             for frame in ctx.cp_calls("NotifyPeriodicEventStream")
         ),
         f"stream id={stream_id}",
+        fr="Part 6 TC_N_109_CS, tool validations on the stream messages (each message's id is the "
+        "stream the station opened in step 3)",
     )
     check_station_payloads(ctx, "tc_n_109_cs_21")
