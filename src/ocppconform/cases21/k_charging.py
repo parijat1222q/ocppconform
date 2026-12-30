@@ -3566,16 +3566,42 @@ async def tc_k_113_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K113: the profile with two schedules is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K113: the profile with two schedules is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_113_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+    )
     await ctx.settle(0.4)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
-    ctx.check("K113: the station hands the EV a schedule", bool(schedules), "no NotifyEVChargingSchedule was sent")
+    ctx.check(
+        "K113: the station hands the EV a schedule",
+        bool(schedules),
+        "no NotifyEVChargingSchedule was sent",
+        fr="Part 6 TC_K_113_CS, tool validation on the NotifyEVChargingScheduleRequest (chargingSchedule must not be omitted)",
+    )
     if schedules:
         latest = schedules[-1]
-        ctx.check_equal("K113: the station names the schedule it selected", latest.get("selectedChargingScheduleId"), 2)
+        ctx.check_equal(
+            "K113: the station names the schedule it selected",
+            latest.get("selectedChargingScheduleId"),
+            2,
+            fr="Part 6 TC_K_113_CS, the requirement that the EV be told which of the offered schedules applies",
+        )
         periods = _schedule(latest).get("chargingSchedulePeriod") or [{}]
-        ctx.check_equal("K113: the schedule it hands over is the one it selected", periods[0].get("limit"), 10.0)
-        ctx.check_equal("K113: the schedule names the EVSE", latest.get("evseId"), ctx.cp.cfg.evse_id)
+        ctx.check_equal(
+            "K113: the schedule it hands over is the one it selected",
+            periods[0].get("limit"),
+            10.0,
+            fr="Part 6 TC_K_113_CS, tool validation on the NotifyEVChargingScheduleRequest (the schedule handed over is the "
+            "one the station names as selected)",
+        )
+        ctx.check_equal(
+            "K113: the schedule names the EVSE",
+            latest.get("evseId"),
+            ctx.cp.cfg.evse_id,
+            fr="Part 6 TC_K_113_CS, tool validation on the NotifyEVChargingScheduleRequest (evseId is the configured evseId)",
+        )
     check_station_payloads(ctx, "tc_k_113_cs_21")
 
 
