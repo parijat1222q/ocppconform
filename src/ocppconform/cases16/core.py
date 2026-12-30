@@ -1452,17 +1452,26 @@ async def tc_070_cs(ctx: Case16Context) -> None:
 
     calls = ctx.cp_calls("MeterValues")
     ctx.check("the station sends at least two MeterValues for the transaction", len(calls) >= 2,
-              f"{len(calls)} MeterValues")
+              f"{len(calls)} MeterValues",
+        fr="OCTT 1.6 (2026-02) TC_070_CS, 1.6 §4.9 MeterValues: the station sends a MeterValues.req every"
+        "MeterValueSampleInterval while a transaction runs"
+    )
     samples = [call["payload"]["meterValue"][0]["sampledValue"][0] for call in calls]
     ctx.check("every sampled value carries context Sample.Periodic",
               all(sample.get("context") == "Sample.Periodic" for sample in samples),
-              f"contexts {[sample.get('context') for sample in samples]}")
+              f"contexts {[sample.get('context') for sample in samples]}",
+        fr="OCTT 1.6 (2026-02) TC_070_CS, 1.6 §4.9: sampled values carry context Sample.Periodic"
+    )
     ctx.check("every sampled value names a measurand",
               all(sample.get("measurand") for sample in samples),
-              f"measurands {[sample.get('measurand') for sample in samples]}")
+              f"measurands {[sample.get('measurand') for sample in samples]}",
+        fr="OCTT 1.6 (2026-02) TC_070_CS, 1.6 §4.9: a sampled value names its measurand"
+    )
     values = [float(sample["value"]) for sample in samples]
     ctx.check("the reported energy increases between samples",
-              values == sorted(values) and values[-1] > values[0], f"values {values}")
+              values == sorted(values) and values[-1] > values[0], f"values {values}",
+        fr="OCTT 1.6 (2026-02) TC_070_CS, the meter values the station reports follow the energy it measures"
+    )
 
 
 @case16(
@@ -1976,11 +1985,17 @@ async def tc_032_1_cs(ctx: Case16Context) -> None:
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction with reason PowerLoss",
               bool(stops) and stops[0]["payload"].get("reason") == "PowerLoss",
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_032_1_CS, 1.6 §4.2.4 with StopTransactionOnPowerLoss true: the transaction is"
+        "stopped with reason PowerLoss"
+    )
     ctx.check("the StopTransaction comes before the BootNotification",
               "StopTransaction" in after and "BootNotification" in after
               and after.index("StopTransaction") < after.index("BootNotification"),
-              f"order {after}")
+              f"order {after}",
+        fr="OCTT 1.6 (2026-02) TC_032_1_CS, step 1 and 3: the StopTransaction.req is sent before the station"
+        "boots again"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
     ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
