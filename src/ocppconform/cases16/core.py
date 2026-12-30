@@ -2003,10 +2003,15 @@ async def tc_018_2_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     await ctx.cp.begin_session(1, meter_start=0)
     answer = await ctx.send("UnlockConnector", {"connectorId": 1})
-    ctx.check_equal("the station answers UnlockConnector with NotSupported", answer.get("status"), "NotSupported")
+    ctx.check_equal("the station answers UnlockConnector with NotSupported", answer.get("status"), "NotSupported",
+        fr="OCTT 1.6 (2026-02) TC_018_2_CS, step 2 tool validation: UnlockConnector.conf status is NotSupported"
+        "for a fixed cable"
+    )
     await ctx.settle(0.1)
     ctx.check("the transaction keeps running", not ctx.cp_calls("StopTransaction"),
-              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)")
+              f"{len(ctx.cp_calls('StopTransaction'))} StopTransaction(s)",
+        fr="OCTT 1.6 (2026-02) TC_018_2_CS, 1.6 §5.15: a refused unlock leaves the transaction running"
+    )
 
 
 @case16(
@@ -2378,10 +2383,15 @@ async def tc_040_1_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("ChangeConfiguration", {"key": "Testing", "value": "1"})
     ctx.check_equal("the station answers NotSupported for a key it does not have",
-                    answer.get("status"), "NotSupported")
+                    answer.get("status"), "NotSupported",
+        fr="OCTT 1.6 (2026-02) TC_040_1_CS, step 2 tool validation: ChangeConfiguration.conf status is"
+        "NotSupported"
+    )
     read_back = await ctx.send("GetConfiguration", {"key": ["Testing"]})
     ctx.check("the key still does not exist afterwards",
-              "Testing" in read_back.get("unknownKey", []), f"answer {read_back}")
+              "Testing" in read_back.get("unknownKey", []), f"answer {read_back}",
+        fr="OCTT 1.6 (2026-02) TC_040_1_CS, a refused change leaves the configuration as it was"
+    )
 
 
 @case16(
@@ -2407,8 +2417,12 @@ async def tc_040_2_cs(ctx: Case16Context) -> None:
     before = ctx.cp.configuration["HeartbeatInterval"]
     answer = await ctx.send("ChangeConfiguration", {"key": "HeartbeatInterval", "value": "not-a-number"})
     ctx.check_equal("the station refuses a value that is not valid for the key",
-                    answer.get("status"), "Rejected")
-    ctx.check_equal("the key keeps the value it had", ctx.cp.configuration["HeartbeatInterval"], before)
+                    answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_040_2_CS, step 2 tool validation: an invalid value for a known key is Rejected"
+    )
+    ctx.check_equal("the key keeps the value it had", ctx.cp.configuration["HeartbeatInterval"], before,
+        fr="OCTT 1.6 (2026-02) TC_040_2_CS, a rejected change leaves the value it had"
+    )
 
 
 @case16(
