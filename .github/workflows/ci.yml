@@ -175,6 +175,36 @@ jobs:
             echo "== block $block"
             ocppconform fault-matrix --protocol 2.1 --scope expected --only-case "TC_${block}_" --out "reports/matrix/$block" || exit 1
           done
+      - name: Name the failing case and check
+        # A red step here used to print counts and nothing else: the case name and the
+        # check that failed lived only in a report nobody kept. This reads every suite
+        # report the job wrote and prints the case id with each failed check, so a red
+        # names what broke without a signed-in browser and without a rerun.
+        if: failure()
+        run: |
+          python - <<'PY_DUMP'
+          import json
+          import pathlib
+
+          reports = sorted(pathlib.Path("reports").rglob("suite.json"))
+          named = 0
+          for path in reports:
+              try:
+                  data = json.loads(path.read_text())
+              except (OSError, ValueError) as exc:
+                  print(f"{path}: unreadable ({exc})")
+                  continue
+              for case in data.get("cases") or []:
+                  failed = case.get("failed_checks") or []
+                  if not failed:
+                      continue
+                  named += 1
+                  print(f"{case.get('id')} in {path} ({case.get('duration_s')}s):")
+                  for name in failed:
+                      print(f"  FAILED {name}")
+          if not named:
+              print(f"no failed check in {len(reports)} suite report(s): the step failed before a case recorded one")
+          PY_DUMP
 
   slow-2-0-1:
     name: slow 2.0.1 fault matrix
