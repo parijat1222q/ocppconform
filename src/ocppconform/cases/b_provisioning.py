@@ -1349,7 +1349,13 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
 async def tc_b_53_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     result = await _base_report(ctx, "FullInventory", request_id=13)
-    ctx.check_equal("GetBaseReportResponse status is Accepted", result["response"].get("status"), "Accepted")
+    ctx.check_equal(
+        "GetBaseReportResponse status is Accepted",
+        result["response"].get("status"),
+        "Accepted",
+        fr="Part 6 (2.0.1) TC_B_53_CS, tool validation on the GetBaseReportResponse: status Accepted for reportBase "
+        "FullInventory",
+    )
     _report_shape_checks(ctx, result, "FullInventory")
     reported = {
         (
@@ -1370,6 +1376,8 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
         "every mandatory variable of the implemented blocks is reported",
         not missing,
         f"missing: {missing[:8]}{'...' if len(missing) > 8 else ''}",
+        fr="Part 6 (2.0.1) TC_B_53_CS, the report of a FullInventory carries every mandatory variable of the implemented "
+        "blocks",
     )
     with_unit = [
         entry
@@ -1380,6 +1388,8 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
         "mandatory integer variables carry their unit where the document names one",
         bool(with_unit),
         "no reported variable carried unit 's'",
+        fr="Part 6 (2.0.1) TC_B_53_CS, the variableCharacteristics of a mandatory variable carry the unit the document "
+        "gives it",
     )
     if ctx.part6_edition >= 4:
         # Edition 4 replaces the mandatory table with a rule set that every reported
