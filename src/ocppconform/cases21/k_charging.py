@@ -2092,13 +2092,20 @@ async def tc_k_119_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K119: the transaction default is accepted", default.get("status"), "Accepted")
+    ctx.check_equal(
+        "K119: the transaction default is accepted",
+        default.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_119_CS, the TxDefaultProfile the case installs before priority charging is used (status Accepted)",
+    )
     await common.energy_transfer_started(ctx)
     accepted = await ctx.cp.request_priority_charging(True)
     ctx.check(
         "K119: without a priority profile the station tells the driver it cannot do it",
         accepted is False and bool(ctx.cp.driver_display.get("message")),
         f"accepted={accepted} display={ctx.cp.driver_display}",
+        fr="Part 6 TC_K_119_CS, tool validation on the UsePriorityChargingRequest (no priority profile installed gives "
+        "NoProfile) and the driver is told why",
     )
     profile = await ctx.send(
         "SetChargingProfile",
@@ -2117,7 +2124,12 @@ async def tc_k_119_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K119: the priority profile is accepted", profile.get("status"), "Accepted")
+    ctx.check_equal(
+        "K119: the priority profile is accepted",
+        profile.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_119_CS, the PriorityCharging profile the case installs before priority charging is requested",
+    )
     await ctx.cp.request_priority_charging(True)
     await ctx.settle(0.3)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyPriorityCharging")]
@@ -2125,6 +2137,7 @@ async def tc_k_119_cs_21(ctx: CaseContext) -> None:
         "K119: the station notifies the CSMS that priority charging is on",
         any(item.get("activated") is True for item in notifications),
         f"notifications={notifications}",
+        fr="Part 6 TC_K_119_CS, tool validation on the NotifyPriorityChargingRequest (activated true)",
     )
 
     async def limit_now() -> float | None:
@@ -2135,7 +2148,12 @@ async def tc_k_119_cs_21(ctx: CaseContext) -> None:
         periods = ((answer.get("schedule") or {}).get("chargingSchedulePeriod")) or []
         return periods[0].get("limit") if periods else None
 
-    ctx.check_equal("K119: the composite schedule charges at the priority limit", await limit_now(), 10.0)
+    ctx.check_equal(
+        "K119: the composite schedule charges at the priority limit",
+        await limit_now(),
+        10.0,
+        fr="Part 6 TC_K_119_CS, the priority profile overrides the transaction default while priority charging is active",
+    )
     await ctx.cp.request_priority_charging(False)
     await ctx.settle(0.3)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyPriorityCharging")]
@@ -2143,8 +2161,14 @@ async def tc_k_119_cs_21(ctx: CaseContext) -> None:
         "K119: the station notifies the CSMS that priority charging is off",
         any(item.get("activated") is False for item in notifications),
         f"notifications={notifications}",
+        fr="Part 6 TC_K_119_CS, tool validation on the NotifyPriorityChargingRequest (activated false)",
     )
-    ctx.check_equal("K119: the composite schedule is back at the transaction default", await limit_now(), 6.0)
+    ctx.check_equal(
+        "K119: the composite schedule is back at the transaction default",
+        await limit_now(),
+        6.0,
+        fr="Part 6 TC_K_119_CS, with priority charging off the transaction default applies again",
+    )
     check_station_payloads(ctx, "tc_k_119_cs_21")
 
 
