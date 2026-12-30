@@ -546,7 +546,9 @@ async def run_o_14_cs(ctx: CaseContext) -> None:
     message = _message(14, _normal_priority(ctx), "Ends soon")
     message["endDateTime"] = _ocpp_time(1)
     response = await ctx.send("SetDisplayMessage", {"message": message})
-    ctx.check_equal("O14: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O14: SetDisplayMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_14_CS, tool validation on the SetDisplayMessageResponse: status Accepted"
+    )
     ctx.check(
         "O14: the message is on the display while it is valid",
         ctx.cp.driver_display.get("message") == "Ends soon",
@@ -557,7 +559,10 @@ async def run_o_14_cs(ctx: CaseContext) -> None:
         await ctx.settle(0.2)
         waited += 0.2
     report = await ctx.send("GetDisplayMessages", {"requestId": 114, "id": [14]})
-    ctx.check_equal("O14: the message is gone after its end time", report.get("status"), "Unknown")
+    ctx.check_equal("O14: the message is gone after its end time", report.get("status"), "Unknown",
+        fr="Part 6 (2.0.1) TC_O_14_CS, a message whose endDateTime has passed is no longer reported (status"
+        "Unknown)"
+    )
     ctx.check(
         "O14: the display no longer shows it",
         ctx.cp.driver_display.get("message") != "Ends soon",
@@ -697,12 +702,18 @@ async def run_o_22_cs(ctx: CaseContext) -> None:
         f"statuses={first.get('status')}, {second.get('status')}",
     )
     response = await ctx.send("GetDisplayMessages", {"requestId": 122, "priority": "InFront"})
-    ctx.check_equal("O22: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("O22: GetDisplayMessagesResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_O_22_CS, tool validation on the GetDisplayMessagesResponse: status Accepted"
+    )
     await ctx.settle(0.3)
     messages = [message for report in _notified(ctx, 122) for message in report.get("messageInfo") or []]
     ids = sorted(message.get("id") for message in messages)
-    ctx.check("O22: both are reported back", ids == [21, 22], f"ids={ids}")
-    ctx.check_equal("O22: the display shows the newer one", ctx.cp.driver_display.get("message"), "second in front")
+    ctx.check("O22: both are reported back", ids == [21, 22], f"ids={ids}",
+        fr="Part 6 (2.0.1) TC_O_22_CS, both messages the station holds are reported with their ids"
+    )
+    ctx.check_equal("O22: the display shows the newer one", ctx.cp.driver_display.get("message"), "second in front",
+        fr="Part 6 (2.0.1) TC_O_22_CS, the message with the higher priority is the one the display shows"
+    )
 
 
 def _transaction_message(ctx: CaseContext, message_id: int, priority: str, content: str) -> dict:
