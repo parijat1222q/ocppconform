@@ -44,8 +44,18 @@ async def tc_n_100_cs_21(ctx: CaseContext) -> None:
             "log": {"remoteLocation": "ftp://logs.example/CP001"},
         },
     )
-    ctx.check_equal("N100: GetLogResponse status is Accepted", response.get("status"), "Accepted")
-    ctx.check("N100: GetLogResponse names the file", bool(response.get("filename")), f"response={response}")
+    ctx.check_equal(
+        "N100: GetLogResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_N_100_CS, step 2 tool validation (status must be Accepted)",
+    )
+    ctx.check(
+        "N100: GetLogResponse names the file",
+        bool(response.get("filename")),
+        f"response={response}",
+        fr="Part 6 TC_N_100_CS, step 2 tool validation (filename must not be omitted)",
+    )
     statuses: list[str] = []
     waited = 0.0
     while waited < 6.0 and "Uploaded" not in statuses:
@@ -60,6 +70,8 @@ async def tc_n_100_cs_21(ctx: CaseContext) -> None:
         "N100: LogStatusNotification reports Uploading then Uploaded for that requestId",
         "Uploading" in statuses and statuses[-1] == "Uploaded",
         f"statuses={statuses}",
+        fr="Part 6 TC_N_100_CS, steps 4 and 6 tool validations (status Uploading then Uploaded, each with "
+        "the requestId of the GetLogRequest)",
     )
     check_station_payloads(ctx, "tc_n_100_cs_21")
 
@@ -107,12 +119,25 @@ async def tc_n_101_cs_21(ctx: CaseContext) -> None:
             "log": {"remoteLocation": "ftp://", "oldestTimestamp": "2026-01-01T00:00:00Z"},
         },
     )
-    ctx.check_equal("N101: GetLogResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "N101: GetLogResponse status is Accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_N_101_CS, step 2 tool validation (status must be Accepted)",
+    )
+    ctx.check(
+        "N101: GetLogResponse names the file",
+        bool(response.get("filename")),
+        f"filename={response.get('filename')}",
+        fr="Part 6 TC_N_101_CS, step 2 tool validation (filename must be the configured log filename)",
+    )
     statuses = await _log_statuses(ctx, 10101)
     ctx.check(
         "N101: the upload is reported UploadFailure",
         statuses[-1:] == ["UploadFailure"],
         f"statuses={statuses}",
+        fr="Part 6 TC_N_101_CS, step 4 tool validation (status UploadFailure with the requestId of the "
+        "GetLogRequest)",
     )
     check_station_payloads(ctx, "tc_n_101_cs_21")
 
