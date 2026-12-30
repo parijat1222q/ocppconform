@@ -850,15 +850,22 @@ async def tc_012_cs(ctx: Case16Context) -> None:
     transaction_id = started.get("transactionId")
 
     answer = await ctx.send("RemoteStopTransaction", {"transactionId": transaction_id})
-    ctx.check_equal("the station accepts the RemoteStopTransaction", answer.get("status"), "Accepted")
+    ctx.check_equal("the station accepts the RemoteStopTransaction", answer.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_012_CS, step 2 tool validation: RemoteStopTransaction.conf status is Accepted"
+    )
     await ctx.settle(0.2)
 
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction with the transaction id",
               bool(stops) and stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_012_CS, step 3: the Charge Point sends a StopTransaction.req for the"
+        "transaction the CSMS named"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_012_CS, step 5 tool validation: StatusNotification.req status is Finishing"
+    )
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
               f"last status {statuses[-1] if statuses else None}")
 
@@ -1455,8 +1462,13 @@ async def tc_031_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
     answer = await ctx.send("UnlockConnector", {"connectorId": 9})
     ctx.check_equal("the station answers UnlockConnector for connector 9 with NotSupported",
-                    answer.get("status"), "NotSupported")
-    ctx.check("no connector was released", not ctx.cp.unlock_events, f"unlocked {ctx.cp.unlock_events}")
+                    answer.get("status"), "NotSupported",
+        fr="OCTT 1.6 (2026-02) TC_031_CS, step 2 tool validation: UnlockConnector.conf status is NotSupported"
+        "for an unknown connectorId"
+    )
+    ctx.check("no connector was released", not ctx.cp.unlock_events, f"unlocked {ctx.cp.unlock_events}",
+        fr="OCTT 1.6 (2026-02) TC_031_CS, an unknown connectorId names no connector, so none is unlocked"
+    )
 
 
 @case16(
