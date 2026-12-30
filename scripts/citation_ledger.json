@@ -12,8 +12,6 @@
  "src/ocppconform/cases/p_data_transfer.py": 3,
  "src/ocppconform/cases16/schema_checks.py": 1,
  "src/ocppconform/cases21/_schema_checks.py": 2,
- "src/ocppconform/cases21/a_security.py": 7,
- "src/ocppconform/cases21/b_provisioning.py": 5,
  "src/ocppconform/cases21/i_tariff.py": 44,
  "src/ocppconform/cases21/n_diagnostics.py": 2,
  "src/ocppconform/cases21/q_v2x.py": 4,

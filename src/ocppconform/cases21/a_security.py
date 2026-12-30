@@ -237,12 +237,14 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
         "the negotiated cipher suite is one the document requires",
         tls.cipher_family_satisfied(info.cipher),
         f"negotiated {info.cipher}",
+        fr="Part 6 (2.1) TC_A_04_CS, the negotiated cipher suite is one the document requires"
     )
     cert = ctx.csms.session.server_certificate if ctx.csms.session else None
     ctx.check(
         "the server certificate names the CSMS host",
         cert is not None and cert.matches_name(ctx.cp.cfg.server_hostname),
         f"certificate names {cert.san if cert else None}",
+        fr="Part 6 (2.1) TC_A_04_CS, the server certificate names the CSMS host"
     )
     check_station_payloads(ctx, "tc_a_04_cs")
 
@@ -523,7 +525,9 @@ async def tc_a_09_cs(ctx: CaseContext) -> None:
         "ChargingStationId, which a password change does not alter",
     )
     await ctx.settle(0.3)
-    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the boot on the new connection is accepted", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 (2.1) TC_A_09_CS, the boot on the new connection is accepted"
+    )
     check_station_payloads(ctx, "tc_a_09_cs")
 
 
@@ -598,7 +602,9 @@ async def tc_a_10_cs(ctx: CaseContext) -> None:
         "password the station already had",
     )
     await ctx.settle(0.3)
-    ctx.check_equal("the boot on that connection is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal("the boot on that connection is accepted", ctx.cp.registration_status, "Accepted",
+        fr="Part 6 (2.1) TC_A_10_CS, the boot on that connection is accepted"
+    )
     check_station_payloads(ctx, "tc_a_10_cs")
 
 
@@ -857,6 +863,7 @@ async def tc_a_fr25_cs(ctx: CaseContext) -> None:
         "a SecurityEventNotification with type DiscardedRenewedClientCertificate is sent",
         "DiscardedRenewedClientCertificate",
         types,
+        fr="Part 6 (2.1) TC_A_FR25_CS, a SecurityEventNotification with type DiscardedRenewedClientCertificate is sent"
     )
     stamps = [
         common.parse_timestamp((f.payload or {}).get("timestamp"))
@@ -1091,6 +1098,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "SecurityCtrlr.SecurityProfile reads back as 2",
         (profile_value or {}).get("attributeValue"),
         "2",
+        fr="Part 6 (2.1) TC_A_19_CS, SecurityCtrlr.SecurityProfile reads back as 2"
     )
     priority = await common.get_variable(ctx, "OCPPCommCtrlr", "NetworkConfigurationPriority")
     value = (priority or {}).get("attributeValue") or ""
@@ -1098,6 +1106,7 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
         "NetworkConfigurationPriority no longer contains the old slot",
         str(active_slot) not in [part.strip() for part in value.split(",")],
         f"NetworkConfigurationPriority={value!r}",
+        fr="Part 6 (2.1) TC_A_19_CS, NetworkConfigurationPriority no longer contains the old slot"
     )
     check_station_payloads(ctx, "tc_a_19_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it

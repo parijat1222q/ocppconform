@@ -218,11 +218,13 @@ async def tc_b_01_cs(ctx: CaseContext) -> None:
             f"connectorStatus is a ConnectorStatusEnumType value (connector {connector[1]})",
             payload.get("connectorStatus"),
             CONNECTOR_STATUSES,
+            fr="Part 6 (2.1) TC_B_01_CS, connectorStatus is a ConnectorStatusEnumType value (connector )"
         )
         ctx.check(
             f"timestamp parses as RFC 3339 (connector {connector[1]})",
             common.parse_timestamp(payload.get("timestamp")) is not None,
             f"timestamp={payload.get('timestamp')!r}",
+            fr="Part 6 (2.1) TC_B_01_CS, timestamp parses as RFC 3339 (connector )"
         )
     ctx.check(
         "every reported connector is Available after boot",
@@ -1556,6 +1558,7 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
         "every connector is reported Available with a NotifyEvent delta",
         bool(available) and bool(delta),
         f"{len(available)} StatusNotification(s) Available, {len(delta)} NotifyEvent delta(s)",
+        fr="Part 6 (2.1) TC_B_20_CS, every connector is reported Available with a NotifyEvent delta"
     )
     check_station_payloads(ctx, "tc_b_20_cs")
 
@@ -3534,8 +3537,12 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_100_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
     )
     if ctx.cp.faults.on("network_slot_not_reported"):
-        ctx.check("the slot reports the URL, identity and security profile it was given", False, "the slot was left unchanged")
-        ctx.check("the password is not readable back", True)
+        ctx.check("the slot reports the URL, identity and security profile it was given", False, "the slot was left unchanged",
+            fr="Part 6 (2.1) TC_B_100_CS, the slot reports the URL, identity and security profile it was given"
+        )
+        ctx.check("the password is not readable back", True,
+            fr="Part 6 (2.1) TC_B_100_CS, the password is not readable back"
+        )
         return
     component = {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)}
     asked = [
