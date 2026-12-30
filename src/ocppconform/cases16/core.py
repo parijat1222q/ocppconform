@@ -2543,10 +2543,15 @@ async def tc_039_cs(ctx: Case16Context) -> None:
     transaction_id = started.get("transactionId")
     await ctx.cp.stop_transaction(transaction_id, meter_stop=321, reason="Local")
     ctx.check("the session starts and stops while the station is offline", bool(transaction_id),
-              f"start answer {started}")
+              f"start answer {started}",
+        fr="OCTT 1.6 (2026-02) TC_039_CS, 1.6 §4.2.4 offline behaviour: the station serves the session locally"
+        "while the link is down"
+    )
     queued_tx = [action for action, _ in ctx.cp.outbox if action in ("StartTransaction", "StopTransaction")]
     ctx.check_equal("the StartTransaction is queued before the StopTransaction",
-                    queued_tx, ["StartTransaction", "StopTransaction"])
+                    queued_tx, ["StartTransaction", "StopTransaction"],
+        fr="OCTT 1.6 (2026-02) TC_039_CS, the queued messages keep the order the session gave them"
+    )
     if ctx.cp.faults.on("offline_tx_out_of_order"):
         ctx.cp.outbox.reverse()
 
@@ -2591,13 +2596,19 @@ async def tc_043_cs(ctx: Case16Context) -> None:
         {"listVersion": 1, "updateType": "Full",
          "localAuthorizationList": [{"idTag": first_tag, "idTagInfo": {"status": "Accepted"}}]},
     )
-    ctx.check_equal("the station accepts a full list", full.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a full list", full.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_043_CS, step 4 tool validation: SendLocalList.conf status is Accepted for a"
+        "Full update"
+    )
     differential = await ctx.send(
         "SendLocalList",
         {"listVersion": 2, "updateType": "Differential",
          "localAuthorizationList": [{"idTag": second_tag, "idTagInfo": {"status": "Accepted"}}]},
     )
-    ctx.check_equal("the station accepts a differential update", differential.get("status"), "Accepted")
+    ctx.check_equal("the station accepts a differential update", differential.get("status"), "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_043_CS, step 4 tool validation: SendLocalList.conf status is Accepted for a"
+        "Differential update"
+    )
     if ctx.cp.faults.on("local_list_differential_ignored"):
         ctx.cp.local_auth_list.pop(second_tag, None)
 
@@ -2606,9 +2617,15 @@ async def tc_043_cs(ctx: Case16Context) -> None:
     await ctx.settle(0.1)
     ctx.check("the tag from the list starts a session with no Authorize.req",
               len(ctx.cp_calls("Authorize")) == before,
-              f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req")
+              f"{len(ctx.cp_calls('Authorize')) - before} Authorize.req",
+        fr="OCTT 1.6 (2026-02) TC_043_CS, a tag in the local authorization list starts a session without an"
+        "Authorize.req"
+    )
     version = await ctx.send("GetLocalListVersion", {})
-    ctx.check_equal("the reported version is the last one the CSMS sent", version.get("listVersion"), 2)
+    ctx.check_equal("the reported version is the last one the CSMS sent", version.get("listVersion"), 2,
+        fr="OCTT 1.6 (2026-02) TC_043_CS, step 6 tool validation: GetLocalListVersion.conf carries the version"
+        "the CSMS last sent"
+    )
 
 
 @case16(

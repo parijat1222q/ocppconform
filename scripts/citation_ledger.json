@@ -23,7 +23,7 @@
  "src/ocppconform/cases/o_display.py": 81,
  "src/ocppconform/cases/p_custom_data.py": 2,
  "src/ocppconform/cases/p_data_transfer.py": 3,
- "src/ocppconform/cases16/core.py": 179,
+ "src/ocppconform/cases16/core.py": 173,
  "src/ocppconform/cases16/schema_checks.py": 1,
  "src/ocppconform/cases21/_schema_checks.py": 2,
  "src/ocppconform/cases21/a_security.py": 15,
