@@ -191,6 +191,30 @@ def load_ledger() -> dict[str, int]:
     return json.loads(LEDGER.read_text(encoding="utf-8"))
 
 
+def misplaced_citations() -> list[str]:
+    """fr= on a call to a bare local function.
+
+    The context's check methods are attributes (ctx.check, ctx.check_equal). A
+    bare name is a local helper, and a helper named check_something takes its own
+    arguments: a citation inserted there raises a TypeError at run time while
+    every static count still looks right.
+    """
+    found: list[str] = []
+    for root in CASE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                PARSE_ERRORS.add(f"{path}: {exc}")
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+                    continue
+                if any(keyword.arg == "fr" for keyword in node.keywords):
+                    found.append(f"{path.relative_to(ROOT)}:{node.lineno}: fr= on the local function {node.func.id}()")
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 when a file has more uncited checks than recorded")
@@ -203,6 +227,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  WILL NOT PARSE {message}", file=sys.stderr)
         print("refusing to count: a file that will not parse has no countable checks", file=sys.stderr)
         return 3
+    misplaced = misplaced_citations()
+    if misplaced:
+        for message in misplaced:
+            print(f"  MISPLACED CITATION {message}", file=sys.stderr)
+        print("refusing to count: a citation belongs on a ctx.check call, not on a local helper", file=sys.stderr)
+        return 4
     ledger = load_ledger()
     total = sum(current.values())
 

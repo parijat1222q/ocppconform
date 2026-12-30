@@ -66,7 +66,9 @@ async def tc_k_101_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K101: SetChargingProfileResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("K101: SetChargingProfileResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_K_101_CS, SetChargingProfileResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     updates = [
         payload
@@ -77,11 +79,13 @@ async def tc_k_101_cs_21(ctx: CaseContext) -> None:
         "K101: a TransactionEvent Updated follows with triggerReason OperationModeChanged",
         bool(updates) and all(payload.get("eventType") == "Updated" for payload in updates),
         f"events={[(p.get('eventType'), p.get('triggerReason')) for p in ctx.payloads('TransactionEvent')[seen:]]}",
+        fr="Part 6 (2.1) TC_K_101_CS, a TransactionEvent Updated follows with triggerReason OperationModeChanged"
     )
     ctx.check_equal(
         "K101: transactionInfo.operationMode carries the new mode",
         (updates[0].get("transactionInfo") or {}).get("operationMode") if updates else None,
         "CentralSetpoint",
+        fr="Part 6 (2.1) TC_K_101_CS, transactionInfo.operationMode carries the new mode"
     )
     check_station_payloads(ctx, "tc_k_101_cs_21")
 
@@ -167,6 +171,7 @@ async def tc_q_100_cs_21(ctx: CaseContext) -> None:
             f"Q100: the {event_type} event carries the configured V2X measurands and the imported energy",
             set(configured) <= seen and "Energy.Active.Import.Register" in seen,
             f"measurands={sorted(seen)} configured={configured}",
+            fr="Part 6 (2.1) TC_Q_100_CS, the  event carries the configured V2X measurands and the imported energy"
         )
     check_station_payloads(ctx, "tc_q_100_cs_21")
 
@@ -258,9 +263,13 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("Q109: the dynamic profile is accepted", set_response.get("status"), "Accepted")
+    ctx.check_equal("Q109: the dynamic profile is accepted", set_response.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_109_CS, the dynamic profile is accepted"
+    )
     first = await ctx.send("GetChargingProfiles", {"requestId": 10901, "chargingProfile": {"chargingProfileId": [123]}})
-    ctx.check_equal("Q109: the profile is reported", first.get("status"), "Accepted")
+    ctx.check_equal("Q109: the profile is reported", first.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_109_CS, the profile is reported"
+    )
     await ctx.settle(0.4)
     first_profile = _reported_profile(ctx, 10901)
     first_time = first_profile.get("dynUpdateTime")
@@ -278,9 +287,13 @@ async def tc_q_109_cs_21(ctx: CaseContext) -> None:
     update = await ctx.send(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"limit": 6.0}}
     )
-    ctx.check_equal("Q109: the update is accepted", update.get("status"), "Accepted")
+    ctx.check_equal("Q109: the update is accepted", update.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_109_CS, the update is accepted"
+    )
     second = await ctx.send("GetChargingProfiles", {"requestId": 10902, "chargingProfile": {"chargingProfileId": [123]}})
-    ctx.check_equal("Q109: the profile is reported again", second.get("status"), "Accepted")
+    ctx.check_equal("Q109: the profile is reported again", second.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_109_CS, the profile is reported again"
+    )
     await ctx.settle(0.4)
     second_profile = _reported_profile(ctx, 10902)
     second_time = second_profile.get("dynUpdateTime")
@@ -502,7 +515,9 @@ async def tc_q_110_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("Q110: the dynamic profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("Q110: the dynamic profile is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_110_CS, the dynamic profile is accepted"
+    )
     waited = 0.0
     while not ctx.cp_calls("PullDynamicScheduleUpdate") and waited < 45.0:
         await ctx.settle(0.5)
@@ -523,11 +538,15 @@ async def tc_q_110_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_Q_110_CS, step 3 tool validation (chargingProfileId must be 123)",
     )
     report = await ctx.send("GetChargingProfiles", {"requestId": 11001, "chargingProfile": {"chargingProfileId": [123]}})
-    ctx.check_equal("Q110: the profile is reported", report.get("status"), "Accepted")
+    ctx.check_equal("Q110: the profile is reported", report.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_110_CS, the profile is reported"
+    )
     await ctx.settle(0.4)
     profile = _reported_profile(ctx, 11001)
     periods = _schedule(profile).get("chargingSchedulePeriod") or [{}]
-    ctx.check_equal("Q110: the report carries the setpoint the CSMS sent", periods[0].get("limit"), 6.0)
+    ctx.check_equal("Q110: the report carries the setpoint the CSMS sent", periods[0].get("limit"), 6.0,
+        fr="Part 6 (2.1) TC_Q_110_CS, the report carries the setpoint the CSMS sent"
+    )
     ctx.check_equal(
         "Q110: the report carries the schedule id the profile was set with",
         _schedule(profile).get("id"),
@@ -619,14 +638,19 @@ async def tc_q_127_cs_21(ctx: CaseContext) -> None:
     )
     for index, (label, values) in enumerate(families, start=1):
         answer = await ctx.send("SetChargingProfile", payload(1270 + index, **values))
-        ctx.check_equal(f"Q127: a period with {label} is rejected", answer.get("status"), "Rejected")
+        ctx.check_equal(f"Q127: a period with {label} is rejected", answer.get("status"), "Rejected",
+            fr="Part 6 (2.1) TC_Q_127_CS, a period with  is rejected"
+        )
         ctx.check_equal(
             f"Q127: the {label} rejection names an invalid schedule",
             (answer.get("statusInfo") or {}).get("reasonCode"),
             "InvalidSchedule",
+            fr="Part 6 (2.1) TC_Q_127_CS, the  rejection names an invalid schedule"
         )
     empty = await ctx.send("SetChargingProfile", payload(1279))
-    ctx.check_equal("Q127: an Idle period that asks for nothing is accepted", empty.get("status"), "Accepted")
+    ctx.check_equal("Q127: an Idle period that asks for nothing is accepted", empty.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_127_CS, an Idle period that asks for nothing is accepted"
+    )
     check_station_payloads(ctx, "tc_q_127_cs_21")
 
 
@@ -687,9 +711,13 @@ async def tc_q_126_cs_21(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     await common.v2x_control_bpt(ctx)
     answer = await ctx.send("SetChargingProfile", _idle_sleep_profile(ctx, 1261))
-    ctx.check_equal("Q126: the sleep request is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal("Q126: the sleep request is accepted", answer.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_126_CS, the sleep request is accepted"
+    )
     await ctx.settle(0.2)
-    ctx.check("Q126: the station does not go to sleep", ctx.cp.evse_sleep is False, f"evse_sleep={ctx.cp.evse_sleep}")
+    ctx.check("Q126: the station does not go to sleep", ctx.cp.evse_sleep is False, f"evse_sleep={ctx.cp.evse_sleep}",
+        fr="Part 6 (2.1) TC_Q_126_CS, the station does not go to sleep"
+    )
     await ctx.cp._tx_update((ctx.cp.cfg.evse_id, 1), "ChargingStateChanged")
     await ctx.settle(0.2)
     values = [
@@ -701,6 +729,7 @@ async def tc_q_126_cs_21(ctx: CaseContext) -> None:
         "Q126: the transaction event reports evseSleep as false or leaves it out",
         bool(values) and all(value in (None, False) for value in values),
         f"evseSleep values={values}",
+        fr="Part 6 (2.1) TC_Q_126_CS, the transaction event reports evseSleep as false or leaves it out"
     )
     check_station_payloads(ctx, "tc_q_126_cs_21")
 
@@ -756,7 +785,9 @@ async def tc_q_125_cs_21(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     # Without EVSE sleeping: the profile asks the EVSE to stay awake.
     awake = await ctx.send("SetChargingProfile", _idle_sleep_profile(ctx, 1251, evse_sleep=False))
-    ctx.check_equal("Q125: the profile that leaves the EVSE awake is accepted", awake.get("status"), "Accepted")
+    ctx.check_equal("Q125: the profile that leaves the EVSE awake is accepted", awake.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_125_CS, the profile that leaves the EVSE awake is accepted"
+    )
     await ctx.settle(0.2)
     await ctx.cp._tx_update((ctx.cp.cfg.evse_id, 1), "ChargingStateChanged")
     await ctx.settle(0.2)
@@ -771,12 +802,17 @@ async def tc_q_125_cs_21(ctx: CaseContext) -> None:
         and _evse_sleep(awake_events[-1]) is not True
         and _first_measurand(awake_events[-1]) == "Energy.Active.Import.Register",
         f"event={awake_events[-1] if awake_events else None}",
+        fr="Part 6 (2.1) TC_Q_125_CS, the station reports itself awake, with the measured energy, before it sleeps"
     )
     # With EVSE sleeping: the same Idle period, this time asking the EVSE to sleep.
     sleep = await ctx.send("SetChargingProfile", _idle_sleep_profile(ctx, 1252, evse_sleep=True))
-    ctx.check_equal("Q125: the sleep request is accepted", sleep.get("status"), "Accepted")
+    ctx.check_equal("Q125: the sleep request is accepted", sleep.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_125_CS, the sleep request is accepted"
+    )
     await ctx.settle(0.2)
-    ctx.check("Q125: the station goes to sleep", ctx.cp.evse_sleep is True, f"evse_sleep={ctx.cp.evse_sleep}")
+    ctx.check("Q125: the station goes to sleep", ctx.cp.evse_sleep is True, f"evse_sleep={ctx.cp.evse_sleep}",
+        fr="Part 6 (2.1) TC_Q_125_CS, the station goes to sleep"
+    )
     seen = len(ctx.cp_calls("TransactionEvent"))
     await ctx.cp._tx_update((ctx.cp.cfg.evse_id, 1), "ChargingStateChanged")
     await ctx.cp._tx_update((ctx.cp.cfg.evse_id, 1), "ChargingStateChanged")
@@ -787,6 +823,7 @@ async def tc_q_125_cs_21(ctx: CaseContext) -> None:
         "Q125: the transaction event reports evseSleep as true",
         any(value is True for value in values),
         f"evseSleep values={values}",
+        fr="Part 6 (2.1) TC_Q_125_CS, the transaction event reports evseSleep as true"
     )
     energies = [_first_value(event) for event in sleeping]
     ctx.check(
@@ -796,6 +833,7 @@ async def tc_q_125_cs_21(ctx: CaseContext) -> None:
         and len(set(energies)) == 1
         and all(_first_measurand(event) == "Energy.Active.Import.Register" for event in sleeping),
         f"energies={energies}",
+        fr="Part 6 (2.1) TC_Q_125_CS, the two events while it sleeps carry the same measured energy"
     )
     check_station_payloads(ctx, "tc_q_125_cs_21")
 
@@ -931,9 +969,12 @@ async def tc_q_119_cs_21(ctx: CaseContext) -> None:
             response.get("status") == "Rejected"
             and (response.get("statusInfo") or {}).get("reasonCode") == reason,
             f"response={response}",
+            fr="Part 6 (2.1) TC_Q_119_CS, TC_Q_119:  is refused as"
         )
     accepted = await answer(profile_id=799)
-    ctx.check_equal("TC_Q_119: a complete profile is accepted", accepted.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_119: a complete profile is accepted", accepted.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_119_CS, TC_Q_119: a complete profile is accepted"
+    )
     check_station_payloads(ctx, "tc_q_119_cs_21")
 
 
@@ -998,27 +1039,37 @@ async def tc_q_120_cs_21(ctx: CaseContext) -> None:
         return await ctx.send("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
 
     first = await install(801, mode="ChargingOnly", signal_curve=False)
-    ctx.check_equal("TC_Q_120: a charging only profile is accepted", first.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_120: a charging only profile is accepted", first.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_120_CS, TC_Q_120: a charging only profile is accepted"
+    )
     signal = await ctx.send("AFRRSignal", {"timestamp": "2026-01-01T00:00:00Z", "signal": 0})
     ctx.check(
         "TC_Q_120: a signal is refused while no local frequency profile is installed",
         signal.get("status") == "Rejected"
         and (signal.get("statusInfo") or {}).get("reasonCode") == "NoSignalWattCurve",
         f"response={signal}",
+        fr="Part 6 (2.1) TC_Q_120_CS, TC_Q_120: a signal is refused while no local frequency profile is installed"
     )
     second = await install(802, mode="LocalFrequency", signal_curve=False)
-    ctx.check_equal("TC_Q_120: a local frequency profile without a signal curve is accepted", second.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_120: a local frequency profile without a signal curve is accepted", second.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_120_CS, TC_Q_120: a local frequency profile without a signal curve is accepted"
+    )
     signal = await ctx.send("AFRRSignal", {"timestamp": "2026-01-01T00:00:00Z", "signal": 0})
     ctx.check(
         "TC_Q_120: a signal is refused while the profile carries no signal curve",
         signal.get("status") == "Rejected"
         and (signal.get("statusInfo") or {}).get("reasonCode") == "NoSignalWattCurve",
         f"response={signal}",
+        fr="Part 6 (2.1) TC_Q_120_CS, TC_Q_120: a signal is refused while the profile carries no signal curve"
     )
     third = await install(803, mode="LocalFrequency", signal_curve=True)
-    ctx.check_equal("TC_Q_120: a local frequency profile with a signal curve is accepted", third.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_120: a local frequency profile with a signal curve is accepted", third.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_120_CS, TC_Q_120: a local frequency profile with a signal curve is accepted"
+    )
     signal = await ctx.send("AFRRSignal", {"timestamp": "2026-01-01T00:00:00Z", "signal": 0})
-    ctx.check_equal("TC_Q_120: a signal is accepted once the profile carries the signal curve", signal.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_120: a signal is accepted once the profile carries the signal curve", signal.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_120_CS, TC_Q_120: a signal is accepted once the profile carries the signal curve"
+    )
     check_station_payloads(ctx, "tc_q_120_cs_21")
 
 
@@ -1111,6 +1162,7 @@ async def tc_q_122_cs_21(ctx: CaseContext) -> None:
             f"TC_Q_122: the station takes the emptied {labels[instance]}",
             statuses == ["Accepted"] * len(values),
             f"statuses={statuses}",
+            fr="Part 6 (2.1) TC_Q_122_CS, TC_Q_122: the station takes the emptied"
         )
         profile_response = await send_profile(900 + index)
         ctx.check(
@@ -1118,12 +1170,17 @@ async def tc_q_122_cs_21(ctx: CaseContext) -> None:
             profile_response.get("status") == "Rejected"
             and (profile_response.get("statusInfo") or {}).get("reasonCode") == "MissingDevModelInfo",
             f"response={profile_response}",
+            fr="Part 6 (2.1) TC_Q_122_CS, TC_Q_122: an empty  refuses the profile"
         )
     restored = await set_thresholds(defaults)
     statuses = [item.get("attributeStatus") for item in restored.get("setVariableResult") or []]
-    ctx.check("TC_Q_122: the station takes the four configured thresholds", statuses == ["Accepted"] * 4, f"statuses={statuses}")
+    ctx.check("TC_Q_122: the station takes the four configured thresholds", statuses == ["Accepted"] * 4, f"statuses={statuses}",
+        fr="Part 6 (2.1) TC_Q_122_CS, TC_Q_122: the station takes the four configured thresholds"
+    )
     accepted = await send_profile(910)
-    ctx.check_equal("TC_Q_122: a fully configured station accepts the profile", accepted.get("status"), "Accepted")
+    ctx.check_equal("TC_Q_122: a fully configured station accepts the profile", accepted.get("status"), "Accepted",
+        fr="Part 6 (2.1) TC_Q_122_CS, TC_Q_122: a fully configured station accepts the profile"
+    )
     check_station_payloads(ctx, "tc_q_122_cs_21")
 
 
@@ -1162,6 +1219,7 @@ async def tc_q_123_cs_21(ctx: CaseContext) -> None:
         "TC_Q_123: the station does not list local load balancing as a supported mode",
         "LocalLoadBalancing" not in modes,
         f"modes={modes}",
+        fr="Part 6 (2.1) TC_Q_123_CS, TC_Q_123: the station does not list local load balancing as a supported mode"
     )
     response = await ctx.send(
         "SetChargingProfile",
@@ -1186,6 +1244,7 @@ async def tc_q_123_cs_21(ctx: CaseContext) -> None:
         response.get("status") == "Rejected"
         and (response.get("statusInfo") or {}).get("reasonCode") == "UnsupportedParam",
         f"response={response}",
+        fr="Part 6 (2.1) TC_Q_123_CS, TC_Q_123: a local load balancing profile is refused as UnsupportedParam"
     )
     check_station_payloads(ctx, "tc_q_123_cs_21")
 
@@ -1245,11 +1304,13 @@ async def tc_q_130_cs_21(ctx: CaseContext) -> None:
         and list(first.get("availableEnergyTransfer") or []) == list(ctx.cp.cfg.v2x_available_modes)
         and _v2x.powers_match(ctx, first.get("v2xChargingParameters")),
         f"needs={first}",
+        fr="Part 6 (2.1) TC_Q_130_CS, TC_Q_130: the first needs name the modes the station can offer in scheduled control"
     )
     ctx.check(
         "TC_Q_130: the station asks again after the refusal",
         len(needs) >= 2,
         f"NotifyEVChargingNeedsRequests={len(needs)}",
+        fr="Part 6 (2.1) TC_Q_130_CS, TC_Q_130: the station asks again after the refusal"
     )
     if len(needs) < 2:
         return
@@ -1258,11 +1319,13 @@ async def tc_q_130_cs_21(ctx: CaseContext) -> None:
         "TC_Q_130: the second needs ask for charging only",
         second.get("requestedEnergyTransfer"),
         ctx.cp.cfg.v2x_charging_only_request,
+        fr="Part 6 (2.1) TC_Q_130_CS, TC_Q_130: the second needs ask for charging only"
     )
     ctx.check(
         "TC_Q_130: the second needs carry no discharge power",
         "maxDischargePower" not in (second.get("v2xChargingParameters") or {}),
         f"v2xChargingParameters={second.get('v2xChargingParameters')}",
+        fr="Part 6 (2.1) TC_Q_130_CS, TC_Q_130: the second needs carry no discharge power"
     )
     ctx.check(
         "TC_Q_130: the second needs keep the offered modes and the scheduled control mode",
