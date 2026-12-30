@@ -2244,17 +2244,42 @@ async def tc_k_112_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K112: the profile with a randomized delay is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K112: the profile with a randomized delay is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_112_CS, step 2 tool validation (status must be Accepted)",
+    )
     answer = await ctx.send(
         "GetCompositeSchedule",
         {"evseId": ctx.cp.cfg.evse_id, "duration": 8000, "chargingRateUnit": "A"},
     )
-    ctx.check_equal("K112: the composite schedule is accepted", answer.get("status"), "Accepted")
+    ctx.check_equal(
+        "K112: the composite schedule is accepted",
+        answer.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_112_CS, step 4 tool validation (status must be Accepted)",
+    )
     schedule = answer.get("schedule") or {}
     periods = schedule.get("chargingSchedulePeriod") or []
-    ctx.check_equal("K112: the composite schedule lasts as long as the profile asks", schedule.get("duration"), 8000)
-    ctx.check_equal("K112: the first period starts at 0", (periods[0] if periods else {}).get("startPeriod"), 0)
-    ctx.check_equal("K112: the first period keeps the first limit", (periods[0] if periods else {}).get("limit"), 6.0)
+    ctx.check_equal(
+        "K112: the composite schedule lasts as long as the profile asks",
+        schedule.get("duration"),
+        8000,
+        fr="Part 6 TC_K_112_CS, step 4 tool validation (schedule.duration must be 8000)",
+    )
+    ctx.check_equal(
+        "K112: the first period starts at 0",
+        (periods[0] if periods else {}).get("startPeriod"),
+        0,
+        fr="Part 6 TC_K_112_CS, step 4 tool validation (chargingSchedulePeriod[0].startPeriod 0)",
+    )
+    ctx.check_equal(
+        "K112: the first period keeps the first limit",
+        (periods[0] if periods else {}).get("limit"),
+        6.0,
+        fr="Part 6 TC_K_112_CS, step 4 tool validation (chargingSchedulePeriod[0].limit is the first limit of the profile)",
+    )
 
     def offset(index: int) -> float | None:
         return periods[index].get("startPeriod") if len(periods) > index else None
@@ -2264,12 +2289,16 @@ async def tc_k_112_cs_21(ctx: CaseContext) -> None:
         "K112: the second period sits at the offset the profile names",
         second is not None and abs(second - 3600) <= 2,
         f"periods={periods}",
+        fr="Part 6 TC_K_112_CS, step 4 tool validation (chargingSchedulePeriod[1].startPeriod 3600, the profile's own "
+        "offset: no randomized delay applies while no transaction runs)",
     )
     third = offset(2)
     ctx.check(
         "K112: the third period sits at the offset the profile names",
         third is not None and abs(third - 7200) <= 2,
         f"periods={periods}",
+        fr="Part 6 TC_K_112_CS, step 4 tool validation (chargingSchedulePeriod[2].startPeriod 7200, the profile's own "
+        "offset: no randomized delay applies while no transaction runs)",
     )
     check_station_payloads(ctx, "tc_k_112_cs_21")
 
