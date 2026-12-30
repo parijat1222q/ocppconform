@@ -8,7 +8,5 @@
  "src/ocppconform/cases/m_edition4.py": 16,
  "src/ocppconform/cases/n_diagnostics.py": 6,
  "src/ocppconform/cases16/schema_checks.py": 1,
- "src/ocppconform/cases21/n_diagnostics.py": 2,
- "src/ocppconform/cases21/q_v2x.py": 4,
- "src/ocppconform/cases21/shared_core_conditional.py": 2
+ "src/ocppconform/cases21/q_v2x.py": 4
 }

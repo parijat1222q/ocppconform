@@ -364,6 +364,7 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         "N105: no periodic event reports the monitor while its stream is open",
         not_periodic,
         f"periodic events={len(periodic)}",
+        fr="Part 6 (2.1) TC_N_105_CS, no periodic event reports the monitor while its stream is open"
     )
     # The CSMS re-sets the monitor without a stream: the station closes it and reports the value
     # the ordinary way again.
@@ -382,6 +383,7 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         "N105: the monitor goes back to periodic events when the stream is omitted",
         bool(ctx.payloads("ClosePeriodicEventStream")) and bool(periodic_after),
         f"close={len(ctx.payloads('ClosePeriodicEventStream'))} periodic={len(periodic_after)}",
+        fr="Part 6 (2.1) TC_N_105_CS, the monitor goes back to periodic events when the stream is omitted"
     )
     check_station_payloads(ctx, "tc_n_105_cs_21")
 

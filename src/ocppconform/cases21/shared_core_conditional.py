@@ -3393,11 +3393,14 @@ async def run_n_17_cs_21(ctx: CaseContext) -> None:
     """
     await common.booted(ctx)
     high = await ctx.send("SetMonitoringLevel", {"severity": 10})
-    ctx.check_equal("N17: severity 10 is rejected as too high", high.get("status"), "Rejected")
+    ctx.check_equal("N17: severity 10 is rejected as too high", high.get("status"), "Rejected",
+        fr="Part 6 (2.1) TC_N_17_CS, severity 10 is rejected as too high"
+    )
     ctx.check(
         "N17: the refusal of severity 10 carries an out-of-range reason",
         (high.get("statusInfo") or {}).get("reasonCode") in (None, "ValueOutOfRange", "ValueTooHigh"),
         f"statusInfo={high.get('statusInfo')}",
+        fr="Part 6 (2.1) TC_N_17_CS, the refusal of severity 10 carries an out-of-range reason"
     )
     check_station_payloads(ctx, "run_n_17_cs_21")
     # SetMonitoringLevel has no message that reads the level back, so the level this case
