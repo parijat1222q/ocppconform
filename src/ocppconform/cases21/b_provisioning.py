@@ -1323,6 +1323,13 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_12_CS, step 2 tool validation (status Accepted; statusInfo absent or "
         "statusInfo.reasonCode NoError)",
     )
+    ctx.check(
+        "TC_B_12_CS: the acceptance carries no error",
+        (result["response"].get("statusInfo") or {}).get("reasonCode") in (None, "NoError"),
+        f"statusInfo={result['response'].get('statusInfo')}",
+        fr="Part 6 TC_B_12_CS, step 2 tool validation (statusInfo absent or statusInfo.reasonCode "
+        "NoError)",
+    )
     ctx.check_equal(
         "the NotifyReport carries the requestId of the request",
         (result["reports"][0] if result["reports"] else {}).get("requestId"),
@@ -1371,6 +1378,13 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_13_CS, step 2 tool validation (status Accepted; statusInfo absent or "
         "statusInfo.reasonCode NoError)",
+    )
+    ctx.check(
+        "TC_B_13_CS: the acceptance carries no error",
+        (result["response"].get("statusInfo") or {}).get("reasonCode") in (None, "NoError"),
+        f"statusInfo={result['response'].get('statusInfo')}",
+        fr="Part 6 TC_B_13_CS, step 2 tool validation (statusInfo absent or statusInfo.reasonCode "
+        "NoError)",
     )
     _report_shape_checks(ctx, result, "FullInventory")
     mutabilities = {
@@ -2778,6 +2792,13 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_53_CS, step 2 tool validation (status Accepted; statusInfo absent or "
         "statusInfo.reasonCode NoError)",
     )
+    ctx.check(
+        "TC_B_53_CS: the acceptance carries no error",
+        (result["response"].get("statusInfo") or {}).get("reasonCode") in (None, "NoError"),
+        f"statusInfo={result['response'].get('statusInfo')}",
+        fr="Part 6 TC_B_53_CS, step 2 tool validation (statusInfo absent or statusInfo.reasonCode "
+        "NoError)",
+    )
     _report_shape_checks(ctx, result, "FullInventory")
     reported = {
         (
@@ -2984,6 +3005,13 @@ async def tc_b_14_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_14_CS, step 2 tool validation (status Accepted; statusInfo absent or "
         "statusInfo.reasonCode NoError)",
+    )
+    ctx.check(
+        "TC_B_14_CS: the acceptance carries no error",
+        (result["response"].get("statusInfo") or {}).get("reasonCode") in (None, "NoError"),
+        f"statusInfo={result['response'].get('statusInfo')}",
+        fr="Part 6 TC_B_14_CS, step 2 tool validation (statusInfo absent or statusInfo.reasonCode "
+        "NoError)",
     )
     ctx.check(
         "the SummaryInventory report carries report data",
