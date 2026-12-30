@@ -33,6 +33,8 @@ async def tc_p_01_cs(ctx: CaseContext) -> None:
         "DataTransferResponse status is UnknownVendorId, UnknownMessageId or Rejected",
         response.get("status"),
         ("UnknownVendorId", "UnknownMessageId", "Rejected"),
+        fr="Part 6 (2.0.1) TC_P_01_CS, DataTransferResponse status is UnknownVendorId, UnknownMessageId or"
+        "Rejected"
     )
 
 
@@ -71,7 +73,9 @@ async def tc_p_03_cs(ctx: CaseContext) -> None:
         },
     )
     results = set_response.get("setVariableResult") or [{}]
-    ctx.check_equal("SetVariablesResponse reports Accepted for OfflineThreshold", results[0].get("attributeStatus"), "Accepted")
+    ctx.check_equal("SetVariablesResponse reports Accepted for OfflineThreshold", results[0].get("attributeStatus"), "Accepted",
+        fr="Part 6 (2.0.1) TC_P_03_CS, SetVariablesResponse reports Accepted for OfflineThreshold"
+    )
     get_response = await ctx.send(
         "GetVariables",
         {
@@ -85,4 +89,6 @@ async def tc_p_03_cs(ctx: CaseContext) -> None:
         },
     )
     got = (get_response.get("getVariableResult") or [{}])[0]
-    ctx.check_equal("GetVariablesResponse returns 200 for OfflineThreshold", got.get("attributeValue"), "200")
+    ctx.check_equal("GetVariablesResponse returns 200 for OfflineThreshold", got.get("attributeValue"), "200",
+        fr="Part 6 (2.0.1) TC_P_03_CS, GetVariablesResponse returns 200 for OfflineThreshold"
+    )

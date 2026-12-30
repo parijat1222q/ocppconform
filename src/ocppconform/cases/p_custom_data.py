@@ -54,7 +54,9 @@ async def tc_p_04_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("P04: the profile with custom data is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("P04: the profile with custom data is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_P_04_CS, the profile with custom data is accepted"
+    )
     await ctx.settle(0.4)
     await ctx.send(
         "GetChargingProfiles",
@@ -71,4 +73,5 @@ async def tc_p_04_cs(ctx: CaseContext) -> None:
         "P04: the station reports the profile it was given",
         any(profile.get("id") == 401 for profile in reported),
         f"profiles={reported}",
+        fr="Part 6 (2.0.1) TC_P_04_CS, the station reports the profile it was given"
     )
