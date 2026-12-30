@@ -2231,28 +2231,52 @@ async def tc_k_121_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K121: the dynamic profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K121: the dynamic profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_121_CS, the dynamic TxProfile with operationMode CentralSetpoint is installed (status Accepted)",
+    )
     await ctx.settle(0.4)
     pulls = [frame.payload or {} for frame in ctx.cp_calls("PullDynamicScheduleUpdate")]
     ctx.check(
         "K121: the station pulls the current setpoint for the dynamic profile",
         bool(pulls),
         "no PullDynamicScheduleUpdate was sent",
+        fr="Part 6 TC_K_121_CS, the station pulls the current setpoint for a dynamic profile it cannot compute itself",
     )
     ctx.check_equal(
         "K121: the pull names the profile",
         pulls[-1].get("chargingProfileId") if pulls else None,
         123,
+        fr="Part 6 TC_K_121_CS, tool validation on the PullDynamicScheduleUpdateRequest (chargingProfileId names the profile)",
     )
     report = await ctx.send(
         "GetChargingProfiles", {"requestId": 12101, "chargingProfile": {"chargingProfileId": [123]}}
     )
-    ctx.check_equal("K121: the profile is reported", report.get("status"), "Accepted")
+    ctx.check_equal(
+        "K121: the profile is reported",
+        report.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_121_CS, the GetChargingProfiles query for the dynamic profile is answered",
+    )
     await ctx.settle(0.4)
     profile = _reported_profile(ctx, 12101)
     periods = _schedule(profile).get("chargingSchedulePeriod") or [{}]
-    ctx.check_equal("K121: the reported profile carries the setpoint the CSMS sent", periods[0].get("limit"), 6.0)
-    ctx.check("K121: the reported profile carries the time of the pull", bool(profile.get("dynUpdateTime")), f"profile={profile}")
+    ctx.check_equal(
+        "K121: the reported profile carries the setpoint the CSMS sent",
+        periods[0].get("limit"),
+        6.0,
+        fr="Part 6 TC_K_121_CS, tool validation on the ReportChargingProfilesRequest (the schedule carries the setpoint the "
+        "CSMS sent in answer to the pull)",
+    )
+    ctx.check(
+        "K121: the reported profile carries the time of the pull",
+        bool(profile.get("dynUpdateTime")),
+        f"profile={profile}",
+        fr="Part 6 TC_K_121_CS, tool validation on the ReportChargingProfilesRequest (dynUpdateTime is the time the setpoint "
+        "was set)",
+    )
     check_station_payloads(ctx, "tc_k_121_cs_21")
 
 
@@ -2304,15 +2328,30 @@ async def tc_k_122_cs_21(ctx: CaseContext) -> None:
         }
 
     first = await ctx.send("SetChargingProfile", dynamic_profile(122, 0, 6.0))
-    ctx.check_equal("K122: the station-wide dynamic profile is accepted", first.get("status"), "Accepted")
+    ctx.check_equal(
+        "K122: the station-wide dynamic profile is accepted",
+        first.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_122_CS, the ChargingStationMaxProfile with chargingProfileKind Dynamic is installed (status Accepted)",
+    )
     second = await ctx.send("SetChargingProfile", dynamic_profile(123, 1, 8.0, duration=15))
-    ctx.check_equal("K122: the second dynamic profile is accepted", second.get("status"), "Accepted")
+    ctx.check_equal(
+        "K122: the second dynamic profile is accepted",
+        second.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_122_CS, the second dynamic profile is installed (status Accepted)",
+    )
 
     async def reported(request_id: int) -> dict:
         answer = await ctx.send(
             "GetChargingProfiles", {"requestId": request_id, "chargingProfile": {"chargingProfileId": [123]}}
         )
-        ctx.check_equal(f"K122: GetChargingProfiles answers {answer.get('status')}", answer.get("status"), "Accepted")
+        ctx.check_equal(
+            f"K122: GetChargingProfiles answers {answer.get('status')}",
+            answer.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_122_CS, the GetChargingProfiles query for a dynamic profile is answered",
+        )
         await ctx.settle(0.4)
         return _reported_profile(ctx, request_id)
 
@@ -2321,6 +2360,8 @@ async def tc_k_122_cs_21(ctx: CaseContext) -> None:
         "K122: the reported profile carries the time its limits were set",
         bool(before.get("dynUpdateTime")),
         f"profile={before}",
+        fr="Part 6 TC_K_122_CS, tool validation on the ReportChargingProfilesRequest (dynUpdateTime records when the limits "
+        "were set)",
     )
     # The station records the time with one-second resolution, so the update has to land in
     # a later second for the two times to be told apart.
@@ -2328,21 +2369,42 @@ async def tc_k_122_cs_21(ctx: CaseContext) -> None:
     update = await ctx.send(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"limit": 8.0}}
     )
-    ctx.check_equal("K122: the pushed schedule update is accepted", update.get("status"), "Accepted")
+    ctx.check_equal(
+        "K122: the pushed schedule update is accepted",
+        update.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_122_CS, tool validation on the UpdateDynamicScheduleRequest (status Accepted)",
+    )
     after = await reported(12202)
     ctx.check(
         "K122: the report after the update carries a newer time",
         bool(after.get("dynUpdateTime")) and after.get("dynUpdateTime") != before.get("dynUpdateTime"),
         f"before={before.get('dynUpdateTime')} after={after.get('dynUpdateTime')}",
+        fr="Part 6 TC_K_122_CS, the pushed schedule update moves dynUpdateTime forward in the reported profile",
     )
     composite = await ctx.send(
         "GetCompositeSchedule", {"evseId": ctx.cp.cfg.evse_id, "duration": 900, "chargingRateUnit": "A"}
     )
     schedule = composite.get("schedule") or {}
     periods = schedule.get("chargingSchedulePeriod") or []
-    ctx.check_equal("K122: the composite schedule still answers", composite.get("status"), "Accepted")
-    ctx.check_equal("K122: the composite schedule keeps the charging rate unit", schedule.get("chargingRateUnit"), "A")
-    ctx.check_equal("K122: the composite schedule starts at period 0", (periods[0] if periods else {}).get("startPeriod"), 0)
+    ctx.check_equal(
+        "K122: the composite schedule still answers",
+        composite.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_122_CS, the GetCompositeSchedule query after the update is answered",
+    )
+    ctx.check_equal(
+        "K122: the composite schedule keeps the charging rate unit",
+        schedule.get("chargingRateUnit"),
+        "A",
+        fr="Part 6 TC_K_122_CS, tool validation on the GetCompositeScheduleResponse (chargingRateUnit is the requested unit)",
+    )
+    ctx.check_equal(
+        "K122: the composite schedule starts at period 0",
+        (periods[0] if periods else {}).get("startPeriod"),
+        0,
+        fr="Part 6 TC_K_122_CS, tool validation on the GetCompositeScheduleResponse (the first period starts at 0)",
+    )
     check_station_payloads(ctx, "tc_k_122_cs_21")
 
 
