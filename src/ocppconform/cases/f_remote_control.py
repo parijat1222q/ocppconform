@@ -78,14 +78,19 @@ async def tc_f_01_cs(ctx: CaseContext) -> None:
         "RequestStartTransaction",
         {"idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}, "remoteStartId": 7, "evseId": 1},
     )
-    ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_01_CS, RequestStartTransactionResponse status is Accepted"
+    )
     await ctx.settle(0.5)
     started = [e for e in _tx(ctx) if e.get("eventType") == "Started"]
-    ctx.check_equal("the Started event has triggerReason RemoteStart", (started[-1] if started else {}).get("triggerReason"), "RemoteStart")
+    ctx.check_equal("the Started event has triggerReason RemoteStart", (started[-1] if started else {}).get("triggerReason"), "RemoteStart",
+        fr="Part 6 (2.0.1) TC_F_01_CS, the Started event has triggerReason RemoteStart"
+    )
     ctx.check(
         "the transaction reaches chargingState Charging",
         any((e.get("transactionInfo") or {}).get("chargingState") == "Charging" for e in _tx(ctx)),
         f"states={[(e.get('transactionInfo') or {}).get('chargingState') for e in _tx(ctx)]}",
+        fr="Part 6 (2.0.1) TC_F_01_CS, the transaction reaches chargingState Charging"
     )
 
 
@@ -182,7 +187,9 @@ async def tc_f_04_cs(ctx: CaseContext) -> None:
     await ctx.cp.ev_connect_timeout()
     await ctx.settle(0.3)
     ended = [e for e in _tx(ctx) if e.get("eventType") == "Ended"]
-    ctx.check_equal("triggerReason is EVConnectTimeout", (ended[-1] if ended else {}).get("triggerReason"), "EVConnectTimeout")
+    ctx.check_equal("triggerReason is EVConnectTimeout", (ended[-1] if ended else {}).get("triggerReason"), "EVConnectTimeout",
+        fr="Part 6 (2.0.1) TC_F_04_CS, triggerReason is EVConnectTimeout"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4's step 1 validation requires eventType Ended for the EVConnectTimeout
         # event; its scenario prose at steps 5 and 6 says Updated. The validations are what the
@@ -193,12 +200,15 @@ async def tc_f_04_cs(ctx: CaseContext) -> None:
             "F04: the EVConnectTimeout event is an Ended event",
             bool(ended),
             f"eventTypes={[event.get('eventType') for event in _tx(ctx)]}",
+            fr="Part 6 (2.0.1) TC_F_04_CS, the EVConnectTimeout event is an Ended event"
         )
     response = await ctx.send(
         "RequestStartTransaction",
         {"idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}, "remoteStartId": 10, "evseId": 1},
     )
-    ctx.check_equal("a later remote start is still accepted", response.get("status"), "Accepted")
+    ctx.check_equal("a later remote start is still accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_04_CS, a later remote start is still accepted"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -217,7 +227,9 @@ async def tc_f_05_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send("UnlockConnector", {"evseId": 1, "connectorId": 1})
-    ctx.check_equal("UnlockConnectorResponse status is OngoingAuthorizedTransaction", response.get("status"), "OngoingAuthorizedTransaction")
+    ctx.check_equal("UnlockConnectorResponse status is OngoingAuthorizedTransaction", response.get("status"), "OngoingAuthorizedTransaction",
+        fr="Part 6 (2.0.1) TC_F_05_CS, UnlockConnectorResponse status is OngoingAuthorizedTransaction"
+    )
 
 
 @_f(
@@ -234,7 +246,9 @@ async def tc_f_06_cs(ctx: CaseContext) -> None:
     await ctx.cp.enter_parking_bay()
     await ctx.cp.plug_in()
     response = await ctx.send("UnlockConnector", {"evseId": 1, "connectorId": 1})
-    ctx.check_equal("UnlockConnectorResponse status is Unlocked", response.get("status"), "Unlocked")
+    ctx.check_equal("UnlockConnectorResponse status is Unlocked", response.get("status"), "Unlocked",
+        fr="Part 6 (2.0.1) TC_F_06_CS, UnlockConnectorResponse status is Unlocked"
+    )
 
 
 @_f(
@@ -249,7 +263,9 @@ async def tc_f_06_cs(ctx: CaseContext) -> None:
 async def tc_f_07_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("UnlockConnector", {"evseId": 1, "connectorId": 1})
-    ctx.check_equal("UnlockConnectorResponse status is Unlocked", response.get("status"), "Unlocked")
+    ctx.check_equal("UnlockConnectorResponse status is Unlocked", response.get("status"), "Unlocked",
+        fr="Part 6 (2.0.1) TC_F_07_CS, UnlockConnectorResponse status is Unlocked"
+    )
 
 
 @_f(
@@ -263,7 +279,9 @@ async def tc_f_07_cs(ctx: CaseContext) -> None:
 async def tc_f_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.send("UnlockConnector", {"evseId": 1, "connectorId": 999})
-    ctx.check_equal("UnlockConnectorResponse status is UnknownConnector", response.get("status"), "UnknownConnector")
+    ctx.check_equal("UnlockConnectorResponse status is UnknownConnector", response.get("status"), "UnknownConnector",
+        fr="Part 6 (2.0.1) TC_F_10_CS, UnlockConnectorResponse status is UnknownConnector"
+    )
 
 
 @_f(
@@ -279,11 +297,17 @@ async def tc_f_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send("RequestStopTransaction", {"transactionId": ctx.cp.transaction.transaction_id})
-    ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_08_CS, RequestStopTransactionResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     ended = [e for e in _tx(ctx) if e.get("eventType") == "Ended"]
-    ctx.check_equal("triggerReason is RemoteStop", (ended[-1] if ended else {}).get("triggerReason"), "RemoteStop")
-    ctx.check_equal("stoppedReason is Remote", ((ended[-1] if ended else {}).get("transactionInfo") or {}).get("stoppedReason"), "Remote")
+    ctx.check_equal("triggerReason is RemoteStop", (ended[-1] if ended else {}).get("triggerReason"), "RemoteStop",
+        fr="Part 6 (2.0.1) TC_F_08_CS, triggerReason is RemoteStop"
+    )
+    ctx.check_equal("stoppedReason is Remote", ((ended[-1] if ended else {}).get("transactionInfo") or {}).get("stoppedReason"), "Remote",
+        fr="Part 6 (2.0.1) TC_F_08_CS, stoppedReason is Remote"
+    )
 
 
 @_f(
@@ -299,7 +323,9 @@ async def tc_f_09_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send("RequestStopTransaction", {"transactionId": "TX-NOT-MINE"})
-    ctx.check_equal("RequestStopTransactionResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("RequestStopTransactionResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_F_09_CS, RequestStopTransactionResponse status is Rejected"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -320,7 +346,9 @@ def _samples(ctx: CaseContext, action: str) -> list[dict]:
 async def tc_f_11_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _trigger(ctx, "MeterValues", evse={"id": 1, "connectorId": 1})
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_11_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     values = _samples(ctx, "MeterValues")
     ctx.check(
@@ -331,6 +359,7 @@ async def tc_f_11_cs(ctx: CaseContext) -> None:
             for v in values
         ),
         f"MeterValues={values[-1] if values else None}",
+        fr="Part 6 (2.0.1) TC_F_11_CS, a MeterValuesRequest for that EVSE has context Trigger"
     )
 
 
@@ -345,7 +374,9 @@ async def tc_f_11_cs(ctx: CaseContext) -> None:
 async def tc_f_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _trigger(ctx, "MeterValues")
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_12_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     values = _samples(ctx, "MeterValues")
     ctx.check(
@@ -357,6 +388,7 @@ async def tc_f_12_cs(ctx: CaseContext) -> None:
             for s in m.get("sampledValue") or []
         ),
         f"MeterValues={values[-1] if values else None}",
+        fr="Part 6 (2.0.1) TC_F_12_CS, a MeterValuesRequest carries context Trigger"
     )
 
 
@@ -437,10 +469,14 @@ async def tc_f_14_cs(ctx: CaseContext) -> None:
 async def tc_f_15_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _trigger(ctx, "LogStatusNotification")
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_15_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     statuses = [f.payload.get("status") for f in ctx.cp_calls("LogStatusNotification")]
-    ctx.check_equal("LogStatusNotificationRequest status is Idle", statuses[-1] if statuses else None, "Idle")
+    ctx.check_equal("LogStatusNotificationRequest status is Idle", statuses[-1] if statuses else None, "Idle",
+        fr="Part 6 (2.0.1) TC_F_15_CS, LogStatusNotificationRequest status is Idle"
+    )
 
 
 @_f(
@@ -466,14 +502,20 @@ async def tc_f_16_cs(ctx: CaseContext) -> None:
             "log": {"remoteLocation": ctx.cp.cfg.log_location},
         },
     )
-    ctx.check_equal("GetLogResponse status is Accepted", log.get("status"), "Accepted")
+    ctx.check_equal("GetLogResponse status is Accepted", log.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_16_CS, GetLogResponse status is Accepted"
+    )
     await ctx.settle(min(ctx.cp.cfg.log_upload_seconds / 4, 0.2))
     before = len(ctx.cp_calls("LogStatusNotification"))
     response = await _trigger(ctx, "LogStatusNotification")
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_16_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     statuses = [f.payload.get("status") for f in ctx.cp_calls("LogStatusNotification")[before:]]
-    ctx.check("LogStatusNotificationRequest status is Uploading", "Uploading" in statuses, f"statuses={statuses}")
+    ctx.check("LogStatusNotificationRequest status is Uploading", "Uploading" in statuses, f"statuses={statuses}",
+        fr="Part 6 (2.0.1) TC_F_16_CS, LogStatusNotificationRequest status is Uploading"
+    )
 
 
 #: The firmware statuses a station reports when it refused the update it was given.
@@ -628,10 +670,14 @@ async def tc_f_20_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("Heartbeat"))
     response = await _trigger(ctx, "Heartbeat")
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_20_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     ctx.check("a HeartbeatRequest is sent", len(ctx.cp_calls("Heartbeat")) > before,
-              f"heartbeats={len(ctx.cp_calls('Heartbeat'))}")
+              f"heartbeats={len(ctx.cp_calls('Heartbeat'))}",
+        fr="Part 6 (2.0.1) TC_F_20_CS, a HeartbeatRequest is sent"
+    )
 
 
 def _availability_events(ctx: CaseContext, value: str) -> list[dict]:
@@ -659,10 +705,14 @@ async def tc_f_23_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("StatusNotification"))
     response = await _trigger(ctx, "StatusNotification", evse={"id": 1, "connectorId": 1})
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_23_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     statuses = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")[before:]]
-    ctx.check_equal("StatusNotificationRequest reports Available", statuses[-1] if statuses else None, "Available")
+    ctx.check_equal("StatusNotificationRequest reports Available", statuses[-1] if statuses else None, "Available",
+        fr="Part 6 (2.0.1) TC_F_23_CS, StatusNotificationRequest reports Available"
+    )
     # Table 155 names a second message at the same step: a NotifyEvent with trigger Delta, the
     # Connector's AvailabilityState and actualValue Available. The case asserted only the
     # StatusNotification, so a station that reported the state one way and not the other passed.
@@ -688,10 +738,14 @@ async def tc_f_24_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.ev_connected_pre_session(ctx)
     response = await _trigger(ctx, "StatusNotification", evse={"id": 1, "connectorId": 1})
-    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("TriggerMessageResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_F_24_CS, TriggerMessageResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     statuses = [f.payload.get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
-    ctx.check_equal("StatusNotificationRequest reports Occupied", statuses[-1] if statuses else None, "Occupied")
+    ctx.check_equal("StatusNotificationRequest reports Occupied", statuses[-1] if statuses else None, "Occupied",
+        fr="Part 6 (2.0.1) TC_F_24_CS, StatusNotificationRequest reports Occupied"
+    )
     # Table 156 names the same pair for Occupied.
     ctx.check(
         "a NotifyEvent reports the Connector AvailabilityState as Delta Occupied",
@@ -713,7 +767,9 @@ async def tc_f_24_cs(ctx: CaseContext) -> None:
 async def tc_f_26_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _trigger(ctx, "BootNotification")
-    ctx.check_equal("TriggerMessageResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("TriggerMessageResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_F_26_CS, TriggerMessageResponse status is Rejected"
+    )
 
 
 @_f(
@@ -727,4 +783,6 @@ async def tc_f_26_cs(ctx: CaseContext) -> None:
 async def tc_f_27_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _trigger(ctx, "SignCombinedCertificate")
-    ctx.check_equal("TriggerMessageResponse status is NotImplemented", response.get("status"), "NotImplemented")
+    ctx.check_equal("TriggerMessageResponse status is NotImplemented", response.get("status"), "NotImplemented",
+        fr="Part 6 (2.0.1) TC_F_27_CS, TriggerMessageResponse status is NotImplemented"
+    )
