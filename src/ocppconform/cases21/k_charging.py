@@ -1131,14 +1131,21 @@ async def tc_k_100_cs_21(ctx: CaseContext) -> None:
 
     async def set_profile(payload: dict, label: str) -> None:
         response = await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": payload})
-        ctx.check_equal(f"K100: {label} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(
+            f"K100: {label} is accepted",
+            response.get("status"),
+            "Accepted",
+            fr="Part 6 TC_K_100_CS, steps 2 and 4 tool validations (SetChargingProfileResponse status Accepted)",
+        )
 
-    async def limit_now() -> float | None:
+    async def composite() -> dict:
         response = await ctx.send(
             "GetCompositeSchedule", {"evseId": ctx.cp.cfg.evse_id, "duration": 900, "chargingRateUnit": "A"}
         )
-        schedule = response.get("schedule") or {}
-        periods = schedule.get("chargingSchedulePeriod") or []
+        return response.get("schedule") or {}
+
+    async def limit_now() -> float | None:
+        periods = (await composite()).get("chargingSchedulePeriod") or []
         return periods[0].get("limit") if periods else None
 
     async def offline_for(seconds: float) -> None:
@@ -1161,19 +1168,37 @@ async def tc_k_100_cs_21(ctx: CaseContext) -> None:
     await set_profile(profile(2, 1, 6.0, max_offline=2), "the profile with maxOfflineDuration")
     await common.energy_transfer_started(ctx)
     await offline_for(0.4)
+    schedule = await composite()
+    period = (schedule.get("chargingSchedulePeriod") or [{}])[0]
+    ctx.check(
+        "K100: the composite schedule is in the unit and shape the table names",
+        schedule.get("chargingRateUnit") == "A" and period.get("startPeriod") == 0,
+        f"schedule={schedule}",
+        fr="Part 6 TC_K_100_CS, tool validations on the composite schedules (schedule.chargingRateUnit is "
+        "the configured unit, chargingSchedulePeriod[0].startPeriod 0)",
+    )
     ctx.check_equal(
         "K100: the profile with maxOfflineDuration applies while the station has not been offline too long",
-        await limit_now(),
+        period.get("limit"),
         6.0,
+        fr="Part 6 TC_K_100_CS, step 6 tool validation (the composite schedule carries the limit of the "
+        "profile with maxOfflineDuration while the station has not been offline too long)",
     )
     await offline_for(2.4)
     ctx.check_equal(
         "K100: it stops applying once the offline period passed maxOfflineDuration",
         await limit_now(),
         10.0,
+        fr="Part 6 TC_K_100_CS, step 8 tool validation (the composite schedule carries the limit of the "
+        "profile that is left once the offline period passed maxOfflineDuration)",
     )
     await set_profile(profile(2, 1, 4.0, max_offline=2), "the refreshed profile with maxOfflineDuration")
-    ctx.check_equal("K100: a profile set again after the reconnect applies", await limit_now(), 4.0)
+    ctx.check_equal(
+        "K100: a profile set again after the reconnect applies",
+        await limit_now(),
+        4.0,
+        fr="Part 6 TC_K_100_CS, tool validation after the reconnect (a profile set again applies)",
+    )
     check_station_payloads(ctx, "tc_k_100_cs_21")
 
 
