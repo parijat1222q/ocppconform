@@ -63,20 +63,26 @@ async def tc_k_38_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_K_38_CS, RequestStartTransactionResponse status is Accepted"
+    )
     await ctx.settle(0.5)
     ctx.check(
         "an AuthorizeRequest carries the remote idToken",
         any((f.payload or {}).get("idToken", {}).get("idToken") == ctx.cp.cfg.valid_id_token for f in ctx.cp_calls("Authorize")),
         f"AuthorizeRequests={len(ctx.cp_calls('Authorize'))}",
+        fr="Part 6 (2.0.1) TC_K_38_CS, an AuthorizeRequest carries the remote idToken"
     )
     events = [f.payload or {} for f in ctx.cp_calls("TransactionEvent")]
     started = [e for e in events if e.get("eventType") == "Started"]
-    ctx.check_equal("the Started event has triggerReason RemoteStart", (started[-1] if started else {}).get("triggerReason"), "RemoteStart")
+    ctx.check_equal("the Started event has triggerReason RemoteStart", (started[-1] if started else {}).get("triggerReason"), "RemoteStart",
+        fr="Part 6 (2.0.1) TC_K_38_CS, the Started event has triggerReason RemoteStart"
+    )
     ctx.check(
         "transactionInfo.remoteStartId is present",
         "remoteStartId" in ((started[-1] if started else {}).get("transactionInfo") or {}),
         f"transactionInfo={(started[-1] if started else {}).get('transactionInfo')}",
+        fr="Part 6 (2.0.1) TC_K_38_CS, transactionInfo.remoteStartId is present"
     )
 
 
@@ -123,7 +129,8 @@ async def tc_k_15_cs(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal(
-        "K15: the call is answered with a CALLERROR NotSupported", response.get("__error__"), "NotSupported"
+        "K15: the call is answered with a CALLERROR NotSupported", response.get("__error__"), "NotSupported",
+        fr="Part 6 (2.0.1) TC_K_15_CS, the call is answered with a CALLERROR NotSupported"
     )
 
 
@@ -160,7 +167,9 @@ async def tc_k_52_cs(ctx: CaseContext) -> None:
             "chargingProfile": {"chargingProfilePurpose": "ChargingStationExternalConstraints"},
         },
     )
-    ctx.check_equal("K52: the report request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal("K52: the report request is accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_K_52_CS, the report request is accepted"
+    )
     await ctx.settle(0.6)
     reported = [
         profile
@@ -175,4 +184,5 @@ async def tc_k_52_cs(ctx: CaseContext) -> None:
             for profile in reported
         ),
         f"profiles={reported}",
+        fr="Part 6 (2.0.1) TC_K_52_CS, the report carries at least one external-constraint profile"
     )

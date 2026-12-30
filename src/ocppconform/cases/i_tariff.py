@@ -94,15 +94,18 @@ async def run_i_01_cs(ctx: CaseContext) -> None:
         and (authorize[-1].payload or {}).get("idToken", {}).get("idToken") == ctx.cp.cfg.valid_id_token
         and (authorize[-1].payload or {}).get("idToken", {}).get("type") == ctx.cp.cfg.id_token_type,
         f"AuthorizeRequest={authorize[-1].payload if authorize else None}",
+        fr="Part 6 (2.0.1) TC_I_01_CS, the AuthorizeRequest carries the configured idToken"
     )
     ctx.check_equal(
-        "I01: the station shows the personal message from the AuthorizeResponse", _shown(ctx).get("message"), COST
+        "I01: the station shows the personal message from the AuthorizeResponse", _shown(ctx).get("message"), COST,
+        fr="Part 6 (2.0.1) TC_I_01_CS, the station shows the personal message from the AuthorizeResponse"
     )
     started = _started_event(ctx)
     ctx.check(
         "I01: the TransactionEventRequest carries triggerReason Authorized and eventType Started",
         started.get("triggerReason") == "Authorized" and started.get("eventType") == "Started",
         f"started={started.get('triggerReason')} events={[e.get('eventType') for e in common.tx_events(ctx)]}",
+        fr="Part 6 (2.0.1) TC_I_01_CS, the TransactionEventRequest carries triggerReason Authorized and eventType Started"
     )
     # The next transaction event is answered with an updated personal message, which is
     # the way the CSMS changes what the driver sees during the session.
@@ -115,6 +118,7 @@ async def run_i_01_cs(ctx: CaseContext) -> None:
         "I01: the station shows the updated personal message from the TransactionEventResponse",
         _shown(ctx).get("message"),
         UPDATED,
+        fr="Part 6 (2.0.1) TC_I_01_CS, the station shows the updated personal message from the TransactionEventResponse"
     )
     response = await ctx.send(
         "CostUpdated", {"totalCost": 2.5, "transactionId": ctx.cp.transaction.transaction_id}
@@ -122,7 +126,9 @@ async def run_i_01_cs(ctx: CaseContext) -> None:
     ctx.check_schema(
         "CostUpdatedResponse", response, label="I01: CostUpdatedResponse is the response the document defines"
     )
-    ctx.check_equal("I01: the station shows the running total from the CostUpdatedRequest", _shown(ctx).get("total_cost"), 2.5)
+    ctx.check_equal("I01: the station shows the running total from the CostUpdatedRequest", _shown(ctx).get("total_cost"), 2.5,
+        fr="Part 6 (2.0.1) TC_I_01_CS, the station shows the running total from the CostUpdatedRequest"
+    )
 
 
 @_i(
@@ -163,9 +169,11 @@ async def run_i_07_cs(ctx: CaseContext) -> None:
         "I07: the station shows the updated personal message from the TransactionEventResponse",
         _shown(ctx).get("message"),
         UPDATED,
+        fr="Part 6 (2.0.1) TC_I_07_CS, the station shows the updated personal message from the TransactionEventResponse"
     )
     ctx.check_equal(
-        "I07: the station shows the running total from the TransactionEventResponse", _shown(ctx).get("total_cost"), 4.25
+        "I07: the station shows the running total from the TransactionEventResponse", _shown(ctx).get("total_cost"), 4.25,
+        fr="Part 6 (2.0.1) TC_I_07_CS, the station shows the running total from the TransactionEventResponse"
     )
 
 
@@ -201,11 +209,14 @@ async def run_i_02_cs(ctx: CaseContext) -> None:
         "I02: the transaction ends with a TransactionEventRequest eventType Ended",
         bool(ended),
         f"eventTypes={[e.get('eventType') for e in common.tx_events(ctx)]}",
+        fr="Part 6 (2.0.1) TC_I_02_CS, the transaction ends with a TransactionEventRequest eventType Ended"
     )
     ctx.check_equal(
-        "I02: the station shows the final total cost from the TransactionEventResponse", _shown(ctx).get("total_cost"), 3.5
+        "I02: the station shows the final total cost from the TransactionEventResponse", _shown(ctx).get("total_cost"), 3.5,
+        fr="Part 6 (2.0.1) TC_I_02_CS, the station shows the final total cost from the TransactionEventResponse"
     )
     await common.ev_disconnected(ctx)
     ctx.check_equal(
-        "I02: the station shows the same final total cost after the cable is removed", _shown(ctx).get("total_cost"), 3.5
+        "I02: the station shows the same final total cost after the cable is removed", _shown(ctx).get("total_cost"), 3.5,
+        fr="Part 6 (2.0.1) TC_I_02_CS, the station shows the same final total cost after the cable is removed"
     )
