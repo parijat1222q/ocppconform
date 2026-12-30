@@ -742,8 +742,16 @@ async def tc_b_34_cs(ctx: CaseContext) -> None:
         "attributeStatus is NotSupportedAttributeType for attributeType Target",
         results[0].get("attributeStatus"),
         "NotSupportedAttributeType",
+        fr="Part 6 (2.0.1) TC_B_34_CS, tool validation on the GetVariablesResponse: an unsupported "
+        "attributeType is answered NotSupportedAttributeType",
     )
-    ctx.check_equal("the requested attributeType is echoed back", results[0].get("attributeType"), "Target")
+    ctx.check_equal(
+        "the requested attributeType is echoed back",
+        results[0].get("attributeType"),
+        "Target",
+        fr="Part 6 (2.0.1) TC_B_34_CS, tool validation on the GetVariablesResponse: the attributeType of "
+        "the request is echoed back",
+    )
 
 
 @case(
@@ -1018,8 +1026,16 @@ async def tc_b_37_cs(ctx: CaseContext) -> None:
         "attributeStatus is NotSupportedAttributeType for attributeType Target",
         results[0].get("attributeStatus"),
         "NotSupportedAttributeType",
+        fr="Part 6 (2.0.1) TC_B_37_CS, tool validation on the SetVariablesResponse: an unsupported "
+        "attributeType is answered NotSupportedAttributeType",
     )
-    ctx.check_equal("the requested attributeType is echoed back", results[0].get("attributeType"), "Target")
+    ctx.check_equal(
+        "the requested attributeType is echoed back",
+        results[0].get("attributeType"),
+        "Target",
+        fr="Part 6 (2.0.1) TC_B_37_CS, tool validation on the SetVariablesResponse: the attributeType of "
+        "the request is echoed back",
+    )
 
 
 @case(
