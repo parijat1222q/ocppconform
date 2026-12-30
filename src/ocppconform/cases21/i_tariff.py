@@ -574,18 +574,19 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_i_110_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    for suffix in ("1A", "1B", "1C", "1D"):
-        answer = await ctx.csms.call(
-            "SetDefaultTariff",
-            {
-                "evseId": 0,
-                "tariff": {
-                    "tariffId": f"Test System{suffix}",
-                    "currency": "EUR",
-                    "energy": {"prices": [{"priceKwh": 1.0}]},
-                },
-            },
-        )
+    # The table gives 1B, 1C and 1D a validFrom one, two and three hours ahead and leaves 1A without
+    # one; only 1A carries no validFrom. I07.FR.22 replaces a tariff with no validFrom by another
+    # one that also has none, so four tariffs without validFrom could not all be held.
+    now = datetime.now(timezone.utc)
+    for suffix, hours in (("1A", None), ("1B", 1), ("1C", 2), ("1D", 3)):
+        tariff: dict = {
+            "tariffId": f"Test System{suffix}",
+            "currency": "EUR",
+            "energy": {"prices": [{"priceKwh": 1.0}]},
+        }
+        if hours is not None:
+            tariff["validFrom"] = (now + timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
+        answer = await ctx.csms.call("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
         ctx.check_equal(f"TC_I_110: tariff {suffix} is accepted", answer.get("status"), "Accepted")
     first = await ctx.csms.call("ClearTariffs", {"evseId": 0, "tariffIds": ["Test System1B", "Test System1A"]})
     results = first.get("clearTariffsResult") or []

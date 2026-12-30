@@ -3087,17 +3087,12 @@ class ReferenceChargePoint:
                 # Two tariffs with the same id and no validFrom cannot both apply.
                 return {"status": "DuplicateTariffId"}
         stored = dict(tariff, evseId=evse_id)
-        if not stored.get("validFrom"):
-            # I07.FR.22: a tariff installed with no validFrom replaces the tariff that was
-            # there with no validFrom too, so only the new one applies. Two tariffs with
-            # different ids both lacking a validFrom are not both in force.
-            for other_id in [
-                key
-                for key, other in self.tariffs.get(evse_id, {}).items()
-                if not other.get("validFrom") and key != tariff_id
-            ]:
-                del self.tariffs[evse_id][other_id]
-        self.tariffs.setdefault(evse_id, {})[tariff_id] = stored
+        held = self.tariffs.setdefault(evse_id, {})
+        # Re-setting an id moves it to the back of the store, so the order the CSMS reads back
+        # reflects the order the tariffs were installed: I07.FR.22 has the last tariff installed
+        # with no validFrom replace the one before it where the two apply to the same EVSE.
+        held.pop(tariff_id, None)
+        held[tariff_id] = stored
         return {"status": "Accepted"}
 
     async def _on_change_transaction_tariff(self, call: rpc.Call) -> dict:
@@ -3163,7 +3158,16 @@ class ReferenceChargePoint:
         if not held and not drivers:
             return {"status": "NoTariff"}
         if not self.faults.on("tariff_valid_from_ignored"):
-            held.sort(key=lambda item: str(item.get("validFrom") or ""), reverse=True)
+            # Latest validFrom first; where two tariffs have none, the one installed last wins
+            # (I07.FR.22), which is their order in the store.
+            installed = {
+                id(item): position
+                for position, item in enumerate(self.tariffs.get(evse_id, {}).values())
+            }
+            held.sort(
+                key=lambda item: (str(item.get("validFrom") or ""), installed.get(id(item), -1)),
+                reverse=True,
+            )
         assignments = []
         for tariff in held:
             assignment: dict = {
