@@ -1662,7 +1662,12 @@ async def tc_k_102_cs_21(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal("K102: the profile with a limitAtSoc is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K102: the profile with a limitAtSoc is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_102_CS, step 2 tool validation (status must be Accepted)",
+    )
     await common.energy_transfer_started(ctx)
 
     async def composite() -> tuple[float | None, float | None, str | None]:
@@ -1677,15 +1682,43 @@ async def tc_k_102_cs_21(ctx: CaseContext) -> None:
 
     ctx.cp.set_ev_soc(40)
     limit, start, unit = await composite()
-    ctx.check_equal("K102: the composite schedule keeps the profile's limit while the SoC is below the threshold", limit, 8.0)
-    ctx.check_equal("K102: the schedule starts at period 0", start, 0)
-    ctx.check_equal("K102: the schedule keeps the profile's charging rate unit", unit, "A")
+    ctx.check_equal(
+        "K102: the composite schedule keeps the profile's limit while the SoC is below the threshold",
+        limit,
+        8.0,
+        fr="Part 6 TC_K_102_CS, step 4 tool validation (chargingSchedulePeriod[0].limit is the profile's own limit while "
+        "the SoC is below the limitAtSoC threshold)",
+    )
+    ctx.check_equal(
+        "K102: the schedule starts at period 0",
+        start,
+        0,
+        fr="Part 6 TC_K_102_CS, step 4 tool validation (chargingSchedulePeriod[0].startPeriod 0)",
+    )
+    ctx.check_equal(
+        "K102: the schedule keeps the profile's charging rate unit",
+        unit,
+        "A",
+        fr="Part 6 TC_K_102_CS, step 4 tool validation (schedule.chargingRateUnit is the configured chargingRateUnit)",
+    )
     ctx.cp.set_ev_soc(60)
     limit, _start, _unit = await composite()
-    ctx.check_equal("K102: the limit drops to the one the limitAtSoc names once the EV reaches it", limit, 6.0)
+    ctx.check_equal(
+        "K102: the limit drops to the one the limitAtSoc names once the EV reaches it",
+        limit,
+        6.0,
+        fr="Part 6 TC_K_102_CS, step 6 tool validation (chargingSchedulePeriod[0].limit is the limitAtSoC limit once "
+        "the EV reaches the state of charge)",
+    )
     ctx.cp.set_ev_soc(40)
     limit, _start, _unit = await composite()
-    ctx.check_equal("K102: the higher limit comes back when the SoC drops below the threshold again", limit, 8.0)
+    ctx.check_equal(
+        "K102: the higher limit comes back when the SoC drops below the threshold again",
+        limit,
+        8.0,
+        fr="Part 6 TC_K_102_CS, step 8 tool validation (the profile's own limit applies again once the SoC is below "
+        "the limitAtSoC threshold)",
+    )
     check_station_payloads(ctx, "tc_k_102_cs_21")
 
 
