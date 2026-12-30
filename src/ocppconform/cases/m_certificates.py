@@ -122,13 +122,16 @@ def _types(response: dict) -> set[str]:
 async def tc_m_01_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _install(ctx, "CSMSRootCertificate", "root-ca-2.pem")
-    ctx.check_equal("InstallCertificateResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("InstallCertificateResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_M_01_CS, InstallCertificateResponse status is Accepted"
+    )
     serial = x509.first_certificate(_pem("root-ca-2.pem")).serial.upper()
     listing = await _installed(ctx, "CSMSRootCertificate")
     ctx.check(
         "GetInstalledCertificateIds lists it as CSMSRootCertificate",
         serial in _serials(listing, "CSMSRootCertificate"),
         f"serials={_serials(listing, 'CSMSRootCertificate')}",
+        fr="Part 6 (2.0.1) TC_M_01_CS, GetInstalledCertificateIds lists it as CSMSRootCertificate"
     )
     await _uninstall(ctx, "CSMSRootCertificate", serial)
 
@@ -144,13 +147,16 @@ async def tc_m_01_cs(ctx: CaseContext) -> None:
 async def tc_m_02_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await _install(ctx, "ManufacturerRootCertificate", "root-ca-2.pem")
-    ctx.check_equal("InstallCertificateResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("InstallCertificateResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_M_02_CS, InstallCertificateResponse status is Accepted"
+    )
     serial = x509.first_certificate(_pem("root-ca-2.pem")).serial.upper()
     listing = await _installed(ctx, "ManufacturerRootCertificate")
     ctx.check(
         "GetInstalledCertificateIds lists it as ManufacturerRootCertificate",
         serial in _serials(listing, "ManufacturerRootCertificate"),
         f"serials={_serials(listing, 'ManufacturerRootCertificate')}",
+        fr="Part 6 (2.0.1) TC_M_02_CS, GetInstalledCertificateIds lists it as ManufacturerRootCertificate"
     )
     # M19 asks this same type for NotFound, and a run against a real station is one station
     # for the whole suite: what this case installs, this case removes.
@@ -172,12 +178,15 @@ async def tc_m_07_cs(ctx: CaseContext) -> None:
         "InstallCertificate",
         {"certificateType": "CSMSRootCertificate", "certificate": "-----BEGIN CERTIFICATE-----\nnot a certificate\n-----END CERTIFICATE-----"},
     )
-    ctx.check_equal("InstallCertificateResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("InstallCertificateResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_M_07_CS, InstallCertificateResponse status is Rejected"
+    )
     after = await _installed(ctx, "CSMSRootCertificate")
     ctx.check(
         "GetInstalledCertificateIds does not list it",
         _serials(after, "CSMSRootCertificate") == _serials(before, "CSMSRootCertificate"),
         f"before={_serials(before, 'CSMSRootCertificate')} after={_serials(after, 'CSMSRootCertificate')}",
+        fr="Part 6 (2.0.1) TC_M_07_CS, GetInstalledCertificateIds does not list it"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 lets step 4 answer NotFound as an alternative to Accepted: a station that
@@ -189,6 +198,7 @@ async def tc_m_07_cs(ctx: CaseContext) -> None:
             status in ("NotFound", "Accepted")
             and _serials(after, "CSMSRootCertificate") == _serials(before, "CSMSRootCertificate"),
             f"status={status!r}, before={_serials(before, 'CSMSRootCertificate')}, after={_serials(after, 'CSMSRootCertificate')}",
+            fr="Part 6 (2.0.1) TC_M_07_CS, GetInstalledCertificateIds answers NotFound, or Accepted without the refused root"
         )
 
 
@@ -207,7 +217,9 @@ async def tc_m_09_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = await _installed(ctx, "CSMSRootCertificate")
     response = await _install(ctx, "CSMSRootCertificate", "cp-client.pem")
-    ctx.check_equal("InstallCertificateResponse status is Rejected", response.get("status"), "Rejected")
+    ctx.check_equal("InstallCertificateResponse status is Rejected", response.get("status"), "Rejected",
+        fr="Part 6 (2.0.1) TC_M_09_CS, InstallCertificateResponse status is Rejected"
+    )
     after = await _installed(ctx, "CSMSRootCertificate")
     before_serials = _serials(before, "CSMSRootCertificate")
     after_serials = _serials(after, "CSMSRootCertificate")
@@ -219,11 +231,13 @@ async def tc_m_09_cs(ctx: CaseContext) -> None:
         "the existing CSMS root is still listed",
         bool(before_serials) and set(before_serials) <= set(after_serials),
         f"before={before_serials}, after={after_serials}",
+        fr="Part 6 (2.0.1) TC_M_09_CS, the existing CSMS root is still listed"
     )
     ctx.check(
         "the refused certificate is not listed",
         refused_serial not in after_serials,
         f"refused={refused_serial}, after={after_serials}",
+        fr="Part 6 (2.0.1) TC_M_09_CS, the refused certificate is not listed"
     )
 
 
@@ -238,9 +252,13 @@ async def tc_m_09_cs(ctx: CaseContext) -> None:
 async def tc_m_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     listing = await _installed(ctx, "CSMSRootCertificate")
-    ctx.check_equal("GetInstalledCertificateIdsResponse status is Accepted", listing.get("status"), "Accepted")
+    ctx.check_equal("GetInstalledCertificateIdsResponse status is Accepted", listing.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_M_12_CS, GetInstalledCertificateIdsResponse status is Accepted"
+    )
     ctx.check("the chain contains a CSMSRootCertificate entry", bool(_serials(listing, "CSMSRootCertificate")),
-              f"chains={listing.get('certificateHashDataChain')}")
+              f"chains={listing.get('certificateHashDataChain')}",
+        fr="Part 6 (2.0.1) TC_M_12_CS, the chain contains a CSMSRootCertificate entry"
+    )
 
 
 @_m(
@@ -255,9 +273,13 @@ async def tc_m_13_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _install(ctx, "ManufacturerRootCertificate", "root-ca-2.pem")
     listing = await _installed(ctx, "ManufacturerRootCertificate")
-    ctx.check_equal("GetInstalledCertificateIdsResponse status is Accepted", listing.get("status"), "Accepted")
+    ctx.check_equal("GetInstalledCertificateIdsResponse status is Accepted", listing.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_M_13_CS, GetInstalledCertificateIdsResponse status is Accepted"
+    )
     ctx.check("the chain contains a ManufacturerRootCertificate entry", bool(_serials(listing, "ManufacturerRootCertificate")),
-              f"chains={listing.get('certificateHashDataChain')}")
+              f"chains={listing.get('certificateHashDataChain')}",
+        fr="Part 6 (2.0.1) TC_M_13_CS, the chain contains a ManufacturerRootCertificate entry"
+    )
     await _uninstall(ctx, "ManufacturerRootCertificate", x509.first_certificate(_pem("root-ca-2.pem")).serial.upper())
 
 
@@ -275,10 +297,14 @@ async def tc_m_17_cs(ctx: CaseContext) -> None:
     csms = await _installed(ctx, "CSMSRootCertificate")
     manufacturer = await _installed(ctx, "ManufacturerRootCertificate")
     ctx.check("the CSMS root request returns a CSMSRootCertificate", bool(_serials(csms, "CSMSRootCertificate")),
-              f"chains={csms.get('certificateHashDataChain')}")
+              f"chains={csms.get('certificateHashDataChain')}",
+        fr="Part 6 (2.0.1) TC_M_17_CS, the CSMS root request returns a CSMSRootCertificate"
+    )
     ctx.check("the manufacturer request returns a ManufacturerRootCertificate",
               bool(_serials(manufacturer, "ManufacturerRootCertificate")),
-              f"chains={manufacturer.get('certificateHashDataChain')}")
+              f"chains={manufacturer.get('certificateHashDataChain')}",
+        fr="Part 6 (2.0.1) TC_M_17_CS, the manufacturer request returns a ManufacturerRootCertificate"
+    )
     await _uninstall(ctx, "ManufacturerRootCertificate", x509.first_certificate(_pem("root-ca-2.pem")).serial.upper())
 
 
@@ -329,6 +355,7 @@ async def tc_m_18_cs(ctx: CaseContext) -> None:
         "the chain contains both a CSMSRootCertificate and a ManufacturerRootCertificate entry",
         {"CSMSRootCertificate", "ManufacturerRootCertificate"} <= types,
         f"types={sorted(t for t in types if t)}",
+        fr="Part 6 (2.0.1) TC_M_18_CS, the chain contains both a CSMSRootCertificate and a ManufacturerRootCertificate entry"
     )
     await _uninstall(ctx, "ManufacturerRootCertificate", x509.first_certificate(_pem("root-ca-2.pem")).serial.upper())
 
@@ -373,8 +400,12 @@ async def tc_m_19_cs(ctx: CaseContext) -> None:
         # and what the suite is entitled to undo.
         await ctx.send("DeleteCertificate", {"certificateHashData": chain.get("certificateHashData") or {}})
     listing = await _installed(ctx, "ManufacturerRootCertificate")
-    ctx.check_equal("GetInstalledCertificateIdsResponse status is NotFound", listing.get("status"), "NotFound")
-    ctx.check("certificateHashDataChain is omitted", "certificateHashDataChain" not in listing, f"response={listing}")
+    ctx.check_equal("GetInstalledCertificateIdsResponse status is NotFound", listing.get("status"), "NotFound",
+        fr="Part 6 (2.0.1) TC_M_19_CS, GetInstalledCertificateIdsResponse status is NotFound"
+    )
+    ctx.check("certificateHashDataChain is omitted", "certificateHashDataChain" not in listing, f"response={listing}",
+        fr="Part 6 (2.0.1) TC_M_19_CS, certificateHashDataChain is omitted"
+    )
 
 
 @_m(
@@ -402,14 +433,19 @@ async def tc_m_20_cs(ctx: CaseContext) -> None:
         "the installed certificate is listed before the delete",
         hash_data is not None,
         f"serials={_serials(listing, 'ManufacturerRootCertificate')}",
+        fr="Part 6 (2.0.1) TC_M_20_CS, the installed certificate is listed before the delete"
     )
     if hash_data is None:
         return
     response = await ctx.send("DeleteCertificate", {"certificateHashData": hash_data})
-    ctx.check_equal("DeleteCertificateResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("DeleteCertificateResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_M_20_CS, DeleteCertificateResponse status is Accepted"
+    )
     after = await _installed(ctx, "ManufacturerRootCertificate")
     ctx.check("the certificate is no longer listed", serial not in _serials(after, "ManufacturerRootCertificate"),
-              f"serials={_serials(after, 'ManufacturerRootCertificate')}")
+              f"serials={_serials(after, 'ManufacturerRootCertificate')}",
+        fr="Part 6 (2.0.1) TC_M_20_CS, the certificate is no longer listed"
+    )
 
 
 @_m(
@@ -433,7 +469,9 @@ async def tc_m_22_cs(ctx: CaseContext) -> None:
             }
         },
     )
-    ctx.check_equal("DeleteCertificateResponse status is NotFound", response.get("status"), "NotFound")
+    ctx.check_equal("DeleteCertificateResponse status is NotFound", response.get("status"), "NotFound",
+        fr="Part 6 (2.0.1) TC_M_22_CS, DeleteCertificateResponse status is NotFound"
+    )
 
 
 @_m(
@@ -472,18 +510,22 @@ async def tc_m_23_cs(ctx: CaseContext) -> None:
             False,
             f"the station does not list the root it was configured with (serial {named_serial}), "
             f"so there is nothing to name: serials={_serials(listing, 'CSMSRootCertificate')}",
+            fr="Part 6 (2.0.1) TC_M_23_CS, the CSMS root is still listed"
         )
         return
     response = await ctx.send("DeleteCertificate", {"certificateHashData": chain["certificateHashData"]})
     # M04.FR.06 names one status for this scenario: "Charging Station SHALL respond with
     # DeleteCertificateReponse with status = Failed." Accepting NotFound as well would pass a
     # station that claims not to hold the certificate it is connected with.
-    ctx.check_equal("DeleteCertificateResponse status is Failed", response.get("status"), "Failed")
+    ctx.check_equal("DeleteCertificateResponse status is Failed", response.get("status"), "Failed",
+        fr="Part 6 (2.0.1) TC_M_23_CS, DeleteCertificateResponse status is Failed"
+    )
     after = await _installed(ctx, "CSMSRootCertificate")
     ctx.check(
         "the CSMS root is still listed",
         named_serial in _serials(after, "CSMSRootCertificate"),
         f"named={named_serial}, serials={_serials(after, 'CSMSRootCertificate')}",
+        fr="Part 6 (2.0.1) TC_M_23_CS, the CSMS root is still listed"
     )
 
 
@@ -571,6 +613,7 @@ async def tc_m_30_cs(ctx: CaseContext) -> None:
         "the station lists the CSMS root it trusts before the migration",
         bool(old_serials),
         f"serials={old_serials}",
+        fr="Part 6 (2.0.1) TC_M_30_CS, the station lists the CSMS root it trusts before the migration"
     )
     migration = await _install_and_migrate(ctx, new_root_works=True)
     # registration_status was Accepted before the migration and stays Accepted whether the
@@ -580,13 +623,18 @@ async def tc_m_30_cs(ctx: CaseContext) -> None:
         migration["reconnected"] and migration["connections_after"] > migration["connections_before"],
         f"connections {migration['connections_before']} -> {migration['connections_after']}, "
         f"registration={ctx.cp.registration_status}",
+        fr="Part 6 (2.0.1) TC_M_30_CS, the station is registered again after the migration"
     )
     listing = await _installed(ctx, "CSMSRootCertificate")
     serials = _serials(listing, "CSMSRootCertificate")
     kept = [serial for serial in old_serials if serial != new_serial and serial in serials]
     ctx.check("the old CSMS root is no longer listed", bool(old_serials) and not kept,
-              f"old={old_serials}, kept={kept}, serials={serials}")
-    ctx.check("the new CSMS root is listed", new_serial in serials, f"serials={serials}")
+              f"old={old_serials}, kept={kept}, serials={serials}",
+        fr="Part 6 (2.0.1) TC_M_30_CS, the old CSMS root is no longer listed"
+    )
+    ctx.check("the new CSMS root is listed", new_serial in serials, f"serials={serials}",
+        fr="Part 6 (2.0.1) TC_M_30_CS, the new CSMS root is listed"
+    )
 
 
 @_m(
@@ -606,6 +654,7 @@ async def tc_m_31_cs(ctx: CaseContext) -> None:
         "the station lists the CSMS root it trusts before the migration",
         bool(old_serials),
         f"serials={old_serials}",
+        fr="Part 6 (2.0.1) TC_M_31_CS, the station lists the CSMS root it trusts before the migration"
     )
     migration = await _install_and_migrate(ctx, new_root_works=False)
     # The fallback is what the CSMS can see: the station comes back on the listener it was
@@ -615,6 +664,7 @@ async def tc_m_31_cs(ctx: CaseContext) -> None:
         "the station falls back to the previous profile",
         migration["reconnected"] and migration["connections_after"] > migration["connections_before"],
         f"connections {migration['connections_before']} -> {migration['connections_after']}",
+        fr="Part 6 (2.0.1) TC_M_31_CS, the station falls back to the previous profile"
     )
     listing = await _installed(ctx, "CSMSRootCertificate")
     serials = _serials(listing, "CSMSRootCertificate")
@@ -622,4 +672,5 @@ async def tc_m_31_cs(ctx: CaseContext) -> None:
         "the old CSMS root is still listed",
         bool(set(old_serials) & set(serials)),
         f"old={old_serials}, serials={serials}",
+        fr="Part 6 (2.0.1) TC_M_31_CS, the old CSMS root is still listed"
     )
