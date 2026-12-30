@@ -18,7 +18,6 @@
  "src/ocppconform/cases21/b_provisioning.py": 5,
  "src/ocppconform/cases21/i_tariff.py": 44,
  "src/ocppconform/cases21/n_diagnostics.py": 2,
- "src/ocppconform/cases21/q_external_control.py": 12,
  "src/ocppconform/cases21/q_v2x.py": 4,
  "src/ocppconform/cases21/r_der.py": 35,
  "src/ocppconform/cases21/shared_core_conditional.py": 2
