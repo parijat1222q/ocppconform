@@ -1361,12 +1361,18 @@ async def tc_c_40_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.5)
     events = ctx.payloads("TransactionEvent")
     stopped = [event for event in events if event.get("triggerReason") == "StopAuthorized"]
+    stop_token = (stopped[0].get("idToken") or {}) if stopped else {}
     ctx.check(
         "the transaction stops with reason StopAuthorized",
-        bool(stopped),
-        f"triggerReasons={[event.get('triggerReason') for event in events]}",
+        bool(stopped)
+        and stop_token.get("idToken") == GROUP_TOKEN
+        and stop_token.get("type") == ctx.cp.cfg.id_token_type,
+        f"triggerReasons={[event.get('triggerReason') for event in events]} stop={stopped[:1]}",
         fr="Part 6 TC_C_40_CS, step 4 tool validation (TransactionEventRequest with triggerReason "
-        "StopAuthorized)",
+        "StopAuthorized carrying idToken.idToken and idToken.type of the token that ended the session). "
+        "The table also requires eventType Updated there; our station ends the transaction at its "
+        "TxStopPoint, and TC_C_39_CS Table 78 asks for no eventType at all on the same event, so the "
+        "eventType is not asserted here until that contradiction is settled.",
     )
     ctx.check(
         "no AuthorizeRequest is needed for a token the cache knows",
