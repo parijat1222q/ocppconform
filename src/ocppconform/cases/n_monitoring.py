@@ -1288,10 +1288,14 @@ async def run_n_52_cs(ctx: CaseContext) -> None:
         "N52: the monitor raises an Alerting event before it is cleared",
         any(event.get("variableMonitoringId") == monitor_id for event in _alert_events(ctx, seen)),
         f"alerts={[(e.get('variableMonitoringId'), e.get('actualValue')) for e in _alert_events(ctx, seen)]}",
+        fr="Part 6 (2.0.1) TC_N_52_CS, the monitor raises an Alerting event when its threshold is passed"
     )
     cleared = await ctx.send("ClearVariableMonitoring", {"id": [monitor_id]})
     results = cleared.get("clearMonitoringResult") or []
-    ctx.check_equal("N52: ClearVariableMonitoring accepts the monitor", (results[0] if results else {}).get("status"), "Accepted")
+    ctx.check_equal("N52: ClearVariableMonitoring accepts the monitor", (results[0] if results else {}).get("status"), "Accepted",
+        fr="Part 6 (2.0.1) TC_N_52_CS, tool validation on the ClearVariableMonitoringResponse:"
+        "clearMonitoringResult status Accepted"
+    )
     # Errata 2026-11 6.2.19 adds the report step after the clear: the cleared monitor is no longer
     # reported. The erratum writes the validation as "getMonitoringResult[0].status EmptyResultSet",
     # which is the 2.1 shape of the message; 2.0.1's GetMonitoringReportResponse carries status
