@@ -248,7 +248,12 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
     else:
         ctx.csms.override_next("BootNotification", answer)
         await ctx.cp.boot("PowerUp")
-    ctx.check_equal("BootNotificationResponse status is Pending", ctx.cp.registration_status, "Pending")
+    ctx.check_equal(
+        "BootNotificationResponse status is Pending",
+        ctx.cp.registration_status,
+        "Pending",
+        fr="Part 6 (2.0.1) TC_B_02_CS, step 2: the OCTT answers the BootNotificationRequest with status Pending",
+    )
     await ctx.settle(0.2)
     operational = [
         f.action
@@ -259,6 +264,8 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
         "no operational message is sent while Pending",
         not operational,
         f"sent while Pending: {operational}",
+        fr="Part 6 (2.0.1) TC_B_02_CS, description: a Pending answer means the station may not start sending other "
+        "OCPP messages yet",
     )
 
     results = await _set(ctx, [("OCPPCommCtrlr", "OfflineThreshold", "300", None)])
@@ -266,26 +273,40 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
         "SetVariables is answered Accepted while Pending",
         (results[0] if results else {}).get("attributeStatus"),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_B_02_CS, steps 3 and 4: SetVariables is answered Accepted while the boot is Pending",
     )
     got = await _get(ctx, [("OCPPCommCtrlr", "OfflineThreshold", None, None)])
     ctx.check_equal(
         "GetVariables is answered Accepted while Pending",
         (got[0] if got else {}).get("attributeStatus"),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_B_02_CS, steps 5 and 6: GetVariables is answered Accepted while the boot is Pending",
     )
     report = await _base_report(ctx, "FullInventory")
     ctx.check_equal(
         "GetBaseReport is answered Accepted and a NotifyReport follows",
         report["response"].get("status"),
         "Accepted",
+        fr="Part 6 (2.0.1) TC_B_02_CS, steps 7 and 8: GetBaseReport with reportBase FullInventory is answered Accepted",
     )
-    ctx.check("a NotifyReport follows the GetBaseReport", bool(report["reports"]), "no NotifyReportRequest")
+    ctx.check(
+        "a NotifyReport follows the GetBaseReport",
+        bool(report["reports"]),
+        "no NotifyReportRequest",
+        fr="Part 6 (2.0.1) TC_B_02_CS, step 9: the station answers with NotifyReport, repeated until all configuration "
+        "variables are reported",
+    )
 
     response = await ctx.send(
         "RequestStartTransaction",
         {"idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}, "remoteStartId": 42, "evseId": 1},
     )
-    ctx.check_equal("RequestStartTransaction while Pending is answered Rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "RequestStartTransaction while Pending is answered Rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2.0.1) TC_B_02_CS, steps 11 and 12: an operational request while Pending is answered Rejected",
+    )
 
     if getattr(ctx.cp, "external", False):
         # The Pending answer was this case's script for the boot it caused, and the triggered boot
@@ -297,6 +318,8 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
         "TriggerMessage(BootNotification) is answered Accepted",
         trigger.get("status"),
         ("Accepted", "NotImplemented"),
+        fr="Part 6 (2.0.1) TC_B_02_CS, F06.FR.17: TriggerMessage for BootNotification is answered Accepted or "
+        "NotImplemented",
     )
     await ctx.settle(0.4)
     boots = ctx.cp_calls("BootNotification")
@@ -305,14 +328,21 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
         "TriggerMessage(BootNotification) is followed by a BootNotification with reason Triggered",
         bool(triggered),
         f"boot reasons={[(f.payload or {}).get('reason') for f in boots]}",
+        fr="Part 6 (2.0.1) TC_B_02_CS, F06.FR.17: a triggered boot carries reason Triggered",
     )
-    ctx.check_equal("the triggered boot is accepted", ctx.cp.registration_status, "Accepted")
+    ctx.check_equal(
+        "the triggered boot is accepted",
+        ctx.cp.registration_status,
+        "Accepted",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, steps 3 and 4: the station boots again and the CSMS answers Accepted",
+    )
     statuses = ctx.cp_calls("StatusNotification")
     ctx.check(
         "the accepted boot is followed by a status report for every connector",
         len(statuses) >= len(ctx.cp.cfg.connectors)
         and all((f.payload or {}).get("connectorStatus") == "Available" for f in statuses),
         f"{len(statuses)} status message(s)",
+        fr="Part 6 (2.0.1) §2.18 reusable state Booted, step 5: after the accepted boot the station reports the state of all connectors",
     )
 
 
