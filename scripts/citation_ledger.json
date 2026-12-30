@@ -14,7 +14,7 @@
  "src/ocppconform/cases/l_firmware.py": 32,
  "src/ocppconform/cases/m_certificates.py": 33,
  "src/ocppconform/cases/m_edition4.py": 16,
- "src/ocppconform/cases/n_diagnostics.py": 36,
+ "src/ocppconform/cases/n_diagnostics.py": 6,
  "src/ocppconform/cases/p_custom_data.py": 2,
  "src/ocppconform/cases/p_data_transfer.py": 3,
  "src/ocppconform/cases16/schema_checks.py": 1,
