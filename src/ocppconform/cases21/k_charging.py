@@ -1073,7 +1073,44 @@ async def tc_k_105_cs_21(ctx: CaseContext) -> None:
         {"requestId": 10501, "chargingProfile": {"chargingProfilePurpose": "ChargingStationMaxProfile"}},
     )
     ctx.check_equal(
-        "K105: GetChargingProfiles reports the profile after the reboot", report.get("status"), "Accepted"
+        "K105: GetChargingProfiles reports the profile after the reboot",
+        report.get("status"),
+        "Accepted",
+        fr="Part 6 TC_K_105_CS, step 6 tool validation (GetChargingProfilesResponse status Accepted)",
+    )
+    await ctx.settle(0.3)
+    reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
+    ctx.check(
+        "K105: the report carries the request id of the request",
+        any(item.get("requestId") == 10501 for item in reports),
+        f"requestIds={[item.get('requestId') for item in reports]}",
+        fr="Part 6 TC_K_105_CS, step 8 tool validation (requestId is the one from the "
+        "GetChargingProfilesRequest in step 4)",
+    )
+    ctx.check(
+        "K105: the report names EVSE 0",
+        any(item.get("evseId") == 0 for item in reports),
+        f"evseIds={[item.get('evseId') for item in reports]}",
+        fr="Part 6 TC_K_105_CS, step 8 tool validation (EVSEId is 0)",
+    )
+    profiles = [
+        profile for item in reports for profile in (item.get("chargingProfile") or [])
+    ]
+    ctx.check(
+        "K105: the profile is reported as it was sent",
+        any(
+            profile.get("id") == 105
+            and profile.get("chargingProfilePurpose") == "ChargingStationMaxProfile"
+            and (
+                ((profile.get("chargingSchedule") or [{}])[0].get("chargingSchedulePeriod") or [{}])[0].get(
+                    "limit"
+                )
+                == 32.0
+            )
+            for profile in profiles
+        ),
+        f"profiles={profiles}",
+        fr="Part 6 TC_K_105_CS, step 8 tool validation (the same profile is reported as sent in step 1)",
     )
     check_station_payloads(ctx, "tc_k_105_cs_21")
 
@@ -1322,10 +1359,12 @@ async def tc_k_104_cs_21(ctx: CaseContext) -> None:
         with_duration.get("status"),
         "Rejected",
     )
-    ctx.check_equal(
+    ctx.check(
         "K104: the rejection names an invalid schedule",
-        (with_duration.get("statusInfo") or {}).get("reasonCode"),
-        "InvalidSchedule",
+        (with_duration.get("statusInfo") or {}).get("reasonCode") in (None, "InvalidSchedule"),
+        f"statusInfo={with_duration.get('statusInfo')}",
+        fr="Part 6 TC_K_104_CS, step 2 tool validation (statusInfo.reasonCode InvalidSchedule or omitted); "
+        "the table allows either for this rejection",
     )
     discharging = await ctx.send(
         "SetChargingProfile",
@@ -1340,6 +1379,7 @@ async def tc_k_104_cs_21(ctx: CaseContext) -> None:
         "K104: that rejection names an invalid schedule too",
         (discharging.get("statusInfo") or {}).get("reasonCode"),
         "InvalidSchedule",
+        fr="Part 6 TC_K_104_CS, step 4 tool validation (statusInfo.reasonCode InvalidSchedule)",
     )
     check_station_payloads(ctx, "tc_k_104_cs_21")
 
