@@ -1193,12 +1193,18 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
         ctx.fail(f"{label}: a NotifyReportRequest follows", "no NotifyReportRequest on the wire")
         return
     ctx.check_schema("NotifyReportRequest", reports[0], label=f"{label}: NotifyReportRequest matches the 2.0.1 schema")
-    ctx.check_equal(f"{label}: the first NotifyReport has seqNo 0", reports[0].get("seqNo"), 0)
+    ctx.check_equal(
+        f"{label}: the first NotifyReport has seqNo 0",
+        reports[0].get("seqNo"),
+        0,
+        fr="Part 6 (2.0.1) B07.FR.04 / the GetBaseReport cases that use this helper, tool validation on the NotifyReportRequest: the first page has seqNo 0",
+    )
     seq = [report.get("seqNo") for report in reports]
     ctx.check(
         f"{label}: seqNo increments by one across reports",
         seq == list(range(len(seq))),
         f"seqNo sequence={seq}",
+        fr="Part 6 (2.0.1) B07.FR.04 / the GetBaseReport cases that use this helper, tool validation on the NotifyReportRequest: seqNo increments by one per page",
     )
     # tbc is optional in NotifyReportRequest and defaults to false, so the last page says
     # "this is the end" either by sending false or by leaving the field out. Only the pages
@@ -1207,14 +1213,24 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
         f"{label}: only the last report has tbc false",
         all(report.get("tbc") is True for report in reports[:-1]) and reports[-1].get("tbc") in (None, False),
         f"tbc values={[report.get('tbc') for report in reports]}",
+        fr="Part 6 (2.0.1) B07.FR.04 / the GetBaseReport cases that use this helper, tool validation on the NotifyReportRequest: every page but the last has tbc true, the "
+        "last has it false or omitted",
     )
     entries = result["entries"]
-    ctx.check(f"{label}: the report carries variables", bool(entries), "reportData was empty")
+    ctx.check(
+        f"{label}: the report carries variables",
+        bool(entries),
+        "reportData was empty",
+        fr="Part 6 (2.0.1) B07.FR.04 / the GetBaseReport cases that use this helper, the report answers the GetBaseReportRequest with the variables of the requested "
+        "reportBase",
+    )
     missing = [entry for entry in entries if not entry.get("variableCharacteristics")]
     ctx.check(
         f"{label}: every reported variable carries variableCharacteristics",
         not missing,
         f"{len(missing)} entries without characteristics",
+        fr="Part 6 (2.0.1) B07.FR.04 / the GetBaseReport cases that use this helper, tool validation on the NotifyReportRequest: every reportData entry carries "
+        "variableCharacteristics",
     )
     listy = [
         entry
@@ -1226,6 +1242,8 @@ def _report_shape_checks(ctx: CaseContext, result: dict, label: str) -> None:
         f"{label}: every list-typed variable carries valuesList",
         not no_values,
         f"{len(no_values)} list variables without valuesList",
+        fr="Part 6 (2.0.1) B07.FR.04 / the GetBaseReport cases that use this helper, tool validation on the NotifyReportRequest: a list-typed variable carries a "
+        "non-empty valuesList",
     )
 
 
