@@ -228,6 +228,106 @@ def helper_module_violations() -> list[str]:
     return found
 
 
+def _decorated_case_id(fn: ast.AST) -> str | None:
+    if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return None
+    for decorator in fn.decorator_list:
+        if not isinstance(decorator, ast.Call):
+            continue
+        for keyword in decorator.keywords:
+            if keyword.arg in ("id", "case_id") and isinstance(keyword.value, ast.Constant):
+                return str(keyword.value.value).upper()
+        if decorator.args and isinstance(decorator.args[0], ast.Constant):
+            value = str(decorator.args[0].value)
+            if value.upper().startswith("TC_"):
+                return value.upper()
+    return None
+
+
+def _called_names(fn: ast.AST) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name):
+                names.add(func.id)
+            elif isinstance(func, ast.Attribute):
+                names.add(func.attr)
+    return names
+
+
+def shared_body_findings() -> list[str]:
+    """A shared case body may cite only the single registered case that calls it.
+
+    Some modules hold a case body with no decorator of its own: the registered
+    case lives in another module and calls it (run_n_63_cs is called by
+    TC_N_63_CS in shared_core_conditional.py). The call edge is the only honest
+    evidence for the citation, so it is read from the AST:
+
+    - exactly one registered case calls the body: the body may cite that case;
+    - two or more call it: one citation would stand for several cases, which is
+      the false attribution this whole file exists to prevent, so no citation;
+    - the body's module registers a case of its own: not a shared body at all,
+      so no citation and its checks stay in the count.
+    """
+    findings: list[str] = []
+    callers: dict[str, set[str]] = {}
+    modules: dict[Path, ast.Module] = {}
+    for root in CASE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError as exc:
+                PARSE_ERRORS.add(f"{path}: {exc}")
+                continue
+            modules[path] = tree
+            for node in ast.walk(tree):
+                case_id = _decorated_case_id(node)
+                if case_id is None:
+                    continue
+                for name in _called_names(node):
+                    callers.setdefault(name, set()).add(case_id)
+    for path, tree in modules.items():
+        if _is_helper_module(path):
+            continue
+        module_registers_case = any(_decorated_case_id(node) for node in ast.walk(tree))
+        # Only module-level functions: a closure inside a case (body, assignment,
+        # set_profile) is part of that case and its citation belongs to the case.
+        for node in tree.body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if node.name.startswith("_") or _decorated_case_id(node):
+                continue
+            cited = [
+                keyword.value
+                for inner in ast.walk(node)
+                if isinstance(inner, ast.Call)
+                for keyword in inner.keywords
+                if keyword.arg == "fr"
+            ]
+            if not cited:
+                continue
+            rel = path.relative_to(ROOT)
+            names = callers.get(node.name, set())
+            if module_registers_case:
+                findings.append(
+                    f"{rel}:{node.lineno}: {node.name} carries a citation but its module registers a case of its own"
+                )
+            elif len(names) != 1:
+                findings.append(
+                    f"{rel}:{node.lineno}: {node.name} carries a citation but {len(names)} registered cases call it"
+                    f" ({', '.join(sorted(names)) or 'none'})"
+                )
+            else:
+                (only,) = tuple(names)
+                for value in cited:
+                    if not isinstance(value, ast.Constant) or only not in str(value.value):
+                        findings.append(
+                            f"{rel}:{node.lineno}: {node.name} cites something other than {only}, the one case that calls it"
+                        )
+    return findings
+
+
 def misplaced_citations() -> list[str]:
     """fr= on a call to a bare local function.
 
@@ -270,6 +370,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  HELPER MODULE {message}", file=sys.stderr)
         print("refusing to count: a shared helper module carries no case and no citation", file=sys.stderr)
         return 5
+    body_problems = shared_body_findings()
+    if body_problems:
+        for message in body_problems:
+            print(f"  SHARED BODY {message}", file=sys.stderr)
+        print("refusing to count: a shared body cites only the one case that calls it", file=sys.stderr)
+        return 6
     misplaced = misplaced_citations()
     if misplaced:
         for message in misplaced:
