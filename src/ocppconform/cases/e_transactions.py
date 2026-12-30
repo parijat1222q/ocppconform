@@ -100,11 +100,15 @@ async def tc_e_01_cs(ctx: CaseContext) -> None:
     await ctx.cp.close_power_path()
     await ctx.settle(0.3)
     started = _started(ctx)
-    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}")
+    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_01_CS, a TransactionEventRequest with eventType Started is sent"
+    )
     # A power-path-closed start is reported with triggerReason CablePluggedIn:
     # TriggerReasonEnumType has no PowerPathClosed in either document, and OCPP
     # 2.1 Part 2 use case C20 says so explicitly for TxStartPoint = "PowerPathClosed".
-    ctx.check_equal("its triggerReason is CablePluggedIn", (started or {}).get("triggerReason"), "CablePluggedIn")
+    ctx.check_equal("its triggerReason is CablePluggedIn", (started or {}).get("triggerReason"), "CablePluggedIn",
+        fr="Part 6 TC_E_01_CS, its triggerReason is CablePluggedIn"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4's step 2 executes Reusable State EnergyTransferStarted, so the case
         # validates the start of energy transfer and not only the Started event. The other four
@@ -131,8 +135,12 @@ async def tc_e_02_cs(ctx: CaseContext) -> None:
     await ctx.cp.start_energy_transfer()
     await ctx.settle(0.3)
     started = _started(ctx)
-    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}")
-    ctx.check_equal("transactionInfo.chargingState is Charging", _info(started).get("chargingState"), "Charging")
+    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_02_CS, a TransactionEventRequest with eventType Started is sent"
+    )
+    ctx.check_equal("transactionInfo.chargingState is Charging", _info(started).get("chargingState"), "Charging",
+        fr="Part 6 TC_E_02_CS, transactionInfo.chargingState is Charging"
+    )
     ctx.check(
         "its triggerReason is ChargingStateChanged or Authorized",
         (started or {}).get("triggerReason") in ("ChargingStateChanged", "Authorized"),
@@ -144,11 +152,13 @@ async def tc_e_02_cs(ctx: CaseContext) -> None:
         "idToken is the configured valid idToken",
         ((started or {}).get("idToken") or {}).get("idToken"),
         ctx.cp.cfg.valid_id_token,
+        fr="Part 6 TC_E_02_CS, idToken is the configured valid idToken"
     )
     ctx.check(
         "evse and evse.connectorId are provided",
         bool((started or {}).get("evse", {}).get("id")) and bool((started or {}).get("evse", {}).get("connectorId")),
         f"evse={(started or {}).get('evse')}",
+        fr="Part 6 TC_E_02_CS, evse and evse.connectorId are provided"
     )
 
 
@@ -168,9 +178,15 @@ async def tc_e_09_cs(ctx: CaseContext) -> None:
     await common.ev_connected_pre_session(ctx)
     await ctx.settle(0.3)
     started = _started(ctx)
-    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}")
-    ctx.check_equal("its triggerReason is CablePluggedIn", (started or {}).get("triggerReason"), "CablePluggedIn")
-    ctx.check_equal("transactionInfo.chargingState is EVConnected", _info(started).get("chargingState"), "EVConnected")
+    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_09_CS, a TransactionEventRequest with eventType Started is sent"
+    )
+    ctx.check_equal("its triggerReason is CablePluggedIn", (started or {}).get("triggerReason"), "CablePluggedIn",
+        fr="Part 6 TC_E_09_CS, its triggerReason is CablePluggedIn"
+    )
+    ctx.check_equal("transactionInfo.chargingState is EVConnected", _info(started).get("chargingState"), "EVConnected",
+        fr="Part 6 TC_E_09_CS, transactionInfo.chargingState is EVConnected"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4 empties this case's inline tool validations ("N/a") and moves them into the
         # states its scenario now executes. The Authorized state cannot be entered here: the
@@ -199,8 +215,12 @@ async def tc_e_10_cs(ctx: CaseContext) -> None:
     await common.authorized(ctx)
     started = _started(ctx)
     ctx.check("the Started event has triggerReason Authorized", (started or {}).get("triggerReason") == "Authorized",
-              f"triggerReasons={[e.get('triggerReason') for e in _tx(ctx)]}")
-    ctx.check_equal("the Started event carries the idToken", ((started or {}).get("idToken") or {}).get("idToken"), ctx.cp.cfg.valid_id_token)
+              f"triggerReasons={[e.get('triggerReason') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_10_CS, the Started event has triggerReason Authorized"
+    )
+    ctx.check_equal("the Started event carries the idToken", ((started or {}).get("idToken") or {}).get("idToken"), ctx.cp.cfg.valid_id_token,
+        fr="Part 6 TC_E_10_CS, the Started event carries the idToken"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4's steps 2-3 execute EVConnectedPreSession and EnergyTransferStarted after the
         # local Authorized start, so EV connection and the start of energy transfer are validated.
@@ -224,11 +244,17 @@ async def tc_e_13_cs(ctx: CaseContext) -> None:
         "RequestStartTransaction",
         {"idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}, "remoteStartId": 42, "evseId": 1},
     )
-    ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 TC_E_13_CS, RequestStartTransactionResponse status is Accepted"
+    )
     await ctx.settle(0.5)
     started = _started(ctx)
-    ctx.check_equal("the Started event has triggerReason RemoteStart", (started or {}).get("triggerReason"), "RemoteStart")
-    ctx.check("transactionInfo.remoteStartId is present", "remoteStartId" in _info(started), f"transactionInfo={_info(started)}")
+    ctx.check_equal("the Started event has triggerReason RemoteStart", (started or {}).get("triggerReason"), "RemoteStart",
+        fr="Part 6 TC_E_13_CS, the Started event has triggerReason RemoteStart"
+    )
+    ctx.check("transactionInfo.remoteStartId is present", "remoteStartId" in _info(started), f"transactionInfo={_info(started)}",
+        fr="Part 6 TC_E_13_CS, transactionInfo.remoteStartId is present"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4's steps 2-3 execute EVConnectedPreSession and EnergyTransferStarted after the
         # remote start, so EV connection and energy transfer are validated too.
@@ -253,7 +279,9 @@ async def tc_e_11_cs(ctx: CaseContext) -> None:
     await ctx.cp.sign_data()
     await ctx.settle(0.3)
     started = _started(ctx)
-    ctx.check_equal("the Started event has triggerReason SignedDataReceived", (started or {}).get("triggerReason"), "SignedDataReceived")
+    ctx.check_equal("the Started event has triggerReason SignedDataReceived", (started or {}).get("triggerReason"), "SignedDataReceived",
+        fr="Part 6 TC_E_11_CS, the Started event has triggerReason SignedDataReceived"
+    )
     signed = [
         value
         for event in _tx(ctx)
@@ -261,7 +289,9 @@ async def tc_e_11_cs(ctx: CaseContext) -> None:
         for value in meter.get("sampledValue") or []
         if value.get("signedMeterValue")
     ]
-    ctx.check("it carries a signed meter value", bool(signed), f"signed={len(signed)}")
+    ctx.check("it carries a signed meter value", bool(signed), f"signed={len(signed)}",
+        fr="Part 6 TC_E_11_CS, it carries a signed meter value"
+    )
     for index, value in enumerate(signed, start=1):
         common.check_signed_meter_value(
             ctx, value, f"signed meter value {index} is an OCMF record whose signature holds"
@@ -282,8 +312,12 @@ async def tc_e_12_cs(ctx: CaseContext) -> None:
     await ctx.cp.enter_parking_bay()
     await ctx.settle(0.3)
     started = _started(ctx)
-    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}")
-    ctx.check_equal("its triggerReason is EVDetected", (started or {}).get("triggerReason"), "EVDetected")
+    ctx.check("a TransactionEventRequest with eventType Started is sent", started is not None, f"events={[e.get('eventType') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_12_CS, a TransactionEventRequest with eventType Started is sent"
+    )
+    ctx.check_equal("its triggerReason is EVDetected", (started or {}).get("triggerReason"), "EVDetected",
+        fr="Part 6 TC_E_12_CS, its triggerReason is EVDetected"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4's steps 2-4 execute Authorized, EVConnectedPreSession and
         # EnergyTransferStarted after the bay-occupancy start. The Authorized state cannot be
@@ -359,12 +393,14 @@ async def tc_e_03_cs(ctx: CaseContext) -> None:
         "the cable is plugged before the idToken is presented",
         "Occupied" in statuses and bool(ctx.cp_calls("Authorize")),
         f"statuses={statuses}",
+        fr="Part 6 TC_E_03_CS, the cable is plugged before the idToken is presented"
     )
     events = _tx(ctx)
     ctx.check(
         "the transaction reaches chargingState Charging",
         bool(events) and any(_info(e).get("chargingState") == "Charging" for e in events),
         f"states={[_info(e).get('chargingState') for e in events]}",
+        fr="Part 6 TC_E_03_CS, the transaction reaches chargingState Charging"
     )
 
 
@@ -385,7 +421,9 @@ async def tc_e_04_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     ctx.check("the session reaches chargingState Charging",
               any(_info(e).get("chargingState") == "Charging" for e in _tx(ctx)),
-              f"states={[_info(e).get('chargingState') for e in _tx(ctx)]}")
+              f"states={[_info(e).get('chargingState') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_04_CS, the session reaches chargingState Charging"
+    )
 
 
 async def _authorized_local(ctx: CaseContext) -> None:
@@ -447,7 +485,9 @@ async def tc_e_05_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     ctx.check("a later session still starts and charges",
               any(_info(e).get("chargingState") == "Charging" for e in _tx(ctx)),
-              f"states={[_info(e).get('chargingState') for e in _tx(ctx)]}")
+              f"states={[_info(e).get('chargingState') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_05_CS, a later session still starts and charges"
+    )
 
 
 @_e(
@@ -475,6 +515,7 @@ async def tc_e_38_cs(ctx: CaseContext) -> None:
             "E38: an event is sent with triggerReason ChargingStateChanged",
             any(event.get("triggerReason") == "ChargingStateChanged" for event in events),
             f"triggerReasons={[event.get('triggerReason') for event in events]}",
+            fr="Part 6 TC_E_38_CS, an event is sent with triggerReason ChargingStateChanged"
         )
         ctx.note(
             "Edition 4 makes chargingState SuspendedEV a should, not a must; observed "
@@ -485,6 +526,7 @@ async def tc_e_38_cs(ctx: CaseContext) -> None:
             "an Updated event reports chargingState SuspendedEV",
             any(event == "Updated" and state == "SuspendedEV" for event, state in states),
             f"events={states}",
+            fr="Part 6 TC_E_38_CS, an Updated event reports chargingState SuspendedEV"
         )
 
 
@@ -502,8 +544,12 @@ async def tc_e_52_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await ctx.cp.enter_parking_bay()
     status = await ctx.cp.present_token(ctx.cp.cfg.valid_id_token)
-    ctx.check("no AuthorizeRequest is sent", not ctx.cp_calls("Authorize"), f"AuthorizeRequests={len(ctx.cp_calls('Authorize'))}")
-    ctx.check_in("the authorization is refused", status, ("Invalid", "Blocked", "Expired"))
+    ctx.check("no AuthorizeRequest is sent", not ctx.cp_calls("Authorize"), f"AuthorizeRequests={len(ctx.cp_calls('Authorize'))}",
+        fr="Part 6 TC_E_52_CS, no AuthorizeRequest is sent"
+    )
+    ctx.check_in("the authorization is refused", status, ("Invalid", "Blocked", "Expired"),
+        fr="Part 6 TC_E_52_CS, the authorization is refused"
+    )
     if ctx.part6_edition >= 4:
         # Edition 4's steps 2-3 execute EVConnectedPreSession after the refusal and assert that
         # the station does not start charging: with the token refused, no transaction may start.
@@ -512,11 +558,13 @@ async def tc_e_52_cs(ctx: CaseContext) -> None:
             "E52: no transaction is started",
             not [event for event in _tx(ctx) if event.get("eventType") == "Started"],
             f"eventTypes={[event.get('eventType') for event in _tx(ctx)]}",
+            fr="Part 6 TC_E_52_CS, no transaction is started"
         )
         ctx.check(
             "E52: the station does not start charging",
             not ctx.cp.transactions,
             f"transactions={list(ctx.cp.transactions)}",
+            fr="Part 6 TC_E_52_CS, the station does not start charging"
         )
 
 
@@ -536,7 +584,9 @@ async def tc_e_06_cs(ctx: CaseContext) -> None:
     _check_ended(ctx, trigger="StopAuthorized", stopped_reason="Local")
     await common.ev_disconnected(ctx)
     ctx.check("the connector reports Available", ctx.cp_calls("StatusNotification")[-1].payload.get("connectorStatus") == "Available",
-              f"last={ctx.cp_calls('StatusNotification')[-1].payload.get('connectorStatus')}")
+              f"last={ctx.cp_calls('StatusNotification')[-1].payload.get('connectorStatus')}",
+        fr="Part 6 TC_E_06_CS, the connector reports Available"
+    )
 
 
 @_e(
@@ -571,7 +621,9 @@ async def tc_e_35_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     transaction_id = ctx.cp.transaction.transaction_id
     response = await ctx.send("RequestStopTransaction", {"transactionId": transaction_id})
-    ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 TC_E_35_CS, RequestStopTransactionResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     if ctx.part6_edition >= 4:
         # Edition 4 spreads the stop markers across the events: triggerReason RemoteStop is
@@ -584,9 +636,14 @@ async def tc_e_35_cs(ctx: CaseContext) -> None:
             "E35: one of the TransactionEventRequests has triggerReason RemoteStop",
             any(event.get("triggerReason") == "RemoteStop" for event in events),
             f"triggerReasons={[event.get('triggerReason') for event in events]}",
+            fr="Part 6 TC_E_35_CS, one of the TransactionEventRequests has triggerReason RemoteStop"
         )
-        ctx.check_equal("E35: the last TransactionEventRequest is an Ended event", (last or {}).get("eventType"), "Ended")
-        ctx.check_equal("E35: the last TransactionEventRequest has stoppedReason Remote", _info(last).get("stoppedReason"), "Remote")
+        ctx.check_equal("E35: the last TransactionEventRequest is an Ended event", (last or {}).get("eventType"), "Ended",
+            fr="Part 6 TC_E_35_CS, the last TransactionEventRequest is an Ended event"
+        )
+        ctx.check_equal("E35: the last TransactionEventRequest has stoppedReason Remote", _info(last).get("stoppedReason"), "Remote",
+            fr="Part 6 TC_E_35_CS, the last TransactionEventRequest has stoppedReason Remote"
+        )
     else:
         _check_ended(ctx, trigger="RemoteStop", stopped_reason="Remote")
 
@@ -668,6 +725,7 @@ async def tc_e_22_cs(ctx: CaseContext) -> None:
                 for e in events
             ),
             f"events={seen}",
+            fr="Part 6 TC_E_22_CS, an Ended event reports chargingState EVConnected and stoppedReason StoppedByEV"
         )
         return
     ctx.check(
@@ -677,6 +735,7 @@ async def tc_e_22_cs(ctx: CaseContext) -> None:
             for e in events
         ),
         f"events={seen}",
+        fr="Part 6 TC_E_22_CS, an event reports chargingState SuspendedEV or stoppedReason StoppedByEV"
     )
 
 
@@ -704,15 +763,21 @@ async def tc_e_14_cs(ctx: CaseContext) -> None:
             "a TransactionEventRequest with eventType Ended is sent",
             ended is not None,
             f"eventTypes={[e.get('eventType') for e in _tx(ctx)]}",
+            fr="Part 6 TC_E_14_CS, a TransactionEventRequest with eventType Ended is sent"
         )
-        ctx.check_equal("triggerReason is EVCommunicationLost", (ended or {}).get("triggerReason"), "EVCommunicationLost")
+        ctx.check_equal("triggerReason is EVCommunicationLost", (ended or {}).get("triggerReason"), "EVCommunicationLost",
+            fr="Part 6 TC_E_14_CS, triggerReason is EVCommunicationLost"
+        )
         reason = _info(ended).get("stoppedReason")
         ctx.check(
             "E14: stoppedReason is Local, EVDisconnected or omitted",
             reason in (None, "Local", "EVDisconnected"),
             f"stoppedReason={reason!r}",
+            fr="Part 6 TC_E_14_CS, stoppedReason is Local, EVDisconnected or omitted"
         )
-        ctx.check_equal("chargingState is Idle", _info(ended).get("chargingState"), "Idle")
+        ctx.check_equal("chargingState is Idle", _info(ended).get("chargingState"), "Idle",
+            fr="Part 6 TC_E_14_CS, chargingState is Idle"
+        )
     else:
         _check_ended(ctx, trigger="EVCommunicationLost", stopped_reason=("Local", "EVDisconnected"), charging_state="Idle")
 
@@ -785,7 +850,9 @@ async def tc_e_21_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send("RequestStopTransaction", {"transactionId": ctx.cp.transaction.transaction_id})
-    ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted")
+    ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted",
+        fr="Part 6 TC_E_21_CS, RequestStopTransactionResponse status is Accepted"
+    )
     await ctx.settle(0.4)
     _check_ended(ctx, trigger="RemoteStop", stopped_reason="Remote")
 
@@ -853,6 +920,7 @@ async def tc_e_16_cs(ctx: CaseContext) -> None:
         "the queued event is marked offline",
         any(event.get("offline") is True for event in _tx(ctx)),
         f"events={[(e.get('eventType'), e.get('offline')) for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_16_CS, the queued event is marked offline"
     )
     _check_ended(ctx, trigger="Deauthorized", stopped_reason="DeAuthorized")
 
@@ -910,16 +978,23 @@ async def tc_e_39_cs(ctx: CaseContext) -> None:
         # it has to meet; the condition is read from the configuration rather than assumed.
         expected_event_type = "Updated" if "ParkingBayOccupancy" in ctx.cp.tx_start_points else "Ended"
         ended = _ended(ctx)
-        ctx.check_equal("E39: triggerReason is EVConnectTimeout", (ended or {}).get("triggerReason"), "EVConnectTimeout")
-        ctx.check_equal(
-            "E39: the event type is the one TxStartPoint asks for", (ended or {}).get("eventType"), expected_event_type
+        ctx.check_equal("E39: triggerReason is EVConnectTimeout", (ended or {}).get("triggerReason"), "EVConnectTimeout",
+            fr="Part 6 TC_E_39_CS, triggerReason is EVConnectTimeout"
         )
-        ctx.check_equal("E39: stoppedReason is Timeout", _info(ended).get("stoppedReason"), "Timeout")
+        ctx.check_equal(
+            "E39: the event type is the one TxStartPoint asks for", (ended or {}).get("eventType"), expected_event_type,
+            fr="Part 6 TC_E_39_CS, the event type is the one TxStartPoint asks for"
+        )
+        ctx.check_equal("E39: stoppedReason is Timeout", _info(ended).get("stoppedReason"), "Timeout",
+            fr="Part 6 TC_E_39_CS, stoppedReason is Timeout"
+        )
         before_events = len(_tx(ctx))
         await ctx.cp.plug_in()
         await ctx.settle(0.4)
         status = _last_connector_status(ctx, "E39")
-        ctx.check_equal("E39: the connector reports Occupied when the cable is connected", status, "Occupied")
+        ctx.check_equal("E39: the connector reports Occupied when the cable is connected", status, "Occupied",
+            fr="Part 6 TC_E_39_CS, the connector reports Occupied when the cable is connected"
+        )
         reported = [event for frame in ctx.cp_calls("NotifyEvent") for event in (frame.payload or {}).get("eventData") or []]
         ctx.check(
             "E39: a NotifyEvent reports AvailabilityState Occupied for the connector",
@@ -931,6 +1006,7 @@ async def tc_e_39_cs(ctx: CaseContext) -> None:
                 for event in reported
             ),
             f"events={reported}",
+            fr="Part 6 TC_E_39_CS, a NotifyEvent reports AvailabilityState Occupied for the connector"
         )
         later = _tx(ctx)[before_events:]
         ctx.check(
@@ -941,6 +1017,7 @@ async def tc_e_39_cs(ctx: CaseContext) -> None:
             # triggerReason of the events a station does send, not about sending one.
             all(event.get("triggerReason") == "CablePluggedIn" for event in later),
             f"triggerReasons={[event.get('triggerReason') for event in later]}",
+            fr="Part 6 TC_E_39_CS, any TransactionEvent after the cable is connected uses triggerReason CablePluggedIn"
         )
         if later:
             # "should not be Charging" is a should, so it is recorded, not asserted.
@@ -950,6 +1027,7 @@ async def tc_e_39_cs(ctx: CaseContext) -> None:
                 "E39: the cable event's event type is the one TxStartPoint asks for",
                 later[-1].get("eventType"),
                 expected_event_type,
+                fr="Part 6 TC_E_39_CS, the cable event's event type is the one TxStartPoint asks for"
             )
         return
     _check_ended(ctx, trigger="EVConnectTimeout", stopped_reason="Timeout")
@@ -1041,15 +1119,19 @@ async def tc_e_26_cs(ctx: CaseContext) -> None:
         "the event has triggerReason EVCommunicationLost and chargingState Idle",
         any(e.get("triggerReason") == "EVCommunicationLost" and _info(e).get("chargingState") == "Idle" for e in _tx(ctx)),
         f"events={[(e.get('triggerReason'), _info(e).get('chargingState')) for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_26_CS, the event has triggerReason EVCommunicationLost and chargingState Idle"
     )
     status = _last_connector_status(ctx, "E26")
-    ctx.check("the connector reports Available", status == "Available", f"last={status}")
+    ctx.check("the connector reports Available", status == "Available", f"last={status}",
+        fr="Part 6 TC_E_26_CS, the connector reports Available"
+    )
     await ctx.cp.plug_in()
     await ctx.settle(0.3)
     ctx.check(
         "the reconnected cable is reported",
         any(e.get("triggerReason") == "CablePluggedIn" for e in _tx(ctx, reconnect_mark)),
         f"triggerReasons={[e.get('triggerReason') for e in _tx(ctx, reconnect_mark)]}",
+        fr="Part 6 TC_E_26_CS, the reconnected cable is reported"
     )
     await ctx.cp.start_energy_transfer()
     await ctx.settle(0.3)
@@ -1057,6 +1139,7 @@ async def tc_e_26_cs(ctx: CaseContext) -> None:
         "a later event reports chargingState Charging",
         any(_info(e).get("chargingState") == "Charging" for e in _tx(ctx, reconnect_mark)),
         f"states={[_info(e).get('chargingState') for e in _tx(ctx, reconnect_mark)]}",
+        fr="Part 6 TC_E_26_CS, a later event reports chargingState Charging"
     )
 
 
@@ -1081,6 +1164,7 @@ async def tc_e_27_cs(ctx: CaseContext) -> None:
         "the event has triggerReason EVCommunicationLost",
         any(e.get("triggerReason") == "EVCommunicationLost" for e in _tx(ctx)),
         f"triggerReasons={[e.get('triggerReason') for e in _tx(ctx)]}",
+        fr="Part 6 TC_E_27_CS, the event has triggerReason EVCommunicationLost"
     )
     await ctx.cp.ev_connect_timeout()
     await ctx.settle(0.3)
@@ -1101,8 +1185,12 @@ async def tc_e_27_cs(ctx: CaseContext) -> None:
 async def tc_e_28_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.csms.call("GetTransactionStatus", {"transactionId": "TX-DOES-NOT-EXIST"})
-    ctx.check_equal("GetTransactionStatusResponse ongoingIndicator is false", response.get("ongoingIndicator"), False)
-    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False)
+    ctx.check_equal("GetTransactionStatusResponse ongoingIndicator is false", response.get("ongoingIndicator"), False,
+        fr="Part 6 TC_E_28_CS, GetTransactionStatusResponse ongoingIndicator is false"
+    )
+    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False,
+        fr="Part 6 TC_E_28_CS, messagesInQueue is false"
+    )
 
 
 @_e(
@@ -1118,8 +1206,12 @@ async def tc_e_30_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.csms.call("GetTransactionStatus", {"transactionId": ctx.cp.transaction.transaction_id})
-    ctx.check_equal("ongoingIndicator is true", response.get("ongoingIndicator"), True)
-    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False)
+    ctx.check_equal("ongoingIndicator is true", response.get("ongoingIndicator"), True,
+        fr="Part 6 TC_E_30_CS, ongoingIndicator is true"
+    )
+    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False,
+        fr="Part 6 TC_E_30_CS, messagesInQueue is false"
+    )
 
 
 @_e(
@@ -1140,8 +1232,12 @@ async def tc_e_32_cs(ctx: CaseContext) -> None:
     await ctx.cp.leave_parking_bay()
     await ctx.settle(0.3)
     response = await ctx.csms.call("GetTransactionStatus", {"transactionId": transaction_id})
-    ctx.check_equal("ongoingIndicator is false", response.get("ongoingIndicator"), False)
-    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False)
+    ctx.check_equal("ongoingIndicator is false", response.get("ongoingIndicator"), False,
+        fr="Part 6 TC_E_32_CS, ongoingIndicator is false"
+    )
+    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False,
+        fr="Part 6 TC_E_32_CS, messagesInQueue is false"
+    )
 
 
 @_e(
@@ -1155,8 +1251,12 @@ async def tc_e_32_cs(ctx: CaseContext) -> None:
 async def tc_e_34_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     response = await ctx.csms.call("GetTransactionStatus", {})
-    ctx.check("ongoingIndicator is omitted", "ongoingIndicator" not in response, f"response={response}")
-    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False)
+    ctx.check("ongoingIndicator is omitted", "ongoingIndicator" not in response, f"response={response}",
+        fr="Part 6 TC_E_34_CS, ongoingIndicator is omitted"
+    )
+    ctx.check_equal("messagesInQueue is false", response.get("messagesInQueue"), False,
+        fr="Part 6 TC_E_34_CS, messagesInQueue is false"
+    )
 
 
 async def _offline_queue(ctx: CaseContext, *, stop: bool, label: str):
@@ -1199,8 +1299,12 @@ async def tc_e_29_cs(ctx: CaseContext) -> None:
     answers = common.ask_while_queued(ctx, {"transactionId": transaction_id})
     await ctx.csms.come_back(listener)
     status = await common.wait_for_answer(answers)
-    ctx.check_equal("ongoingIndicator is true", status.get("ongoingIndicator"), True)
-    ctx.check_equal("messagesInQueue is true", status.get("messagesInQueue"), True)
+    ctx.check_equal("ongoingIndicator is true", status.get("ongoingIndicator"), True,
+        fr="Part 6 TC_E_29_CS, ongoingIndicator is true"
+    )
+    ctx.check_equal("messagesInQueue is true", status.get("messagesInQueue"), True,
+        fr="Part 6 TC_E_29_CS, messagesInQueue is true"
+    )
     events = await common.wait_for_events(
         ctx, lambda seen: any(e.get("offline") is True and e.get("meterValue") for e in seen)
     )
@@ -1209,6 +1313,7 @@ async def tc_e_29_cs(ctx: CaseContext) -> None:
         "the flushed events are marked offline and carry meterValues",
         bool(flushed) and any(e.get("meterValue") for e in flushed),
         f"offline events={[(e.get('eventType'), bool(e.get('meterValue'))) for e in flushed]}",
+        fr="Part 6 TC_E_29_CS, the flushed events are marked offline and carry meterValues"
     )
 
 
@@ -1236,8 +1341,12 @@ async def tc_e_31_cs(ctx: CaseContext) -> None:
     answers = common.ask_while_queued(ctx, {"transactionId": transaction_id})
     await ctx.csms.come_back(listener)
     status = await common.wait_for_answer(answers)
-    ctx.check_equal("ongoingIndicator is false", status.get("ongoingIndicator"), False)
-    ctx.check_equal("messagesInQueue is true", status.get("messagesInQueue"), True)
+    ctx.check_equal("ongoingIndicator is false", status.get("ongoingIndicator"), False,
+        fr="Part 6 TC_E_31_CS, ongoingIndicator is false"
+    )
+    ctx.check_equal("messagesInQueue is true", status.get("messagesInQueue"), True,
+        fr="Part 6 TC_E_31_CS, messagesInQueue is true"
+    )
     events = await common.wait_for_events(
         ctx, lambda seen: any(e.get("eventType") == "Ended" and e.get("offline") is True for e in seen)
     )
@@ -1245,6 +1354,7 @@ async def tc_e_31_cs(ctx: CaseContext) -> None:
         "an Ended event is flushed with offline true",
         any(e.get("eventType") == "Ended" and e.get("offline") is True for e in events),
         f"events={[(e.get('eventType'), e.get('offline')) for e in events]}",
+        fr="Part 6 TC_E_31_CS, an Ended event is flushed with offline true"
     )
     if ctx.part6_edition >= 4:
         # Edition 4 adds a remote scenario: the EV stops the energy transfer while the station is
@@ -1269,6 +1379,7 @@ async def tc_e_31_cs(ctx: CaseContext) -> None:
             "E31: the station is offline before the EV suspends the transfer",
             not ctx.cp.online,
             f"online={ctx.cp.online} after waiting for the disconnect",
+            fr="Part 6 TC_E_31_CS, the station is offline before the EV suspends the transfer"
         )
         await ctx.settle(0.2)
         await ctx.cp.suspend_ev()
@@ -1292,17 +1403,20 @@ async def tc_e_31_cs(ctx: CaseContext) -> None:
             "E31: the flushed events run from EnergyTransferSuspended",
             "SuspendedEV" in states,
             f"chargingStates={states}",
+            fr="Part 6 TC_E_31_CS, the flushed events run from EnergyTransferSuspended"
         )
         ctx.check(
             "E31: the flushed events end with the transaction ended",
             any(event.get("eventType") == "Ended" for event in remote_events),
             f"eventTypes={[event.get('eventType') for event in remote_events]}",
+            fr="Part 6 TC_E_31_CS, the flushed events end with the transaction ended"
         )
         await ctx.settle(0.6)
         ctx.check(
             "E31: the connector reports Available again once the parking bay is free",
             (ctx.cp_calls("StatusNotification")[-1].payload or {}).get("connectorStatus") == "Available",
             f"last={(ctx.cp_calls('StatusNotification')[-1].payload or {}).get('connectorStatus')}",
+            fr="Part 6 TC_E_31_CS, the connector reports Available again once the parking bay is free"
         )
 
 
@@ -1330,8 +1444,12 @@ async def tc_e_33_cs(ctx: CaseContext) -> None:
     silence = common.SilenceWindow(ctx)
     await common.check_station_returned(ctx, before, silence)
     status = await common.wait_for_answer(answers, silence.remaining())
-    ctx.check("ongoingIndicator is omitted", "ongoingIndicator" not in status, f"response={status}")
-    ctx.check_equal("messagesInQueue is true", status.get("messagesInQueue"), True)
+    ctx.check("ongoingIndicator is omitted", "ongoingIndicator" not in status, f"response={status}",
+        fr="Part 6 TC_E_33_CS, ongoingIndicator is omitted"
+    )
+    ctx.check_equal("messagesInQueue is true", status.get("messagesInQueue"), True,
+        fr="Part 6 TC_E_33_CS, messagesInQueue is true"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1671,14 +1789,22 @@ async def tc_e_40_cs(ctx: CaseContext) -> None:
     window = window[before:]
     batch = _offline_batch(window)
     shape = f"events={[(e.get('eventType'), e.get('offline')) for e in window]}"
-    ctx.check("the flushed batch is not empty", bool(batch), shape)
+    ctx.check("the flushed batch is not empty", bool(batch), shape,
+        fr="Part 6 TC_E_40_CS, the flushed batch is not empty"
+    )
     ctx.check("every event in the flushed batch is marked offline", bool(batch) and all(
-        e.get("offline") is True for e in batch), shape)
+        e.get("offline") is True for e in batch), shape,
+        fr="Part 6 TC_E_40_CS, every event in the flushed batch is marked offline"
+    )
     ctx.check("every event in the flushed batch is Updated", bool(batch) and all(
-        e.get("eventType") == "Updated" for e in batch), f"eventTypes={[e.get('eventType') for e in batch]}")
+        e.get("eventType") == "Updated" for e in batch), f"eventTypes={[e.get('eventType') for e in batch]}",
+        fr="Part 6 TC_E_40_CS, every event in the flushed batch is Updated"
+    )
     ctx.check("every event in the flushed batch carries meterValues", bool(batch) and all(
         e.get("meterValue") for e in batch),
-        f"meterValue present={[bool(e.get('meterValue')) for e in batch]}")
+        f"meterValue present={[bool(e.get('meterValue')) for e in batch]}",
+        fr="Part 6 TC_E_40_CS, every event in the flushed batch carries meterValues"
+    )
 
 
 @_e(
@@ -1715,9 +1841,13 @@ async def tc_e_43_cs(ctx: CaseContext) -> None:
     )
     flushed = events[before:]
     ctx.check("every flushed event is marked offline", bool(flushed) and all(e.get("offline") is True for e in flushed),
-              f"events={[(e.get('eventType'), e.get('offline')) for e in flushed]}")
+              f"events={[(e.get('eventType'), e.get('offline')) for e in flushed]}",
+        fr="Part 6 TC_E_43_CS, every flushed event is marked offline"
+    )
     kinds = {e.get("eventType") for e in flushed}
-    ctx.check("a Started and an Ended event are among them", {"Started", "Ended"} <= kinds, f"eventTypes={sorted(kinds)}")
+    ctx.check("a Started and an Ended event are among them", {"Started", "Ended"} <= kinds, f"eventTypes={sorted(kinds)}",
+        fr="Part 6 TC_E_43_CS, a Started and an Ended event are among them"
+    )
 
 
 #: The second card of the group TC_E_45_CS stops with: a different token, the same group.

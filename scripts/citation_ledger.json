@@ -7,7 +7,7 @@
  "src/ocppconform/cases/c_edition4.py": 30,
  "src/ocppconform/cases/d_local_list.py": 27,
  "src/ocppconform/cases/e_edition4.py": 10,
- "src/ocppconform/cases/e_transactions.py": 83,
+ "src/ocppconform/cases/e_transactions.py": 4,
  "src/ocppconform/cases/f_remote_control.py": 31,
  "src/ocppconform/cases/g_availability.py": 27,
  "src/ocppconform/cases/h_reservation.py": 55,
