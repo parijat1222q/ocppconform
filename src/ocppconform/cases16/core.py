@@ -342,14 +342,23 @@ async def tc_005_1_cs(ctx: Case16Context) -> None:
 
     stops = ctx.cp_calls("StopTransaction")
     ctx.check("the station sends StopTransaction when the EV side disconnects", bool(stops),
-              f"{len(stops)} StopTransaction(s)")
+              f"{len(stops)} StopTransaction(s)",
+              fr="OCTT 1.6 (2026-02) TC_005_1_CS, step 1 tool validation: the StopTransaction.req reason is EVDisconnected")
     ctx.check("the StopTransaction names the transaction that was running",
               bool(stops) and stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {stops[0]['payload'] if stops else None}")
+              f"payload {stops[0]['payload'] if stops else None}",
+        fr="OCTT 1.6 (2026-02) TC_005_1_CS, step 1: the StopTransaction.req names the transaction that was"
+        "running"
+    )
     statuses = [call["payload"].get("status") for call in ctx.cp_calls("StatusNotification")]
-    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}")
+    ctx.check("the connector reports Finishing", "Finishing" in statuses, f"statuses {statuses}",
+        fr="OCTT 1.6 (2026-02) TC_005_1_CS, step 3 tool validation: StatusNotification.req status is Finishing"
+    )
     ctx.check("the connector ends up Available", statuses and statuses[-1] == "Available",
-              f"last status {statuses[-1] if statuses else None}")
+              f"last status {statuses[-1] if statuses else None}",
+        fr="OCTT 1.6 (2026-02) TC_005_1_CS, step 6 tool validation: StatusNotification.req status is Available"
+        "once the cable is out of the Charge Point"
+    )
 
 
 @case16(
