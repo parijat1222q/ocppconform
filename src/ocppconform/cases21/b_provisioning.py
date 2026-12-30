@@ -1320,8 +1320,7 @@ async def tc_b_12_cs(ctx: CaseContext) -> None:
         "GetBaseReportResponse status is Accepted",
         result["response"].get("status"),
         "Accepted",
-        fr="Part 6 TC_B_12_CS, step 2 tool validation (status Accepted; statusInfo absent or "
-        "statusInfo.reasonCode NoError)",
+        fr="Part 6 TC_B_12_CS, step 2 tool validation (status Accepted)",
     )
     ctx.check(
         "TC_B_12_CS: the acceptance carries no error",
@@ -1376,8 +1375,7 @@ async def tc_b_13_cs(ctx: CaseContext) -> None:
         "GetBaseReportResponse status is Accepted",
         result["response"].get("status"),
         "Accepted",
-        fr="Part 6 TC_B_13_CS, step 2 tool validation (status Accepted; statusInfo absent or "
-        "statusInfo.reasonCode NoError)",
+        fr="Part 6 TC_B_13_CS, step 2 tool validation (status Accepted)",
     )
     ctx.check(
         "TC_B_13_CS: the acceptance carries no error",
@@ -1457,6 +1455,13 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
         "NotSupported",
         fr="Part 6 TC_B_15_CS, step 2 tool validation (status NotSupported; statusInfo absent or "
         "statusInfo.reasonCode UnsupportedParam)",
+    )
+    ctx.check(
+        "TC_B_15: the refusal carries the reason the report is unsupported",
+        (result.get("statusInfo") or {}).get("reasonCode") in (None, "UnsupportedParam"),
+        f"statusInfo={result.get('statusInfo')}",
+        fr="Part 6 TC_B_15_CS, step 2 tool validation (statusInfo absent or statusInfo.reasonCode "
+        "UnsupportedParam)",
     )
     # Read over a window rather than after a sleep: 0.3s of settle passed a station that sends
     # the report at 400ms, and the collector only holds what had arrived when the case looked.
@@ -2789,8 +2794,7 @@ async def tc_b_53_cs(ctx: CaseContext) -> None:
         "GetBaseReportResponse status is Accepted",
         result["response"].get("status"),
         "Accepted",
-        fr="Part 6 TC_B_53_CS, step 2 tool validation (status Accepted; statusInfo absent or "
-        "statusInfo.reasonCode NoError)",
+        fr="Part 6 TC_B_53_CS, step 2 tool validation (status Accepted)",
     )
     ctx.check(
         "TC_B_53_CS: the acceptance carries no error",
@@ -3003,8 +3007,7 @@ async def tc_b_14_cs(ctx: CaseContext) -> None:
         "GetBaseReportResponse status is Accepted",
         result["response"].get("status"),
         "Accepted",
-        fr="Part 6 TC_B_14_CS, step 2 tool validation (status Accepted; statusInfo absent or "
-        "statusInfo.reasonCode NoError)",
+        fr="Part 6 TC_B_14_CS, step 2 tool validation (status Accepted)",
     )
     ctx.check(
         "TC_B_14_CS: the acceptance carries no error",

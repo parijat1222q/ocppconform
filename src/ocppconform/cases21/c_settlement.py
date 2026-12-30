@@ -133,7 +133,8 @@ async def tc_c_114_cs_21(ctx: CaseContext) -> None:
         total.get("currency") == "EUR"
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
-        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"],
+        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"]
+        and abs(float(((fixed.get("taxRates") or [{}])[0]).get("tax") or 0) - 21.0) <= 0.01,
         f"totalCost={total}",
         fr="Part 6 TC_C_114_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
         "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
@@ -238,7 +239,8 @@ async def tc_c_115_cs_21(ctx: CaseContext) -> None:
         total.get("currency") == "EUR"
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
-        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"],
+        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"]
+        and abs(float(((fixed.get("taxRates") or [{}])[0]).get("tax") or 0) - 21.0) <= 0.01,
         f"totalCost={total}",
         fr="Part 6 TC_C_115_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
         "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
@@ -287,7 +289,8 @@ async def tc_c_116_cs_21(ctx: CaseContext) -> None:
         total.get("currency") == "EUR"
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
         and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
-        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"],
+        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"]
+        and abs(float(((fixed.get("taxRates") or [{}])[0]).get("tax") or 0) - 21.0) <= 0.01,
         f"totalCost={total}",
         fr="Part 6 TC_C_116_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
         "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
@@ -342,7 +345,11 @@ async def tc_c_119_cs_21(ctx: CaseContext) -> None:
         "TC_C_119: the session reports the fixed cost with its tax",
         total.get("currency") == "EUR"
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
-        and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01,
+        and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
+        # The table writes fixed.taxRate.type and fixed.taxRate.tax; the 2.1 schema carries
+        # taxRates as an array, so the assertion reads the first entry.
+        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"]
+        and abs(float(((fixed.get("taxRates") or [{}])[0]).get("tax") or 0) - 21.0) <= 0.01,
         f"totalCost={total}",
         fr="Part 6 TC_C_119_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
         "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
@@ -395,7 +402,11 @@ async def tc_c_120_cs_21(ctx: CaseContext) -> None:
         "TC_C_120: the session reports the fixed cost with its tax",
         total.get("currency") == "EUR"
         and abs(float(fixed.get("exclTax") or 0) - 15.0) <= 0.01
-        and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01,
+        and abs(float(fixed.get("inclTax") or 0) - 18.15) <= 0.01
+        # The table writes fixed.taxRate.type and fixed.taxRate.tax; the 2.1 schema carries
+        # taxRates as an array, so the assertion reads the first entry.
+        and [rate.get("type") for rate in (fixed.get("taxRates") or [])] == ["MyTax"]
+        and abs(float(((fixed.get("taxRates") or [{}])[0]).get("tax") or 0) - 21.0) <= 0.01,
         f"totalCost={total}",
         fr="Part 6 TC_C_120_CS, tool validation on steps 6 and 7 combined (costDetails.totalCost."
         "currency EUR, fixed.exclTax 15.00, fixed.inclTax 18.15, fixed.taxRate.type MyTax, "
