@@ -318,7 +318,7 @@ async def tc_004_2_cs(ctx: Case16Context) -> None:
     )
     ctx.check("the connector reports Available once ConnectionTimeOut has passed",
               statuses and statuses[-1] == "Available", f"last status {statuses[-1] if statuses else None}",
-        fr="OCTT 1.6 (2026-02) TC_004_2_CS, step 5 tool validation: StatusNotification.req status is Available"
+        fr="OCTT 1.6 (2026-02) TC_004_2_CS, step 2 tool validation: StatusNotification.req status is Available"
         "once ConnectionTimeOut passed"
     )
 
@@ -2191,8 +2191,7 @@ async def tc_036_cs(ctx: Case16Context) -> None:
     ctx.check("the queued StopTransaction names the running transaction",
               bool(answered_stops) and answered_stops[0]["payload"].get("transactionId") == transaction_id,
               f"payload {answered_stops[0]['payload'] if answered_stops else None}",
-        fr="OCTT 1.6 (2026-02) TC_036_CS, the queued StopTransaction.req carries the transactionId of the"
-        "transaction it ends"
+        fr="OCTT 1.6 (2026-02) TC_036_CS, the queued StopTransaction names the transaction it ends"
     )
 
 
@@ -2653,7 +2652,7 @@ async def tc_043_3_cs(ctx: Case16Context) -> None:
     entries = [{"idTag": f"TAG-16-BULK{i}", "idTagInfo": {"status": "Accepted"}} for i in range(5)]
     answer = await ctx.send("SendLocalList", {"listVersion": 3, "updateType": "Full", "localAuthorizationList": entries})
     ctx.check_equal("the station refuses a list longer than it can store", answer.get("status"), "Failed",
-        fr="OCTT 1.6 (2026-02) TC_043_3_CS, step 4 tool validation: SendLocalList.conf status is Failed when the"
+        fr="OCTT 1.6 (2026-02) TC_043_3_CS, step 2 tool validation: SendLocalList.conf status is Failed when the"
         "list exceeds LocalAuthListMaxLength"
     )
     version = await ctx.send("GetLocalListVersion", {})
@@ -2782,8 +2781,8 @@ async def tc_043_cs(ctx: Case16Context) -> None:
     )
     version = await ctx.send("GetLocalListVersion", {})
     ctx.check_equal("the reported version is the last one the CSMS sent", version.get("listVersion"), 2,
-        fr="OCTT 1.6 (2026-02) TC_043_CS, step 6 tool validation: GetLocalListVersion.conf carries the version"
-        "the CSMS last sent"
+        fr="OCTT 1.6 (2026-02) TC_043_CS, the version the CSMS last sent is the one the station reports back"
+        "after the list is set"
     )
 
 
@@ -3606,8 +3605,7 @@ async def tc_054_cs(ctx: Case16Context) -> None:
     boots_sent = len(ctx.cp_calls("BootNotification")) - boots_before
     ctx.check("the station sends the BootNotification it was asked for", boots_sent >= 1,
               f"{boots_sent} BootNotification(s) after the trigger",
-        fr="OCTT 1.6 (2026-02) TC_054_CS, step 3: the Charge Point sends the BootNotification.req the"
-        "TriggerMessage asked for"
+        fr="OCTT 1.6 (2026-02) TC_054_CS, the station sends the BootNotification the TriggerMessage asked for"
     )
     ctx.check_equal("the station accepts a TriggerMessage for Heartbeat", beat_answer.get("status"), "Accepted",
         fr="OCTT 1.6 (2026-02) TC_054_CS, step 5 tool validation: TriggerMessage.conf status is Accepted for"
