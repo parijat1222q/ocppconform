@@ -197,6 +197,32 @@ class InstalledMonitorIdTest(unittest.TestCase):
         self.assertEqual(_installed_monitor_id([{"status": "Accepted", "id": 7}]), 7)
 
 
+class ContractCertificatePrerequisiteTest(unittest.TestCase):
+    """TC_N_63_CS read [0] of a list the station had left empty, and the run called it our bug.
+
+    The case's own premise is that the station holds a contract certificate. A station that
+    refuses the install has nothing to report or clear, which is a fact about the device and has
+    to reach the report as one verdict, not as an IndexError from inside the case.
+    """
+
+    def test_a_station_holding_no_contract_certificate_stops_the_case(self):
+        from ocppconform.case import CaseAborted
+        from ocppconform.cases.n_diagnostics import _contract_certificate_hash
+
+        for installed in ("Failed", "Rejected", None):
+            with self.assertRaises(CaseAborted) as caught:
+                _contract_certificate_hash([], installed)
+            self.assertIn("holds no contract certificate", str(caught.exception))
+            self.assertIn(repr(installed), str(caught.exception))
+
+    def test_a_held_contract_certificate_gives_its_hash(self):
+        from ocppconform.cases.n_diagnostics import _contract_certificate_hash
+
+        held = {"hashAlgorithm": "SHA256", "issuerNameHash": "aa", "issuerKeyHash": "bb",
+                "serialNumber": "cc"}
+        self.assertEqual(_contract_certificate_hash([held], "Accepted"), held)
+
+
 class MonitoringPrerequisiteTest(unittest.TestCase):
     """Every N-block case that declares the monitoring prerequisite has to check it.
 

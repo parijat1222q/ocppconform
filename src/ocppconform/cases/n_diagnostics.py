@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from ..case import CaseContext, case
+from ..case import CaseAborted, CaseContext, case
 from ..faults import FaultSpec
 from . import _common as common
 
@@ -406,6 +406,22 @@ async def tc_n_62_cs(ctx: CaseContext) -> None:
     )
 
 
+def _contract_certificate_hash(hashes: list[dict], installed) -> dict:
+    """The hash data of the contract certificate the station holds.
+
+    Reading ``[0]`` of this list directly was an IndexError whenever the install did not take,
+    and the runner filed that as our own code failing rather than as the device not meeting the
+    case's own premise. A station that holds no contract certificate has no customer certificate
+    to report or clear, and the case says so and stops.
+    """
+    if not hashes:
+        raise CaseAborted(
+            "the station holds no contract certificate (it answered "
+            f"{installed!r} to the install), so there is no customer certificate to report or clear"
+        )
+    return hashes[0]
+
+
 async def run_n_63_cs(ctx: CaseContext) -> None:
     """Clear Customer Information - Clear and report - customerCertificate (2.1 only).
 
@@ -428,13 +444,16 @@ async def run_n_63_cs(ctx: CaseContext) -> None:
         ctx.check_equal(f"setup: the {certificate_type} is installed", response.get("status"), "Accepted",
             fr="Part 6 (2.0.1) TC_N_63_CS, setup: the requested certificate is installed"
         )
+    installed = ctx.cp.install_contract_certificate(
+        (CERT_DIR / "contract-cert-valid.pem").read_text(encoding="utf-8")
+    )
     ctx.check_equal(
         "setup: the station holds the contract certificate",
-        ctx.cp.install_contract_certificate((CERT_DIR / "contract-cert-valid.pem").read_text(encoding="utf-8")),
+        installed,
         "Accepted",
         fr="Part 6 (2.0.1) TC_N_63_CS, setup: the station holds the contract certificate"
     )
-    hash_data = ctx.cp.contract_certificate_hash_data()[0]
+    hash_data = _contract_certificate_hash(ctx.cp.contract_certificate_hash_data(), installed)
     # One action carries both flags: report says what the station holds, clear removes it.
     first = await ctx.send(
         "CustomerInformation",
