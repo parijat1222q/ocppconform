@@ -26,7 +26,7 @@ PACK_CASE = "TC_DEMO_01_CS"
 
 
 def _drop_pack_cases() -> None:
-    """Undo what loading the fixture registered, so the rest of the process sees 577."""
+    """Undo what loading the fixture registered, so the rest of the process sees 579."""
     for registry in (CASES21, CASES):
         for case in [case for case in registry if case.id == PACK_CASE]:
             registry.remove(case)
@@ -41,9 +41,9 @@ class CasePackTest(unittest.TestCase):
     def test_no_pack_means_exactly_the_built_in_cases(self) -> None:
         packs.reset()
         ids = [case.id for case in _cases_for("2.1", None, 4)]
-        # The document's 577 cases plus the one extension case the suite wrote itself.
-        self.assertEqual(len(ids), 578)
-        self.assertEqual(len([case_id for case_id in ids if not case_id.startswith("TC_A_FR25")]), 577)
+        # The document's 579 cases plus the one extension case the suite wrote itself.
+        self.assertEqual(len(ids), 580)
+        self.assertEqual(len([case_id for case_id in ids if not case_id.startswith("TC_A_FR25")]), 579)
         self.assertNotIn(PACK_CASE, ids)
 
     def test_a_pack_adds_its_case_and_leaves_the_rest_alone(self) -> None:
