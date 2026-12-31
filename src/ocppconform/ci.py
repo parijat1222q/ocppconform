@@ -71,7 +71,10 @@ def render_junit(result: SuiteResult) -> str:
                 reason = case.error or case.case.preconditions or "skipped"
                 lines.append(f"      <skipped message={quoteattr(reason)}/>")
             elif kind == "error":
-                detail = case.error or "the harness could not run this case"
+                # The case id leads the message: a CI page shows the message next to the test
+                # name, and a station that dropped the connection has to read as that case
+                # failing to be measured, not as a check the device failed.
+                detail = f"{case.case.id}: {case.error or 'the harness could not run this case'}"
                 lines.append(f"      <error message={quoteattr(detail)}>{escape(_trace(case))}</error>")
             else:
                 failed = case.failed_checks
