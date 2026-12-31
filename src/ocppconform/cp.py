@@ -3157,6 +3157,11 @@ class ReferenceChargePoint:
     async def _on_change_transaction_tariff(self, call: rpc.Call) -> dict:
         """The CSMS changes the tariff of a running transaction (I11)."""
         self._guard(call.action)
+        if not self.cfg.tariff_support and not self.faults.on("tariff_accepted_without_support"):
+            # I11.FR.01: a station that does no local cost calculation refuses the message.
+            raise rpc.CallErrorResponse(
+                "NotSupported", "This station does not support local cost calculation"
+            )
         payload = call.payload or {}
         tariff = payload.get("tariff") or {}
         transaction_id = payload.get("transactionId")
@@ -3252,42 +3257,6 @@ class ReferenceChargePoint:
                 },
             )
         return {"status": "Accepted", "tariffAssignments": assignments}
-
-    async def _on_change_transaction_tariff(self, call: rpc.Call) -> dict:
-        """The CSMS changes the tariff of a running transaction (I11)."""
-        self._guard(call.action)
-        if not self.cfg.tariff_support and not self.faults.on("tariff_accepted_without_support"):
-            raise rpc.CallErrorResponse(
-                "NotSupported", "This station does not support local cost calculation"
-            )
-        payload = call.payload or {}
-        tariff = payload.get("tariff") or {}
-        if not tariff.get("tariffId"):
-            return {"status": "Rejected", "statusInfo": {"reasonCode": "InvalidTariff"}}
-        # The same limits the other two tariff handlers apply: a tariff with more prices in a
-        # group than TariffCostCtrlr.MaxElements is refused, and this handler has to say so or it
-        # answers a case that is about that limit with a status the case cannot read.
-        limit = self.device_model.get_int("TariffCostCtrlr", "MaxElements", 3, instance="Tariff")
-        for group in ("energy", "chargingTime", "idleTime", "fixedFee"):
-            prices = (tariff.get(group) or {}).get("prices") or []
-            if len(prices) > limit:
-                return {"status": "TooManyElements"}
-        if not self.cfg.tariff_conditions_supported and not self.faults.on("tariff_conditions_accepted"):
-            for group in ("energy", "chargingTime", "idleTime", "fixedFee"):
-                prices = (tariff.get(group) or {}).get("prices") or []
-                if any(price.get("conditions") for price in prices):
-                    return {"status": "ConditionNotSupported"}
-        # The change applies to the running transaction, and the CSMS sees it the way I11 says:
-        # a TransactionEvent with triggerReason TariffChanged that names the tariff now in force.
-        transaction = next(
-            (t for t in self.transactions.values() if t.transaction_id == payload.get("transactionId")),
-            None,
-        )
-        if transaction is None:
-            return {"status": "TxNotFound"}
-        self.tariffs.setdefault(transaction.evse_id, {})[str(tariff["tariffId"])] = tariff
-        await self._tx_update((transaction.evse_id, transaction.connector_id), "TariffChanged")
-        return {"status": "Accepted"}
 
     async def _on_clear_tariffs(self, call: rpc.Call) -> dict:
         """The CSMS removes tariffs, by id or all of them (I01)."""
