@@ -7695,8 +7695,12 @@ class ReferenceChargePoint:
                     begin = (installed - start).total_seconds()
         duration = schedule.get("duration")
         if duration and not self.faults.on("schedule_duration_ignored"):
-            # A schedule stops applying when its own duration has run out (Q05.FR.07).
-            end = min(end, begin + float(duration))
+            # A schedule stops applying when its own duration has run out (Q05.FR.07), counted
+            # from where the schedule starts: an Absolute schedule starts at its startSchedule,
+            # which the CSMS may have set in the past (TC_K_40's (100 - x) boundary).
+            schedule_start = offset(schedule.get("startSchedule"))
+            from_start = schedule_start if schedule_start is not None else begin
+            end = min(end, from_start + float(duration))
         if (
             profile.get("chargingProfileKind") == "Absolute"
             and schedule.get("startSchedule")
@@ -7868,16 +7872,31 @@ class ReferenceChargePoint:
                         )
                     )
             candidates: list[tuple[float, str, dict]] = []
-            for entries in by_purpose.values():
-                # A schedule that hands control to a locally connected system supersedes the
-                # lower stack levels of its purpose for as long as it applies (TC_Q_113); plain
-                # limits stack by taking the lowest one at each step (TC_K_40).
+            # Part 2, 3.5: "for each charging profile purpose ... the leading charging schedule
+            # for that purpose is the ... charging profile with the highest stack level that is
+            # valid at that time". A lower stack level is an alternative that is overruled, not a
+            # cap on the higher one; only across purposes does the lowest limit win.
+            tx_profile_leading = any(
+                purpose == "TxProfile" and entries for purpose, entries in by_purpose.items()
+            )
+            for purpose, entries in by_purpose.items():
+                if purpose == "TxDefaultProfile" and tx_profile_leading:
+                    # The same section's one exception: a valid TxProfile overrules TxDefaultProfile.
+                    continue
                 external = [entry for entry in entries if entry[3]]
                 if external:
+                    # A schedule that hands control to a locally connected system supersedes the
+                    # lower stack levels of its purpose for as long as it applies (TC_Q_113).
                     _level, limit, kind, _external, period = max(external, key=lambda entry: entry[0])
                     candidates.append((limit, kind, period))
-                else:
+                elif self.faults.on("composite_ignores_stack_precedence"):
+                    # The defect: every stack level contributes and the lowest one wins.
                     candidates.extend((limit, kind, period) for _level, limit, kind, _external, period in entries)
+                else:
+                    leading = max(entry[0] for entry in entries)
+                    for _level, limit, kind, _external, period in entries:
+                        if _level == leading:
+                            candidates.append((limit, kind, period))
             values = [(limit, kind) for limit, kind, _period in candidates]
             chosen_period: dict = {}
             if not values:
