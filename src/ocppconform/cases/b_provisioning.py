@@ -1535,13 +1535,16 @@ async def _wait_for_scheduled_reset(ctx: CaseContext, timeout: float) -> bool:
 async def tc_b_20_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_B_20_CS, ResetResponse status is Accepted"
     )
-    await ctx.settle(0.6)
+    # Wait for the station to dial in again rather than for a stopwatch: a settle samples the
+    # reboot, and a station that never reboots produces the same silence as a slow one.
+    rebooted = await common.rebooted(ctx, before, connections_before=connections_before)
     boots = ctx.cp_calls("BootNotification")
-    ctx.check("a BootNotificationRequest follows the reboot", len(boots) > before, f"{len(boots)} boot(s)",
+    ctx.check("a BootNotificationRequest follows the reboot", rebooted and len(boots) > before, f"{len(boots)} boot(s)",
         fr="Part 6 (2.0.1) TC_B_20_CS, a BootNotificationRequest follows the reboot"
     )
     # No boot-reason check here: Table 36's tool validations are step 2 (ResetResponse Accepted)
@@ -1807,11 +1810,13 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     )
     await ctx.settle(0.3)
     statuses_before = len(ctx.cp_calls("StatusNotification"))
+    boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_B_23_CS, ResetResponse status is Accepted"
     )
-    await ctx.settle(0.6)
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     ctx.check_equal(
         "the boot reason is RemoteReset",
         _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,

@@ -1086,7 +1086,14 @@ class ReferenceChargePoint:
                 await self.peer.close()
             self._online.clear()
             await asyncio.sleep(0.05)
-            await self.connect(url or self.url)
+            target = url or self.url
+            if self.faults.on("reconnect_target_gone"):
+                # The station dials an address nothing listens on: the reconnect cannot succeed.
+                # This is the station side of a dead network path, and it is what the reboot cases
+                # have to fail on rather than read the state back from the connection they left.
+                self.url = _dead_url(target)
+                target = self.url
+            await self.connect(target)
             await self.boot(reason=boot_reason)
         finally:
             self._controlled_disconnect = False
@@ -8850,3 +8857,12 @@ class ReferenceChargePoint:
             return {"status": "Accepted"}
         return {"status": "UnknownVendorId"}
 
+
+
+def _dead_url(url: str) -> str:
+    """The same URL with a port nothing listens on, for a reconnect that cannot succeed."""
+    from urllib.parse import urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    port = parts.port or 80
+    return urlunsplit(parts._replace(netloc=f"{parts.hostname}:{port + 2000}"))

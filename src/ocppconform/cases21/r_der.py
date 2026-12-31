@@ -812,3 +812,19 @@ register(
         protocol="2.1",
     )
 )
+
+
+register(
+    FaultSpec(
+        name="reconnect_target_gone_21",
+        description=(
+            "Reboots the station onto an address nothing listens on, so the reconnect after a Reset "
+            "cannot succeed. The reboot cases must fail on the wait, not read state from the "
+            "connection they never left."
+        ),
+        expected_case="TC_R_100_CS",
+        expected_check="Rebooted: the charge point dialled in again after the reset",
+        station_switch="reconnect_target_gone",
+        protocol="2.1",
+    )
+)
