@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Exit statuses answer one question
+
+0 the run completed and every case passed, 1 it completed and at least one case failed, 2 the run
+cannot say what the device did (the station was lost, an instrument of the suite failed, a restore
+step raised, the declaration refused it, or the pre-certification verdict is INCONCLUSIVE), 3
+nothing ran, 5 the baseline comparison found a regression. A failing restore exits 2; 1.4.0, which
+is published, exits 4 for it, and this note is the record of that change until a release carries
+it.
+
+A case the station abandoned is now station_lost when its own checks held and a FAIL when one of
+them did not: a case that asserted the station would come back and watched it not come back has a
+finding, and reporting that as "measured nothing" was a false pass with better manners.
+
 ## 1.4.0 - 24 December 2026
 
 ### 1.6 external mode

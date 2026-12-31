@@ -22,8 +22,9 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CASES21 = ROOT / "src" / "ocppconform" / "cases21"
 
-#: Every direct ``ctx.csms.call(`` in cases21 at the time the ratchet was set: 90 sites.
-#: i_tariff 39, c_settlement 19, s_battery 12, q_external_control 7, q_bpt 7, n_diagnostics 6.
+#: Every direct ``ctx.csms.call(`` in cases21 still to convert, and the ones that must stay.
+#: Set at 90 (i_tariff 39, c_settlement 19, s_battery 12, q_external_control 7, q_bpt 7,
+#: n_diagnostics 6); i_tariff is converted apart from the two below, so 53 remain.
 ALLOWED: dict[tuple[str, str, str], int] = {
     ("c_settlement.py", "_fixed_fee_tariff", "SetDefaultTariff"): 1,
     ("c_settlement.py", "_paid_session", "RequestStopTransaction"): 1,
@@ -42,38 +43,11 @@ ALLOWED: dict[tuple[str, str, str], int] = {
     ("c_settlement.py", "tc_f_100_cs_21", "GetVariables"): 1,
     ("c_settlement.py", "tc_f_100_cs_21", "TriggerMessage"): 2,
     ("c_settlement.py", "tc_o_101_cs_21", "SetDisplayMessage"): 1,
-    ("i_tariff.py", "tc_i_100_cs_21", "ClearTariffs"): 3,
-    ("i_tariff.py", "tc_i_100_cs_21", "GetTariffs"): 1,
-    ("i_tariff.py", "tc_i_100_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_101_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_102_cs_21", "GetVariables"): 1,
-    ("i_tariff.py", "tc_i_102_cs_21", "SetDefaultTariff"): 1,
+    # These two stay: the case's own assertion is that the station REFUSES with a CALLERROR
+    # ("the tariff is refused with a call error"), so the raise is the outcome under test and
+    # ctx.send would replace it with a payload the case cannot assert the absence of.
     ("i_tariff.py", "tc_i_103_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_104_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_105_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_106_cs_21", "GetTariffs"): 1,
-    ("i_tariff.py", "tc_i_106_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_107_cs_21", "RequestStartTransaction"): 1,
-    ("i_tariff.py", "tc_i_107_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_109_cs_21", "GetTariffs"): 3,
-    ("i_tariff.py", "tc_i_110_cs_21", "ClearTariffs"): 2,
-    ("i_tariff.py", "tc_i_110_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_111_cs_21", "ClearTariffs"): 1,
-    ("i_tariff.py", "tc_i_111_cs_21", "GetTariffs"): 1,
-    ("i_tariff.py", "tc_i_111_cs_21", "SetDefaultTariff"): 1,
     ("i_tariff.py", "tc_i_112_cs_21", "ClearTariffs"): 1,
-    ("i_tariff.py", "tc_i_113_cs_21", "ChangeTransactionTariff"): 1,
-    ("i_tariff.py", "tc_i_113_cs_21", "GetVariables"): 1,
-    ("i_tariff.py", "tc_i_114_cs_21", "ChangeTransactionTariff"): 1,
-    ("i_tariff.py", "tc_i_115_cs_21", "ChangeTransactionTariff"): 1,
-    ("i_tariff.py", "tc_i_116_cs_21", "ChangeTransactionTariff"): 1,
-    ("i_tariff.py", "tc_i_116_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_117_cs_21", "ChangeTransactionTariff"): 3,
-    ("i_tariff.py", "tc_i_118_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_119_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_120_cs_21", "ReserveNow"): 1,
-    ("i_tariff.py", "tc_i_120_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_121_cs_21", "SetDefaultTariff"): 1,
     ("n_diagnostics.py", "tc_n_105_cs_21", "SetMonitoringBase"): 1,
     ("n_diagnostics.py", "tc_n_105_cs_21", "SetVariableMonitoring"): 2,
     ("n_diagnostics.py", "tc_n_106_cs_21", "SetMonitoringBase"): 1,
@@ -148,4 +122,4 @@ class DirectCsmsCallRatchetTest(unittest.TestCase):
     def test_the_allowlist_is_the_whole_number(self) -> None:
         # The count is the point of the ratchet: it can only go down, and it goes down in the same
         # commit as the conversions that lower it.
-        self.assertEqual(90, sum(ALLOWED.values()))
+        self.assertEqual(53, sum(ALLOWED.values()))

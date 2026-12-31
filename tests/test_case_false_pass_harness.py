@@ -616,3 +616,29 @@ class ARefusedRequestFailsTheCaseTest(unittest.TestCase):
         )
         self.assertIn("InternalError", detail)
         self.assertIn(result.status, ("fail", "error"))
+
+
+class VacuousStationLossTest(unittest.TestCase):
+    """A case that asserted nothing before the station left measured nothing.
+
+    "No check failed" is also true of a case that held zero checks, so a station_lost rule that
+    only asks for no failures would file a case that never asserted anything as a finding about
+    the device. It needs at least one check that held; without one the case falls through to the
+    "case recorded no checks" error, which is our own defect and says so.
+    """
+
+    def test_a_case_with_no_checks_is_not_a_station_finding(self) -> None:
+        import asyncio
+
+        from ocppconform.case import Case
+        from ocppconform.runner import SuiteRunner
+
+        async def silent(ctx) -> None:
+            return None
+
+        case = Case(id="TC_T_92_CS", title="silent", part6="test", purpose="", run=silent, block="T")
+        result = asyncio.run(SuiteRunner(case_timeout=5).run([case]))
+        status = result.cases[0].status
+        self.assertNotEqual("station_lost", status, "a case with no held check is not a finding")
+        self.assertEqual("error", status)
+        self.assertIn("recorded no checks", result.cases[0].error or "")

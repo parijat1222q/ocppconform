@@ -1493,6 +1493,11 @@ class SuiteRunner:
         if (
             status == "pass"
             and not any(not check.ok for check in checks)
+            # At least one check has to have held: "no check failed" is also true of a case that
+            # asserted nothing before the station left, and that case measured nothing rather
+            # than making a finding. It falls through to the "case recorded no checks" error,
+            # which is our own defect and says so.
+            and any(not check.name.startswith("note: ") for check in checks)
             and not await _station_still_there(cp, csms)
         ):
             # The case's own checks come first: a case that asserted the station would come back
@@ -1751,6 +1756,11 @@ class SuiteRunner:
                 if (
             status == "pass"
             and not any(not check.ok for check in checks)
+            # At least one check has to have held: "no check failed" is also true of a case that
+            # asserted nothing before the station left, and that case measured nothing rather
+            # than making a finding. It falls through to the "case recorded no checks" error,
+            # which is our own defect and says so.
+            and any(not check.name.startswith("note: ") for check in checks)
             and not await _station_still_there(cp, csms)
         ):
             # The case's own checks come first: a case that asserted the station would come back
