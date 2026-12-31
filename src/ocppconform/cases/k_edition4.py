@@ -1432,8 +1432,9 @@ async def run_k_60_cs(ctx: CaseContext) -> None:
         "the composite follows the transaction profile",
         any(limit == 8.0 for _offset, limit in periods),
         f"periods={periods}",
-        fr="Part 6 (2025-12-03) TC_K_60_CS, step 4 and step 5 tool validations: the station reports the profile "
-        "set at step 1, and that profile's limit is what the composite follows",
+        fr="Part 6 (2025-12-03) TC_K_60_CS, step 2: the TxProfile of step 1 is accepted, and its limit is what the "
+        "station applies. This body reads that limit through the composite schedule; the table's report path, "
+        "steps 3 to 6, is not run here yet",
     )
 
 
@@ -1479,8 +1480,9 @@ async def run_k_03_cs(ctx: CaseContext) -> None:
         "the station's schedule follows the max profile",
         any(limit == 10.0 for _offset, limit in periods),
         f"periods={periods}",
-        fr="Part 6 (2025-12-03) TC_K_03_CS, step 4 and step 5 tool validations: the station reports the profile it "
-        "holds for EvseId 0, and the composite schedule follows that ChargingStationMaxProfile limit",
+        fr="Part 6 (2025-12-03) TC_K_03_CS, step 2: the ChargingStationMaxProfile of step 1 is accepted, and the "
+        "limit it carries is what the station applies. This body reads that limit through the composite schedule; "
+        "the table's report path, steps 3 to 6, is not run here yet",
     )
 
 
