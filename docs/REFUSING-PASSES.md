@@ -11,10 +11,14 @@ was 131 error, 305 fail, 108 pass, 35 skip, 1 station_lost. Every one of the 131
 sweep's own 5 s cap - 111 with the bare sentence and 20 that now name the budget the case declared -
 so they are cut-off cases, not verdicts, and the page does not count them as anything else.
 
+Of those 580 cases, 131 were cut off by the cap and 449 produced a verdict: 305 fail, 108 pass, 35
+skip and 1 station_lost. The 108 below are read out of that 449, not out of the 580.
+
 The same instrument against a station that answers NOTHING (`MODE=inert`: it boots and then ignores
 every request and sends nothing) reports 580 cases: 0 pass, 0 skip, 397 fail, 168 error (all the
-same 5 s cap), 15 station_lost. Not one case goes green on a station that does nothing, which is the
-false-pass measure and the reason the 108 above can be read as real verdicts.
+same 5 s cap), 15 station_lost. So 412 of the 580 produced a verdict and 168 were cut off: of the
+verdicts, not one is a pass. A case that goes green on a station that does nothing has not tested a
+device at all, and none of the 580 does.
 
 ## The method
 
