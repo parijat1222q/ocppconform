@@ -111,6 +111,33 @@ jobs:
       - name: Every red is listed, every listed case is red, and every skip is accounted for
         run: python scripts/part6_edition4_gate.py reports/part6-edition4/suite.json
 
+  fault-matrix-scoped:
+    # The commit that renames a check and leaves a FaultSpec pointing at the old label is the
+    # commit that goes red here, which is the only moment the fix is free. The full matrix stays
+    # on the dispatch; this runs the faults this commit could have broken, plus a cheap core,
+    # and says in the annotation which shape a miss is.
+    name: Fault matrix (the faults this commit could have broken)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install the package
+        run: python -m pip install .
+      - name: Every fault this commit could have broken still bites
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git rev-parse --quiet --verify "$BASE" >/dev/null; then
+            BASE=HEAD~1
+          fi
+          python scripts/fault_matrix_scoped.py --protocol 2.1 --base "$BASE" --cap 25
+
   packaging:
     name: install path
     runs-on: ubuntu-latest
