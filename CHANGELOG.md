@@ -18,6 +18,13 @@ A case the station abandoned is now station_lost when its own checks held and a 
 them did not: a case that asserted the station would come back and watched it not come back has a
 finding, and reporting that as "measured nothing" was a false pass with better manners.
 
+### A case cut off by an explicit cap says the cap stopped it
+
+`--case-timeout 60` against a case that declares 240 s used to report "case did not finish within
+60s", which reads as a station that stalled. It now says the case declares 240 s and this run
+capped it at 60 s. Two 2.1 settlement cases charge in real time (`TC_C_121_CS` about 115 s,
+`TC_C_122_CS` about 75 s), so a cap below their budgets is the ordinary way to meet that message.
+
 ## 1.4.0 - 24 December 2026
 
 ### 1.6 external mode

@@ -120,3 +120,19 @@ Against its own reference station the suite is green on all 1,108 cases it holds
 editions and every injected fault is caught; against one real implementation it raised 19 findings
 and 7 of them were its own error. Both numbers belong in front of anyone deciding whether to trust
 a run, and neither of them is a conformance claim.
+
+
+## Two cases dominate a 2.1 run's wall clock
+
+Two settlement cases charge in real time, because the tariff they install is priced per minute
+and the document's thresholds arrive after real charging:
+
+| Case | Real time | Its own budget | Why |
+| --- | --- | --- | --- |
+| `TC_C_121_CS` | about 115 s | 240 s | the three incremental-authorization thresholds arrive at about 48, 78 and 102 s of charging at 8.00/min plus 25% tax |
+| `TC_C_122_CS` | about 75 s | 200 s | the session reaches the authorized 10.00 after about a minute |
+
+Neither is a stall: each waits out its own charging window and passes. A run that caps cases with
+`--case-timeout` below those budgets ends them as `error`, and the message now says so - "the case
+declares a budget of 240s and this run capped it at 60s" - rather than leaving a reader to read it
+as a station that stopped answering.

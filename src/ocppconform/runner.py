@@ -692,6 +692,15 @@ def _budget_error(case: Case, cp, budget: float) -> str:
     waiting_on = getattr(cp, "waiting_on", None)
     if waiting_on:
         error += f": it was waiting for {waiting_on}"
+    declared = getattr(case, "timeout", None)
+    if declared is not None and declared > budget:
+        # An explicit cap is a cap, but the sentence has to say who set it: "did not finish within
+        # 60s" reads as a station that stalled, when the case asked for 240s and the run took it
+        # away. TC_C_121_CS sleeps 110s on purpose, so this is the sentence its report needs.
+        error += (
+            f". The case declares a budget of {declared:g}s and this run capped it at {budget:g}s, "
+            "so the cap is what stopped it"
+        )
     return error
 
 

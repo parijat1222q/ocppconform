@@ -127,6 +127,17 @@ class TheBudgetErrorNamesTheActionTest(unittest.TestCase):
         case = Case(id="TC_X_03_CS", title="t", part6="t", purpose="t", run=lambda ctx: None)  # type: ignore[arg-type]
         self.assertEqual(runner._budget_error(case, object(), 40.0), "case did not finish within 40s")
 
+    def test_a_cap_below_what_the_case_declared_says_so(self) -> None:
+        # TC_C_121_CS sleeps 110s because the tariff's thresholds arrive that late; a run that
+        # caps it at 60 has to say the cap stopped it, not leave a reader blaming the station.
+        case = Case(
+            id="TC_X_04_CS", title="t", part6="t", purpose="t", run=lambda ctx: None, timeout=240.0,
+        )
+        message = runner._budget_error(case, object(), 60.0)
+        self.assertIn("did not finish within 60s", message)
+        self.assertIn("declares a budget of 240s", message)
+        self.assertIn("capped it at 60s", message)
+
 
 if __name__ == "__main__":
     unittest.main()
