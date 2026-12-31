@@ -685,7 +685,10 @@ async def _install(ctx: CaseContext, *, profile_id: int, evse_id: int, purpose: 
                    stack_level: int = 0, limit: float = 16.0) -> dict:
     profile = _profile(profile_id=profile_id, purpose=purpose, limit=limit, stack_level=stack_level)
     response = await ctx.send("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
-    assert response.get("status") == "Accepted", response
+    if response.get("status") != "Accepted":
+        # A guard, not a check: the case cannot run without the fixture, and the station's answer
+        # is reported by the case's own check against the step its table gives for it.
+        raise RuntimeError(f"the station refused the profile this case installs: {response!r}")
     return response
 
 

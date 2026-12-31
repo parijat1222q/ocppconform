@@ -666,7 +666,8 @@ class MockCSMS:
                 await asyncio.wait_for(self._connected.wait(), remaining)
             except asyncio.TimeoutError:
                 continue
-        assert self.session is not None
+        if self.session is None:  # pragma: no cover - the wait above cannot return without one
+            raise RuntimeError("a charge point connected but the session was not recorded")
         return self.session
 
     @property

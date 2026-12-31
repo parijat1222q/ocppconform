@@ -69,6 +69,11 @@ jobs:
       # code side and the derivation is verified wherever the text is present.
       - name: No case body runs fewer of its table's station steps than it declares
         run: python scripts/step_coverage.py --check
+      # An assert is not a check: it never reaches the report, and -O removes it. Three cases once
+      # asserted the station's answer inside one helper's assert, so the check they claimed did not
+      # exist and no fault could fail it.
+      - name: No bare assert in code a case reaches
+        run: python scripts/no_bare_asserts.py --check
       - name: A report renders from the installed command
         run: |
           ocppconform run --case TC_A_01_CS --out reports/ci --quiet
