@@ -46,6 +46,11 @@ names.
   `TC_078_CS` looked for the 2.0.1 spelling of a 1.6 security event, and `TC_085_CS` and `TC_086_CS`
   checked less than the tool validations their document tables name. A method's false positives are
   still worth reading: dismissing them is how four wrong cases stayed green.
+- The root cause under `TC_077_CS` is worth naming on its own: the case read the reference station's
+  own event list instead of the wire, and the station recorded security events without ever sending
+  one. Case and station agreed, the case passed, and the claim "1.6 has none" survived review -
+  the same failure as the audit's opening example, one layer down. A case that reads our own object
+  is testing our object.
 
 ## The limits of this audit, stated with the numbers
 
