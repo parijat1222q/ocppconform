@@ -2149,49 +2149,60 @@ async def tc_032_2_cs(ctx: Case16Context) -> None:
     requirements="1.6 §4.2.4, offline behaviour",
     preconditions="a transaction is running and the CSMS connection drops",
     assertions=(
-        "the transaction is not reported while the station is offline",
-        "the station boots again when the link comes back",
-        "the queued StopTransaction is sent after the reconnect",
-        "the queued StopTransaction names the running transaction",
+        "nothing reaches the CSMS while the link is down",
+        "the meter values sampled while the link was down arrive after the reconnect",
+        "they arrive in chronological order",
     ),
     fault=FaultSpec(
         name="drop_offline_queue",
         description="Forgets the messages it queued while offline.",
         expected_case="TC_036_CS",
-        expected_check="the queued StopTransaction is sent after the reconnect",
+        expected_check="the meter values sampled while the link was down arrive after the reconnect",
     ),
 )
 async def tc_036_cs(ctx: Case16Context) -> None:
+    """The document's TC_036 is about the meter values sampled while the link is down.
+
+    It was asserting a queued StopTransaction instead, which is TC_038_CS's subject and which that
+    case already makes - so a station that queued no meter values at all passed this one. The
+    queued StopTransaction checks live in TC_038_CS and were removed from here rather than
+    duplicated under the wrong case id.
+    """
     await ctx.cp.boot()
     started = await ctx.cp.begin_session(1, meter_start=0)
     transaction_id = started.get("transactionId")
     await ctx.cp.disconnect_network()
-    await ctx.cp.stop_transaction(transaction_id, meter_stop=500, reason="Local")
+    # The station samples while the link is down: these are the values the case is about.
+    await ctx.cp.sampled_meter_values(transaction_id, 1, count=3, interval=0.05)
     await ctx.settle(0.1)
-    answered = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
-    ctx.check("the transaction is not reported while the station is offline", not answered,
-              f"{len(answered)} StopTransaction(s) answered while offline",
-        fr="OCTT 1.6 (2026-02) TC_036_CS, 1.6 §4.2.4 offline behaviour: nothing reaches the CSMS while the link"
-        "is down"
+    answered = [call for call in ctx.cp_calls("MeterValues") if call.get("response") is not None]
+    ctx.check("nothing reaches the CSMS while the link is down", not answered,
+              f"{len(answered)} MeterValues answered while offline",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, 1.6 §4.2.4 offline behaviour: nothing reaches the CSMS while the "
+        "link is down"
     )
 
-    boots_before = len(ctx.cp_calls("BootNotification"))
     await ctx.cp.reconnect()
-    await ctx.settle(0.2)
-    ctx.check("the station boots again when the link comes back",
-              len(ctx.cp_calls("BootNotification")) > boots_before,
-              f"{len(ctx.cp_calls('BootNotification')) - boots_before} boot(s) after the reconnect",
-        fr="OCTT 1.6 (2026-02) TC_036_CS, the station reconnects and boots when the link comes back"
+    await ctx.settle(0.3)
+    queued = [call for call in ctx.cp_calls("MeterValues") if call.get("response") is not None]
+    values = [
+        ((call["payload"].get("meterValue") or [{}])[0].get("sampledValue") or [{}])[0].get("value")
+        for call in queued
+    ]
+    ctx.check("the meter values sampled while the link was down arrive after the reconnect",
+              len(queued) >= 3 and {"100.0", "110.0", "120.0"} <= set(values),
+              f"{len(queued)} MeterValues answered after the reconnect, values={values}",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, step 1 tool validation: the values the station sampled while the "
+        "link was down are sent once it is back"
     )
-    answered_stops = [call for call in ctx.cp_calls("StopTransaction") if call.get("response") is not None]
-    ctx.check("the queued StopTransaction is sent after the reconnect", bool(answered_stops),
-              f"{len(answered_stops)} StopTransaction(s) answered after the reconnect",
-        fr="OCTT 1.6 (2026-02) TC_036_CS, the StopTransaction queued while offline is sent once the link is back"
-    )
-    ctx.check("the queued StopTransaction names the running transaction",
-              bool(answered_stops) and answered_stops[0]["payload"].get("transactionId") == transaction_id,
-              f"payload {answered_stops[0]['payload'] if answered_stops else None}",
-        fr="OCTT 1.6 (2026-02) TC_036_CS, the queued StopTransaction names the transaction it ends"
+    stamps = [
+        ((call["payload"].get("meterValue") or [{}])[0].get("timestamp")) for call in queued
+    ]
+    ctx.check("they arrive in chronological order",
+              bool(stamps) and all(stamps) and stamps == sorted(stamps),
+              f"timestamps={stamps}",
+        fr="OCTT 1.6 (2026-02) TC_036_CS, step 1 tool validation: the queued meter values are sent in "
+        "chronological order"
     )
 
 
