@@ -583,6 +583,24 @@ async def run_n_17_cs(ctx: CaseContext) -> None:
 # ---------------------------------------------------------------------------
 # N04 - SetVariableMonitoring, and N06 - ClearMonitoring
 # ---------------------------------------------------------------------------
+def _installed_monitor_id(installed: list) -> int:
+    """The id of the monitor the case has just installed.
+
+    A station that refused the install - NotSupported, Rejected, or no answer at all - has no id
+    to give, and carrying a None forward put a null where the schema requires an integer: the
+    suite sent a request the document forbids, and the run reported an error instead of a verdict.
+    The case stops here with the station's own answer, which is a fact a reader can act on.
+    """
+    entry = installed[0] if installed else {}
+    monitor_id = entry.get("id")
+    if not isinstance(monitor_id, int):
+        raise CaseAborted(
+            "the station installed no monitor to work with: "
+            f"status={entry.get('status')!r}, id={monitor_id!r}"
+        )
+    return monitor_id
+
+
 def _monitoring_data(component: dict, variable: str, type: str, value: float, severity: int = 8, **extra) -> dict:
     data = {
         "value": value,
@@ -911,7 +929,7 @@ async def run_n_18_cs(ctx: CaseContext) -> None:
     component = _evse_component(ctx)
     await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 8))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     response = await ctx.send("ClearVariableMonitoring", {"id": [monitor_id]})
     results = response.get("clearMonitoringResult") or []
     ctx.check_equal("N18: ClearVariableMonitoring answers Accepted for the monitor", (results[0] if results else {}).get("status"), "Accepted",
@@ -1058,7 +1076,7 @@ async def run_n_39_cs(ctx: CaseContext) -> None:
     non_numeric = _evse_component(ctx)
     await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(non_numeric, AVAILABILITY, "Delta", 1, 5))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     ctx.check(
         "N39: the monitor on the non-numeric variable is accepted",
         (installed[0] if installed else {}).get("status") == "Accepted" and isinstance(monitor_id, int),
@@ -1106,7 +1124,7 @@ async def run_n_40_cs(ctx: CaseContext) -> None:
     component = _evse_component(ctx)
     await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 5))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     replaced = await _set_monitors(ctx, _monitoring_data(component, AVAILABILITY, "Delta", 1, 4, id=monitor_id))
     ctx.check_equal("N40: the replacement is accepted", (replaced[0] if replaced else {}).get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_N_40_CS, the replacement is accepted"
@@ -1316,7 +1334,7 @@ async def run_n_51_cs(ctx: CaseContext) -> None:
     await ctx.send("SetMonitoringLevel", {"severity": 8})
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.3)
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     seen = len(ctx.cp_calls("NotifyEvent"))
     changed = await _set_monitors(ctx, _monitoring_data(component, "Power", "UpperThreshold", 0.0, 5, id=monitor_id))
     ctx.check_equal("N51: the changed threshold is accepted", (changed[0] if changed else {}).get("status"), "Accepted",
@@ -1355,7 +1373,7 @@ async def run_n_52_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     component = _evse_component(ctx)
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "UpperThreshold", 0.0, 5))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     await ctx.send("SetMonitoringLevel", {"severity": 8})
     seen = len(ctx.cp_calls("NotifyEvent"))
     await common.energy_transfer_started(ctx)
@@ -1612,7 +1630,7 @@ async def run_n_45_cs(ctx: CaseContext) -> None:
     await ctx.send("SetMonitoringLevel", {"severity": 8})
     component = _evse_component(ctx)
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "Delta", 100.0, 5))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     ctx.check_equal("N45: the delta monitor is accepted", (installed[0] if installed else {}).get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_N_45_CS, the delta monitor is accepted"
     )
@@ -1663,7 +1681,7 @@ async def run_n_56_cs(ctx: CaseContext) -> None:
     evse = Component("EVSE", ctx.cp.cfg.evse_id)
     await _clear_monitors(ctx, evse, AVAILABILITY)
     installed = await _set_monitors(ctx, _monitoring_data(_evse_component(ctx), AVAILABILITY, "Delta", 1, 5))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     ctx.check_equal(
         "N56: the monitor on the non-numeric variable is accepted",
         (installed[0] if installed else {}).get("status"),
@@ -1711,7 +1729,7 @@ async def run_n_53_cs(ctx: CaseContext) -> None:
     component = _evse_component(ctx)
     await _clear_monitors(ctx, Component("EVSE", ctx.cp.cfg.evse_id), "Power")
     installed = await _set_monitors(ctx, _monitoring_data(component, "Power", "UpperThreshold", 21000, 5))
-    monitor_id = (installed[0] if installed else {}).get("id")
+    monitor_id = _installed_monitor_id(installed)
     ctx.check_equal("N53: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_N_53_CS, the monitor is installed"
     )

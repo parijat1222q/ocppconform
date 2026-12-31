@@ -172,3 +172,26 @@ class StationPrerequisiteTest(unittest.TestCase):
         from ocppconform.device_model import DeviceModel
 
         self.assertTrue(DeviceModel().get_bool("SmartChargingCtrlr", "Enabled"))
+
+
+class InstalledMonitorIdTest(unittest.TestCase):
+    """A monitor the station never installed has no id, and no id is not an id to send.
+
+    Five N-block cases carried None forward into ClearVariableMonitoring/SetVariableMonitoring,
+    which the schema refuses ("expected integer, got null"). The suite was sending a message the
+    document forbids, and the run reported an error instead of a verdict.
+    """
+
+    def test_a_refused_install_stops_the_case(self):
+        from ocppconform.case import CaseAborted
+        from ocppconform.cases.n_monitoring import _installed_monitor_id
+
+        for installed in ([], [{}], [{"status": "NotSupported"}], [{"id": None}]):
+            with self.assertRaises(CaseAborted) as caught:
+                _installed_monitor_id(installed)
+            self.assertIn("installed no monitor", str(caught.exception))
+
+    def test_an_accepted_install_gives_its_id(self):
+        from ocppconform.cases.n_monitoring import _installed_monitor_id
+
+        self.assertEqual(_installed_monitor_id([{"status": "Accepted", "id": 7}]), 7)

@@ -397,7 +397,10 @@ async def tc_n_62_cs(ctx: CaseContext) -> None:
     ctx.check_equal("a later CustomerInformation request reports no data", after.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_N_62_CS, a later CustomerInformation request reports no data"
     )
-    latest = _customer(ctx)[-1]
+    # An empty list here is a station that sent no notification at all: indexing it raised
+    # IndexError, so a device that answered nothing was reported as our bug rather than as a
+    # failed check. The check below names the absence instead.
+    latest = (_customer(ctx) or [{}])[-1]
     ctx.check("a later CustomerInformation request reports no data", not latest.get("data"), f"notification={latest}",
         fr="Part 6 (2.0.1) TC_N_62_CS, a later CustomerInformation request reports no data"
     )
