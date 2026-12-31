@@ -325,17 +325,25 @@ class SuiteResult:
         instrument failures as a clean sheet.
         """
         if not self.instrument_failures:
+            # Only CaseResults carry a status. A SuiteResult is also built by tests from a
+            # stand-in that has the one attribute the block under test reads (``frames``), and
+            # reaching for ``.status`` on one of those turned a fixture into an AttributeError -
+            # the class never promised its elements were CaseResults, so the derivation checks.
             self.instrument_failures = [
                 {**(case.instrument or {}), "case": case.case.id}
                 for case in self.cases
-                if case.status == "instrument_failed" and case.instrument
+                if isinstance(case, CaseResult) and case.status == "instrument_failed" and case.instrument
             ]
         if self.abandoned_at is None:
             # The 1.6 loop reports the abandonment through the case that carries it, because
             # run16 returns results and not a run. The sentence is ours, so the coupling is
             # explicit rather than a guess about someone else's text.
             for case in self.cases:
-                if case.status == "not_run" and (case.error or "").startswith(_ABANDONED_HERE):
+                if (
+                    isinstance(case, CaseResult)
+                    and case.status == "not_run"
+                    and (case.error or "").startswith(_ABANDONED_HERE)
+                ):
                     self.abandoned_at = case.case.id
                     break
 

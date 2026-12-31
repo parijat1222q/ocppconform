@@ -38,7 +38,7 @@ def _set_payment(settlement_by_csms: str, receipt_by_csms: str, outcome: str = "
 
 
 async def _fixed_fee_tariff(ctx: CaseContext) -> str:
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -120,7 +120,7 @@ async def tc_c_114_cs_21(ctx: CaseContext) -> None:
     transaction = ctx.cp.transaction
     if transaction is None:
         raise CaseAborted("no running transaction to stop")
-    await ctx.csms.call("RequestStopTransaction", {"transactionId": transaction.transaction_id})
+    await ctx.send("RequestStopTransaction", {"transactionId": transaction.transaction_id})
     await ctx.settle(0.5)
     await common.ev_disconnected(ctx)
     await ctx.settle(0.4)
@@ -197,7 +197,7 @@ async def _paid_session(
     transaction = ctx.cp.transaction
     if transaction is None:
         raise CaseAborted("no running transaction to stop")
-    await ctx.csms.call("RequestStopTransaction", {"transactionId": transaction.transaction_id})
+    await ctx.send("RequestStopTransaction", {"transactionId": transaction.transaction_id})
     await ctx.settle(0.5)
     await common.ev_disconnected(ctx)
     await ctx.settle(0.4)
@@ -463,7 +463,7 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
     model.set_value("PaymentCtrlr", "AuthorizationAmount", "10.00")
     model.set_value("PaymentCtrlr", "IncrementalAuthorizationAmount", "5.00")
     model.set_value("PaymentCtrlr", "IncrementalAuthorizationThreshold", "2.00")
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -560,7 +560,7 @@ async def tc_c_122_cs_21(ctx: CaseContext) -> None:
     model.set_value("PaymentCtrlr", "AuthorizationAmount", "10.00")
     model.set_value("PaymentCtrlr", "IncrementalAuthorizationAmount", "0")
     model.set_value("PaymentCtrlr", "IncrementalAuthorizationThreshold", "2.00")
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -689,7 +689,7 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
     model.set_value("PaymentCtrlr", "Enabled", "false")
     model.set_value("AuthCtrlr", "AuthorizeRemoteStart", "true")
     model.set_value("TariffCostCtrlr", "Currency", "EUR")
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -713,7 +713,7 @@ async def tc_c_123_cs_21(ctx: CaseContext) -> None:
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxCost": 50.0}})
     await common.ev_connected_pre_session(ctx)
-    started = await ctx.csms.call(
+    started = await ctx.send(
         "RequestStartTransaction",
         {
             "idToken": {"idToken": "PAY-4242", "type": "DirectPayment"},
@@ -803,7 +803,7 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
     model.set_value("AuthCtrlr", "AuthorizeRemoteStart", "true")
     model.set_value("TariffCostCtrlr", "Enabled", "false", instance="Cost")
     model.set_value("TariffCostCtrlr", "Currency", "EUR")
-    await ctx.csms.call(
+    await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -820,7 +820,7 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
     ctx.csms.set_default("TransactionEvent", {"transactionLimit": {"maxCost": 50.0}})
     await common.ev_connected_pre_session(ctx)
-    await ctx.csms.call(
+    await ctx.send(
         "RequestStartTransaction",
         {
             "idToken": {"idToken": "PAY-4242", "type": "DirectPayment"},
@@ -861,7 +861,7 @@ async def tc_c_124_cs_21(ctx: CaseContext) -> None:
     transaction = ctx.cp.transaction
     if transaction is None:
         raise CaseAborted("no running transaction to stop")
-    await ctx.csms.call("RequestStopTransaction", {"transactionId": transaction.transaction_id})
+    await ctx.send("RequestStopTransaction", {"transactionId": transaction.transaction_id})
     await ctx.settle(0.5)
     await common.ev_disconnected(ctx)
     await ctx.settle(0.4)
@@ -932,7 +932,7 @@ async def tc_c_111_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     _set_payment("false", "false")(ctx)
     ctx.cp.device_model.set_value("PaymentCtrlr", "AuthorizationAmount", "25.00")
-    await ctx.csms.call(
+    await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -1733,7 +1733,7 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
         "triggerReason LimitSet carrying transactionLimit.maxCost 45.30 and neither maxEnergy nor "
         "maxTime)",
     )
-    await ctx.csms.call(
+    await ctx.send(
         "CostUpdated", {"totalCost": 44.30, "transactionId": transaction.transaction_id}
     )
     await ctx.settle(0.4)
@@ -1755,7 +1755,7 @@ async def tc_e_101_cs_21(ctx: CaseContext) -> None:
     )
     await ctx.cp.resume_evse()
     await ctx.settle(0.3)
-    await ctx.csms.call(
+    await ctx.send(
         "CostUpdated", {"totalCost": 45.30, "transactionId": transaction.transaction_id}
     )
     await ctx.settle(0.6)
@@ -1819,7 +1819,7 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
     model.set_value("TariffCostCtrlr", "Enabled", "true", instance="RunningCost")
     model.set_value("TariffCostCtrlr", "Interval", "1", instance="Cost")
     model.set_value("SampledDataCtrlr", "TxUpdatedInterval", "0")
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -2117,7 +2117,7 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
     model.set_value("TariffCostCtrlr", "Enabled", "true", instance="RunningCost")
     model.set_value("TariffCostCtrlr", "Interval", "1", instance="Cost")
     model.set_value("SampledDataCtrlr", "TxUpdatedInterval", "0")
-    await ctx.csms.call(
+    await ctx.send(
         "SetDefaultTariff",
         {
             "evseId": 0,
@@ -2233,7 +2233,7 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_f_100_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "GetVariables",
         {
             "getVariableData": [
@@ -2253,7 +2253,7 @@ async def tc_f_100_cs_21(ctx: CaseContext) -> None:
         "CustomizationCtrlr.CustomTriggers with its attributeValue not omitted)",
     )
     first = offered.split(",")[0].strip()
-    served = await ctx.csms.call(
+    served = await ctx.send(
         "TriggerMessage", {"requestedMessage": "CustomTrigger", "customTrigger": first}
     )
     ctx.check_equal(
@@ -2264,7 +2264,7 @@ async def tc_f_100_cs_21(ctx: CaseContext) -> None:
         "Accepted for a custom trigger the station reported)",
     )
     await ctx.settle(0.4)
-    unknown = await ctx.csms.call(
+    unknown = await ctx.send(
         "TriggerMessage", {"requestedMessage": "CustomTrigger", "customTrigger": "not-a-trigger-9f3a"}
     )
     ctx.check_equal(
@@ -2334,7 +2334,7 @@ async def tc_o_101_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_O_101_CS, step 1 tool validation (the AuthorizeRequest names the configured "
         "idToken, whose language is the driver's)",
     )
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetDisplayMessage",
         {
             "message": {

@@ -357,3 +357,17 @@ class FirmwareRefusalStatusTest(unittest.TestCase):
             "F19: a station that refuses the update reports why",
             [check.name for check in result.checks if check.ok],
         )
+
+
+class SuiteResultFromAStandInTest(unittest.TestCase):
+    """A SuiteResult can be built from a stand-in with only the attribute a block reads.
+
+    The firmware block reads ``case.frames``, and its test has always passed an object that has
+    nothing else. Deriving the instrument failures in __post_init__ reached for ``.status`` on it
+    and turned that fixture into an AttributeError, so the derivation only looks at CaseResults.
+    """
+
+    def test_a_stand_in_with_only_frames_does_not_raise(self):
+        stand_in = type("Case", (), {"frames": []})()
+        built = result(cases=[stand_in])
+        self.assertEqual([], built.instrument_failures)
