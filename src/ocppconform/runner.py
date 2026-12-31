@@ -61,6 +61,21 @@ def _tool_commit() -> str | None:
     return completed.stdout.strip() or None if completed.returncode == 0 else None
 
 
+#: A case that may run longer than this announces itself before it starts. Two cases in the 2.1
+#: set watch a real sixty-second cost window and declare a 200-second budget; in a terminal the
+#: suite went quiet for two minutes in the middle of a run, which reads as a hang even though the
+#: budget is enforced and named when it is hit. A customer can run a subset, so this is a
+#: shipping behaviour rather than an internal nicety.
+LONG_CASE_SECONDS = 30.0
+
+
+def announce_long_case(case, budget: float, on_case) -> None:
+    """Say a long case is starting, so silence in the log reads as work and not as a hang."""
+    if on_case is None or budget <= LONG_CASE_SECONDS:
+        return
+    print(f"RUN   {case.id:12s} budget {budget:g}s  {case.title}", flush=True)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -1647,6 +1662,7 @@ class SuiteRunner:
         return self.case_timeout
 
     async def run_case(self, case: Case) -> CaseResult:
+        announce_long_case(case, self._case_timeout(case), self.on_case)
         edition_skip = self._edition4_skip(case)
         if edition_skip is not None:
             return CaseResult(case=case, status="skip", duration_s=0.0, checks=[], error=edition_skip)

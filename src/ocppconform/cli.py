@@ -46,7 +46,13 @@ from .report import (
     write_json,
     write_markdown,
 )
-from .runner import CaseResult, SuiteResult, SuiteRunner, status_meaning
+from .runner import (
+    LONG_CASE_SECONDS,
+    CaseResult,
+    SuiteResult,
+    SuiteRunner,
+    status_meaning,
+)
 
 
 def _shuffle_seed(value) -> int | None:
@@ -232,6 +238,10 @@ def _print_case(result: CaseResult) -> None:
         print(f"        failed: {check.name}{detail}")
     if result.error:
         print(f"        error: {result.error}")
+    if result.duration_s > LONG_CASE_SECONDS:
+        # The other half of the same fact: a case that announced a long budget says how long it
+        # actually took, so a reader can tell a case that used its time from one that was cut.
+        print(f"      {result.case.id:12s} finished in {result.duration_s:.1f}s")
 
 
 #: How many per-invocation run directories to keep. Each one is small (the reports plus the
