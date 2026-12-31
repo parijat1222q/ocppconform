@@ -53,6 +53,29 @@ class AnchorTableTest(unittest.TestCase):
         self.assertIn("not in this document", described)
         self.assertIsNone(anchors.requirements("2.0.1", 4, "TC_B_08_CS"))
 
+    def test_the_table_disagreements_only_shrink(self) -> None:
+        """Cases citing a table number the held Edition 3 reprint prints differently.
+
+        The count is evidence of a document version, not a defect list: the suite's 2.0.1
+        metadata was written from an Edition 3 whose tables are numbered differently from the
+        2024-05-06 reprint we hold. It is a ratchet because each correction is deliberate and
+        must cite the file it is corrected against, and 261 of them cannot happen at once.
+        """
+        cases = all_cases()
+        disagreeing = [
+            case.id
+            for case in cases
+            if anchors.table_disagreement("2.0.1", 3, case.id, case.part6)
+        ]
+        self.assertLessEqual(
+            len(disagreeing),
+            261,
+            f"{len(disagreeing)} cases cite a table the held Edition 3 prints differently, was 261: "
+            f"{disagreeing[:10]}",
+        )
+        self.assertEqual([], [c for c in cases if anchors.table_disagreement("2.0.1", 4, c.id, c.part6)],
+                         "Edition 4 prints no table numbers, so no case can disagree about one")
+
     def test_the_requirements_disagreements_only_shrink(self) -> None:
         """Counts of cases whose declared Requirement(s) differ from the document's own row.
 

@@ -22,6 +22,7 @@ different list, and that disagreement is worth seeing rather than smoothing over
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -103,6 +104,30 @@ def _as_set(text: str | None) -> set[str]:
     if not text:
         return set()
     return {part.strip() for part in str(text).replace(";", ",").split(",") if part.strip()}
+
+
+def table_disagreement(
+    protocol: str, edition: int | None, case_id: str, part6_text: str | None
+) -> tuple[int, int] | None:
+    """(the table the case cites, the table the held document prints), or None if they agree.
+
+    Not a defect to be corrected by whoever notices it. The 2.0.1 case metadata was written
+    from a version of Edition 3 whose tables are numbered differently from the reprint we
+    hold, so the two numbers are evidence of which file a case was read from. A report says
+    both rather than picking one, and the count is a ratchet so it can only be corrected
+    deliberately.
+    """
+    row = entry(protocol, edition, case_id)
+    if row is None or row.get("table") is None or not part6_text:
+        return None
+    match = re.search(r"Table (\d+)", str(part6_text))
+    if not match:
+        return None
+    cited = int(match.group(1))
+    printed = int(row["table"])
+    if cited == printed:
+        return None
+    return cited, printed
 
 
 def requirement_disagreement(

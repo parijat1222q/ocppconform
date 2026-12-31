@@ -1035,6 +1035,16 @@ def _anchor_lines(
             lines.append(
                 ("Requirements (document)", "the document's Requirement(s) row names none for this case")
             )
+        table_clash = anchors.table_disagreement(protocol, edition, case.id, case.part6)
+        if table_clash:
+            cited, printed = table_clash
+            held = (anchors.editions(protocol).get(str(edition)) or {}).get("title") or f"Edition {edition}"
+            lines.append(
+                (
+                    "Table disagreement",
+                    f"the case cites Table {cited}, the held {held} prints Table {printed}",
+                )
+            )
         disagreement = anchors.requirement_disagreement(protocol, edition, case.id, case.requirements)
         if disagreement:
             missing, extra = disagreement
