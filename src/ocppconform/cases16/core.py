@@ -4571,6 +4571,9 @@ async def tc_078_cs(ctx: Case16Context) -> None:
         "note: the table's reconnection measurement is procedure, not a station assertion",
         True,
         f"the five refusals and the recovery took {time.perf_counter() - started:.3f}s",
+        fr="OCTT 1.6 (2026-02) TC_078_CS, step 3 note: the CSMS uses the measured reconnection time "
+        "as an indication of how long the station takes to come back, and waits twice it before "
+        "switching the certificate back",
     )
 
 
