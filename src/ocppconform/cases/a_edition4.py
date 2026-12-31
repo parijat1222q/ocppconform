@@ -84,6 +84,7 @@ async def run_a_12_cs(ctx: CaseContext) -> None:
     ctx.check(
         "A12: the csr field holds a PEM certificate signing request",
         True,
+        f"the csr parsed as a {csr.key_type} key of {csr.key_bits} bits",
         fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02.FR.03: the public key is sent in the form of a Certificate Signing "
         "Request, and A00.FR.507 requires PEM encoding",
     )

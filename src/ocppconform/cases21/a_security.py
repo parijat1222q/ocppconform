@@ -147,7 +147,11 @@ def _csr_is_acceptable(ctx: CaseContext, label: str) -> bool:
     except x509.X509Error as exc:
         ctx.fail(f"{label}: the csr field holds a PEM certificate signing request", str(exc))
         return False
-    ctx.check(f"{label}: the csr field holds a PEM certificate signing request", True)
+    ctx.check(
+        f"{label}: the csr field holds a PEM certificate signing request",
+        True,
+        f"the csr parsed as a {csr.key_type} key of {csr.key_bits} bits",
+    )
     ctx.check(
         f"{label}: the CSR public key meets the strength the document asks for",
         key_is_strong(csr.key_type, csr.key_bits),
@@ -623,7 +627,11 @@ def _csr_is_acceptable(ctx: CaseContext, label: str) -> bool:
     except x509.X509Error as exc:
         ctx.fail(f"{label}: the csr field holds a PEM certificate signing request", str(exc))
         return False
-    ctx.check(f"{label}: the csr field holds a PEM certificate signing request", True)
+    ctx.check(
+        f"{label}: the csr field holds a PEM certificate signing request",
+        True,
+        f"the csr parsed as a {csr.key_type} key of {csr.key_bits} bits",
+    )
     ctx.check(
         f"{label}: the CSR public key meets the strength the document asks for",
         key_is_strong(csr.key_type, csr.key_bits),
@@ -1490,13 +1498,14 @@ async def tc_a_112_cs(ctx: CaseContext) -> None:
         "match the request to the resulting CertificateSignedRequest)",
     )
     try:
-        x509.csr_in(payload.get("csr") or "")
+        parsed_csr = x509.csr_in(payload.get("csr") or "")
     except x509.X509Error as exc:
         ctx.fail("A112: the csr field holds a PEM certificate signing request", str(exc))
         return
     ctx.check(
         "A112: the csr field holds a PEM certificate signing request",
         True,
+        f"the csr parsed as a {parsed_csr.key_type} key of {parsed_csr.key_bits} bits",
         fr="OCPP 2.1 Edition 2 (2025-12-03), Part 2 specification, A02.FR.03 (the station sends the public key as a Certificate Signing Request per "
         "RFC 2986, PEM encoded, in the SignCertificateRequest)",
     )

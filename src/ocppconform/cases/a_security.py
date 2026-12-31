@@ -313,7 +313,11 @@ async def tc_a_05_cs(ctx: CaseContext) -> None:
                 if (frame.payload or {}).get("type") == "InvalidCsmsCertificate"
             ]
             if len(reported) > len(reported_before):
-                ctx.check(f"A05: the {label} refusal is reported with InvalidCsmsCertificate", True, "",
+                ctx.check(
+                    f"A05: the {label} refusal is reported with InvalidCsmsCertificate",
+                    True,
+                    f"{len(reported)} InvalidCsmsCertificate notification(s) on the wire, "
+                    f"{len(reported_before)} before this refusal",
                     fr="Part 6 (2023-06-30) TC_A_05_CS, the certificate refusal is reported with InvalidCsmsCertificate"
                 )
             else:
@@ -678,7 +682,11 @@ def _csr_is_acceptable(ctx: CaseContext, label: str) -> bool:
     except x509.X509Error as exc:
         ctx.fail(f"{label}: the csr field holds a PEM certificate signing request", str(exc))
         return False
-    ctx.check(f"{label}: the csr field holds a PEM certificate signing request", True)
+    ctx.check(
+        f"{label}: the csr field holds a PEM certificate signing request",
+        True,
+        f"the csr parsed as a {csr.key_type} key of {csr.key_bits} bits",
+    )
     ctx.check(
         f"{label}: the CSR public key meets the strength the document asks for",
         key_is_strong(csr.key_type, csr.key_bits),
