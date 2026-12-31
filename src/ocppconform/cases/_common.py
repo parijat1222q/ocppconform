@@ -233,6 +233,12 @@ async def booted(ctx: CaseContext, *, require_availability_event: bool = False) 
     await boot(ctx, require_availability_event=require_availability_event)
 
 
+#: The charge point's own boot budget: cp.py holds every BootNotificationRequest inside
+#: ``asyncio.wait_for(self.boot(...), 8.0)`` before it gives up on the boot, and the question a
+#: case asks the station is asked inside that boot. A station that takes most of that budget to
+#: boot is still behaving, so a deadline for it cannot be shorter than this.
+BOOT_ANSWER_BUDGET = 8.0
+
 #: How long a station is given to come back after a Reset it accepted. The document sets no
 #: limit - Part 6 TC_B_20_CS step 2 says only that the station reboots and boots again - and
 #: run 52080628215 measured EVerest taking 6.5s. A real charger's boot can take tens of
@@ -265,6 +271,13 @@ async def rebooted(
         try:
             await ctx.csms.wait_for_cp(timeout=window, after=connections_before)
         except asyncio.TimeoutError:
+            # One place, so every case that reboots gets the same named failure: a station that
+            # accepts a Reset and never dials in again has not rebooted, whatever it says next.
+            ctx.fail(
+                "Rebooted: the charge point dialled in again after the reset",
+                f"no new connection within {window:.0f}s (connections before the reset: "
+                f"{connections_before})",
+            )
             return False
     return await ctx.wait_until(
         lambda: len(ctx.cp_calls("BootNotification")) > before, timeout=window

@@ -1501,6 +1501,7 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
 async def tc_b_20_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal(
         "ResetResponse status is Accepted",
@@ -1508,7 +1509,7 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_20_CS, step 2 tool validation (ResetResponse status Accepted)",
     )
-    rebooted = await common.rebooted(ctx, before)
+    rebooted = await common.rebooted(ctx, before, connections_before=connections_before)
     boots = ctx.cp_calls("BootNotification")
     ctx.check(
         "a BootNotificationRequest follows the reboot",
@@ -1589,6 +1590,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     events_before = len(ctx.cp_calls("TransactionEvent"))
     boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal(
         "ResetResponse status is Scheduled",
@@ -1605,7 +1607,7 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         "EVDisconnected reusable states after the reset, not through the reset itself)",
     )
     await common.stop_authorized(ctx)
-    await common.rebooted(ctx, boots_before)
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     reasons = _reset_reasons(ctx)
     ctx.check_equal(
         "after the local stop the station reboots with reason ScheduledReset",
@@ -1661,6 +1663,7 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("TransactionEvent"))
     boots_before = len(ctx.cp_calls("BootNotification"))
     events_before = len(_notify_events(ctx))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "Immediate"})
     ctx.check_equal(
         "ResetResponse status is Accepted",
@@ -1668,7 +1671,7 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_22_CS, step 2 tool validation (ResetResponse status Accepted for Immediate)",
     )
-    await common.rebooted(ctx, boots_before)
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
         "a TransactionEventRequest ends the transaction with triggerReason ResetCommand and stoppedReason ImmediateReset",
@@ -1758,6 +1761,7 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
     )
     await ctx.settle(0.3)
     boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "OnIdle"})
     ctx.check_equal(
         "ResetResponse status is Accepted",
@@ -1765,7 +1769,7 @@ async def tc_b_23_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_23_CS, step 2 tool validation (ResetResponse status Accepted for OnIdle)",
     )
-    await common.rebooted(ctx, boots_before)
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     ctx.check_equal(
         "the boot reason is RemoteReset",
         _reset_reasons(ctx)[-1] if _reset_reasons(ctx) else None,
@@ -4351,3 +4355,20 @@ async def tc_b_104_cs(ctx: CaseContext) -> None:
         "nothing for the resume to pick up; the table's tool validations are N/a)",
     )
     check_station_payloads(ctx, "tc_b_104_cs")
+
+
+for _case_id in ("TC_B_20_CS", "TC_B_21_CS", "TC_B_22_CS", "TC_B_23_CS"):
+    register(
+        FaultSpec(
+            name=f"reset_no_reboot_{_case_id.lower().replace('tc_', '').replace('_cs', '')}_21",
+            description=(
+                "Accepts the Reset and never reboots. Every case that waits for the station to dial "
+                "in again must fail on that wait rather than read the state back from the "
+                "connection it never left."
+            ),
+            expected_case=_case_id,
+            expected_check="Rebooted: the charge point dialled in again after the reset",
+            station_switch="reset_no_reboot",
+            protocol="2.1",
+        )
+    )
