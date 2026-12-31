@@ -733,10 +733,22 @@ async def run_k_29_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _install(ctx, profile_id=3, evse_id=0)
     response = await ctx.send("GetChargingProfiles", {"requestId": 129, "chargingProfile": {}})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_29_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.5)
     reports = _reports(ctx)
-    ctx.check("a report is sent for evseId 0", any(r.get("evseId") == 0 for r in reports), f"reports={reports}")
+    ctx.check(
+        "a report is sent for evseId 0",
+        any(r.get("evseId") == 0 for r in reports),
+        f"reports={reports}",
+        fr="Part 6 (2025-12-03) TC_K_29_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "requestId <Generated requestId> and chargingProfile <Generated ChargingProfile1> with "
+        "chargingProfilePurpose ChargingStationMaxProfile",
+    )
 
 
 @case(
@@ -1090,7 +1102,12 @@ async def run_k_21_cs(ctx: CaseContext) -> None:
     profile["chargingProfileKind"] = "Relative"
     profile["validFrom"] = _future(300)
     response = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-    ctx.check_equal("the profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_21_CS, step 2 tool validation: SetChargingProfileResponse status is Accepted",
+    )
     periods = await _composite(ctx, 400)
     ctx.check(
         "the profile applies only from validFrom",
@@ -1099,6 +1116,9 @@ async def run_k_21_cs(ctx: CaseContext) -> None:
         and periods[1][1] == 6.0
         and 295 <= periods[1][0] <= 305,
         f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_21_CS, step 4 tool validation: period 0 at startPeriod 0 with the local limit "
+        "of the station and period 1 at (300 - x) with limit 6, x being the time between the profile's validFrom "
+        "and the scheduleStart of the response",
     )
 
 
@@ -1132,7 +1152,12 @@ async def run_k_22_cs(ctx: CaseContext) -> None:
     profile["validFrom"] = _past(60)
     profile["validTo"] = _future(300)
     response = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-    ctx.check_equal("the profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_22_CS, step 2 tool validation: SetChargingProfileResponse status is Accepted",
+    )
     periods = await _composite(ctx, 400)
     ctx.check(
         "the profile stops applying at validTo",
@@ -1141,6 +1166,8 @@ async def run_k_22_cs(ctx: CaseContext) -> None:
         and periods[1][1] == ctx.cp.cfg.local_limit_amps
         and 295 <= periods[1][0] <= 305,
         f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_22_CS, step 4 tool validation: startPeriod 0 limit 6 * <limit multiplier>, "
+        "then startPeriod (300 - x) at the local limit of the station once validTo has passed",
     )
 
 
@@ -1173,13 +1200,20 @@ async def run_k_23_cs(ctx: CaseContext) -> None:
     profile["chargingProfileKind"] = "Absolute"
     profile["chargingSchedule"][0]["startSchedule"] = _future(60)
     response = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-    ctx.check_equal("the profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_23_CS, step 2 tool validation: SetChargingProfileResponse status is Accepted",
+    )
     periods = await _composite(ctx, 300)
     ctx.check(
         "the profile applies from its startSchedule",
         len(periods) == 2 and periods[0][1] == ctx.cp.cfg.local_limit_amps and periods[1][1] == 6.0
         and 55 <= periods[1][0] <= 65,
         f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_23_CS, step 4 tool validation: startPeriod 0 at the local limit of the "
+        "station, then startPeriod (60 - x) at limit 6 * <limit multiplier> once startSchedule arrives",
     )
 
 
