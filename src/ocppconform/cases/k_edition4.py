@@ -952,10 +952,21 @@ async def run_k_36_cs(ctx: CaseContext) -> None:
             "chargingProfile": {"chargingProfilePurpose": "TxDefaultProfile", "stackLevel": 1},
         },
     )
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_36_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.6)
     ids = [profile.get("id") for report in _reports(ctx) for profile in report.get("chargingProfile") or []]
-    ctx.check("purpose and stack level together narrow the report", ids == [42], f"ids={ids}")
+    ctx.check(
+        "purpose and stack level together narrow the report",
+        ids == [42],
+        f"ids={ids}",
+        fr="Part 6 (2025-12-03) TC_K_36_CS, step 3 tool validation: the ReportChargingProfilesRequest carries the "
+        "ChargingProfile that matches both the purpose and the stackLevel of the request of step 1",
+    )
 
 
 @case(
@@ -1464,12 +1475,24 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": max_profile})
     await _install(ctx, profile_id=122, evse_id=evse, limit=16.0)
     two = await _composite(ctx, 300)
-    ctx.check("the lower of the max and TxDefault limits wins", all(limit == 16.0 for _o, limit in two), f"periods={two}")
+    ctx.check(
+        "the lower of the max and TxDefault limits wins",
+        all(limit == 16.0 for _o, limit in two),
+        f"periods={two}",
+        fr="Part 6 (2025-12-03) TC_K_41_CS, step 2 tool validation: the composite applies the lower of the "
+        "ChargingStationMaxProfile limit and the TxDefaultProfile limit at each period",
+    )
     transaction_id = getattr(ctx.cp.transaction, "transaction_id", None)
     tx_profile = _profile(profile_id=123, purpose="TxProfile", limit=8.0, transaction_id=transaction_id)
     await ctx.send("SetChargingProfile", {"evseId": evse, "chargingProfile": tx_profile})
     three = await _composite(ctx, 300)
-    ctx.check("the transaction profile caps them both", all(limit == 8.0 for _o, limit in three), f"periods={three}")
+    ctx.check(
+        "the transaction profile caps them both",
+        all(limit == 8.0 for _o, limit in three),
+        f"periods={three}",
+        fr="Part 6 (2025-12-03) TC_K_41_CS, step 2 tool validation: startPeriod 0, limit 8 * <limit multiplier> "
+        "for the TxProfile, which is lower than the ChargingStationMaxProfile period at (50 - x)",
+    )
 
 
 @case(
