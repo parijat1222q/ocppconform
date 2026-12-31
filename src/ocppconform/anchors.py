@@ -113,10 +113,16 @@ def normalise_id(text: str) -> str:
 
 
 def _as_set(text: str | None) -> set[str]:
+    """The requirement ids in a declaration, and nothing else.
+
+    A few documents put prose in the Requirement(s) row ("Chapter Referenced Components and
+    Variables") and a case that copies that prose is not asserting an id the document does not
+    name. Only ids count on either side; prose is compared as nothing, so a case cannot be
+    counted as disagreeing over a sentence the document itself wrote.
+    """
     if not text:
         return set()
-    parts = [normalise_id(part) for part in str(text).replace(";", ",").split(",")]
-    return {part for part in parts if part}
+    return {normalise_id(match.group(0)) for match in REQUIREMENT_ID.finditer(str(text))}
 
 
 def table_disagreement(
