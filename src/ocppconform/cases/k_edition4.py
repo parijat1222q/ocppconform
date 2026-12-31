@@ -653,16 +653,24 @@ def _reports(ctx: CaseContext) -> list[dict]:
 
 
 async def _install(ctx: CaseContext, *, profile_id: int, evse_id: int, purpose: str = "TxDefaultProfile",
-                   stack_level: int = 0, limit: float = 16.0) -> None:
+                   stack_level: int = 0, limit: float = 16.0) -> dict:
     profile = _profile(profile_id=profile_id, purpose=purpose, limit=limit, stack_level=stack_level)
     response = await ctx.send("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
     assert response.get("status") == "Accepted", response
+    return response
 
 
 async def run_k_01_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
-    await _install(ctx, profile_id=1, evse_id=1)
+    installed = await _install(ctx, profile_id=1, evse_id=1)
+    ctx.check_equal(
+        "the profile is accepted",
+        installed.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_01_CS, step 2 tool validation: SetChargingProfileResponse status Accepted for the "
+        "profile the case installs at step 1",
+    )
     response = await ctx.send("GetChargingProfiles", {"requestId": 101, "chargingProfile": {}})
     ctx.check_equal(
         "the request is accepted",
@@ -732,7 +740,14 @@ async def tc_k_01_cs(ctx: CaseContext) -> None:
 async def run_k_10_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
-    await _install(ctx, profile_id=2, evse_id=0)
+    installed = await _install(ctx, profile_id=2, evse_id=0)
+    ctx.check_equal(
+        "the profile for evseId 0 is accepted",
+        installed.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_10_CS, step 2 tool validation: SetChargingProfileResponse status Accepted for the "
+        "profile the case installs at step 1",
+    )
     response = await ctx.send("GetChargingProfiles", {"requestId": 110, "chargingProfile": {}})
     ctx.check_equal(
         "the request is accepted",
@@ -1595,8 +1610,8 @@ async def run_k_09_cs(ctx: CaseContext) -> None:
         "the schedule falls back to the station's own limit",
         all(limit == ctx.cp.cfg.local_limit_amps for _o, limit in after),
         f"periods={after}",
-        fr="Part 6 (2025-12-03) TC_K_09_CS, step 6: with the profile cleared, the composite schedule the station reports falls "
-        "back to its own limit",
+        fr="Part 6 (2025-12-03) TC_K_09_CS, steps 5 and 6: with the profile cleared, the GetCompositeScheduleResponse the "
+        "station sends falls back to its own limit",
     )
     ctx.check(
         "the transaction is still running",
@@ -1751,7 +1766,14 @@ async def tc_k_37_cs(ctx: CaseContext) -> None:
 async def run_k_13_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
-    await _install(ctx, profile_id=141, evse_id=ctx.cp.cfg.evse_id, limit=8.0)
+    installed = await _install(ctx, profile_id=141, evse_id=ctx.cp.cfg.evse_id, limit=8.0)
+    ctx.check_equal(
+        "the profile is accepted before the reboot",
+        installed.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_13_CS, step 2 tool validation: SetChargingProfileResponse status Accepted for the "
+        "profile the case installs at step 1",
+    )
     await ctx.cp.boot(reason="PowerUp")
     await ctx.settle(0.6)
     response = await ctx.send(
