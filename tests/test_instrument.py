@@ -276,3 +276,37 @@ print(json.dumps({"code": code, "statuses": [c["status"] for c in document["case
         self.assertEqual("error", result.cases[0].status)
         self.assertEqual(1, result.summary["errors"])
         self.assertEqual(0, result.summary["instrument_failed"])
+
+
+class TheBoundaryTest(unittest.TestCase):
+    """A case's own bad payload must never be filed as our instrument failing.
+
+    The origin rule judges an exception by the innermost frame. If an instrument raised on invalid
+    input instead of returning it, a case that built a malformed payload itself would file its own
+    bug as the suite's instrument failing, and the run would blame our measuring device for the
+    case's mistake. The instruments return violations instead, and these two tests hold that.
+    """
+
+    def test_the_schema_store_returns_violations_and_never_raises(self) -> None:
+        from ocppconform.schema import SchemaStore
+
+        store = SchemaStore(SRC / "schemas")
+        for payload in (None, "not an object", [], {"registrationStatus": 7}, {"unexpected": True}):
+            violations = store.validate("BootNotificationRequest", payload)
+            self.assertIsInstance(violations, list, payload)
+            self.assertTrue(violations, f"{payload!r} is not a valid BootNotificationRequest")
+
+    def test_a_case_that_sends_its_own_malformed_payload_ends_as_a_case_failure(self) -> None:
+        async def run(ctx) -> None:
+            # The case builds the payload itself and then judges it with the suite's own store:
+            # invalid input comes back as a list, so the failure is the case's, not the tool's.
+            violations = ctx.schemas.validate("BootNotificationRequest", {"not": "a boot"})
+            ctx.check("the case's own payload is valid", not violations, "; ".join(violations[:3]))
+
+        case = Case(id="TC_T_91_CS", title="malformed", part6="test", purpose="", run=run, block="T")
+        runner = runner_with_payload_sweep()
+        result = asyncio.run(runner.run([case]))
+        self.assertEqual("fail", result.cases[0].status)
+        self.assertEqual(0, result.summary["instrument_failed"])
+        self.assertEqual(0, result.summary["errors"])
+        self.assertEqual([], result.instrument_failures)
