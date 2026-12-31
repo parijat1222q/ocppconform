@@ -25,6 +25,7 @@ not an Edition 4 run, the lists overlap, or a file cannot be read.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -78,6 +79,28 @@ def check(report: dict, expected: list[str] | set[str], not_encoded: list[str] |
     return problems
 
 
+def _emit(problems: list[str]) -> None:
+    """Put the case names where a reader of the red looks, not only in the log.
+
+    A GitHub annotation on this step and the job summary are the two places someone who was not
+    in the run sees a failure. Printing to the log alone is why a red job once carried only
+    "exit code 1" from outside, and the case had to be dug out by hand.
+    """
+    for problem in problems:
+        print(f"::error title=Part 6 Edition 4 gate::{problem}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary:
+        return
+    try:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("## Part 6 Edition 4 gate\n\n")
+            for problem in problems:
+                handle.write(f"- {problem}\n")
+            handle.write("\n")
+    except OSError:
+        return
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print("usage: part6_edition4_gate.py SUITE.json", file=sys.stderr)
@@ -105,8 +128,9 @@ def main(argv: list[str]) -> int:
         return 2
     problems = check(report, part6_editions.EXPECTED_FAILURES, part6_editions.NOT_YET_ENCODED)
     for problem in problems:
-        print(f"part6-edition4 gate: {problem}", file=sys.stderr)
+        print(f"part6-edition4 gate: {problem}")
     if problems:
+        _emit(problems)
         print(f"part6-edition4 gate: {len(problems)} case(s) broke the rule", file=sys.stderr)
         return 1
     print(

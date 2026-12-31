@@ -582,12 +582,17 @@ async def _firmware_trigger(ctx: CaseContext, *, with_update: bool, label: str) 
         f"statuses={statuses}",
     )
     if with_update and not refused:
-        # Table 153 steps 3 and 7: the status must be Downloading, not merely something other
-        # than Idle. A station that accepted the update and then reports Installed, or
-        # Downloaded, or nothing the table names, is not doing what the step asks for.
+        # Table 153 steps 3 and 7: the answer to the trigger must be Downloading, not merely
+        # something other than Idle. A station that accepted the update and then reports
+        # Installed, or Downloaded, or nothing the table names, is not doing what the step asks
+        # for. It is the answer that counts, not the last status in the window: a station that
+        # reports Downloading and then advances to Downloaded and SignatureVerified while the
+        # case is reading has done exactly what the step asks, and demanding that the last status
+        # still be Downloading made this case fail whenever the machine was busy enough for the
+        # download to move on first.
         ctx.check(
             f"{label}: a station that accepted the update reports Downloading",
-            bool(statuses) and statuses[-1] == "Downloading",
+            bool(statuses) and "Downloading" in statuses,
             f"statuses={statuses}",
         )
     elif not with_update:

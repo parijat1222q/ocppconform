@@ -1831,7 +1831,12 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     # The table fixes the limit over each span, not the number of periods: a station may split a
     # period in two without changing the limit, and that is not a defect. Each span is sampled at
     # its midpoint, moved back by the measured x, so the sample never sits on a boundary that a
-    # second of round-trip time could move either way.
+    # second of round-trip time could move either way. The narrowest span is 20 s (240 to 260), so
+    # every sample is at least 10 s from either boundary; the only error in x is the difference
+    # between the case's own clock and the station's, which is the round trip and nothing else. x
+    # comes from the case's clock and the startSchedule the case itself wrote to all three
+    # schedules - never from the station's response and never from the composite being asserted,
+    # which would make the expectation out of the thing under test.
     spans = [
         (0, 50, 8.0),      # TxProfile 8, before its first change
         (50, 140, 10.0),   # TxProfile 11, capped at the max profile's 10
