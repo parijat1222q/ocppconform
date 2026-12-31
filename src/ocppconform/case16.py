@@ -94,8 +94,22 @@ class Case16Context:
             await asyncio.sleep(0.05)
 
     async def send(self, action: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Send a CSMS-initiated request and return the station's answer."""
-        return await self.csms.request(action, payload or {})
+        """Send a CSMS-initiated request and return the station's answer.
+
+        A station that refuses with a CALLERROR is answering, and its answer belongs in the
+        checks: the 2.x context has done this since it was written, and here the exception
+        escaped instead, so a refusing station turned most of this tree into errors - our code
+        failing where the case should have recorded what the device said.
+        """
+        from . import rpc
+
+        try:
+            return await self.csms.request(action, payload or {})
+        except rpc.CallErrorResponse as exc:
+            errors = getattr(self.cp, "errors", None)
+            if isinstance(errors, list):
+                errors.append(f"{action} answered CALLERROR {exc.code}: {exc.description}")
+            return {"__error__": exc.code, "__description__": exc.description}
 
     def cp_calls(self, action: str) -> list[dict[str, Any]]:
         return self.cp.sent(action)

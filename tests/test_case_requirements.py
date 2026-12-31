@@ -254,3 +254,43 @@ class DereferenceRuleTest(unittest.TestCase):
                 if "ctx.cp.transaction." in text:
                     offenders.append(str(path.relative_to(root)))
         self.assertEqual(offenders, [], f"use common.running_transaction(ctx) instead: {offenders}")
+
+
+class CallErrorNeverEscapesTest(unittest.TestCase):
+    """A station that refuses with a CALLERROR is answering, and the answer belongs in the checks.
+
+    The 2.x context converted a CALLERROR into a payload from the start; the 1.6 context let it
+    escape, so a refusing station turned most of that tree into errors - our code failing where the
+    case should have recorded what the device said.
+    """
+
+    def test_the_16_context_returns_the_refusal_instead_of_raising(self):
+        import asyncio
+
+        from ocppconform import rpc
+        from ocppconform.case16 import Case16Context
+
+        class Csms:
+            async def request(self, action, payload):
+                raise rpc.CallErrorResponse("NotSupported", action)
+
+        class Refusing:
+            def __init__(self):
+                self.cp = type("CP", (), {"errors": []})()
+                self.csms = Csms()
+
+        ctx = Refusing()
+        answer = asyncio.run(Case16Context.send(ctx, "GetConfiguration", {}))
+        self.assertEqual(answer["__error__"], "NotSupported")
+        self.assertTrue(ctx.cp.errors)
+
+    def test_no_16_case_calls_the_csms_directly(self):
+        import pathlib
+
+        root = pathlib.Path(__file__).resolve().parent.parent / "src" / "ocppconform" / "cases16"
+        offenders = [
+            path.name
+            for path in root.glob("*.py")
+            if "ctx.csms.request(" in path.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(offenders, [], f"go through ctx.send, which converts a CALLERROR: {offenders}")
