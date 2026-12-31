@@ -154,8 +154,9 @@ def _continuity(suite: dict) -> list[dict]:
     if not start_hash or not end_hash:
         config_gate = {
             "state": "unknown",
-            "detail": "no device-model snapshot was taken at the start and the end of the "
-                      "run, so this report cannot show that the configuration was unchanged",
+            "detail": run.get("config_snapshot_note")
+            or "no device-model snapshot was taken at the start and the end of the run, so "
+               "this report cannot show that the configuration was unchanged",
         }
     elif start_hash == end_hash:
         config_gate = {"state": "held", "detail": f"configuration hash {start_hash[:16]} unchanged"}
