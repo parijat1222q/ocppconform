@@ -3940,10 +3940,21 @@ async def tc_059_cs(ctx: Case16Context) -> None:
     ctx.check_equal("the station accepts the remote start with a profile", answer.get("status"), "Accepted",
         fr="OCTT 1.6 (2026-02) TC_059_CS, the station accepts the remote start with a profile"
     )
+    # The document's case asks the station what schedule it is running, not what it has in a list:
+    # GetCompositeSchedule is how a CSMS can see the stored profile, and reading the station's own
+    # list instead was evidence weaker than the case's own method. The list stays as the detail.
+    schedule = await ctx.send(
+        "GetCompositeSchedule", {"connectorId": 1, "duration": 60, "chargingRateUnit": "A"}
+    )
+    periods = (schedule.get("chargingSchedule") or {}).get("chargingSchedulePeriod") or []
+    stored = [profile.get("chargingProfileId") for profile in ctx.cp.charging_profiles]
     ctx.check("the profile it carried is stored",
-              any(p.get("chargingProfileId") == 8 for p in ctx.cp.charging_profiles),
-              f"profiles {[p.get('chargingProfileId') for p in ctx.cp.charging_profiles]}",
-        fr="OCTT 1.6 (2026-02) TC_059_CS, the profile it carried is stored"
+              schedule.get("status") == "Accepted"
+              and any(period.get("limit") == 16.0 for period in periods),
+              f"GetCompositeSchedule answered {schedule.get('status')} with periods={periods}; "
+              f"the station's own profile list holds {stored}",
+        fr="OCTT 1.6 (2026-02) TC_059_CS, step 3 tool validation: the composite schedule the station answers "
+        "with is the profile the remote start carried"
     )
 
 
