@@ -1862,6 +1862,8 @@ async def run_k_57_cs(ctx: CaseContext) -> None:
         "K57: a NotifyEVChargingNeedsRequest carries the new needs",
         len(calls) > before,
         f"{len(calls) - before} new NotifyEVChargingNeedsRequest(s)",
+        fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 1 "
+        "is the NotifyEVChargingNeedsRequest",
     )
     transaction = ctx.cp.transaction
     if transaction is None:
@@ -1869,13 +1871,21 @@ async def run_k_57_cs(ctx: CaseContext) -> None:
         return
     profile = _tx_profile(transaction_id=transaction.transaction_id, limit=64.0, profile_id=9)
     reply = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-    ctx.check_equal("K57: SetChargingProfileResponse status is Accepted", reply.get("status"), "Accepted")
+    ctx.check_equal(
+        "K57: SetChargingProfileResponse status is Accepted",
+        reply.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 4 "
+        "tool validation is SetChargingProfileResponse status Accepted",
+    )
     await ctx.settle(0.8)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
     ctx.check(
         "K57: a NotifyEVChargingScheduleRequest carries the renegotiated schedule",
         bool(schedules),
         f"NotifyEVChargingScheduleRequests={[f.payload for f in schedules]}",
+        fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 5 "
+        "is the NotifyEVChargingScheduleRequest",
     )
     if schedules:
         periods = ((schedules[-1].payload or {}).get("chargingSchedule") or {}).get("chargingSchedulePeriod") or []
@@ -1884,6 +1894,8 @@ async def run_k_57_cs(ctx: CaseContext) -> None:
             "K57: the renegotiated schedule stays within the limit the CSMS set",
             bool(limits) and all(limit is not None and limit <= 64.0 for limit in limits),
             f"limits={limits}",
+            fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 3 "
+            "sets the TxProfile this schedule must fit inside",
         )
 
 
@@ -2041,14 +2053,26 @@ async def run_k_56_cs(ctx: CaseContext) -> None:
         ],
     }
     stored = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": default_profile})
-    ctx.check_equal("setup: the default profile is accepted", stored.get("status"), "Accepted")
+    ctx.check_equal(
+        "setup: the default profile is accepted",
+        stored.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_56_CS, Before (Preparations), Configuration State: the CSMS sets a "
+        "TxDefaultProfile with stackLevel 0, duration 400 and limit 6 * <limit multiplier> before the scenario",
+    )
     listener = ctx.csms.listeners[0]
     before = ctx.csms.connection_count
     await ctx.csms.go_away(listener)
     await ctx.settle(0.2)
     await ctx.cp.notify_ev_charging_needs()
     await ctx.settle(0.3)
-    ctx.check("K56: the station is offline", not ctx.cp.online, f"online={ctx.cp.online}")
+    ctx.check(
+        "K56: the station is offline",
+        not ctx.cp.online,
+        f"online={ctx.cp.online}",
+        fr="Part 6 (2025-12-03) TC_K_56_CS, step 1: the Test System closes the WebSocket connection and does not "
+        "accept a reconnect",
+    )
     await ctx.csms.come_back(listener)
     try:
         await ctx.csms.wait_for_cp(timeout=10.0, after=before)
@@ -2060,6 +2084,8 @@ async def run_k_56_cs(ctx: CaseContext) -> None:
         "K56: the NotifyEVChargingScheduleRequest names the EVSE",
         bool(schedules) and (schedules[-1].payload or {}).get("evseId") == ctx.cp.cfg.evse_id,
         f"NotifyEVChargingScheduleRequests={[f.payload for f in schedules]}",
+        fr="Part 6 (2025-12-03) TC_K_56_CS, step 3 tool validation: NotifyEVChargingScheduleRequest evseId "
+        "<Configured evseId>",
     )
     events = common.tx_events(ctx)
     charging = [
@@ -2072,6 +2098,8 @@ async def run_k_56_cs(ctx: CaseContext) -> None:
         "K56: the transaction reports chargingState Charging, offline",
         bool(charging) and charging[-1].get("offline") is True,
         f"events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('chargingState'), e.get('offline')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_K_56_CS, step 5 tool validation: TransactionEventRequest triggerReason must be "
+        "ChargingStateChanged, transactionInfo.chargingState must be Charging, and offline true",
     )
 
 
