@@ -19,6 +19,7 @@ from .cp import ChargePointConfig, ReferenceChargePoint
 from .csms import CsmsConfig, MockCSMS
 from .external import ActionUnavailable, ExternalChargePoint
 from .faults import Faults
+from .instrument import InstrumentFailure
 from .payload_checks import check_payloads
 from .schema import SchemaStore
 from .trace import FrameRecord
@@ -93,6 +94,10 @@ CASE_STATUSES: dict[str, StatusMeaning] = {
     "skip": StatusMeaning("SKIP", "skipped", "skipped"),
     # The run stopped before it reached this case: nothing was asked of the device.
     "not_run": StatusMeaning("NOT RUN", "not_run", "skipped"),
+    # One of the suite's own instruments failed while this case ran, so the case measured
+    # nothing about the device. A pipeline sees an error - the case produced no verdict - but
+    # the run counts it apart from the device's errors, because the fix is ours.
+    "instrument_failed": StatusMeaning("INSTRUMENT FAILED", "instrument_failed", "error"),
 }
 
 
@@ -117,6 +122,8 @@ class CaseResult:
     frames: list[FrameRecord] = field(default_factory=list)
     cp_errors: list[str] = field(default_factory=list)
     cp_events: list[str] = field(default_factory=list)
+    #: Which instrument failed and what it was doing, when the status is instrument_failed.
+    instrument: dict | None = None
 
     def __post_init__(self) -> None:
         # A status nobody registered is a status no report can print or count, and the run used
@@ -184,6 +191,7 @@ class CaseResult:
             "failures": self.failures(),
             "charge_point_errors": list(self.cp_errors),
             "charge_point_events": list(self.cp_events),
+            "instrument": dict(self.instrument) if self.instrument else None,
             "frames": [f.to_dict() for f in self.frames],
         }
 
@@ -234,6 +242,12 @@ class SuiteResult:
     #: Set when the station went away and did not come back: the rest of the run cannot be
     #: read as evidence about it, so it is reported as incomplete rather than green.
     station_lost: bool = False
+    #: One entry per case whose measurement failed with the suite's own instrument at fault:
+    #: which instrument, what it was doing, and which case. Kept apart from errors.
+    instrument_failures: list[dict] = field(default_factory=list)
+    #: Set when the run stopped because the instruments kept failing: the case it stopped at.
+    #: The cases after it are not_run, never skips.
+    abandoned_at: str | None = None
     #: Restore steps that raised during the run. A run with any of these measured cases
     #: against a starting state it did not put back, so it is reported and fails loudly.
     restore_failures: list[str] = field(default_factory=list)
@@ -316,6 +330,7 @@ class SuiteResult:
             "skipped": statuses.count("skip"),
             "not_run": statuses.count("not_run"),
             "station_lost": statuses.count("station_lost"),
+            "instrument_failed": statuses.count("instrument_failed"),
             "checks": len(checks),
             "checks_failed": sum(1 for check in checks if not check.ok),
         }
@@ -334,7 +349,12 @@ class SuiteResult:
         summary = self.summary
         if summary["total"] == 0 or summary["ran"] == 0:
             return "no-result"
-        if self.station_lost or self.restore_failures or (self.ocmf_key_binding or {}).get("verdict") == "failed":
+        if (
+            self.station_lost
+            or self.restore_failures
+            or self.instrument_failures
+            or (self.ocmf_key_binding or {}).get("verdict") == "failed"
+        ):
             return "untrusted"
         return "pass" if summary["failed"] == 0 and summary["errors"] == 0 else "fail"
 
@@ -357,6 +377,15 @@ class SuiteResult:
             reasons.append(
                 f"{len(self.restore_failures)} restore step(s) raised, so cases after them were "
                 "measured from a state the suite did not put back"
+            )
+        if self.instrument_failures:
+            named = "; ".join(
+                f"{entry['instrument']} while {entry['action']}" for entry in self.instrument_failures[:3]
+            )
+            reasons.append(
+                f"{len(self.instrument_failures)} case(s) measured nothing because the suite's own "
+                f"instrument failed ({named}), so this run cannot be read as a statement about the "
+                "device until it is repeated"
             )
         binding = self.ocmf_key_binding or {}
         if binding.get("verdict") == "failed":
@@ -525,6 +554,8 @@ class SuiteResult:
             # Cases that decided an authorization question from the connection rather than the
             # station, because the rig does not report the station's own state.
             "authorization_fallbacks": self.authorization_fallbacks,
+            "instrument_failures": list(self.instrument_failures),
+            "abandoned_at": self.abandoned_at,
             "performance": self.performance(),
             "firmware": self.firmware(),
             "cases": [self._case_dict(case, obligation_map) for case in self.cases],
@@ -589,6 +620,21 @@ _STATION_LOST = (
     "the station went away (a reset, a reboot or a dropped connection) and did not come back "
     "within 90s; this run cannot be read as a pass"
 )
+
+#: How many cases a run attempts before the instrument-failure share can stop it, and the share
+#: itself: one instrument failure is a case to re-run, a fifth of the cases attempted is an
+#: instrument that is not working, and continuing spends the rest of the run measuring nothing.
+INSTRUMENT_FAILURE_FLOOR = 10
+INSTRUMENT_FAILURE_SHARE = 5
+
+
+def _abandoned_reason(case_id: str) -> str:
+    """What the cases a run gave up on say about why.
+
+    Not a skip: a skip says the case does not apply. This says the suite's own instruments kept
+    failing and the run stopped asking, so the case has no verdict and a re-run is owed.
+    """
+    return f"the instrument failed repeatedly; run abandoned at case {case_id}. This case was not run."
 
 
 def _budget_error(case: Case, cp, budget: float) -> str:
@@ -705,6 +751,10 @@ class SuiteRunner:
         self.station_last_heard_case: str | None = None
         self.station_last_message: str | None = None
         self.restore_failures: list[str] = []
+        #: Cases whose measurement failed with our own instrument at fault, and the case the run
+        #: gave up at once they kept failing.
+        self.instrument_failures: list[dict] = []
+        self.abandoned_at: str | None = None
         #: Cases whose authorization question was answered from the connection's last
         #: AuthorizeRequest because the rig does not report the station's own state.
         self.authorization_fallback_cases: list[str] = []
@@ -836,8 +886,20 @@ class SuiteRunner:
         started_at = _now()
         started = time.perf_counter()
         results: list[CaseResult] = []
+        attempted = 0
         for case in cases:
+            if self.abandoned_at or self._instruments_keep_failing(attempted):
+                if not self.abandoned_at:
+                    self.abandoned_at = case.id
+                result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[],
+                                    error=_abandoned_reason(self.abandoned_at))
+                results.append(result)
+                if self.on_case:
+                    self.on_case(result)
+                continue
             result = await self.run_case(case)
+            if result.status not in ("skip", "not_run"):
+                attempted += 1
             results.append(result)
             if self.on_case:
                 self.on_case(result)
@@ -852,6 +914,8 @@ class SuiteRunner:
             case_timeout_s=self.case_timeout,
             mode="simulated",
             concurrency=1,
+            instrument_failures=list(self.instrument_failures),
+            abandoned_at=self.abandoned_at,
             coverage=self._coverage(),
             ocpp_version=self.ocpp_version,
             part6_document=self.part6_document,
@@ -889,6 +953,8 @@ class SuiteRunner:
             case_timeout_s=self.case_timeout,
             mode="simulated",
             concurrency=max(1, concurrency),
+            instrument_failures=list(self.instrument_failures),
+            abandoned_at=self.abandoned_at,
             coverage=self._coverage(),
             ocpp_version=self.ocpp_version,
             part6_document=self.part6_document,
@@ -996,6 +1062,7 @@ class SuiteRunner:
             # With an action API the rig can do what the suite cannot: a case that needs a
             # cable plugged, a card presented or a power cycle runs instead of skipping.
             has_rig = getattr(cp, "actions", None) is not None
+            attempted = 0
             for case in cases:
                 # The CSMS's scripted answers are global: take them as this case found them, so
                 # the restore after it puts them back rather than leaving its story in place.
@@ -1047,6 +1114,23 @@ class SuiteRunner:
                         ),
                     )
                 else:
+                    if self.abandoned_at:
+                        # The instruments kept failing and the run stopped: this case was never
+                        # asked of the device, and calling it a skip would read as "does not apply".
+                        result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[],
+                                            error=_abandoned_reason(self.abandoned_at))
+                        results.append(result)
+                        if on_case:
+                            on_case(result)
+                        continue
+                    if self._instruments_keep_failing(attempted):
+                        self.abandoned_at = case.id
+                        result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[],
+                                            error=_abandoned_reason(self.abandoned_at))
+                        results.append(result)
+                        if on_case:
+                            on_case(result)
+                        continue
                     if self.station_lost:
                         # Already written off: waiting 90 seconds per remaining case would turn
                         # a dead station into a two-hour run.
@@ -1092,6 +1176,7 @@ class SuiteRunner:
                         self.authorization_fallback_cases.append(case.id)
                     if result.status not in ("not_run",):
                         self.station_last_heard_case = case.id
+                        attempted += 1
                         self.station_last_message = _last_station_message(csms)
                     if _station_gone(csms):
                         # A case can be the thing that takes the station away: a Reset, a
@@ -1116,6 +1201,8 @@ class SuiteRunner:
             case_timeout_s=self.case_timeout,
             mode="external",
             station_lost=self.station_lost,
+            instrument_failures=list(self.instrument_failures),
+            abandoned_at=self.abandoned_at,
             config_snapshot_start_sha256=snapshot_start,
             config_snapshot_end_sha256=snapshot_end,
             config_snapshot_unreadable=unreadable_start,
@@ -1205,6 +1292,7 @@ class SuiteRunner:
         started = time.perf_counter()
         status = "pass"
         error: str | None = None
+        instrument: dict | None = None
         checks: list[Check] = []
         suite_errors: list[str] = []
         try:
@@ -1322,6 +1410,13 @@ class SuiteRunner:
         except CaseAborted as exc:
             status = "fail"
             error = f"case could not complete: {exc}"
+        except InstrumentFailure as exc:
+            # Our own instrument failed while this case ran, so the case measured nothing about
+            # the device. Caught before the generic handler: that one asks whether the station is
+            # still there, and this failure has nothing to do with the station.
+            status = "instrument_failed"
+            error = str(exc)
+            instrument = exc.as_dict()
         except Exception as exc:
             if not await _station_still_there(cp, csms):
                 # The station left while this case was running and the case died of it. That is
@@ -1350,9 +1445,16 @@ class SuiteRunner:
             error = ("the station stopped responding: it was not connected when the case ended, so "
                      "the checks this case made are a lower bound and not a verdict")
         if status == "pass" and suite_errors:
-            # A defect in this tool's own CSMS, not a finding about the station.
-            status = "error"
-            error = "the suite's own CSMS sent a message the schema does not allow: " + "; ".join(suite_errors[:3])
+            # A defect in this tool's own CSMS: the instrument that judges the station broke, so
+            # the case is neither a finding about the device nor an error in the case's own code.
+            failure = InstrumentFailure(
+                "the suite's own CSMS",
+                f"answering the station during {case.id}",
+                "it sent a message the schema does not allow: " + "; ".join(suite_errors[:3]),
+            )
+            status = "instrument_failed"
+            error = str(failure)
+            instrument = failure.as_dict()
         if status == "pass" and any(not check.ok for check in checks):
             status = "fail"
         if status == "skip" and any(not check.ok for check in checks):
@@ -1369,6 +1471,8 @@ class SuiteRunner:
         if status == "pass" and not [c for c in checks if not c.name.startswith("note: ")]:
             status = "error"
             error = "case recorded no checks"
+        if status == "instrument_failed" and instrument:
+            self.instrument_failures.append({**instrument, "case": case.id})
         return CaseResult(
             case=case,
             status=status,
@@ -1378,13 +1482,37 @@ class SuiteRunner:
             frames=frames,
             cp_errors=list(getattr(cp, "errors", [])),
             cp_events=_station_events(cp),
+            instrument=instrument,
         )
 
     def _check_payloads(self, case: Case, ctx: CaseContext) -> None:
-        """Every message this case carried, against the document's schemas."""
+        """Every message this case carried, against the document's schemas.
+
+        A raise here is the checker failing, not a finding: the schemas are ours and so is the
+        code that reads them, so it is reported as an instrument failure and never as a case that
+        failed or errored.
+        """
         if not self.payload_sweep or case.skips_payload_check:
             return
-        check_payloads(ctx, case.id.lower())
+        try:
+            check_payloads(ctx, case.id.lower())
+        except Exception as exc:  # noqa: BLE001 - the checker is ours; a raise is an instrument fault
+            raise InstrumentFailure(
+                "the schema store",
+                f"checking the payloads of {case.id}",
+                f"{type(exc).__name__}: {exc}",
+            ) from exc
+
+    def _instruments_keep_failing(self, attempted: int) -> bool:
+        """Whether the run should stop because the suite's own instruments keep failing.
+
+        The floor of ten keeps a short run from abandoning itself on one bad case; past that, a
+        fifth of the cases attempted is an instrument that is not working, and every further case
+        would spend real time measuring nothing.
+        """
+        if attempted < INSTRUMENT_FAILURE_FLOOR:
+            return False
+        return len(self.instrument_failures) * INSTRUMENT_FAILURE_SHARE > attempted
 
     def _station_lost_reason(self) -> str:
         """What a case the run never reached says about why.
@@ -1423,6 +1551,7 @@ class SuiteRunner:
         started = time.perf_counter()
         status = "pass"
         error: str | None = None
+        instrument: dict | None = None
         checks: list[Check] = []
         cp: ReferenceChargePoint | None = None
         frames: list[FrameRecord] = []
@@ -1513,6 +1642,10 @@ class SuiteRunner:
             # action the rig answers 501 for, is a skip with a reason.
             status = "skip"
             error = str(exc)
+        except InstrumentFailure as exc:
+            status = "instrument_failed"
+            error = str(exc)
+            instrument = exc.as_dict()
         except Exception as exc:
             if cp is not None and not await _station_still_there(cp, csms):
                 # Same rule as the external path: a station that left during the case is a
@@ -1556,10 +1689,16 @@ class SuiteRunner:
             await csms.stop()
 
         if status == "pass" and suite_errors:
-            # The suite's own CSMS sent a message its own schema does not allow: that is a
-            # defect in this tool, and calling it a failed case would blame the station.
-            status = "error"
-            error = "the suite's own CSMS sent a message the schema does not allow: " + "; ".join(suite_errors[:3])
+            # The suite's own CSMS sent a message its own schema does not allow: that is a defect
+            # in this tool, so it is an instrument failure, not a case that failed or errored.
+            failure = InstrumentFailure(
+                "the suite's own CSMS",
+                f"answering the station during {case.id}",
+                "it sent a message the schema does not allow: " + "; ".join(suite_errors[:3]),
+            )
+            status = "instrument_failed"
+            error = str(failure)
+            instrument = failure.as_dict()
         if status == "pass" and any(not check.ok for check in checks):
             status = "fail"
         if status == "skip" and any(not check.ok for check in checks):
@@ -1576,6 +1715,8 @@ class SuiteRunner:
         if status == "pass" and not [c for c in checks if not c.name.startswith("note: ")]:
             status = "error"
             error = "case recorded no checks"
+        if status == "instrument_failed" and instrument:
+            self.instrument_failures.append({**instrument, "case": case.id})
         return CaseResult(
             case=case,
             status=status,
@@ -1585,4 +1726,5 @@ class SuiteRunner:
             frames=frames,
             cp_errors=list(getattr(cp, "errors", []) if cp else []),
             cp_events=list(getattr(cp, "events", []) if cp else []),
+            instrument=instrument,
         )

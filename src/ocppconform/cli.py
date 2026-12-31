@@ -674,6 +674,17 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     )
     if faults.enabled():
         print(f"faults: {', '.join(faults.enabled())}")
+    if summary.get("instrument_failed"):
+        # Said out loud on the summary, not left to the report: a reader who sees "N/M cases
+        # passed" has to know that some of the missing ones were never measured at all.
+        print(
+            f"instrument: {summary['instrument_failed']} case(s) measured nothing because the "
+            "suite's own instrument failed: "
+            + "; ".join(
+                f"{entry['instrument']} while {entry['action']}"
+                for entry in result.instrument_failures[:3]
+            )
+        )
     obligation_line = red_by_obligation(result)
     if obligation_line:
         print(obligation_line)

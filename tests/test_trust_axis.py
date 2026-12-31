@@ -155,7 +155,8 @@ class TrustAxisTest(unittest.TestCase):
         from ocppconform.runner import CASE_STATUSES
 
         self.assertEqual(
-            {"pass", "fail", "error", "skip", "not_run", "station_lost"}, set(CASE_STATUSES)
+            {"pass", "fail", "error", "skip", "not_run", "station_lost", "instrument_failed"},
+            set(CASE_STATUSES),
         )
         with self.assertRaises(ValueError):
             CaseResult(case=_passing_case(), status="something_new", duration_s=0.0)

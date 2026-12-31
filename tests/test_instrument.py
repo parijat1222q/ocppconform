@@ -1,0 +1,176 @@
+"""When the suite's own instrument fails, the case measured nothing about the device.
+
+That is not a finding about the device and it is not a case that errored in its own code: it is
+the tool failing to measure, and a run full of it says nothing about the station while looking
+like a run that did. These tests hold the five things the design asks for:
+
+* the exception is raised only by the runner's own measuring code, never by a case;
+* a case whose instrument failed gets its own status, counted apart from errors;
+* the pre-certification report puts it in its own S6 class and says which instrument and which
+  action, so the reader knows the fix is ours;
+* an INCONCLUSIVE verdict keeps the findings the run did make, and the page does not read as if
+  nothing was found;
+* the run stops once the instruments keep failing, and the cases it never reached are not_run
+  with the reason, not skips.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from ocppconform import precert
+from ocppconform.case import Case
+from ocppconform.runner import SuiteRunner
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "ocppconform"
+
+
+def trivial(case_id: str) -> Case:
+    async def run(ctx) -> None:
+        ctx.check(f"{case_id}: the case ran", True, "")
+
+    return Case(id=case_id, title=case_id, part6=case_id, purpose="", run=run, block="T")
+
+
+def runner_with_payload_sweep() -> SuiteRunner:
+    runner = SuiteRunner(case_timeout=10)
+    runner.payload_sweep = True
+    return runner
+
+
+class OnlyMeasuringCodeRaisesItTest(unittest.TestCase):
+    """The class has to mean "our instrument", or it becomes a way to file anything as ours."""
+
+    def test_no_case_module_raises_it(self) -> None:
+        offenders = []
+        for path in SRC.rglob("*.py"):
+            relative = path.relative_to(SRC)
+            if relative.parts[0] in ("cases", "cases16", "cases21") and "InstrumentFailure" in path.read_text():
+                offenders.append(str(relative))
+        self.assertEqual([], offenders, "a case may not raise the instrument failure")
+
+    def test_the_report_does_not_raise_it(self) -> None:
+        # precert reads the status a run recorded; it never decides that an instrument failed.
+        self.assertNotIn("InstrumentFailure", (SRC / "precert.py").read_text())
+
+    def test_the_runner_raises_it(self) -> None:
+        self.assertIn("InstrumentFailure", (SRC / "runner.py").read_text())
+        self.assertIn("class InstrumentFailure", (SRC / "instrument.py").read_text())
+
+
+class InstrumentFailureStatusTest(unittest.TestCase):
+    def test_a_case_whose_instrument_failed_is_counted_apart_from_errors(self) -> None:
+        runner = runner_with_payload_sweep()
+        with mock.patch("ocppconform.runner.check_payloads", side_effect=RuntimeError("schema store is gone")):
+            result = asyncio.run(runner.run([trivial("TC_T_01_CS")]))
+
+        case = result.cases[0]
+        self.assertEqual("instrument_failed", case.status)
+        self.assertEqual("the schema store", case.instrument["instrument"])
+        self.assertIn("checking the payloads of TC_T_01_CS", case.instrument["action"])
+        summary = result.summary
+        self.assertEqual(1, summary["instrument_failed"])
+        self.assertEqual(0, summary["errors"], "an instrument failure is not an error of the case")
+        self.assertEqual(0, summary["failed"])
+        # The run is not a pass and not a red: it cannot say what the device did.
+        self.assertEqual("untrusted", result.verdict)
+        self.assertIn("the suite's own instrument failed", " ".join(result.untrusted_reasons))
+        self.assertEqual(1, len(result.instrument_failures))
+        self.assertEqual("TC_T_01_CS", result.instrument_failures[0]["case"])
+
+
+class InstrumentInTheReportTest(unittest.TestCase):
+    """The page has to name the instrument and the action, or the reader opens the wrong log."""
+
+    def _run(self, out: pathlib.Path) -> None:
+        script = """
+import sys
+from unittest import mock
+from ocppconform.cli import main
+
+with mock.patch("ocppconform.runner.check_payloads", side_effect=RuntimeError("schema store is gone")):
+    sys.exit(main(["run", "--case", "TC_B_06_CS", "--out", sys.argv[1], "--quiet"]))
+"""
+        import os
+
+        env = dict(os.environ, PYTHONPATH=str(SRC.parent))
+        completed = subprocess.run(
+            [sys.executable, "-c", script, str(out)],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300,
+        )
+        self.assertNotEqual(0, completed.returncode, completed.stdout[-2000:] + completed.stderr[-2000:])
+
+    def test_the_s6_class_and_the_sentence_name_the_instrument(self) -> None:
+        out = pathlib.Path(tempfile.mkdtemp()) / "report"
+        self._run(out)
+        document = json.loads((out / "suite.json").read_text(encoding="utf-8"))
+        self.assertEqual("untrusted", document["verdict"])
+
+        report = precert.build(str(out))
+        page = precert.render_markdown(report)
+        entries = report["S6"]["classes"]["instrument_failed"]
+        self.assertEqual(1, len(entries), report["S6"]["classes"])
+        self.assertEqual("the schema store", entries[0]["instrument"])
+        self.assertIn("checking the payloads of TC_B_06_CS", entries[0]["action"])
+        # The sentence says which instrument, which action and which case, and that the run has
+        # to be repeated - because the fix is ours, not the station's.
+        self.assertIn("the suite's own instrument failed", report["instrument_sentence"])
+        self.assertIn("the schema store", report["instrument_sentence"])
+        self.assertIn("TC_B_06_CS", report["instrument_sentence"])
+        self.assertIn("until it is repeated", report["instrument_sentence"])
+        self.assertIn(report["instrument_sentence"], page)
+
+    def test_an_inconclusive_verdict_does_not_erase_the_findings(self) -> None:
+        out = pathlib.Path(tempfile.mkdtemp()) / "report"
+        self._run(out)
+        report = precert.build(str(out))
+        self.assertEqual("INCONCLUSIVE", report["S1"]["verdict"])
+        self.assertIn("instrument", report["S1"]["verdict_reason"])
+        # The one case that did run is still counted, and the page does not claim everything was
+        # measured or that nothing was found.
+        self.assertGreaterEqual(report["S1"]["counts"]["instrument_failed"], 1)
+        page = precert.render_markdown(report)
+        self.assertNotIn("Nothing: every selected case was measured.", page)
+
+
+class InstrumentStopThresholdTest(unittest.TestCase):
+    """A fifth of the cases attempted, once ten have been attempted, and the run gives up."""
+
+    def test_the_threshold_is_a_fifth_of_ten_or_more(self) -> None:
+        runner = runner_with_payload_sweep()
+        runner.instrument_failures = [{"instrument": "x", "action": "y", "case": "c"}] * 2
+        self.assertFalse(runner._instruments_keep_failing(9), "the floor of ten is a floor")
+        self.assertFalse(runner._instruments_keep_failing(10), "two in ten is not over a fifth")
+        runner.instrument_failures.append({"instrument": "x", "action": "y", "case": "c"})
+        self.assertTrue(runner._instruments_keep_failing(10), "three in ten is over a fifth")
+
+    def test_the_run_abandons_and_the_rest_are_not_run(self) -> None:
+        runner = runner_with_payload_sweep()
+        cases = [trivial(f"TC_T_{index:02d}_CS") for index in range(1, 13)]
+        with mock.patch("ocppconform.runner.check_payloads", side_effect=RuntimeError("schema store is gone")):
+            result = asyncio.run(runner.run(cases))
+
+        statuses = [case.status for case in result.cases]
+        self.assertEqual("instrument_failed", statuses[0])
+        self.assertIn("not_run", statuses)
+        first_not_run = statuses.index("not_run")
+        self.assertEqual(10, first_not_run, "the run stops at the case after the tenth attempt")
+        self.assertTrue(all(status == "not_run" for status in statuses[first_not_run:]), statuses)
+        abandoned = result.cases[first_not_run]
+        self.assertIn("the instrument failed repeatedly; run abandoned at case", abandoned.error or "")
+        self.assertIn(abandoned.case.id, abandoned.error or "")
+        self.assertEqual(abandoned.case.id, result.abandoned_at)
+        # Never a skip: a skip says the case does not apply, and this one was never asked.
+        self.assertNotIn("skip", statuses)
+
+
+if __name__ == "__main__":
+    unittest.main()

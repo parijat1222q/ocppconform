@@ -109,6 +109,9 @@ def _counts(suite: dict) -> dict:
         "not_run": summary.get("not_run", 0),
         # The station stopped responding during a case: a finding about the device, not our error.
         "station_lost": summary.get("station_lost", 0),
+        # One of the suite's own instruments failed while a case ran: the case measured nothing
+        # about the device, and the fix is ours.
+        "instrument_failed": summary.get("instrument_failed", 0),
     }
 
 
@@ -221,7 +224,26 @@ def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
     if counts["total"] == 0 or (counts["run"] == 0 and counts["skipped"] == counts["total"]):
         return "NOT RUN", "no case ran"
     if counts["failed"] or counts["errors"]:
-        return "FAIL", f"{counts['failed']} case(s) failed and {counts['errors']} errored"
+        # A real failure stays a failure: an instrument that also broke does not erase what the
+        # run did measure, it only says how much of the rest to distrust.
+        reason = f"{counts['failed']} case(s) failed and {counts['errors']} errored"
+        if counts.get("instrument_failed"):
+            reason += (
+                f"; {counts['instrument_failed']} more measured nothing because the suite's own "
+                "instrument failed"
+            )
+        return "FAIL", reason
+    if counts.get("instrument_failed"):
+        named = "; ".join(
+            f"{entry.get('instrument')} while {entry.get('action')}"
+            for entry in (suite.get("instrument_failures") or [])[:3]
+        )
+        return (
+            "INCONCLUSIVE",
+            f"{counts['instrument_failed']} case(s) measured nothing because the suite's own "
+            f"instrument failed ({named}), so the run cannot be read as a statement about the "
+            "device until it is repeated",
+        )
     if "failed" in states:
         named = "; ".join(g["gate"] for g in gates if g["state"] == "failed")
         return "INCONCLUSIVE", f"the run was green but broke a continuity requirement: {named}"
@@ -498,10 +520,22 @@ def _not_tested(suite: dict) -> dict:
         "excluded_by_pics": [],
         "timeout": [],
         "station_lost": [],
+        "instrument_failed": [],
         "harness_error": [],
     }
     not_run = {(entry.get("case") if isinstance(entry, dict) else entry) for entry in suite.get("not_run") or []}
     for case in suite.get("cases") or []:
+        if case.get("status") == "instrument_failed":
+            # Not a skip: nothing about this case was measured, and the reason is our instrument.
+            instrument = case.get("instrument") or {}
+            classes["instrument_failed"].append({
+                "case": case.get("id"),
+                "reason": case.get("error") or "an instrument of the suite failed",
+                "instrument": instrument.get("instrument"),
+                "action": instrument.get("action"),
+                "bench_action": None,
+            })
+            continue
         if case.get("status") != "skip":
             continue
         reason = (case.get("error") or case.get("notes") or "").lower()
@@ -663,6 +697,21 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
             + (f"; the {never} cases after it did not run" if never else "")
             + ". Nothing after that point was measured."
         )
+    # The sentence a client reads when the suite's own instrument failed: which instrument, what
+    # it was doing, and which case it cost. It names the instrument because the reader's next
+    # move is to fix or reinstall ours, not to open the station's logs.
+    broken = [case for case in suite.get("cases") or [] if case.get("status") == "instrument_failed"]
+    instrument_sentence = ""
+    if broken:
+        first = broken[0]
+        detail = first.get("instrument") or {}
+        never = counts.get("instrument_failed", len(broken))
+        instrument_sentence = (
+            f"{never} case(s) measured nothing because the suite's own instrument failed: "
+            f"{detail.get('instrument', 'an instrument')} while "
+            f"{detail.get('action', 'measuring')} (first at {first.get('id')}). "
+            "The run cannot be read as a statement about the device until it is repeated."
+        )
     mode = (suite.get("run") or {}).get("mode") or "unknown"
     station = (suite.get("run") or {}).get("station") or {}
     vendor = str(station.get("vendor_name") or "").lower()
@@ -736,6 +785,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
         "S4": {"cases": _case_rows(suite)},
         "S5": _defects(suite),
         "station_lost_sentence": station_lost_sentence,
+        "instrument_sentence": instrument_sentence,
         "S6": _not_tested(suite),
         "S7": _fault_matrix(
             run_dir, Path(fault_matrix) if fault_matrix else None, (suite.get("run") or {}).get("tool_commit")
@@ -879,6 +929,9 @@ def render_markdown(report: dict) -> str:
     if report.get("station_lost_sentence"):
         add(f"**{report['station_lost_sentence']}**")
         add("")
+    if report.get("instrument_sentence"):
+        add(f"**{report['instrument_sentence']}**")
+        add("")
     add("## S6. Not tested")
     add("")
     add(report["S6"]["header"])
@@ -908,6 +961,12 @@ def render_markdown(report: dict) -> str:
         for entry in entries:
             action = f" [needs: {entry['bench_action']}]" if entry.get("bench_action") else ""
             add(f"- {entry['case']}{action}: {entry['reason']}")
+        if name == "instrument_failed":
+            add(
+                "These cases measured nothing because an instrument of the suite failed, not "
+                "because the device did anything. Nothing here is a finding about the device; the "
+                "run has to be repeated after the instrument is fixed."
+            )
         if name == "device_prerequisite_not_met":
             add(
                 "These cases are written for a station without a capability this device reports. "
