@@ -7,7 +7,13 @@ import traceback
 from typing import Any
 
 from .case import Case
-from .runner import CaseResult
+from .instrument import instrument_of
+from .runner import (
+    INSTRUMENT_FAILURE_FLOOR,
+    INSTRUMENT_FAILURE_SHARE,
+    CaseResult,
+    _abandoned_reason,
+)
 from .case16 import Case16Context, Case16Failed, CASES16
 from .filestore import FileServer
 from . import tls
@@ -49,6 +55,7 @@ async def run_case16(
     ctx = Case16Context(cp=cp, csms=csms, case=case, files=files)
     status = "pass"
     error: str | None = None
+    instrument: dict | None = None
     try:
         await csms.start()
         try:
@@ -71,9 +78,17 @@ async def run_case16(
         status = "error"
         error = f"precondition not met: {exc}"
     except Exception as exc:  # noqa: BLE001 - a case failure is data, not a crash
-        status = "error"
-        error = f"{type(exc).__name__}: {exc}"
-        traceback.print_exc()
+        failure = instrument_of(exc, case.id)
+        if failure is not None:
+            # A raise out of the 1.6 schema checker is our instrument failing, not the case's own
+            # code: the case measured nothing about the station.
+            status = "instrument_failed"
+            error = str(failure)
+            instrument = failure.as_dict()
+        else:
+            status = "error"
+            error = f"{type(exc).__name__}: {exc}"
+            traceback.print_exc()
     finally:
         try:
             await cp.close()
@@ -83,7 +98,10 @@ async def run_case16(
     duration = time.perf_counter() - started
     if status == "pass" and any(not check.ok for check in ctx.checks):
         status = "fail"
-    return CaseResult(case=case, status=status, duration_s=duration, checks=ctx.checks, error=error)
+    return CaseResult(
+        case=case, status=status, duration_s=duration, checks=ctx.checks, error=error,
+        instrument=instrument,
+    )
 
 
 async def run16(
@@ -95,8 +113,21 @@ async def run16(
     files_host: str = "127.0.0.1",
 ) -> list[CaseResult]:
     results = []
+    attempted = 0
+    abandoned_at: str | None = None
     for case in cases:
-        result = await run_case16(case, case_timeout=case_timeout, faults=faults, files_host=files_host)
+        if abandoned_at or _instruments_keep_failing(results, attempted):
+            if not abandoned_at:
+                abandoned_at = case.id
+                failures = sum(1 for r in results if r.status == "instrument_failed")
+                reason = _abandoned_reason(case.id, failures=failures, attempted=attempted)
+            else:
+                reason = _abandoned_reason(abandoned_at)
+            result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[], error=reason)
+        else:
+            result = await run_case16(case, case_timeout=case_timeout, faults=faults, files_host=files_host)
+            if result.status not in ("skip", "not_run"):
+                attempted += 1
         results.append(result)
         if on_case:
             on_case(result)
@@ -130,6 +161,18 @@ def find16(patterns: list[str] | None) -> list[Case]:
 
 def _noop(*_args: Any, **_kwargs: Any) -> None:  # pragma: no cover - placeholder
     return None
+
+def _instruments_keep_failing(results: list, attempted: int) -> bool:
+    """Whether a 1.6 run should stop because the suite's own instruments keep failing.
+
+    The same rule the 2.x runner applies, kept here because the 1.6 loop is its own: past ten
+    attempted cases, more than a fifth failing means the rest would measure nothing.
+    """
+    if attempted < INSTRUMENT_FAILURE_FLOOR:
+        return False
+    failures = sum(1 for result in results if result.status == "instrument_failed")
+    return failures * INSTRUMENT_FAILURE_SHARE > attempted
+
 
 async def run_external16(
     cases: list[Case],
@@ -214,7 +257,21 @@ async def run_external16(
         # the station before it runs and put back afterwards, so a case reads the station it
         # names rather than one still carrying the last case's settings.
         baseline = await _read_configuration16(csms) if cases else {}
+        attempted = 0
+        abandoned_at: str | None = None
         for case in cases:
+            if abandoned_at or _instruments_keep_failing(results, attempted):
+                if not abandoned_at:
+                    abandoned_at = case.id
+                    failures = sum(1 for r in results if r.status == "instrument_failed")
+                    reason = _abandoned_reason(case.id, failures=failures, attempted=attempted)
+                else:
+                    reason = _abandoned_reason(abandoned_at)
+                result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[], error=reason)
+                results.append(result)
+                if on_case:
+                    on_case(result)
+                continue
             if getattr(case, "csms16_config", None) or getattr(case, "csms16_tls", None):
                 # A case that scripts this CSMS's answers or its TLS profile is written for
                 # the suite's own CSMS. One CSMS serves the whole external run, so those
@@ -268,6 +325,7 @@ async def run_external16(
             ctx = Case16Context(cp=cp, csms=csms, case=case, files=files16)
             status = "pass"
             error: str | None = None
+            instrument: dict | None = None
             case_started = time.perf_counter()
             try:
                 if setup_error is not None:
@@ -287,12 +345,23 @@ async def run_external16(
                 status = "skip"
                 error = str(exc)
             except Exception as exc:  # noqa: BLE001 - a case failure is data, not a crash
-                status = "error"
-                error = f"{type(exc).__name__}: {exc}"
+                failure = instrument_of(exc, case.id)
+                if failure is not None:
+                    status = "instrument_failed"
+                    error = str(failure)
+                    instrument = failure.as_dict()
+                else:
+                    status = "error"
+                    error = f"{type(exc).__name__}: {exc}"
             duration = time.perf_counter() - case_started
             if status == "pass" and any(not check.ok for check in ctx.checks):
                 status = "fail"
-            result = CaseResult(case=case, status=status, duration_s=duration, checks=ctx.checks, error=error)
+            result = CaseResult(
+                case=case, status=status, duration_s=duration, checks=ctx.checks, error=error,
+                instrument=instrument,
+            )
+            if status not in ("skip", "not_run"):
+                attempted += 1
             results.append(result)
             if on_case:
                 on_case(result)

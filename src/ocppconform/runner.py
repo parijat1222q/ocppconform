@@ -317,6 +317,28 @@ class SuiteResult:
             [str(entry.get("id") or "") for entry in self.not_run],
         )
 
+    def __post_init__(self) -> None:
+        """Derive the instrument failures from the cases when the builder did not carry them.
+
+        Every path that builds a SuiteResult - the 2.x runner, the 1.6 runner, a test - gets
+        them this way, so a new run path cannot forget to record one and report a run full of
+        instrument failures as a clean sheet.
+        """
+        if not self.instrument_failures:
+            self.instrument_failures = [
+                {**(case.instrument or {}), "case": case.case.id}
+                for case in self.cases
+                if case.status == "instrument_failed" and case.instrument
+            ]
+        if self.abandoned_at is None:
+            # The 1.6 loop reports the abandonment through the case that carries it, because
+            # run16 returns results and not a run. The sentence is ours, so the coupling is
+            # explicit rather than a guess about someone else's text.
+            for case in self.cases:
+                if case.status == "not_run" and (case.error or "").startswith(_ABANDONED_HERE):
+                    self.abandoned_at = case.case.id
+                    break
+
     @property
     def summary(self) -> dict:
         statuses = [c.status for c in self.cases]
@@ -628,6 +650,11 @@ INSTRUMENT_FAILURE_FLOOR = 10
 INSTRUMENT_FAILURE_SHARE = 5
 
 
+#: How the case the threshold crossed at opens its reason. Shared so the run can find that case
+#: again without parsing a sentence it did not write.
+_ABANDONED_HERE = "the instrument had failed"
+
+
 def _abandoned_reason(abandoned_at: str, *, failures: int | None = None, attempted: int | None = None) -> str:
     """What a case the run gave up on says about why.
 
@@ -640,7 +667,7 @@ def _abandoned_reason(abandoned_at: str, *, failures: int | None = None, attempt
     """
     if failures is not None and attempted is not None:
         return (
-            f"the instrument had failed {failures} times in the {attempted} cases before this one, "
+            f"{_ABANDONED_HERE} {failures} times in the {attempted} cases before this one, "
             "so the run was abandoned here. This case was not run."
         )
     return f"the run was abandoned at {abandoned_at}. This case was not run."

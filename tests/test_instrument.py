@@ -310,3 +310,64 @@ class TheBoundaryTest(unittest.TestCase):
         self.assertEqual(0, result.summary["instrument_failed"])
         self.assertEqual(0, result.summary["errors"])
         self.assertEqual([], result.instrument_failures)
+
+
+class NoHandlerFilesACaseWithoutAskingTest(unittest.TestCase):
+    """The shape that produced the 1.6 gap: a try/except that files a case as "error" without
+    asking where the exception came from.
+
+    runner16 had its own handler, the instrument class only reached runner.py, and twelve 1.6
+    cases were filed as the case's own code failing while the checker was broken. A fourth run
+    path would do the same, so the rule is mechanical rather than remembered: any handler in the
+    package that sets ``status = "error"`` must call ``instrument_of`` in that handler.
+    """
+
+    def test_every_handler_that_files_a_case_as_an_error_asks_where_it_came_from(self) -> None:
+        import ast
+
+        offenders = []
+        for path in SRC.rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Try):
+                    continue
+                for handler in node.handlers:
+                    # Only a handler that catches everything can swallow an instrument failure by
+                    # accident: asyncio.TimeoutError and a case's own "precondition not met" are
+                    # known conditions, and they are not our instrument raising.
+                    catches_everything = handler.type is None or (
+                        isinstance(handler.type, ast.Name)
+                        and handler.type.id in ("Exception", "BaseException")
+                    )
+                    if not catches_everything:
+                        continue
+                    if any(isinstance(statement, ast.Raise) for statement in handler.body):
+                        # A handler that raises is not swallowing: it turns the exception into a
+                        # named condition the outer handler reports.
+                        continue
+                    files_error = any(
+                        isinstance(statement, ast.Assign)
+                        and any(
+                            isinstance(target, ast.Name) and target.id == "status"
+                            for target in statement.targets
+                        )
+                        and isinstance(statement.value, ast.Constant)
+                        and statement.value.value == "error"
+                        for statement in handler.body
+                    )
+                    if not files_error:
+                        continue
+                    asks = any(
+                        isinstance(call, ast.Call)
+                        and isinstance(call.func, ast.Name)
+                        and call.func.id == "instrument_of"
+                        for statement in handler.body
+                        for call in ast.walk(statement)
+                    )
+                    if not asks:
+                        offenders.append(f"{path.relative_to(SRC)}:{handler.lineno}")
+        self.assertEqual(
+            [], offenders,
+            "a handler that files a case as an error must ask instrument_of whether our own "
+            "instrument raised",
+        )

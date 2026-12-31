@@ -57,6 +57,7 @@ ACTION_WORDS = {
     "check_station_payloads": "checking the payloads",
     "check_csms_payloads": "checking the payloads",
     "_violations": "checking the payloads",
+    "violations": "checking the payloads",
     "_message_name": "reading the message names",
 }
 
