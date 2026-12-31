@@ -195,3 +195,40 @@ class InstalledMonitorIdTest(unittest.TestCase):
         from ocppconform.cases.n_monitoring import _installed_monitor_id
 
         self.assertEqual(_installed_monitor_id([{"status": "Accepted", "id": 7}]), 7)
+
+
+class MonitoringPrerequisiteTest(unittest.TestCase):
+    """Every N-block case that declares the monitoring prerequisite has to check it.
+
+    A station that does not implement device model monitoring failed seven checks in TC_N_01_CS
+    instead of skipping: the table says the requirement does not reach it, so the report must not
+    judge it on that requirement. The read is one call per case, and this keeps it in every case
+    that declares the premise, including the ones written later.
+    """
+
+    def test_every_case_that_declares_the_premise_reads_it(self):
+        import ast
+        import inspect
+        import pathlib
+
+        from ocppconform.cases import n_monitoring
+
+        source = pathlib.Path(inspect.getfile(n_monitoring)).read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        lines = source.splitlines()
+        declared = 0
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.AsyncFunctionDef):
+                continue
+            start = min([d.lineno for d in node.decorator_list] or [node.lineno])
+            decorators = "\n".join(lines[start - 1:node.lineno - 1])
+            if "implements device model monitoring" not in decorators:
+                continue
+            declared += 1
+            body = ast.get_source_segment(source, node) or ""
+            self.assertIn(
+                "_require_monitoring(ctx)",
+                body,
+                f"{node.name} declares the monitoring prerequisite but never reads it",
+            )
+        self.assertGreater(declared, 20, "the sweep found more than twenty such cases")

@@ -975,7 +975,12 @@ def _same_value(current: object, wanted: str) -> bool:
 
 
 async def require_capability(
-    ctx: CaseContext, component: str, variable: str, instance: str | None = None
+    ctx: CaseContext,
+    component: str,
+    variable: str,
+    instance: str | None = None,
+    *,
+    marker: str | None = None,
 ) -> str:
     """Read a capability variable and skip the case when the station does not have it.
 
@@ -995,7 +1000,12 @@ async def require_capability(
     status = result.get("attributeStatus")
     name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
     if status != "Accepted" or str(value).strip().lower() in ("", "false", "none", "null"):
-        raise CaseSkipped(f"the station does not support {name}: attributeStatus={status}, value={value!r}")
+        reason = f"the station does not support {name}: attributeStatus={status}, value={value!r}"
+        if marker:
+            # The report classes a skip by this prefix: a table's prerequisite the device does not
+            # meet is a fact about the device, not a defect in the suite.
+            reason = f"{marker}: {reason}"
+        raise CaseSkipped(reason)
     return str(value)
 
 
