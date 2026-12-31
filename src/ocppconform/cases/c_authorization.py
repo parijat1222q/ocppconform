@@ -15,7 +15,7 @@ from dataclasses import replace
 
 from ..authstore import AuthEntry
 from ..case import CaseAborted, CaseContext, case
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import _common as common
 
 BLOCK = "C"
@@ -638,8 +638,13 @@ async def tc_c_57_cs(ctx: CaseContext) -> None:
 async def tc_c_32_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _seed_cache(ctx, ctx.cp.cfg.valid_id_token, "Accepted")
+    boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     await ctx.send("Reset", {"type": "Immediate"})
-    await ctx.settle(1.0)
+    # The case is about what survives a reboot, so the reboot is what it waits for. Against a
+    # station that never reboots, 1.0s of quiet left registration_status at Accepted and the
+    # cache intact, and the case passed a persistence check it never ran.
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     ctx.check_equal("the station is booted again", ctx.cp.registration_status, "Accepted",
         fr="Part 6 TC_C_32_CS, the station is booted again"
     )
@@ -1910,3 +1915,15 @@ async def tc_c_100_cs(ctx: CaseContext) -> None:
     )
 
 
+register(
+    FaultSpec(
+        name="reset_no_reboot_c_32",
+        description=(
+            "Accepts the Reset and never reboots. The cache is read back after the reboot, so a "
+            "station that skips it must fail rather than answer from the connection it never left."
+        ),
+        expected_case="TC_C_32_CS",
+        expected_check="Rebooted: the charge point dialled in again after the reset",
+        station_switch="reset_no_reboot",
+    )
+)

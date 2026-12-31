@@ -1708,6 +1708,8 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("TransactionEvent"))
     statuses_before = len(ctx.cp_calls("StatusNotification"))
+    boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     response = await ctx.send("Reset", {"type": "Immediate"})
     ctx.check_equal(
         "ResetResponse status is Accepted",
@@ -1715,7 +1717,9 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 (2.0.1) Table 38, TC_B_22_CS, step 2: a Reset with type Immediate is answered Accepted",
     )
-    await ctx.settle(0.6)
+    # Step 5 reads the boot reason, so the case has to wait for the boot rather than for 0.6s:
+    # a station slower than the settle failed a check it never had a chance to answer.
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
         "a TransactionEventRequest ends the transaction with triggerReason ResetCommand and stoppedReason ImmediateReset",
@@ -2017,6 +2021,10 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     before = len(ctx.cp_calls("BootNotification"))
+    # Counted before the Reset: a station that ends the transaction as it answers has already
+    # sent the Ended event by the time the response is back, and a count taken after it would
+    # window the event out and read the case's own claim as satisfied.
+    events_before = len(ctx.cp_calls("TransactionEvent"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
     ctx.check_equal(
         "ResetResponse status is Scheduled",
@@ -2025,16 +2033,25 @@ async def tc_b_26_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_B_26_CS, step 2: a Reset with type OnIdle for one EVSE while its transaction "
         "running is answered Scheduled",
     )
-    await ctx.settle(0.4)
-    await common.stop_authorized(ctx)
-    await ctx.settle(0.5)
+    # "Scheduled" means the EVSE waits for the transaction to end, so the absence to read is an
+    # Ended event while it is still running - over the station's window, not over a 0.4s sample
+    # that a station acting at 500ms would pass.
     ctx.check(
-        "the EVSE restarts only after the transaction has ended",
-        ctx.cp.transaction is None,
-        "a transaction is still running",
+        "the EVSE reset waits for the transaction to end",
+        await common.absent(
+            ctx, "TransactionEvent", since=events_before,
+            predicate=lambda payload: payload.get("eventType") == "Ended",
+        ),
+        "a TransactionEvent Ended arrived before the case stopped the transaction",
         fr="Part 6 (2.0.1) TC_B_26_CS, the EVSE restarts only after the transaction has ended"
     )
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), before,
+    await common.stop_authorized(ctx)
+    await common.ev_disconnected(ctx)
+    stayed = await common.no_reboot(ctx, before)
+    ctx.check(
+        "the station does not reboot",
+        stayed,
+        f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after an EVSE reset",
         fr="Part 6 (2.0.1) TC_B_26_CS, the station does not reboot"
     )
 
@@ -2071,7 +2088,10 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_B_27_CS, ResetResponse status is Accepted"
     )
-    await ctx.settle(0.5)
+    # An EVSE reset restarts one EVSE, not the station. The absence is read over the station's
+    # silence window: 0.5s of quiet is what a station that reboots at 6s also looks like. The
+    # wait also gives the Ended event below the time it needs to arrive.
+    stayed = await common.no_reboot(ctx, boots)
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
         "a TransactionEventRequest ends the transaction with ResetCommand and ImmediateReset",
@@ -2081,7 +2101,10 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         f"ended={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('stoppedReason')) for e in ended]}",
         fr="Part 6 (2.0.1) TC_B_27_CS, a TransactionEventRequest ends the transaction with ResetCommand and ImmediateReset"
     )
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), boots,
+    ctx.check(
+        "the station does not reboot",
+        stayed,
+        f"{len(ctx.cp_calls('BootNotification')) - boots} boot(s) after an EVSE reset",
         fr="Part 6 (2.0.1) TC_B_27_CS, the station does not reboot"
     )
 
@@ -2148,12 +2171,23 @@ async def tc_b_28_cs(ctx: CaseContext) -> None:
 async def tc_b_29_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
+    # Counted before the Reset, for the same reason as B_26: a station that acts as it answers
+    # has sent the Ended event before the response is back.
+    events_before = len(ctx.cp_calls("TransactionEvent"))
     response = await ctx.send("Reset", {"type": "OnIdle", "evseId": 1})
     ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected",
         fr="Part 6 (2.0.1) TC_B_29_CS, ResetResponse status is Rejected"
     )
-    await ctx.settle(0.3)
-    ctx.check("the transaction keeps running", ctx.cp.transaction is not None, "the transaction was ended",
+    # A Rejected EVSE reset leaves the transaction alone. Reading that over the station's window
+    # rather than a 0.3s sample: a station that ends it late is exactly the station this asserts
+    # against, and ctx.cp.transaction alone would have read the same either way.
+    ctx.check(
+        "the transaction keeps running",
+        await common.absent(
+            ctx, "TransactionEvent", since=events_before,
+            predicate=lambda payload: payload.get("eventType") == "Ended",
+        ),
+        "a TransactionEvent Ended arrived after a Rejected EVSE reset",
         fr="Part 6 (2.0.1) TC_B_29_CS, the transaction keeps running"
     )
 
@@ -2910,5 +2944,46 @@ register(
         expected_case="TC_B_41_CS",
         expected_check="no reboot happens while a transaction is still running",
         station_switch="reset_ignores_second_transaction",
+    )
+)
+
+register(
+    FaultSpec(
+        name="evse_reset_restarts_b_26_201",
+        description=(
+            "Ends the transaction at once on an OnIdle EVSE reset and reboots the station. The case "
+            "asserts the EVSE waits for the transaction to end, and that the station stays up."
+        ),
+        expected_case="TC_B_26_CS",
+        expected_check="the EVSE reset waits for the transaction to end",
+        station_switch="evse_reset_restarts_immediately",
+    )
+)
+
+
+register(
+    FaultSpec(
+        name="evse_reset_reboots_b_27_201",
+        description=(
+            "Restarts the whole station on an Immediate EVSE reset. An EVSE reset restarts one EVSE, "
+            "and the case asserts the station does not reboot."
+        ),
+        expected_case="TC_B_27_CS",
+        expected_check="the station does not reboot",
+        station_switch="evse_reset_restarts_immediately",
+    )
+)
+
+
+register(
+    FaultSpec(
+        name="evse_reset_ends_tx_b_29_201",
+        description=(
+            "Ends the transaction on an EVSE reset it then rejects. The case asserts a Rejected reset "
+            "leaves the transaction running."
+        ),
+        expected_case="TC_B_29_CS",
+        expected_check="the transaction keeps running",
+        station_switch="evse_reset_restarts_immediately",
     )
 )

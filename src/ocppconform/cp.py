@@ -5030,6 +5030,16 @@ class ReferenceChargePoint:
         reset_type = call.payload.get("type")
         evse_id = call.payload.get("evseId")
         if evse_id is not None:
+            if self.faults.on("evse_reset_restarts_immediately"):
+                # An EVSE reset that takes the station down with it, and does it before the
+                # transaction has ended. The status stays what the station would have answered,
+                # so the case reaches the check that this is the wrong part of.
+                for key in [key for key in self.transactions if key[0] == evse_id]:
+                    await self._tx_stop(key, "ResetCommand", "ImmediateReset", charging_state="EVConnected")
+                self._spawn(self._reboot("RemoteReset"), name="cp-reset")
+                if not self.cfg.evse_reset_supported:
+                    return {"status": "Rejected"}
+                return {"status": "Scheduled" if reset_type == "OnIdle" else "Accepted"}
             if not self.cfg.evse_reset_supported and not (
                 self.faults.on("evse_reset_unsupported_but_accepted")
                 or self.faults.on("evse_reset_unsupported_but_scheduled")

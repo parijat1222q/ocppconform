@@ -16,7 +16,7 @@ from dataclasses import replace
 
 from ..case import CaseAborted, CaseContext, case
 from ..device_model import Component
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from ..monitoring import CUSTOM, HARD_WIRED, PRECONFIGURED
 from . import _common as common
 
@@ -1710,16 +1710,16 @@ async def run_n_53_cs(ctx: CaseContext) -> None:
     ctx.check_equal("N53: the monitor is installed", (installed[0] if installed else {}).get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_N_53_CS, the monitor is installed"
     )
+    boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     reset = await ctx.send("Reset", {"type": "Immediate"})
     ctx.check_equal("N53: ResetResponse.status is Accepted", reset.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_N_53_CS, ResetResponse.status is Accepted"
     )
-    boots = ctx.payloads("BootNotification")
-    waited = 0.0
-    while waited < 4.0 and not any(b.get("reason") == "RemoteReset" for b in boots[1:]):
-        await ctx.settle(0.1)
-        waited += 0.1
-        boots = ctx.payloads("BootNotification")
+    # The monitor's persistence is the whole case, so the reboot is what it waits for. The
+    # poll this replaces gave up after 4s and asserted nothing, so a station that never
+    # rebooted answered the report from the process it never restarted and passed.
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     await ctx.settle(0.3)
     await _report(ctx, 5301, criteria=["ThresholdMonitoring"], component_variables=[{"component": component, "variable": {"name": "Power"}}])
     reported = _monitor_report(ctx, 5301, component, "Power")
@@ -2047,3 +2047,17 @@ async def run_n_38_cs(ctx: CaseContext) -> None:
         f"result={first}",
         fr="Part 6 (2.0.1) TC_N_38_CS, the answer names the monitor type and the variable that was refused"
     )
+
+
+register(
+    FaultSpec(
+        name="reset_no_reboot_n_53",
+        description=(
+            "Accepts the Reset and never reboots. The monitor is read back after the reboot, so a "
+            "station that skips it must fail rather than report from the process it never restarted."
+        ),
+        expected_case="TC_N_53_CS",
+        expected_check="Rebooted: the charge point dialled in again after the reset",
+        station_switch="reset_no_reboot",
+    )
+)
