@@ -36,18 +36,32 @@ async def run_a_12_cs(ctx: CaseContext) -> None:
     """Memory state RenewV2GChargingStationCertificate, executed once."""
     await common.booted(ctx)
     report = await ctx.send("GetBaseReport", {"requestId": 12, "reportBase": "FullInventory"})
-    ctx.check_equal("A12: the station accepts a FullInventory report request", report.get("status"), "Accepted")
+    ctx.check_equal(
+        "A12: the station accepts a FullInventory report request",
+        report.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02 SignV2GCertificate, step 1: the CSMS reads the ISO15118Ctrlr.SeccId "
+        "before it triggers a V2G certificate request, and a FullInventory report is how this case reads it",
+    )
     await ctx.settle(0.5)
     secc_ids = _reported_secc_ids(ctx)
     ctx.check(
         "A12: the station reports its ISO15118Ctrlr.SeccId in the report",
         bool(secc_ids),
         f"seccIds={secc_ids} reports={len(ctx.cp_calls('NotifyReport'))}",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02 SignV2GCertificate, step 1 (ISO15118Ctrlr.SeccId is what the CSMS "
+        "reads, and step 2.4 puts it in the CSR's common name)",
     )
     secc_id = secc_ids[0] if secc_ids else ""
 
     trigger = await ctx.send("TriggerMessage", {"requestedMessage": "SignV2GCertificate"})
-    ctx.check_equal("A12: TriggerMessageResponse.status is Accepted", trigger.get("status"), "Accepted")
+    ctx.check_equal(
+        "A12: TriggerMessageResponse.status is Accepted",
+        trigger.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) F06.FR.05: the TriggerMessageResponse says whether the station will send "
+        "the message, and Part 6 TC_A_12_CS runs the Memory State RenewV2GChargingStationCertificate",
+    )
     await ctx.settle(0.4)
 
     requests = ctx.cp_calls("SignCertificate")
@@ -55,6 +69,8 @@ async def run_a_12_cs(ctx: CaseContext) -> None:
         "A12: a SignCertificateRequest follows with certificateType V2GCertificate",
         bool(requests) and (requests[-1].payload or {}).get("certificateType") == "V2GCertificate",
         f"SignCertificateRequests={[f.payload for f in requests]}",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02.FR.13: the certificateType in the SignCertificateRequest names the "
+        "certificate being renewed, and A02 SignV2GCertificate step 2.4 names V2GCertificate",
     )
     if not requests:
         return
@@ -65,24 +81,48 @@ async def run_a_12_cs(ctx: CaseContext) -> None:
     except x509.X509Error as exc:
         ctx.fail("A12: the csr field holds a PEM certificate signing request", str(exc))
         return
-    ctx.check("A12: the csr field holds a PEM certificate signing request", True)
     ctx.check(
-        "A12: the CSR key is elliptic curve, at least 256 bits",
-        csr.key_type == "EC" and csr.key_bits >= 256,
-        f"key is {csr.key_type} {csr.key_bits} bits",
+        "A12: the csr field holds a PEM certificate signing request",
+        True,
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02.FR.03: the public key is sent in the form of a Certificate Signing "
+        "Request, and A00.FR.507 requires PEM encoding",
     )
-    ctx.check_equal("A12: the CSR names the SECC id in its common name", csr.common_name, secc_id)
+    # The document asks for at least 224 bits for an elliptic-curve key (A00.FR.503). This
+    # check used to demand 256, which would fail a conformant station, so it reads the
+    # document's number rather than the one that felt safe.
+    ctx.check(
+        "A12: the CSR key is elliptic curve, at least 224 bits",
+        csr.key_type == "EC" and csr.key_bits >= 224,
+        f"key is {csr.key_type} {csr.key_bits} bits",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A00.FR.503: a key on elliptic curve cryptography is at least 224 bits "
+        "(A00.FR.501 is the 112-bit security floor behind it)",
+    )
+    ctx.check_equal(
+        "A12: the CSR names the SECC id in its common name",
+        csr.common_name,
+        secc_id,
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02 SignV2GCertificate, step 2.4: the csr's CommonName is set to the "
+        "value of SeccId",
+    )
 
     chain = (tls.CERT_DIR / "chain-valid.pem").read_text(encoding="utf-8")
     signed = await ctx.send(
         "CertificateSigned", {"certificateChain": chain, "certificateType": "V2GCertificate"}
     )
-    ctx.check_equal("A12: CertificateSignedResponse.status is Accepted", signed.get("status"), "Accepted")
+    ctx.check_equal(
+        "A12: CertificateSignedResponse.status is Accepted",
+        signed.get("status"),
+        "Accepted",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02 SignV2GCertificate, steps 2.10 and 2.11: the station verifies the "
+        "signed certificate and answers Accepted or Rejected (A02.FR.06)",
+    )
     installed = ctx.cp.installed.get("V2GCertificate") or []
     ctx.check(
         "A12: the station keeps the renewed certificate as a V2G certificate",
         bool(installed),
         f"V2GCertificate={[cert.common_name for cert in installed]}",
+        fr="Part 6 TC_A_12_CS; Part 2 (2025-12-03) A02.FR.15: the station uses the newest certificate it was given, and the "
+        "SignV2GCertificate postcondition is a new client-side certificate installed",
     )
 
 
