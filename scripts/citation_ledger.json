@@ -1,6 +1,4 @@
 {
  "src/ocppconform/cases/k_edition4.py": 109,
- "src/ocppconform/cases/m_edition4.py": 13,
- "src/ocppconform/cases16/schema_checks.py": 1,
- "src/ocppconform/cases21/q_v2x.py": 4
+ "src/ocppconform/cases16/schema_checks.py": 1
 }

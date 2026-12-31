@@ -79,6 +79,16 @@ def uncited_per_file() -> dict[str, int]:
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))
                 if not name.startswith("check"):
                     continue
+                # Only the case's own assertions count. The reference station has methods that
+                # begin with "check" too (check_certificate_status asks the CSMS about OCSP),
+                # and counting those as uncited checks put an action in a citation ledger.
+                target = node.func
+                if not (
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.value, ast.Name)
+                    and target.value.id == "ctx"
+                ):
+                    continue
                 # check_station_payloads and check_schema validate payloads against the
                 # message definitions; they assert nothing about a requirement, so they
                 # carry no citation by design. Counting them as uncited would inflate the
@@ -266,6 +276,9 @@ def _called_names(fn: ast.AST) -> set[str]:
     return names
 
 
+CASE_ID_IN_CITATION = re.compile(r"TC_[A-Z]+_\d+_[A-Z]+")
+
+
 def shared_body_findings() -> list[str]:
     """A shared case body may cite only the single registered case that calls it.
 
@@ -274,9 +287,11 @@ def shared_body_findings() -> list[str]:
     TC_N_63_CS in shared_core_conditional.py). The call edge is the only honest
     evidence for the citation, so it is read from the AST:
 
-    - exactly one registered case calls the body: the body may cite that case;
-    - two or more call it: one citation would stand for several cases, which is
-      the false attribution this whole file exists to prevent, so no citation;
+    - a citation in the body must name every registered case that calls it, and nothing
+      else: the set is derived from the registry at check time, so a body with one name
+      and two callers fails, and a body whose caller set grows fails until its citation
+      grows with it. Refusing the citation instead let a shared body sit uncited forever,
+      which is the same defect as a false PASS wearing different clothes;
     Where the body lives does not matter: a module that also registers a case of
     its own does not change whether one registered case calls this body.
     """
@@ -319,18 +334,20 @@ def shared_body_findings() -> list[str]:
                 continue
             rel = path.relative_to(ROOT)
             names = callers.get(node.name, set())
-            if len(names) != 1:
+            if not names:
                 findings.append(
-                    f"{rel}:{node.lineno}: {node.name} carries a citation but {len(names)} registered cases call it"
-                    f" ({', '.join(sorted(names)) or 'none'})"
+                    f"{rel}:{node.lineno}: {node.name} carries a citation but no registered case calls it"
                 )
-            else:
-                (only,) = tuple(names)
-                for value in cited:
-                    if not isinstance(value, ast.Constant) or only not in str(value.value):
-                        findings.append(
-                            f"{rel}:{node.lineno}: {node.name} cites something other than {only}, the one case that calls it"
-                        )
+                continue
+            for value in cited:
+                text = str(getattr(value, "value", ""))
+                named = set(CASE_ID_IN_CITATION.findall(text))
+                if named != names:
+                    findings.append(
+                        f"{rel}:{node.lineno}: {node.name} cites {sorted(named) or 'no case'}, but the "
+                        f"registered cases that call it are {sorted(names)}; a citation in a shared body "
+                        f"must name every caller exactly"
+                    )
     return findings
 
 

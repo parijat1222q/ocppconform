@@ -288,30 +288,57 @@ async def run_certificate_installation_cs(ctx: CaseContext, *, label: str, actio
         f"{label}: the station sends a Get15118EVCertificateRequest",
         bool(calls),
         f"Get15118EVCertificateRequests={[f.payload for f in calls]}",
+        fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS, step 1: the station sends a Get15118EVCertificateRequest",
     )
     if calls:
         payload = calls[-1].payload or {}
         ctx.check_schema(
             "Get15118EVCertificateRequest", payload, label=f"{label}: the Get15118EVCertificateRequest matches the 2.0.1 schema"
         )
-        ctx.check_equal(f"{label}: the request asks the CSMS for action {action}", payload.get("action"), action)
+        ctx.check_equal(
+            f"{label}: the request asks the CSMS for action {action}",
+            payload.get("action"),
+            action,
+            fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS, step 1 tool validation: action must be Install (M_26, M_27) or "
+            "Update (M_28, M_29), which is the action this case configures",
+        )
     if accepted:
-        ctx.check_equal(f"{label}: the station reports the Accepted answer", result.get("status"), "Accepted")
-        ctx.check_equal(f"{label}: the station installs the contract certificate", result.get("installation"), pnc.ACCEPTED)
+        ctx.check_equal(
+            f"{label}: the station reports the Accepted answer",
+            result.get("status"),
+            "Accepted",
+            fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS, step 2: the CSMS answers Get15118EVCertificate with status Accepted",
+        )
+        ctx.check_equal(
+            f"{label}: the station installs the contract certificate",
+            result.get("installation"),
+            pnc.ACCEPTED,
+            fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS, postcondition: the contract certificate the CSMS returned is installed",
+        )
         before = len(ctx.cp_calls("Authorize"))
         await ctx.cp.present_contract_certificate(emaid=EMAID)
         ctx.check(
             f"{label}: an AuthorizeRequest follows the installation",
             len(ctx.cp_calls("Authorize")) > before,
             f"AuthorizeRequests={[f.payload for f in ctx.cp_calls('Authorize')]}",
+            fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS: the installed contract certificate is what the case then authorizes "
+            "with, so an AuthorizeRequest is the evidence the installation took effect",
         )
     else:
-        ctx.check_equal(f"{label}: the station reports the Failed answer", result.get("status"), "Failed")
+        ctx.check_equal(
+            f"{label}: the station reports the Failed answer",
+            result.get("status"),
+            "Failed",
+            fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS, step 2: the CSMS answers Get15118EVCertificate with status Failed "
+            "(M_27 and M_29 are the refused-installation cases)",
+        )
         await ctx.settle(0.3)
         ctx.check(
             f"{label}: no AuthorizeRequest follows a Failed certificate installation",
             not ctx.cp_calls("Authorize"),
             f"AuthorizeRequests={[f.payload for f in ctx.cp_calls('Authorize')]}",
+            fr="Part 6 (2025-12-03) TC_M_26_CS, TC_M_27_CS, TC_M_28_CS, TC_M_29_CS, step 2: with the installation refused there is no contract certificate "
+            "to authorize with, so no AuthorizeRequest follows",
         )
 
 
@@ -432,6 +459,8 @@ async def run_certificate_status_cs(ctx: CaseContext, *, label: str, accepted: b
         f"{label}: the station asks the CSMS for the status of each certificate it holds",
         bool(calls) and len(calls) == len(results) and len(results) >= 2,
         f"{len(calls)} GetCertificateStatusRequest(s) for {len(results)} certificate(s)",
+        fr="Part 6 (2025-12-03) TC_M_24_CS, TC_M_25_CS, step 1: GetCertificateStatusRequest, repeated for the V2G leaf, subCA1 "
+        "and subCA2, which is why there is one request per certificate the station holds",
     )
     if calls:
         ctx.check_schema(
@@ -446,23 +475,31 @@ async def run_certificate_status_cs(ctx: CaseContext, *, label: str, accepted: b
             f"{label}: every request names a certificate serial number",
             all(serials),
             f"serialNumbers={serials}",
+            fr="Part 6 (2025-12-03) TC_M_24_CS, TC_M_25_CS, step 1: ocspRequestData names the certificate whose status is asked "
+            "for, so every request carries its serial number",
         )
     if accepted:
         ctx.check(
             f"{label}: the station records the Accepted status for every certificate",
             bool(results) and all(item["status"] == "Accepted" for item in results),
             f"statuses={results}",
+            fr="Part 6 (2025-12-03) TC_M_24_CS, TC_M_25_CS, step 2: GetCertificateStatusResponse with status Accepted and an "
+            "ocspResult, for every certificate the station asked about",
         )
     else:
         ctx.check(
             f"{label}: the station records the Failed answer it was given",
             bool(results) and all(item["status"] == "Failed" for item in results),
             f"statuses={results} cp_statuses={ctx.cp.certificate_statuses}",
+            fr="Part 6 (2025-12-03) TC_M_24_CS, TC_M_25_CS, step 2: the CSMS answers with status Failed and omits ocspResult, and "
+            "the station records that answer rather than treating it as a success",
         )
         ctx.check(
             f"{label}: the station stays connected after a Failed certificate status",
             ctx.cp.online,
             f"online={ctx.cp.online} errors={ctx.cp.errors[-3:]}",
+            fr="Part 6 (2025-12-03) TC_M_24_CS, TC_M_25_CS, step 2: a Failed status is an answer, not a connection failure, so the "
+            "station stays connected after it",
         )
 
 

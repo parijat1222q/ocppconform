@@ -124,6 +124,14 @@ def uncited_in(path: pathlib.Path) -> list[dict]:
         name = getattr(call.func, "attr", getattr(call.func, "id", ""))
         if not name.startswith("check") or name in EXEMPT:
             continue
+        # Only the case's own assertions: the reference station has methods that begin with
+        # "check" too, and the ratchet's count is the one this tool must equal.
+        if not (
+            isinstance(call.func, ast.Attribute)
+            and isinstance(call.func.value, ast.Name)
+            and call.func.value.id == "ctx"
+        ):
+            continue
         if any(keyword.arg == "fr" for keyword in call.keywords):
             continue
         function = owner.get(id(call), "")
