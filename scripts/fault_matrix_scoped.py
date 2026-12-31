@@ -82,6 +82,18 @@ def select(protocol: str, base: str, cap: int) -> tuple[list[str], list[str], li
         spec = catalogue[name]
         if spec.expected_case in touched_ids:
             chosen.append(name)
+    # A file in a case directory that declares no case id is a shared helper, not a case: its
+    # change moves every case that calls it, and matching by case id cannot see that. It is the
+    # same situation as a change to the station, so it gets the same answer - the dispatch is the
+    # verdict - and saying so is better than a green that measured three unrelated faults.
+    helpers = [p for p in case_files if not _case_ids_in(ROOT / p)]
+    if helpers:
+        notes.append(
+            "this commit changed a shared case helper ("
+            + ", ".join(helpers)
+            + "), so any case that calls it could have moved; the full matrix on the dispatch is "
+            "the verdict and this job only ran the core"
+        )
     # A change to the station or the fault machinery can move any fault, so the whole matrix is
     # the dispatch's job; the core still runs here.
     if any(p.endswith(("faults.py", "cp.py", "cp21.py", "case.py", "case16.py")) for p in changed):
