@@ -4915,6 +4915,28 @@ class ReferenceChargePoint:
             started_offline=not self.online,
         )
         self.transactions[key] = transaction
+        carried = call.payload.get("chargingProfile")
+        if (
+            carried
+            and self.device_model.get_bool("SmartChargingCtrlr", "Enabled")
+            and not self.faults.on("remote_start_profile_not_stored")
+        ):
+            # Only a station that supports smart charging holds it: K_38 is the case where the
+            # station does not, and there the profile in the remote start must be ignored.
+            # A profile carried by the remote start is one the station now holds: the table's step 1
+            # sets it and step 10 asks the station to report "the Charging Profile set at step 1"
+            # when the CSMS asks for it by id. Nothing here used to store it, so the station answered
+            # NoProfiles for a profile it had been given, and any case reading it read nothing.
+            stored = dict(carried)
+            profile_id = stored.get("id")
+            if profile_id is None:
+                profile_id = max(self.charging_profiles, default=0) + 1
+                stored["id"] = profile_id
+            stored["evseId"] = evse_id
+            stored.setdefault("stackLevel", 0)
+            stored["transactionId"] = transaction.transaction_id
+            self.charging_profiles[profile_id] = stored
+            self.profile_installed_at[profile_id] = datetime.now(timezone.utc)
         if self.faults.on("remote_start_no_event"):
             return {"status": "Accepted", "transactionId": transaction.transaction_id}
         self._spawn(self._remote_start(key, remote_start_id, token), name="cp-remote-start")
