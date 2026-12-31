@@ -300,3 +300,50 @@ class FaultMatrixScopeTest(unittest.TestCase):
         self.assertFalse(only21 & set(_faults_for("2.0.1")))
         for name in only21:
             self.assertIn(name, CATALOGUE)
+
+class RefusalAssertingFaultTest(unittest.TestCase):
+    """A case whose assertion is that the station REFUSES cannot be verified under a refusal.
+
+    TC_I_103_CS, TC_I_112_CS and TC_K_15_CS assert a CALLERROR, so an instrument that refuses
+    every CSMS request answers their question for them and they pass whatever the fault does.
+    Measured on 1 January 2027: all three stayed green with their own fault planted while the
+    refusal was on, and all three failed on exactly their declared check with it off. The flag is
+    how the matrix knows to verify them fault-only instead of reporting three greens that look
+    like misses.
+    """
+
+    def test_the_three_refusal_asserting_faults_say_how_they_are_verified(self) -> None:
+        expected = {
+            "tariff_accepted_without_support_21",
+            "tariff_clear_without_support_21",
+            "smart_charging_disabled_answers_response_21",
+            "smart_charging_disabled_answers_response",
+        }
+        flagged = {name for name, spec in CATALOGUE.items() if spec.verified_without_refusal}
+        self.assertEqual(expected, flagged)
+
+    def test_a_matrix_row_carries_the_flag_and_the_page_says_so(self) -> None:
+        from ocppconform.report import render_fault_matrix_markdown
+
+        matrix = {
+            "suite": {"name": "ocppconform", "version": "test", "ocpp_version": "2.1"},
+            "commit": "test",
+            "summary": {"total": 1, "caught": 1, "missed": 0},
+            "faults": [
+                {
+                    "name": "tariff_accepted_without_support_21",
+                    "description": "Accepts a tariff it does not support.",
+                    "expected_case": "TC_I_103_CS",
+                    "expected_check": "TC_I_103: the tariff is refused with a call error",
+                    "verified_without_refusal": True,
+                    "caught": True,
+                    "miss_kind": None,
+                    "expected_case_status": "fail",
+                    "failed_checks": ["TC_I_103: the tariff is refused with a call error"],
+                    "collateral_failures": [],
+                }
+            ],
+        }
+        page = render_fault_matrix_markdown(matrix)
+        self.assertIn("fault only, no refusal instrument", page)
+

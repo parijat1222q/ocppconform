@@ -4117,6 +4117,7 @@ async def run_p_04_cs_21(ctx: CaseContext) -> None:
     assertions=('the call is answered with a CALLERROR NotSupported',),
     fault=FaultSpec(
         name='smart_charging_disabled_answers_response_21',
+        verified_without_refusal=True,
         description='Answers a response status instead of the NotSupported error.',
         expected_case='TC_K_15_CS',
         expected_check='K15: the call is answered with a CALLERROR NotSupported',

@@ -952,14 +952,19 @@ def render_fault_matrix_markdown(matrix: dict) -> str:
         "",
         f"{summary['caught']}/{summary['total']} injected faults were caught by the assertion they were written to trip.",
         "",
-        "| Fault | Expected case | Expected check | Caught | Collateral |",
-        "| --- | --- | --- | --- | --- |",
+        "| Fault | Expected case | Expected check | Caught | Collateral | Verified with |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for row in matrix["faults"]:
         caught = "yes" if row["caught"] else "**NO**"
         collateral = ", ".join(row["collateral_failures"]) or "-"
+        verified = (
+            "fault only, no refusal instrument"
+            if row.get("verified_without_refusal")
+            else "any instrument"
+        )
         lines.append(
-            f"| {row['name']} | {row['expected_case']} | {_md_escape(row['expected_check'])} | {caught} | {collateral} |"
+            f"| {row['name']} | {row['expected_case']} | {_md_escape(row['expected_check'])} | {caught} | {collateral} | {verified} |"
         )
     lines.append("")
     lines.append("## Fault descriptions")

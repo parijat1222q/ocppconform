@@ -41,6 +41,12 @@ class FaultSpec:
     #: of that protocol, so a fault matrix for one document never runs another
     #: document's fault against a case that happens to share its id.
     protocol: str | None = None
+    #: Set when the case's own assertion is that the station REFUSES the request, so a station
+    #: that refuses everything satisfies the case whatever the fault does. Such a fault is
+    #: verified with the fault planted and no refusal instrument: with one on, the matrix would
+    #: report a green that says nothing about the case. Three faults carry it today, all of them
+    #: for a case whose only assertion is a CALLERROR.
+    verified_without_refusal: bool = False
 
 
 #: Populated as the case modules are imported; ``build`` and the CLI read it.

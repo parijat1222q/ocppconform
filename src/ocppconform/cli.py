@@ -1359,6 +1359,7 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
                 "description": spec.description,
                 "expected_case": spec.expected_case,
                 "expected_check": spec.expected_check,
+                "verified_without_refusal": spec.verified_without_refusal,
                 "caught": caught,
             "miss_kind": None if caught else miss_kind,
                 "expected_case_status": expected.status if expected else None,

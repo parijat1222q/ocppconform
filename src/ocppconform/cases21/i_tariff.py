@@ -199,6 +199,7 @@ async def tc_i_100_cs_21(ctx: CaseContext) -> None:
     ),
     fault=FaultSpec(
         name="tariff_accepted_without_support_21",
+        verified_without_refusal=True,
         description="Accepts a tariff although it does no local cost calculation.",
         expected_case="TC_I_103_CS",
         expected_check="TC_I_103: the tariff is refused with a call error",
@@ -653,6 +654,7 @@ async def tc_i_110_cs_21(ctx: CaseContext) -> None:
     ),
     fault=FaultSpec(
         name="tariff_clear_without_support_21",
+        verified_without_refusal=True,
         description="Answers a tariff clear although it does no local cost calculation.",
         expected_case="TC_I_112_CS",
         expected_check="TC_I_112: the clear is refused with a call error",
