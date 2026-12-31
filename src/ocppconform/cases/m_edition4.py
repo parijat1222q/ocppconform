@@ -212,12 +212,13 @@ async def run_m_15_cs(ctx: CaseContext) -> None:
     """The station reports an installed V2G chain, with the certificates under the leaf."""
     await _renew_v2g_certificate(ctx)
     listing = await _installed(ctx, "V2GCertificateChain")
-    ctx.check_equal("M15: GetInstalledCertificateIdsResponse status is Accepted", listing.get("status"), "Accepted")
+    ctx.check_equal("M15: GetInstalledCertificateIdsResponse status is Accepted", listing.get("status"), "Accepted", fr="Part 6 (2025-12-03) TC_M_15_CS, step 1 tool validation: status must be Accepted")
     chain = _chain_for(listing, "V2GCertificateChain")
     ctx.check(
         "M15: the listing names certificateType V2GCertificateChain",
         chain is not None,
         f"types={[c.get('certificateType') for c in listing.get('certificateHashDataChain') or []]}",
+        fr="Part 6 (2025-12-03) TC_M_15_CS, step 1 tool validation: certificateHashDataChain contains an entry whose certificateType is V2GCertificateChain",
     )
     if chain is None:
         return
@@ -226,6 +227,7 @@ async def run_m_15_cs(ctx: CaseContext) -> None:
         "M15: the chain lists the certificates below the leaf in childCertificateHashData",
         bool(children) and all((child or {}).get("serialNumber") for child in children),
         f"childCertificateHashData={children}",
+        fr="Part 6 (2025-12-03) TC_M_15_CS, step 1 tool validation: certificateHashData uses the childCertificateHashData field for the chain below the leaf",
     )
 
 
