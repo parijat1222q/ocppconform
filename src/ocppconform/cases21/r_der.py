@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from ..case import CaseContext
+from ..case import CaseAborted, CaseContext
 from ..cases import _common as common
 from ..faults import FaultSpec, register
 from . import case21

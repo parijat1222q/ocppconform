@@ -14,6 +14,8 @@ model.  The cases call those physical actions and then assert on the wire.
 
 from __future__ import annotations
 
+from typing import Any
+
 import asyncio
 import base64
 import json

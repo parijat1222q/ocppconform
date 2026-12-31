@@ -758,18 +758,14 @@ class MockCSMS:
     async def wait_call(self, action: str, *, timeout: float | None = None) -> rpc.Call:
         try:
             return await self._session().wait_call(action, timeout=timeout)
-        except (rpc.RpcError, ws.ConnectionClosed) as exc:
-            session = self.session
-            if session is not None:
-                _trace_close("csms-wait_call", exc, session, note=f"action={action}")
+        except (rpc.RpcError, ws.ConnectionClosed):
             raise
 
     def drain(self, action: str) -> list[rpc.Call]:
         session = self._session()
         try:
             return session.peer.drain_queue(action)
-        except (rpc.RpcError, ws.ConnectionClosed) as exc:
-            _trace_close("drain", exc, session, note=f"action={action}")
+        except (rpc.RpcError, ws.ConnectionClosed):
             raise
 
     async def send_raw(self, text: str) -> None:

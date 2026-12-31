@@ -140,6 +140,14 @@ if [ "$mode" = "chunk" ]; then
   exit 0
 fi
 
+# Twice in one day a helper was deleted by an edit that removed a block next to it, and both
+# shipped: the code that used the name still imported, because the use sat inside a function,
+# and only a case that reached that line raised. This imports every module and then reports a
+# name a function loads and nothing binds, which is the shape of both defects. Seconds, and it
+# does not depend on which cases somebody happened to run.
+step "every module imports and every name is bound" \
+  python3 scripts/import_sweep.py --undefined --collect
+
 # The gate that has failed twice: the document is generated from the code.
 step "external-coverage table matches the code" \
   python3 scripts/external_coverage.py --check
