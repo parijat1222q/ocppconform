@@ -189,7 +189,12 @@ async def run_n_01_cs(ctx: CaseContext) -> None:
     seq_nos = [report.get("seqNo") for report in reports]
     ctx.check(
         "N01: the pages are numbered from zero and the last one has tbc false",
-        seq_nos == list(range(len(reports))) and reports[-1].get("tbc") in (None, False),
+        # bool(reports) first: an empty list makes the two comparisons below both true and then
+        # indexes nothing, which raised IndexError instead of failing the check. An error is not a
+        # verdict, and a device that answers nothing must read as a failed check, not as our bug.
+        bool(reports)
+        and seq_nos == list(range(len(reports)))
+        and reports[-1].get("tbc") in (None, False),
         f"seqNos={seq_nos} tbc={[report.get('tbc') for report in reports]}",
         fr="Part 6 (2.0.1) TC_N_01_CS, tool validation on the NotifyMonitoringReportRequest: seqNo starts at 0"
         "and the last page has tbc false"
