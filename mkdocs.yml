@@ -66,6 +66,7 @@ nav:
       - Composite-schedule cases: COMPOSITE-SCHEDULE-CASES.md
       - The pre-certification report: PRECERT-REPORT-SPEC.md
       - The premise sweep: CASE-PREMISE-SWEEP.md
+      - The cases that pass a refusing station: REFUSING-PASSES.md
       - What a bench has to do: BENCH.md
       - What a case may assume about the station: STATION-SETUP.md
       - What 1.6 external mode needs: EXTERNAL-16.md
