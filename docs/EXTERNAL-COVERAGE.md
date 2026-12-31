@@ -6,7 +6,7 @@ is a CSMS and nothing more. A case that reads the station's own state cannot run
 runner turns that into a skip. A skip is not a failure, so a run against a real station can
 be green over cases that never ran.
 
-The hole is a handful of shared reads, not 153 separate cases: most rows below are one
+The hole is a handful of shared reads, not 154 separate cases: most rows below are one
 of a few helpers that every case in a block goes through, and the substitute that answers the
 helper answers them all at once.
 
@@ -17,15 +17,15 @@ the rig rows into the list of actions a bench has to be able to perform, so a ma
 read what a charger needs rather than a count.
 
 The number to read is per edition, because the two editions do not register the same cases: an
-Edition 4 (2.1) external run does not run 174 of its 578 cases, and a 2.0.1 run
-does not run 112 of its 423.
+Edition 4 (2.1) external run does not run 175 of its 580 cases, and a 2.0.1 run
+does not run 113 of its 423.
 
-Each is the same rule counted against the cases that edition registers: 153 cases stop
+Each is the same rule counted against the cases that edition registers: 154 cases stop
 at the station's inside, counted at 4 calls deep from the case body, and a further
 21 stop themselves with a reason of their own before they read anything - a
 fault the suite injects, a precondition it cannot set up - and they are deliberately not rows
 here: the station's privacy is not what stops them, and counting the two together is what makes
-a coverage number unreadable. The two buckets are 174 unique case ids across both
+a coverage number unreadable. The two buckets are 175 unique case ids across both
 editions; 62 of those exist only in 2.1 and 0 only in 2.0.1, so the per-edition
 counts do not add up to the union.
 
@@ -34,7 +34,7 @@ suite's own state rather than the station's:
 
 | Read | Cases | Why a substitute cannot prove it |
 | --- | --- | --- |
-| `auth` | 20 | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not |
+| `auth` | 21 | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not |
 | `driver_display` | 15 | partly: messages the CSMS set can be mirrored; text the station shows on its own is not on the wire |
 | `faults` | 10 | partly: the fault set is the suite's own injection state, not something a CSMS reads |
 | `charging_profiles` | 6 | partly: 2.0.1 has no GetChargingProfiles, and the SetChargingProfile calls the run sent prove what the station was told, not what it kept |
@@ -51,7 +51,7 @@ suite's own state rather than the station's:
 | Group | Cases |
 | --- | --- |
 | 1. Wire-derived substitute available | 1 |
-| 2. Partly visible - a decision per case | 78 |
+| 2. Partly visible - a decision per case | 79 |
 | 3. Rig action only - an omission, not a limitation | 74 |
 
 A case that cannot run against a real station is a limitation, not a defect. The cases below
@@ -137,6 +137,7 @@ attribute's judgement without anybody filling a blank by hand.
 | TC_B_25_CS | Reset EVSE - Without ongoing transaction | B | `faults` | partly: the fault set is the suite's own injection state, not something a CSMS reads | 2 |  |
 | TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts - New CSMS Root | B | `roots` | partly: GetInstalledCertificateIds returns the serial and issuer hashes of the installed roots, not the certificates, and the driver has no live view of the store to answer a synchronous read | 2 |  |
 | TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS | B | `roots` | partly: GetInstalledCertificateIds returns the serial and issuer hashes of the installed roots, not the certificates, and the driver has no live view of the store to answer a synchronous read | 2 |  |
+| TC_C_100_CS | Local start transaction - Authorization first - Cable plugin timeout | C | `auth` | partly: AuthCtrlr settings are readable with GetVariables; the cache contents are not | 2 |  |
 | TC_C_105_CS | Payment terminal - authorization rejected | C | `payments`, `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_106_CS | Payment terminal - authorization starts a transaction | C | `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
 | TC_C_107_CS | Payment terminal - authorization starts a transaction | C | `present_payment_token` | rig action `external.py` does not mirror | 3 |  |
