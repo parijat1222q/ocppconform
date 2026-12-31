@@ -1,0 +1,126 @@
+"""Where a case sits in the Part 6 document it comes from, and what that document names.
+
+``part6_anchors.json`` is generated from the published PDFs by
+``scripts/gen_part6_anchors.py``. It is a locator table: for each case id and each
+edition of its document, the page the case starts on, the table number (Edition 3
+numbers its cases by table; Edition 4 and 2.1 do not), and the ``Requirement(s)``
+row of the case itself.
+
+The table exists so a report can say where a case came from without a reader
+having to trust the case's own prose. Two facts it settles that the case cannot:
+
+* the page and table the case is printed at, per edition, and
+* whether the document's ``Requirement(s)`` row names anything at all. A case
+  whose row is empty must say so; it must not borrow a requirement id from a
+  neighbouring case to look complete.
+
+It does not replace the case's own ``requirements`` field: a case may declare a
+different list, and that disagreement is worth seeing rather than smoothing over.
+:func:`requirement_disagreement` returns it.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+PATH = Path(__file__).with_name("part6_anchors.json")
+
+#: The edition each protocol's runs are tested against by default.
+DEFAULT_EDITION = {"2.0.1": 4, "2.1": 2}
+
+#: Case ids the table does not carry, with the reason. A case that is not in the
+#: document cannot have a page; it must be named here rather than passed over.
+NOT_IN_DOCUMENT = {
+    "TC_B_08_CS": (
+        "2.0.1 Edition 4 gives the table number Edition 3 used for this case to a "
+        "CSMS-side case, so the charge-point case is not in the 2025-12-03 list"
+    ),
+    "TC_A_FR25_CS": "a 2.1 extension case: it asserts a requirement the 2.1 document has no case for",
+    "TC_A_112_CS": "from OCA Errata 2026-11 p.28, which is not part of the 2.1 Ed2 document",
+}
+
+
+@lru_cache(maxsize=1)
+def table() -> dict:
+    return json.loads(PATH.read_text(encoding="utf-8"))
+
+
+def editions(protocol: str) -> dict:
+    """The editions the table carries for a protocol, keyed by edition number as text."""
+    document = table()["documents"].get(protocol)
+    return dict(document["editions"]) if document else {}
+
+
+def entry(protocol: str, edition: int | None, case_id: str) -> dict | None:
+    """The table's row for one case in one edition, or None when it has none."""
+    document = table()["documents"].get(protocol)
+    if not document:
+        return None
+    if edition is None:
+        edition = DEFAULT_EDITION.get(protocol)
+    row = document["cases"].get(case_id)
+    if not row:
+        return None
+    return row.get(str(edition))
+
+
+def describe(protocol: str, edition: int | None, case_id: str) -> str | None:
+    """A one-line locator: edition and date, page, and the table where the edition numbers one."""
+    if edition is None:
+        edition = DEFAULT_EDITION.get(protocol)
+    meta = editions(protocol).get(str(edition)) or {}
+    row = entry(protocol, edition, case_id)
+    if row is None:
+        reason = NOT_IN_DOCUMENT.get(case_id)
+        if reason:
+            return f"not in this document: {reason}"
+        return None
+    head = meta.get("title") or f"Edition {edition}"
+    parts = [head]
+    if row.get("table") is not None:
+        parts.append(f"Table {row['table']}")
+    if row.get("page") is not None:
+        parts.append(f"page {row['page']}")
+    return ", ".join(parts)
+
+
+def requirements(protocol: str, edition: int | None, case_id: str) -> list[str] | None:
+    """The Requirement(s) row the document prints for this case.
+
+    None means the table has no row for the case at all; an empty list means the
+    document has the case but its row names no requirement, which a report has to
+    say rather than fill in.
+    """
+    row = entry(protocol, edition, case_id)
+    if row is None:
+        return None
+    return list(row.get("requirements") or [])
+
+
+def _as_set(text: str | None) -> set[str]:
+    if not text:
+        return set()
+    return {part.strip() for part in str(text).replace(";", ",").split(",") if part.strip()}
+
+
+def requirement_disagreement(
+    protocol: str, edition: int | None, case_id: str, declared: str | None
+) -> tuple[list[str], list[str]] | None:
+    """(named by the document but not declared, declared but not named), or None if they agree.
+
+    None also when the table has no row: a case outside the document has nothing to
+    disagree with. A prose value such as "N/a" counts as a declaration of nothing, so
+    it shows up as a disagreement only when the document names something.
+    """
+    named = requirements(protocol, edition, case_id)
+    if named is None:
+        return None
+    declared_set = _as_set(declared)
+    if declared_set == {"N/a"}:
+        declared_set = set()
+    named_set = set(named)
+    if named_set == declared_set:
+        return None
+    return sorted(named_set - declared_set), sorted(declared_set - named_set)

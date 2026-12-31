@@ -11797,13 +11797,15 @@
      "cases": 671,
      "date": "2023-06-30",
      "locator": "table",
-     "pages": 871
+     "pages": 871,
+     "title": "Edition 3 FINAL, 2024-05-06"
     },
     "4": {
      "cases": 675,
      "date": "2025-12-03",
      "locator": "page",
-     "pages": 914
+     "pages": 914,
+     "title": "Edition 4, 2025-12-03"
     }
    }
   },
@@ -20838,7 +20840,8 @@
      "cases": 907,
      "date": "2025-12-03",
      "locator": "page",
-     "pages": 1383
+     "pages": 1383,
+     "title": "Edition 2, 2025-12-03"
     }
    }
   }

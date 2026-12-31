@@ -37,6 +37,7 @@ REQUIREMENT = re.compile(r"\b[A-Z]\d{2}\.FR\.\d+\b")
 PAGE_FOOTER = re.compile(r"^\s*(\d+)/(\d+)\s*$")
 INLINE_FOOTER = re.compile(r"(\d+)/(\d+)\s+Part 6 - Test Cases")
 ED3_TABLE = re.compile(r"^Table (\d+)\.\s+Test Case Id:\s+(TC_[A-Z]+_\d+_[A-Z]+)\s*$")
+EDITION_LINE = re.compile(r"Edition \d+[^\n]*")
 ED4_HEADING = re.compile(r"^(TC_[A-Z]+_\d+_[A-Z]+):\s+\S")
 REQ_LINE = re.compile(r"^Requirement\(s\)\s+(.*)$")
 USE_CASE_LINE = re.compile(r"^Use case Id\(s\)\s+(.*)$")
@@ -51,6 +52,20 @@ def text_of(pdf: Path) -> str:
             stderr=subprocess.PIPE,
         )
         return Path(handle.name).read_text(encoding="utf-8", errors="replace")
+
+
+def edition_title(lines: list[str]) -> str:
+    """The edition line the document prints about itself, e.g. "Edition 3 FINAL, 2024-05-06".
+
+    Read from the document rather than taken from the command line: the file this suite ships
+    was labelled 2023-06-30 for months while the PDF it was generated from is the 2024-05-06
+    reprint, and a table that says the wrong edition is worse than no table.
+    """
+    for line in lines[:12]:
+        match = EDITION_LINE.search(line)
+        if match:
+            return match.group(0).strip()
+    return ""
 
 
 def page_numbers(lines: list[str]) -> list[int]:
@@ -166,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         document = table["documents"].setdefault(version, {"editions": {}, "cases": {}})
         document["editions"][edition] = {
             "date": date,
+            "title": edition_title(lines),
             "locator": locator,
             "pages": total_pages,
             "cases": len(cases),
@@ -174,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
             document["cases"].setdefault(case_id, {})[edition] = anchor
         without_requirements = sum(1 for anchor in cases.values() if not anchor["requirements"])
         print(
-            f"{version} edition {edition} ({date}): {len(cases)} cases, "
+            f"{version} edition {edition} ({edition_title(lines) or date}): {len(cases)} cases, "
             f"{total_pages} pages, locator={locator}, {without_requirements} with no requirement id"
         )
 
