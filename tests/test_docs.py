@@ -144,13 +144,35 @@ class QuickstartTranscriptTest(unittest.TestCase):
                             self.assertIn(TIMING.sub("<time>", line.strip()), printed)
 
     def test_the_page_case_count_is_the_registrys(self) -> None:
-        """The one number on the page that a registry change would make wrong."""
+        """The page's count is what the command it shows actually runs.
+
+        It used to be ``len(all_cases())``, which is the whole 2.0.1 registry. That number cannot
+        be what a transcript shows: the page's command is a ``--part6-edition 4`` run, the Edition 4
+        list names 423 cases, and 422 of them are registered - ``TC_N_63_CS`` needs a field only 2.1
+        defines, and ``TC_B_08_CS`` is in the registry but not in the Edition 4 list. Comparing
+        against the registry let a line nobody had run pass for a transcript. The count is now the
+        registry filtered by the edition the page's own command names, so a registry change still
+        moves it.
+        """
+        from ocppconform import coverage
         from ocppconform.cases import all_cases
 
         text = QUICKSTART.read_text(encoding="utf-8")
-        shown = re.search(r"(\d+) cases, \1 passed, 0 failed", text)
+        shown = re.search(r"(\d+) cases, \1 passed, 0 failed, 0 errors, 0 skipped, (\d+)/\2 assertions", text)
         self.assertIsNotNone(shown, "the page no longer shows a whole-document summary")
-        self.assertEqual(int(shown.group(1)), len(all_cases()))
+        edition = re.search(r"--part6-edition (\d+)", text)
+        self.assertIsNotNone(
+            edition,
+            "the summary has no edition on its command, so there is no list to count it against",
+        )
+        ids = coverage.edition_ids(int(edition.group(1)))
+        runs = [case for case in all_cases() if case.id in ids]
+        self.assertEqual(int(shown.group(1)), len(runs))
+        # The assertion total cannot be recomputed without running the suite: the nightly
+        # transcript test runs this very command and compares the whole line, which is what pins
+        # the number. Here the arithmetic that can be checked is checked - every case makes at
+        # least one assertion, and the line's two halves are the same total.
+        self.assertGreaterEqual(int(shown.group(2)), len(runs))
 
 
 class SiteStructureTest(unittest.TestCase):

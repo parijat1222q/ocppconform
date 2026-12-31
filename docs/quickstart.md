@@ -76,7 +76,7 @@ ocppconform ci --part6-edition 4 --concurrency 8 --out reports/ci --quiet
 ```
 
 ```
-ocppconform 2.0.0 - 423 cases, 423 passed, 0 failed, 0 errors, 0 skipped, 8375/8375 assertions, 38.1s
+ocppconform 2.0.0 - 422 cases, 422 passed, 0 failed, 0 errors, 0 skipped, 8902/8902 assertions, 66.1s
 junit: reports/ci/junit.xml
 json:  reports/ci/suite.json
 profiles: 163/163 mandatory cases passed
@@ -84,10 +84,11 @@ profiles: 163/163 mandatory cases passed
 result: green
 ```
 
-423 cases is the charge-point side of OCPP 2.0.1 Part 6, Edition 4: the 230 cases of
-the 2023 list plus the 193 Edition 4 cases the suite carries, and `TC_B_08_CS`, which
-Edition 4 no longer lists. The 423rd Edition 4 case, `TC_N_63_CS`, needs a field only
-2.1 defines and runs in the 2.1 list. The 2.1 and 1.6 documents are one flag away:
+422 cases is the charge-point side of OCPP 2.0.1 Part 6, Edition 4: the 230 cases of
+the 2023 list plus the 192 that Edition 4 adds. The Edition 4 list names 423 cases and
+the suite runs 422, because `TC_N_63_CS` needs a field only 2.1 defines and runs in the
+2.1 list instead. `TC_B_08_CS` is in the suite's 2.0.1 registry but not in the Edition 4
+list - Edition 4 no longer lists it - so it is not one of the 422 either. The 2.1 and 1.6 documents are one flag away:
 
 ```bash
 ocppconform ci --protocol 2.1 --concurrency 8 --out reports/21
