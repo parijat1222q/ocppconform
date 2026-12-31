@@ -46,7 +46,7 @@ def _dynamic_profile(profile_id: int) -> dict:
 
 
 async def _reported_profiles(ctx: CaseContext, request_id: int, evse_id: int) -> list[dict]:
-    await ctx.csms.call(
+    await ctx.send(
         "GetChargingProfiles",
         {
             "requestId": request_id,
@@ -144,7 +144,7 @@ async def tc_q_111_cs_21(ctx: CaseContext) -> None:
 
     # Table 826, first manual action: the external system sets the active setpoint.
     ctx.cp.set_external_setpoint(-6.0)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetChargingProfile", {"evseId": evse_id, "chargingProfile": _dynamic_profile(11)}
     )
     ctx.check_equal(
@@ -279,7 +279,7 @@ async def tc_q_112_cs_21(ctx: CaseContext) -> None:
     # The profile the CSMS installs carries no values at all; if the case put them in the request,
     # the report would only prove the station echoing the CSMS back to itself.
     ctx.cp.set_external_limits(7.0, -6.0)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetChargingProfile", {"evseId": evse_id, "chargingProfile": _external_limits_profile(12)}
     )
     ctx.check_equal(
@@ -425,11 +425,11 @@ async def tc_q_113_cs_21(ctx: CaseContext) -> None:
         ],
     }
     for profile, label in ((base, "the profile underneath"), (external, "the external-limit profile")):
-        answer = await ctx.csms.call("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
+        answer = await ctx.send("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
         ctx.check_equal(f"TC_Q_113: {label} is accepted", answer.get("status"), "Accepted",
             fr="Part 6 (2.1) TC_Q_113_CS, the control is accepted"
         )
-    first = await ctx.csms.call("GetCompositeSchedule", {"evseId": evse_id, "duration": 20})
+    first = await ctx.send("GetCompositeSchedule", {"evseId": evse_id, "duration": 20})
     first_period = ((first.get("schedule") or {}).get("chargingSchedulePeriod") or [{}])[0]
     ctx.check(
         "TC_Q_113: the composite schedule shows the external limits while their schedule lasts",
@@ -441,7 +441,7 @@ async def tc_q_113_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 (2.1) TC_Q_113_CS, TC_Q_113: the composite schedule shows the external limits while their schedule lasts"
     )
     await ctx.settle(35.0)
-    second = await ctx.csms.call("GetCompositeSchedule", {"evseId": evse_id, "duration": 20})
+    second = await ctx.send("GetCompositeSchedule", {"evseId": evse_id, "duration": 20})
     second_period = ((second.get("schedule") or {}).get("chargingSchedulePeriod") or [{}])[0]
     ctx.check(
         "TC_Q_113: the composite schedule falls back to the profile underneath once the schedule has expired",
@@ -459,7 +459,7 @@ async def _profiles_of_purpose(
     ctx: CaseContext, request_id: int, evse_id: int, purpose: str
 ) -> tuple[dict, list[dict]]:
     """The answer to a profile request and the profiles the station reported for it."""
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "GetChargingProfiles",
         {"requestId": request_id, "evseId": evse_id, "chargingProfile": {"chargingProfilePurpose": purpose}},
     )
