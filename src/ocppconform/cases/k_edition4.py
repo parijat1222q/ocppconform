@@ -1739,12 +1739,20 @@ async def run_k_54_cs(ctx: CaseContext) -> None:
     await _authorized_15118(ctx)
     ctx.csms.set_default("NotifyEVChargingNeeds", {"status": "Rejected"})
     response = await ctx.cp.notify_ev_charging_needs()
-    ctx.check_equal("K54: the station reports the Rejected answer", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "K54: the station reports the Rejected answer",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_54_CS, step 3: the Test System answers the NotifyEVChargingNeedsRequest "
+        "of step 2 with status Rejected",
+    )
     needs_calls = ctx.cp_calls("NotifyEVChargingNeeds")
     ctx.check_equal(
         "K54: the NotifyEVChargingNeedsRequest names the EVSE",
         ((needs_calls[-1].payload or {}) if needs_calls else {}).get("evseId"),
         ctx.cp.cfg.evse_id,
+        fr="Part 6 (2025-12-03) TC_K_54_CS, step 2 tool validation: NotifyEVChargingNeedsRequest evseId "
+        "<Configured evseId>",
     )
     await ctx.settle(0.6)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
@@ -1752,13 +1760,22 @@ async def run_k_54_cs(ctx: CaseContext) -> None:
         "K54: the NotifyEVChargingScheduleRequest names the EVSE",
         bool(schedules) and (schedules[-1].payload or {}).get("evseId") == ctx.cp.cfg.evse_id,
         f"NotifyEVChargingScheduleRequests={[f.payload for f in schedules]}",
+        fr="Part 6 (2025-12-03) TC_K_54_CS, step 4 tool validation: NotifyEVChargingScheduleRequest evseId "
+        "<Configured evseId>",
     )
     event = common.last_tx_event(ctx)
-    ctx.check_equal("K54: the transaction reports ChargingStateChanged", event.get("triggerReason"), "ChargingStateChanged")
+    ctx.check_equal(
+        "K54: the transaction reports ChargingStateChanged",
+        event.get("triggerReason"),
+        "ChargingStateChanged",
+        fr="Part 6 (2025-12-03) TC_K_54_CS, step 6 tool validation: TransactionEventRequest triggerReason must be "
+        "ChargingStateChanged",
+    )
     ctx.check_equal(
         "K54: the transaction reports chargingState Charging",
         (event.get("transactionInfo") or {}).get("chargingState"),
         "Charging",
+        fr="Part 6 (2025-12-03) TC_K_54_CS, step 6 tool validation: transactionInfo.chargingState must be Charging",
     )
 
 
@@ -1882,23 +1899,46 @@ async def run_k_58_cs(ctx: CaseContext) -> None:
         return
     profile = _tx_profile(transaction_id=transaction.transaction_id, limit=64.0, profile_id=11)
     reply = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-    ctx.check_equal("K58: SetChargingProfileResponse status is Accepted", reply.get("status"), "Accepted")
+    ctx.check_equal(
+        "K58: SetChargingProfileResponse status is Accepted",
+        reply.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_58_CS, step 2 tool validation: SetChargingProfileResponse status Accepted "
+        "for the TxProfile of step 1, which carries the transactionId of the running transaction",
+    )
     await ctx.settle(0.8)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
     ctx.check(
         "K58: a NotifyEVChargingScheduleRequest follows the charging profile",
         bool(schedules),
         f"NotifyEVChargingScheduleRequests={[f.payload for f in schedules]}",
+        fr="Part 6 (2025-12-03) TC_K_58_CS, step 3: the station sends a NotifyEVChargingScheduleRequest once the "
+        "profile of step 1 is accepted",
     )
     if not schedules:
         return
     schedule = schedules[-1].payload or {}
     ctx.check_schema(
-        "NotifyEVChargingScheduleRequest", schedule, label="K58: the NotifyEVChargingScheduleRequest matches the 2.0.1 schema"
+        "NotifyEVChargingScheduleRequest",
+        schedule,
+        label="K58: the NotifyEVChargingScheduleRequest matches the 2.0.1 schema",
+        fr="Part 6 (2025-12-03) TC_K_58_CS, step 3: the message is a NotifyEVChargingScheduleRequest",
     )
-    ctx.check_equal("K58: the schedule names the EVSE", schedule.get("evseId"), ctx.cp.cfg.evse_id)
+    ctx.check_equal(
+        "K58: the schedule names the EVSE",
+        schedule.get("evseId"),
+        ctx.cp.cfg.evse_id,
+        fr="Part 6 (2025-12-03) TC_K_58_CS, step 3 tool validation: NotifyEVChargingScheduleRequest evseId "
+        "<Configured evseId>",
+    )
     unit = (schedule.get("chargingSchedule") or {}).get("chargingRateUnit")
-    ctx.check_equal("K58: the schedule keeps the profile's charging rate unit", unit, "A")
+    ctx.check_equal(
+        "K58: the schedule keeps the profile's charging rate unit",
+        unit,
+        "A",
+        fr="Part 6 (2025-12-03) TC_K_58_CS, step 3 tool validation: "
+        "chargingSchedule.chargingSchedule[0].chargingRateUnit <Configured chargingRateUnit>",
+    )
     periods = (schedule.get("chargingSchedule") or {}).get("chargingSchedulePeriod") or []
     ctx.check(
         "K58: the schedule starts at period 0 and stays within the profile limit",
@@ -1906,6 +1946,9 @@ async def run_k_58_cs(ctx: CaseContext) -> None:
         and periods[0].get("startPeriod") == 0
         and all((period.get("limit") or 0) <= 64.0 for period in periods),
         f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_58_CS, step 3 tool validation: "
+        "chargingSchedule.chargingSchedulePeriod[0].startPeriod 0 and the period limit is at most 8 * "
+        "<limit multiplier>, the limit of the profile of step 1",
     )
 
 
