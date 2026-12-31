@@ -296,7 +296,7 @@ async def tc_f_10_cs(ctx: CaseContext) -> None:
 async def tc_f_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    response = await ctx.send("RequestStopTransaction", {"transactionId": ctx.cp.transaction.transaction_id})
+    response = await ctx.send("RequestStopTransaction", {"transactionId": common.running_transaction(ctx).transaction_id})
     ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_F_08_CS, RequestStopTransactionResponse status is Accepted"
     )

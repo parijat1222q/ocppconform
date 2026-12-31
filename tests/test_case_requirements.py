@@ -232,3 +232,25 @@ class MonitoringPrerequisiteTest(unittest.TestCase):
                 f"{node.name} declares the monitoring prerequisite but never reads it",
             )
         self.assertGreater(declared, 20, "the sweep found more than twenty such cases")
+
+
+class DereferenceRuleTest(unittest.TestCase):
+    """A case may only dereference what it has verified exists.
+
+    Reaching into the station's transaction and reading a field off it raised AttributeError
+    whenever the station had not started one - a device that never answered became an exception in
+    our code instead of a verdict, and in a report that reads as our defect. Every read goes
+    through common.running_transaction, which stops the case with a named reason instead.
+    """
+
+    def test_no_case_reaches_into_the_transaction_directly(self):
+        import pathlib
+
+        root = pathlib.Path(__file__).resolve().parent.parent / "src" / "ocppconform"
+        offenders = []
+        for directory in ("cases", "cases16", "cases21"):
+            for path in (root / directory).glob("*.py"):
+                text = path.read_text(encoding="utf-8")
+                if "ctx.cp.transaction." in text:
+                    offenders.append(str(path.relative_to(root)))
+        self.assertEqual(offenders, [], f"use common.running_transaction(ctx) instead: {offenders}")

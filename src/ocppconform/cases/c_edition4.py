@@ -157,7 +157,7 @@ async def run_c_51_cs(ctx: CaseContext) -> None:
     ctx.check(
         "C51: the station holds no transaction",
         ctx.cp.transaction is None,
-        f"transaction={ctx.cp.transaction.to_dict() if ctx.cp.transaction else None}",
+        f"transaction={common.running_transaction(ctx).to_dict() if ctx.cp.transaction else None}",
         fr="Part 6 (2025-12-03) TC_C_51_CS, post scenario validation: the EV is not authorized and shall not charge",
     )
 
@@ -341,7 +341,7 @@ async def run_c_53_cs(ctx: CaseContext) -> None:
     ctx.check(
         "C53: the station holds no transaction",
         ctx.cp.transaction is None,
-        f"transaction={ctx.cp.transaction.to_dict() if ctx.cp.transaction else None}",
+        f"transaction={common.running_transaction(ctx).to_dict() if ctx.cp.transaction else None}",
         fr="Part 6 (2025-12-03) TC_C_53_CS, post scenario validation: the EV is not authorized and shall not charge",
     )
 

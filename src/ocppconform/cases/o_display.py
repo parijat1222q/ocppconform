@@ -262,7 +262,7 @@ async def run_o_05_cs(ctx: CaseContext) -> None:
 async def run_o_06_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     message = _message(6, _normal_priority(ctx), "Charging in progress")
     message["transactionId"] = transaction_id
     response = await ctx.send("SetDisplayMessage", {"message": message})
@@ -781,7 +781,7 @@ async def run_o_22_cs(ctx: CaseContext) -> None:
 
 def _transaction_message(ctx: CaseContext, message_id: int, priority: str, content: str) -> dict:
     message = _message(message_id, priority, content)
-    message["transactionId"] = ctx.cp.transaction.transaction_id
+    message["transactionId"] = common.running_transaction(ctx).transaction_id
     return message
 
 

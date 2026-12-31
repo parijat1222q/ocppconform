@@ -620,7 +620,7 @@ async def tc_e_07_cs(ctx: CaseContext) -> None:
 async def tc_e_35_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     response = await ctx.send("RequestStopTransaction", {"transactionId": transaction_id})
     ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 TC_E_35_CS, RequestStopTransactionResponse status is Accepted"
@@ -850,7 +850,7 @@ async def tc_e_15_cs(ctx: CaseContext) -> None:
 async def tc_e_21_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    response = await ctx.send("RequestStopTransaction", {"transactionId": ctx.cp.transaction.transaction_id})
+    response = await ctx.send("RequestStopTransaction", {"transactionId": common.running_transaction(ctx).transaction_id})
     ctx.check_equal("RequestStopTransactionResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 TC_E_21_CS, RequestStopTransactionResponse status is Accepted"
     )
@@ -1206,7 +1206,7 @@ async def tc_e_28_cs(ctx: CaseContext) -> None:
 async def tc_e_30_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    response = await ctx.csms.call("GetTransactionStatus", {"transactionId": ctx.cp.transaction.transaction_id})
+    response = await ctx.csms.call("GetTransactionStatus", {"transactionId": common.running_transaction(ctx).transaction_id})
     ctx.check_equal("ongoingIndicator is true", response.get("ongoingIndicator"), True,
         fr="Part 6 TC_E_30_CS, ongoingIndicator is true"
     )
@@ -1227,7 +1227,7 @@ async def tc_e_30_cs(ctx: CaseContext) -> None:
 async def tc_e_32_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     await common.stop_authorized(ctx)
     await common.ev_disconnected(ctx)
     await ctx.cp.leave_parking_bay()
@@ -1293,7 +1293,7 @@ async def _offline_queue(ctx: CaseContext, *, stop: bool, label: str):
 async def tc_e_29_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     listener = common.listener_in_use(ctx)
     await ctx.csms.go_away(listener)
     await ctx.settle(1.6)
@@ -1332,7 +1332,7 @@ async def tc_e_29_cs(ctx: CaseContext) -> None:
 async def tc_e_31_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     listener = common.listener_in_use(ctx)
     await ctx.csms.go_away(listener)
     await ctx.settle(0.2)
@@ -1363,7 +1363,7 @@ async def tc_e_31_cs(ctx: CaseContext) -> None:
         # ParkingBayUnoccupied, where Edition 3 validated StopAuthorized through
         # ParkingBayUnoccupied only.
         await common.energy_transfer_started(ctx)
-        transaction_id = ctx.cp.transaction.transaction_id
+        transaction_id = common.running_transaction(ctx).transaction_id
         # The window this scenario asserts over, taken before anything of it is queued. The
         # first scenario's Ended is already in the case's frames and is offline too, so a wait
         # or a read over the whole case can be answered by that event before this scenario has

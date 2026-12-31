@@ -2241,7 +2241,7 @@ async def tc_k_121_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [{
                     "id": 123,
                     "chargingRateUnit": "A",
@@ -3129,7 +3129,7 @@ async def tc_k_135_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [{
                     "id": 1351,
                     "chargingRateUnit": "A",
@@ -3537,7 +3537,7 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 1,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [{
                     "id": 2,
                     "chargingRateUnit": "A",
@@ -3865,7 +3865,7 @@ async def tc_k_113_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [
                     {
                         "id": 1,
@@ -4006,7 +4006,7 @@ async def tc_k_114_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [
                     {
                         "id": schedule_id,
@@ -4121,7 +4121,7 @@ async def tc_k_115_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [schedule],
             },
         },
@@ -4217,7 +4217,7 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
                     "stackLevel": 0,
                     "chargingProfilePurpose": "TxProfile",
                     "chargingProfileKind": "Relative",
-                    "transactionId": ctx.cp.transaction.transaction_id,
+                    "transactionId": common.running_transaction(ctx).transaction_id,
                     "chargingSchedule": [
                         {
                             "id": schedule_id,

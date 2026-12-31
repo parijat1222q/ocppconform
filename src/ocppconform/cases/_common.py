@@ -1043,6 +1043,23 @@ async def require_absent_capability(
         )
 
 
+def running_transaction(ctx: CaseContext):
+    """The transaction the station is running, or a verdict saying there is none.
+
+    A case may only dereference what it has verified exists. Reaching into ``ctx.cp.transaction``
+    and reading ``transaction_id`` off it raised AttributeError whenever the station had not
+    started one - a device that never answered became an exception in our code instead of a
+    failed check, and in a report that reads as our defect rather than as a fact about the device.
+    """
+    transaction = getattr(ctx.cp, "transaction", None)
+    if transaction is None:
+        raise CaseAborted(
+            "this case needs a transaction the station is running, and the station has not started "
+            "one: the premise it sets up did not happen, so there is nothing to assert on"
+        )
+    return transaction
+
+
 async def wait_for_tx_end(ctx: CaseContext, timeout: float = 3.0) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout

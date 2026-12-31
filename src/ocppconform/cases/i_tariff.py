@@ -121,7 +121,7 @@ async def run_i_01_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_I_01_CS, the station shows the updated personal message from the TransactionEventResponse"
     )
     response = await ctx.send(
-        "CostUpdated", {"totalCost": 2.5, "transactionId": ctx.cp.transaction.transaction_id}
+        "CostUpdated", {"totalCost": 2.5, "transactionId": common.running_transaction(ctx).transaction_id}
     )
     ctx.check_schema(
         "CostUpdatedResponse", response, label="I01: CostUpdatedResponse is the response the document defines"

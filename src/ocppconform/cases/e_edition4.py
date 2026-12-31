@@ -137,7 +137,7 @@ async def run_e_46_cs(ctx: CaseContext) -> None:
     ctx.check(
         "E46: the transaction stays open when no configured stop point ends it",
         ctx.cp.transaction is not None,
-        f"transaction={ctx.cp.transaction.to_dict() if ctx.cp.transaction else None} "
+        f"transaction={common.running_transaction(ctx).to_dict() if ctx.cp.transaction else None} "
         f"events={[e.get('eventType') for e in common.tx_events(ctx, before)]}",
         fr="Part 6 (2025-12-03) TC_E_46_CS, step 1, second bullet: the event is Updated, not Ended, "
         "so the transaction the station holds is still open",

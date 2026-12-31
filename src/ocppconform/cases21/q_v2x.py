@@ -55,7 +55,7 @@ async def tc_k_101_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [{
                     "id": 1,
                     "chargingRateUnit": "A",
@@ -604,7 +604,7 @@ async def tc_q_127_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
     await common.v2x_control_bpt(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
 
     def payload(profile_id: int, **period_values) -> dict:
         period = {"startPeriod": 0, "operationMode": "Idle"}
@@ -671,7 +671,7 @@ def _idle_sleep_profile(ctx: CaseContext, profile_id: int, *, evse_sleep: bool =
             "stackLevel": 0,
             "chargingProfilePurpose": "TxProfile",
             "chargingProfileKind": "Relative",
-            "transactionId": ctx.cp.transaction.transaction_id,
+            "transactionId": common.running_transaction(ctx).transaction_id,
             "chargingSchedule": [{
                 "id": profile_id,
                 "chargingRateUnit": "W",
@@ -936,7 +936,7 @@ async def tc_q_119_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     # The profiles in this case are in watts, which the station has to declare it takes.
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     evse_id = ctx.cp.cfg.evse_id
 
     async def answer(**kwargs) -> dict:
@@ -1018,7 +1018,7 @@ async def tc_q_119_cs_21(ctx: CaseContext) -> None:
 async def tc_q_120_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     evse_id = ctx.cp.cfg.evse_id
 
     async def install(profile_id: int, *, mode: str, signal_curve: bool) -> dict:
@@ -1117,7 +1117,7 @@ async def tc_q_122_cs_21(ctx: CaseContext) -> None:
     # This station does support local load balancing; the case is about its thresholds.
     ctx.cp.cfg.v2x_operation_modes = (*ctx.cp.cfg.v2x_operation_modes, "LocalLoadBalancing")
     await common.energy_transfer_started(ctx)
-    transaction_id = ctx.cp.transaction.transaction_id
+    transaction_id = common.running_transaction(ctx).transaction_id
     evse_id = ctx.cp.cfg.evse_id
     defaults = {"UpperThreshold": "2000", "LowerThreshold": "1000", "UpperOffset": "200", "LowerOffset": "300"}
 
@@ -1239,7 +1239,7 @@ async def tc_q_123_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [{
                     "id": 950,
                     "chargingRateUnit": "W",

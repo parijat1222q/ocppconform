@@ -420,7 +420,7 @@ async def tc_c_08_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_C_08_CS, a TransactionEventRequest starts the transaction"
     )
     await ctx.cp.start_energy_transfer()
-    ctx.check("energy transfer starts", (ctx.cp.transaction or None) is not None and ctx.cp.transaction.charging_state == "Charging", "no charging state",
+    ctx.check("energy transfer starts", (ctx.cp.transaction or None) is not None and common.running_transaction(ctx).charging_state == "Charging", "no charging state",
         fr="Part 6 TC_C_08_CS, energy transfer starts"
     )
 

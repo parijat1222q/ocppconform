@@ -141,7 +141,7 @@ async def tc_q_101_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [
                     {
                         "id": 1,
@@ -415,7 +415,7 @@ async def tc_q_104_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [
                     {
                         "id": 1,
@@ -516,7 +516,7 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Dynamic",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [
                     {
                         "id": 1,
@@ -541,7 +541,7 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
             fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the station hands the charging only schedule to the EV"
         )
     answer = await ctx.csms.call(
-        "NotifyAllowedEnergyTransfer", {"transactionId": ctx.cp.transaction.transaction_id, "allowedEnergyTransfer": ["DC", "DC_BPT"]}
+        "NotifyAllowedEnergyTransfer", {"transactionId": common.running_transaction(ctx).transaction_id, "allowedEnergyTransfer": ["DC", "DC_BPT"]}
     )
     ctx.check_equal(
         "TC_Q_107: the station accepts the allowed modes the CSMS names", answer.get("status"), "Accepted",
@@ -569,7 +569,7 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Dynamic",
-                "transactionId": ctx.cp.transaction.transaction_id,
+                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [
                     {
                         "id": 1,
