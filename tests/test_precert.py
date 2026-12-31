@@ -289,3 +289,31 @@ class BenchActionsInStepTest(unittest.TestCase):
             for case_id in re.findall(r"TC_[A-Z0-9_]+_CS", cases):
                 mapping[case_id] = action
         self.assertEqual(BENCH_ACTIONS, mapping)
+
+
+class StationLostSentenceTest(unittest.TestCase):
+    """A station that stops responding is a finding with a sentence, not an error count.
+
+    "1 error" tells a client our tool broke. "The station stopped responding during TC_T_01_CS; the
+    2 cases after it did not run" tells them what their device did and what the report therefore
+    cannot say.
+    """
+
+    def test_the_page_names_the_case_the_station_died_during(self):
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "ran": 3, "not_run": 2, "station_lost": 1})
+        suite["cases"] = [
+            {"id": "TC_T_01_CS", "block": "T", "status": "station_lost",
+             "error": "the station went away and did not come back within 90s"},
+            {"id": "TC_T_02_CS", "block": "T", "status": "not_run",
+             "error": "the station was gone; this case was not run"},
+            {"id": "TC_T_03_CS", "block": "T", "status": "not_run",
+             "error": "the station was gone; this case was not run"},
+        ]
+        report = _build(suite)
+        self.assertEqual(report["S1"]["verdict"], "INCONCLUSIVE")
+        self.assertIn("TC_T_01_CS", report["station_lost_sentence"])
+        self.assertIn("did not run", report["station_lost_sentence"])
+        self.assertNotIn("1 error", report["station_lost_sentence"])
+        text = precert.render_markdown(report)
+        self.assertIn("stopped responding during TC_T_01_CS", text)

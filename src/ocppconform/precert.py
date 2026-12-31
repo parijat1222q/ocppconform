@@ -107,6 +107,8 @@ def _counts(suite: dict) -> dict:
         # Cases the run never reached because the station went away. Not errors and not skips:
         # the device was never asked, so nothing about it was measured.
         "not_run": summary.get("not_run", 0),
+        # The station stopped responding during a case: a finding about the device, not our error.
+        "station_lost": summary.get("station_lost", 0),
     }
 
 
@@ -223,6 +225,12 @@ def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
     if "failed" in states:
         named = "; ".join(g["gate"] for g in gates if g["state"] == "failed")
         return "INCONCLUSIVE", f"the run was green but broke a continuity requirement: {named}"
+    if counts.get("station_lost"):
+        return (
+            "INCONCLUSIVE",
+            f"the station stopped responding during a case and {counts['station_lost']} case(s) ended "
+            f"with no verdict; {counts.get('not_run', 0)} more were never run",
+        )
     if counts.get("not_run"):
         return (
             "INCONCLUSIVE",
@@ -644,6 +652,17 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
     counts = _counts(suite)
     gates = _continuity(suite)
     verdict, why = _verdict(suite, counts, gates)
+    # The sentence a client reads when the station went away mid-run: which case, and what it cost.
+    lost = [case for case in suite.get("cases") or [] if case.get("status") == "station_lost"]
+    station_lost_sentence = ""
+    if lost:
+        first = lost[0]
+        never = counts.get("not_run", 0)
+        station_lost_sentence = (
+            f"1 finding: the station stopped responding during {first.get('id')}"
+            + (f"; the {never} cases after it did not run" if never else "")
+            + ". Nothing after that point was measured."
+        )
     mode = (suite.get("run") or {}).get("mode") or "unknown"
     station = (suite.get("run") or {}).get("station") or {}
     vendor = str(station.get("vendor_name") or "").lower()
@@ -716,6 +735,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
         "S3": _profiles(suite),
         "S4": {"cases": _case_rows(suite)},
         "S5": _defects(suite),
+        "station_lost_sentence": station_lost_sentence,
         "S6": _not_tested(suite),
         "S7": _fault_matrix(
             run_dir, Path(fault_matrix) if fault_matrix else None, (suite.get("run") or {}).get("tool_commit")
@@ -856,6 +876,9 @@ def render_markdown(report: dict) -> str:
             add(f"- first seen: {defect['first_seen']}")
             add(f"- citation the check carries: {defect['citation']}")
             add("")
+    if report.get("station_lost_sentence"):
+        add(f"**{report['station_lost_sentence']}**")
+        add("")
     add("## S6. Not tested")
     add("")
     add(report["S6"]["header"])

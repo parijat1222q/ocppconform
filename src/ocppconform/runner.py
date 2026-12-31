@@ -266,6 +266,7 @@ class SuiteResult:
             "errors": statuses.count("error"),
             "skipped": statuses.count("skip"),
             "not_run": statuses.count("not_run"),
+            "station_lost": statuses.count("station_lost"),
             "checks": len(checks),
             "checks_failed": sum(1 for check in checks if not check.ok),
         }
@@ -1017,7 +1018,11 @@ class SuiteRunner:
                             # the station vanished while it ran. That is an error about the run,
                             # not a case nobody reached - the cases after it are the ones that
                             # were never run.
-                            result = CaseResult(case=case, status="error", duration_s=0.0,
+                            # A finding about the device, not an error in our code: the station
+                            # stopped responding while this case was running. It goes in the
+                            # findings a client reads, and "error" stays reserved for a traceback
+                            # or a harness defect.
+                            result = CaseResult(case=case, status="station_lost", duration_s=0.0,
                                                 checks=[], error=self._station_lost_reason())
                             results.append(result)
                             if on_case:
