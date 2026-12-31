@@ -557,8 +557,19 @@ async def run_k_47_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse = max((key[0] for key in ctx.cp.evs), default=1) + 1
     response = await ctx.send("GetCompositeSchedule", {"evseId": evse, "duration": 300})
-    ctx.check_equal("the request is rejected", response.get("status"), "Rejected")
-    ctx.check("no schedule is returned", not response.get("schedule"), f"schedule={response.get('schedule')}")
+    ctx.check_equal(
+        "the request is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_47_CS, step 2 tool validation: GetCompositeScheduleResponse status Rejected "
+        "for the evseId <Configured number of evse> + 1 the request of step 1 named",
+    )
+    ctx.check(
+        "no schedule is returned",
+        not response.get("schedule"),
+        f"schedule={response.get('schedule')}",
+        fr="Part 6 (2025-12-03) TC_K_47_CS, step 2 tool validation: schedule is omitted",
+    )
 
 
 @case(
@@ -1208,8 +1219,19 @@ async def run_k_42_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
     response = await ctx.send("GetCompositeSchedule", {"evseId": 1, "duration": 300, "chargingRateUnit": "W"})
-    ctx.check_equal("a rate unit the station does not declare is rejected", response.get("status"), "Rejected")
-    ctx.check("no schedule is returned", not response.get("schedule"), f"schedule={response.get('schedule')}")
+    ctx.check_equal(
+        "a rate unit the station does not declare is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_42_CS, step 2 tool validation: GetCompositeScheduleResponse status Rejected "
+        "for a request naming <Configured unsupported chargingRateUnit>",
+    )
+    ctx.check(
+        "no schedule is returned",
+        not response.get("schedule"),
+        f"schedule={response.get('schedule')}",
+        fr="Part 6 (2025-12-03) TC_K_42_CS, step 2 tool validation: schedule is omitted",
+    )
 
 
 @case(
