@@ -7,6 +7,8 @@ words; the case id and the document's step numbers are the reference.
 
 from __future__ import annotations
 
+import base64
+
 from .. import tls
 from ..case16 import Case16Context, case16
 from ..cp16 import ChargePoint16Config
@@ -4073,9 +4075,11 @@ async def tc_060_cs(ctx: Case16Context) -> None:
     requirements="1.6 security profile 1, Basic authentication",
     preconditions="the CSMS requires basic authentication",
     assertions=(
-        "the station connects with basic authentication",
+        "the station authenticates as the identity in its connection URL",
+        "the station authenticates with the configured password",
         "the CSMS accepted the handshake",
         "the station can boot on that connection",
+        "the station reports its connector status on that connection",
     ),
     fault=FaultSpec(
         name="basic_auth_wrong_password",
@@ -4093,10 +4097,30 @@ async def tc_085_cs(ctx: Case16Context) -> None:
     headers = session.socket.request_headers if session is not None else {}
     if getattr(ctx.cp, "connect_error", None) is not None:
         headers = {}
-    ctx.check("the station connects with basic authentication",
-              str(headers.get("authorization", "")).lower().startswith("basic "),
-              f"headers {list(headers)}",
-        fr="OCTT 1.6 (2026-02) TC_085_CS, 1.6 §4.1: the station connects with HTTP basic authentication"
+    # Table 105 step 1 is the whole tool validation: the header is Basic base64(id:password), the
+    # id equals the one at the end of the connection URL, and the password is the configured one.
+    # Checking only that the word "Basic" was there passed a station that sent anything at all.
+    scheme, _, credentials = str(headers.get("authorization", "")).partition(" ")
+    decoded = ""
+    if scheme.lower() == "basic" and credentials:
+        try:
+            decoded = base64.b64decode(credentials, validate=True).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001 - a header that does not decode is the finding
+            decoded = ""
+    identity, _, password = decoded.partition(":")
+    ctx.check_equal(
+        "the station authenticates as the identity in its connection URL", identity,
+        ctx.cp.cfg.identity,
+        fr="OCTT 1.6 (2026-02) TC_085_CS, step 1 tool validation: the ChargePointId in the Authorization "
+        "header equals the ChargePointId at the end of the connection URL"
+    )
+    # The password itself is never printed: the check reports whether it matched, not what it was.
+    ctx.check(
+        "the station authenticates with the configured password",
+        password == "ocppconform-Test-2016",
+        "the password matched" if password == "ocppconform-Test-2016" else "the password did not match",
+        fr="OCTT 1.6 (2026-02) TC_085_CS, step 1 tool validation: the header carries the configured "
+        "BasicAuthPassword"
     )
     ctx.check("the CSMS accepted the handshake", not ctx.csms.auth_failures,
               f"{len(ctx.csms.auth_failures)} rejected handshake(s)",
@@ -4113,6 +4137,17 @@ async def tc_085_cs(ctx: Case16Context) -> None:
     ctx.check_equal("the station can boot on that connection", boot.get("status"), "Accepted",
         fr="OCTT 1.6 (2026-02) TC_085_CS, step 2: the BootNotification on the authenticated connection is"
         "answered Accepted"
+    )
+    await ctx.settle(0.2)
+    reported = {
+        (call.get("payload") or {}).get("connectorId") for call in ctx.cp_calls("StatusNotification")
+    }
+    wanted = {0, *ctx.cp.cfg.connectors}
+    ctx.check(
+        "the station reports its connector status on that connection", wanted <= reported,
+        f"connectorIds {sorted(cid for cid in reported if cid is not None)} of {sorted(wanted)}",
+        fr="OCTT 1.6 (2026-02) TC_085_CS, steps 5 and 6: a StatusNotification.req per connector and "
+        "connectorId 0 is answered"
     )
 
 

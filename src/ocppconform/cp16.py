@@ -400,6 +400,15 @@ class ReferenceChargePoint16:
             self.boot_interval = float(interval)
         if self.cfg.auto_heartbeat and self.registration_status == "Accepted":
             self.start_heartbeat()
+        if self.registration_status == "Accepted" and not self.faults.on("no_status_after_boot"):
+            # 1.6's TC_085/086/087 tables say "Send per connector and connectorId=0" for the status
+            # after the boot. This station reported connector 0 only, and only from the retry
+            # helper, so a case that called boot() saw no status at all.
+            await self.status_notification(0, "Available")
+            for connector_id in self.cfg.connectors:
+                await self.status_notification(
+                    connector_id, self.connector_status.get(connector_id, "Available")
+                )
         return response
 
     async def boot_with_retry(self, *, attempts: int = 3, interval: float = 0.2) -> dict[str, Any]:
@@ -420,8 +429,6 @@ class ReferenceChargePoint16:
             await asyncio.sleep(interval)
             response = await self.boot()
             tries += 1
-        if response.get("status") == "Accepted" and not self.faults.on("no_status_after_boot"):
-            await self.status_notification(0, "Available")
         return response
 
     def start_heartbeat(self) -> None:

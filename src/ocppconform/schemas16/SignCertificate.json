@@ -1,0 +1,15 @@
+{
+    "$schema": "http://json-schema.org/draft-04/schema#",
+    "id": "urn:ocppconform:1.6security:2020:12:SignCertificate",
+    "title": "SignCertificate",
+    "type": "object",
+    "properties": {
+        "csr": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "csr"
+    ],
+    "additionalProperties": false
+}

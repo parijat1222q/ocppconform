@@ -1,0 +1,18 @@
+{
+    "$schema": "http://json-schema.org/draft-04/schema#",
+    "id": "urn:ocppconform:1.6security:2020:12:ExtendedTriggerMessage",
+    "title": "ExtendedTriggerMessage",
+    "type": "object",
+    "properties": {
+        "requestedMessage": {
+            "type": "string"
+        },
+        "connectorId": {
+            "type": "integer"
+        }
+    },
+    "required": [
+        "requestedMessage"
+    ],
+    "additionalProperties": false
+}
