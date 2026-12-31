@@ -2436,10 +2436,19 @@ async def run_k_56_cs(ctx: CaseContext) -> None:
         "accept a reconnect",
     )
     await ctx.csms.come_back(listener)
+    reconnected = False
     try:
         await ctx.csms.wait_for_cp(timeout=10.0, after=before)
-    except Exception:  # noqa: BLE001 - the station may already be back
-        pass
+        reconnected = True
+    except Exception:  # noqa: BLE001 - the assertion below is what reports it
+        reconnected = False
+    ctx.check(
+        "K56: the station reconnects",
+        reconnected,
+        "the station did not dial in again after the connection was closed",
+        fr="Part 6 (2025-12-03) TC_K_56_CS, step 2: the Test System accepts the reconnection attempt from the "
+        "Charging Station",
+    )
     await ctx.settle(1.5)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
     ctx.check(
@@ -2578,6 +2587,18 @@ async def run_k_24_cs(ctx: CaseContext) -> None:
 # The three cases below gained the table's report path, so each needs a fault that breaks that
 # path and nothing else: the station answers the get and sends no report. One switch, three
 # cases, each naming the check that must catch it.
+for _reconnect_fault in (
+    FaultSpec(
+        name="reconnect_never_happens",
+        description="Loses the link and never dials in again.",
+        expected_case="TC_K_56_CS",
+        expected_check="K56: the station reconnects",
+        station_switch="never_reconnects",
+        protocol="2.0.1",
+    ),
+):
+    register(_reconnect_fault)
+
 for _report_fault in (
     FaultSpec(
         name="max_profile_not_reported",

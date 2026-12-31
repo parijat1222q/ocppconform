@@ -990,6 +990,11 @@ class ReferenceChargePoint:
             self._reconnect_task = self._spawn(self._reconnect_loop(), name="cp-reconnect")
 
     async def _reconnect_loop(self) -> None:
+        if self.faults.on("never_reconnects"):
+            # A station that loses the link and never dials in again. The suite has to notice:
+            # a case that waits for the reconnection and swallows the timeout reads green here.
+            self.events.append("reconnect suppressed by fault")
+            return
         wait_min = float(self.device_model.get_int("OCPPCommCtrlr", "RetryBackOffWaitMinimum", 1) or 1)
         wait_min = max(0.05, wait_min)
         repeat_times = self.device_model.get_int("OCPPCommCtrlr", "RetryBackOffRepeatTimes", 3)
