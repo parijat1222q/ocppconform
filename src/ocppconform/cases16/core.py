@@ -4370,8 +4370,11 @@ async def tc_073_cs(ctx: Case16Context) -> None:
         "CertificateSigned.req with an invalid certificate, the station answers Rejected, and it "
         "sends the security event. Steps 1 to 4 - ExtendedTriggerMessage(SignChargePointCertificate), "
         "the station's SignCertificate.req and the CSMS's answer - need a station that can generate "
-        "a key pair and a CSR, which the reference station cannot do without a crypto dependency. "
-        "The case says so rather than manufacturing the evidence: it used to call the station's own "
+        "a key pair and a CSR. This package has no third-party runtime dependency (pyproject lists "
+        "only tomli, and only below Python 3.11), and adding one so the reference station can "
+        "perform a step a real station performs anyway would put that install cost on every user. "
+        "Those steps stay rig-only and this case runs the half that needs no key generation. It "
+        "says so rather than manufacturing the evidence: it used to call the station's own "
         "record_security_event() and assert that the list it had just written to was not empty."
     ),
 )
