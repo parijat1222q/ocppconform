@@ -151,6 +151,14 @@ class CsmsConfig:
     basic_auth_password: str | None = None
 
 
+def _closed_cleanly(session: "Session", exc: BaseException) -> bool:
+    """Whether this exception is a clean close (1000) rather than a broken transport."""
+    if isinstance(exc, ws.ConnectionClosed):
+        return exc.code == 1000
+    peer = getattr(session, "peer", None)
+    return getattr(peer, "close_code", None) == 1000
+
+
 class Session:
     """One connected charge point."""
 
