@@ -197,10 +197,17 @@ class RestoreIsReportedTest(unittest.TestCase):
     """A broken restore cannot look like a working run.
 
     Injected failures, so these do not depend on a station: one restore step raises, and
-    the run has to say so by name and exit 4. A clean run says nothing and exits 0.
+    the run has to say so by name and exit 2. A clean run says nothing and exits 0.
+
+    It exited 4 until the exit statuses were given one meaning each: 0 passed, 1 completed with a
+    failure, 2 the run cannot say what the device did, 3 nothing ran. A restore that raised is
+    that third thing - the cases after it were measured from a state the suite did not put back -
+    so it takes the same code as a lost station rather than a code of its own. 4 was documented
+    in docs/releases/v1.4.0.md when it was introduced, which is where a reader of that release
+    still finds it.
     """
 
-    def test_a_failing_restore_is_named_and_exits_four(self):
+    def test_a_failing_restore_is_named_and_exits_two(self):
         import io
         from contextlib import redirect_stdout
 
@@ -221,7 +228,8 @@ class RestoreIsReportedTest(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             code = cli._report_restore_failures(result)
-        self.assertEqual(code, 4)
+        self.assertEqual(code, cli.EXIT_UNUSABLE)
+        self.assertEqual(2, code)
         printed = out.getvalue()
         self.assertIn("connectors", printed)
         self.assertIn("ChangeAvailability", printed)

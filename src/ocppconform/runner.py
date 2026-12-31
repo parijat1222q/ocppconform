@@ -1490,7 +1490,16 @@ class SuiteRunner:
                     traceback.print_exc()
         duration = time.perf_counter() - started
         frames = csms.trace.since(frames_start)
-        if status == "pass" and not await _station_still_there(cp, csms):
+        if (
+            status == "pass"
+            and not any(not check.ok for check in checks)
+            and not await _station_still_there(cp, csms)
+        ):
+            # The case's own checks come first: a case that asserted the station would come back
+            # and watched it not come back has a failed check, and that is the finding. It falls
+            # through to the failed-check conversion and is reported as a FAIL. station_lost is
+            # for the case that passed everything it measured before the station left - no
+            # verdict about the rest, rather than a finding about the device.
             # Not "fail": no check failed, and the case has no verdict about a station that was
             # not there when it ended. It is the case the station died during, and the rest of
             # the run is written off with it.
@@ -1739,7 +1748,16 @@ class SuiteRunner:
                     )
                     if status == "error" and error and detail not in error:
                         error = f"{error}; {detail}"
-                if status == "pass" and not await _station_still_there(cp, csms):
+                if (
+            status == "pass"
+            and not any(not check.ok for check in checks)
+            and not await _station_still_there(cp, csms)
+        ):
+            # The case's own checks come first: a case that asserted the station would come back
+            # and watched it not come back has a failed check, and that is the finding. It falls
+            # through to the failed-check conversion and is reported as a FAIL. station_lost is
+            # for the case that passed everything it measured before the station left - no
+            # verdict about the rest, rather than a finding about the device.
                     self.station_lost = True
                     status = "station_lost"
                     error = ("the station stopped responding: it was not connected when the case "
