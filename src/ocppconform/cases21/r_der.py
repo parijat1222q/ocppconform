@@ -697,3 +697,77 @@ async def tc_r_108_cs_21(ctx: CaseContext) -> None:
         "timestamp is the current time)",
     )
     check_station_payloads(ctx, "R108")
+
+
+#: The configuration variables Part 6 TC_R_101_CS requires the station to report for the
+#: DCDERCtrlr component, in the document's order.
+_R101_VARIABLES = (
+    "MaxW",
+    "OverExcitedW",
+    "OverExcitedPF",
+    "UnderExcitedW",
+    "UnderExcitedPF",
+    "MaxVA",
+    "MaxVar",
+    "MaxVarNeg",
+    "MaxChargeRateW",
+    "MaxChargeRateVA",
+    "ModesSupported",
+    "InverterManufacturer",
+    "InverterModel",
+    "InverterSwVersion",
+    "InverterHwVersion",
+    "ReactiveSusceptance",
+)
+
+
+@case21(
+    id="TC_R_101_CS",
+    block=BLOCK,
+    title="Configure DER control - Device model",
+    purpose=(
+        "The station reports every mandatory configuration variable of the DCDERCtrlr component, each "
+        "with a value and as an actual (not a default) reading."
+    ),
+    requirements="R01.FR.01",
+    preconditions="the station supports DER control and is a DC charging station",
+    assertions=(
+        "each DCDERCtrlr variable is answered Accepted",
+        "each answer names the DCDERCtrlr component and the variable that was asked for",
+        "each answer is of attributeType Actual",
+        "each answer carries a value",
+    ),
+    fault=FaultSpec(
+        name="der_variable_value_missing_21",
+        description="Answers GetVariables for DCDERCtrlr without the value it was asked for.",
+        expected_case="TC_R_101_CS",
+        expected_check="TC_R_101: DCDERCtrlr.MaxW is reported as Actual with a value",
+        station_switch="der_variable_value_missing",
+    ),
+    notes=(
+        "The document repeats steps 1 and 2 once per variable in its list; the case asks for one "
+        "variable per request, in the document's order, so a station that answers the first one and "
+        "then stops is caught by the variable it stopped at rather than by a count."
+    ),
+)
+async def tc_r_101_cs_21(ctx: CaseContext) -> None:
+    await common.booted(ctx)
+    for name in _R101_VARIABLES:
+        response = await ctx.send(
+            "GetVariables",
+            {"getVariableData": [{"component": {"name": "DCDERCtrlr"}, "variable": {"name": name}}]},
+        )
+        results = (response or {}).get("getVariableResult") or []
+        first = results[0] if results else {}
+        ctx.check(
+            f"TC_R_101: DCDERCtrlr.{name} is reported as Actual with a value",
+            (first.get("attributeStatus") == "Accepted")
+            and ((first.get("component") or {}).get("name") == "DCDERCtrlr")
+            and ((first.get("variable") or {}).get("name") == name)
+            and first.get("attributeType") == "Actual"
+            and first.get("attributeValue") is not None,
+            f"result={first}",
+            fr="Part 6 TC_R_101_CS, step 2 tool validation (attributeStatus Accepted, "
+            f"component.name DCDERCtrlr, variable.name {name}, attributeType Actual, "
+            "attributeValue not omitted)",
+        )

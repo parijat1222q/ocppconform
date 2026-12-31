@@ -2688,3 +2688,120 @@ def _qr_limit_case(case_id: str, number: int, key: str, value, kwargs: dict, lab
 
 _qr_limit_case("TC_C_129_CS", 129, "maxCost", 50.0, {"max_cost": 50.0}, "cost")
 _qr_limit_case("TC_C_130_CS", 130, "maxEnergy", 20000, {"max_energy": 20000}, "energy")
+
+
+@case21(
+    id="TC_C_100_CS",
+    block=BLOCK,
+    title="Local start transaction - Authorization first - Cable plugin timeout",
+    purpose=(
+        "An idToken the station authorized locally, with no cable plugged in, has its authorization ended "
+        "when EVConnectionTimeOut expires, and a transaction the authorization started ends with it."
+    ),
+    requirements="C01.FR.26",
+    preconditions=(
+        "the token is authorized by the local authorization list (state Authorized (local)), "
+        "AuthCacheCtrlr.Enabled is false, AuthCtrlr.LocalPreAuthorize is false, "
+        "TxStartPoint and TxStopPoint contain Authorized"
+    ),
+    assertions=(
+        "the authorization starts a transaction before any cable is plugged in",
+        "the station ends the transaction with triggerReason EVConnectTimeout",
+        "the ended event carries stoppedReason Timeout",
+        "no power transfer is started",
+    ),
+    fault=FaultSpec(
+        name="ev_connect_timeout_stop_skipped_21",
+        description="Keeps the authorized transaction open when the EV connection timeout expires.",
+        expected_case="TC_C_100_CS",
+        expected_check="TC_C_100: the station ends the transaction on the EV connection timeout",
+        station_switch="no_ev_connect_timeout_stop",
+    ),
+    configure=lambda config: replace(
+        config,
+        variables={
+            # The document's configuration: the authorization alone starts the transaction
+            # (TxStartPoint contains Authorized), and the timeout ends it (TxStopPoint too).
+            ("TxCtrlr", "TxStartPoint"): "Authorized",
+            ("TxCtrlr", "TxStopPoint"): "Authorized",
+            ("TxCtrlr", "EVConnectionTimeOut"): "1",
+            ("AuthCtrlr", "AuthEnabled"): "true",
+            ("AuthCtrlr", "LocalPreAuthorize"): "false",
+            ("AuthCacheCtrlr", "Enabled"): "false",
+        },
+    ),
+    notes=(
+        "C01.FR.26 is about the authorization ending; the transaction that the same authorization "
+        "started is what the wire shows, so the case asserts the Ended event and then that nothing "
+        "charged. The station's own authorization state is not on the wire and is not asserted from "
+        "inside the station."
+    ),
+)
+async def tc_c_100_cs_21(ctx: CaseContext) -> None:
+    await common.booted(ctx)
+    token = ctx.cp.cfg.valid_id_token
+    ctx.cp.auth.local_list.enabled = True
+    ctx.cp.auth.local_list.entries[token] = AuthEntry(id_token=token, status="Accepted")
+    ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}})
+    await ctx.cp.present_token(token)
+    await ctx.settle(0.3)
+    events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
+    started = [
+        event
+        for event in events
+        if event.get("eventType") == "Started" and event.get("triggerReason") == "Authorized"
+    ]
+    ctx.check(
+        "TC_C_100: the authorization starts a transaction before any cable is plugged in",
+        bool(started),
+        f"events={[(event.get('eventType'), event.get('triggerReason')) for event in events]}",
+        fr="Part 6 TC_C_100_CS, step 1 note (the step applies when TxStartPoint contains Authorized: "
+        "the transaction is started by the authorization, with no EV connected)",
+    )
+    transaction_id = ((started[0].get("transactionInfo") or {}).get("transactionId")) if started else None
+    await ctx.cp.ev_connect_timeout()
+    await ctx.settle(0.3)
+    events = [frame.payload or {} for frame in ctx.cp_calls("TransactionEvent")]
+    ended = [
+        event
+        for event in events
+        if event.get("eventType") == "Ended"
+        and (transaction_id is None or (event.get("transactionInfo") or {}).get("transactionId") == transaction_id)
+    ]
+    ctx.check(
+        "TC_C_100: the station ends the transaction on the EV connection timeout",
+        bool(ended),
+        f"events={[(event.get('eventType'), event.get('triggerReason')) for event in events]}",
+        fr="Part 6 TC_C_100_CS, step 1 tool validation (TransactionEventRequest triggerReason must be "
+        "EVConnectTimeout; with TxStopPoint containing Authorized the eventType must be Ended)",
+    )
+    ctx.check(
+        "TC_C_100: the ended event carries stoppedReason Timeout",
+        bool(ended) and (ended[0].get("transactionInfo") or {}).get("stoppedReason") == "Timeout",
+        f"stoppedReason={(ended[0].get('transactionInfo') or {}).get('stoppedReason') if ended else None}",
+        fr="Part 6 TC_C_100_CS, step 1 tool validation (if TxStopPoint contains Authorized then "
+        "transactionInfo.stoppedReason must be Timeout)",
+    )
+    charging = [
+        event
+        for event in events
+        if (event.get("transactionInfo") or {}).get("chargingState") == "Charging"
+    ]
+    # The absence is read over a window, not over a sleep: a station that starts transferring power
+    # late is caught by waiting for it, and one that never does costs the window.
+    no_energy = await common.absent(
+        ctx,
+        "MeterValues",
+        predicate=lambda frame: any(
+            (item.get("sampledValue") or {}).get("measurand") in (None, "Energy.Active.Import.Register")
+            and float((item.get("sampledValue") or {}).get("value") or 0) > 0
+            for item in (frame.payload or {}).get("meterValue") or []
+        ),
+    )
+    ctx.check(
+        "TC_C_100: no power transfer is started",
+        not charging and no_energy,
+        f"chargingEvents={len(charging)} energyMeterValues={not no_energy}",
+        fr="Part 6 TC_C_100_CS, post-scenario validation (power transfer will not be started: the "
+        "authorization ended before an EV was connected)",
+    )

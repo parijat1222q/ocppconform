@@ -31,7 +31,7 @@ current state is:
   423rd Edition 4 case, `TC_N_63_CS`, needs a field only 2.1 defines and runs in the 2.1
   list),
   OCPP 2.1 Part 6 Edition 2 with 579 cases, and the OCPP 1.6 OCTT document of 2026-02
-  with 107 cases. One injected fault per case, 1,109 in all.
+  with 107 cases. One injected fault per case, 1,110 in all.
 - Smart charging, ISO 15118 Plug and Charge, firmware management, diagnostics,
   security profiles 2 and 3, the offline queue and the reusable states are in. The
   "out of scope" list and the "next milestones" list below are history, not plans.

@@ -12,8 +12,8 @@ ids are exact.
 | --- | --- | --- |
 | Part 6 charge-point cases (headings ending `_CS`), Errata 2026-11 applied | 423 | 579 |
 | Distinct charge-point cases in the Part 5 matrix | 407 | 560 |
-| Cases this suite implements | 423 | 577 |
-| Part 6 cases not implemented | 0 | 2 |
+| Cases this suite implements | 423 | 579 |
+| Part 6 cases not implemented | 0 | 0 |
 
 The suite also carries one case of its own, counted in none of these columns: `TC_A_FR25_CS`
 asserts A03.FR.25, a discarded renewed client certificate is reported, and neither Part 6 edition
@@ -51,8 +51,7 @@ Part 6 still has cases the suite does not carry. For 2.0.1 those two statements
 are both true and this table is the reconciliation.
 
 2.0.1 Edition 4 has no charge-point case left unimplemented that the suite can carry:
-422 of 423 (the 423rd needs a field only 2.1 defines). 2.1 Edition 2 has two, `TC_C_100_CS`
-and `TC_R_101_CS`, so the suite carries 577 of its 579. The figures in
+422 of 423 (the 423rd needs a field only 2.1 defines). 2.1 Edition 2 has none left: the suite carries all 579. The figures in
 `COVERAGE-PART5.md` and `COVERAGE-PART5-21.md` count the matrix instead, so they
 are lower than the Part 6 totals by the cases no profile runs.
 
@@ -64,10 +63,8 @@ needs `customerCertificate` and therefore runs in the 2.1 list: 422 of 423, and 
 
 ## 2.1 Edition 2
 
-577 of the document's 579 charge-point cases are implemented. The two it does not carry
-are `TC_C_100_CS` (Local start transaction - Authorization first - Cable plugin timeout) and
-`TC_R_101_CS` (Starting a V2X session with DER control in EVSE - Device model); `COVERAGE-21.md`
-lists both as `not_implemented`. The 560 the Part 5 matrix assigns are among the 577.
+Every charge-point case the document defines is implemented: 579 of 579. The 560 the Part 5
+matrix assigns are among them.
 
 ## What the suite does not claim
 
