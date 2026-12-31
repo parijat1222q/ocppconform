@@ -561,12 +561,19 @@ def composite_periods_match(
 async def run_k_40_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
-    base = _profile(profile_id=1, limit=12.0, stack_level=0)
+    # The preparations' two profiles, field for field: stackLevel 0 runs 400 s with 6, 8, 10, and
+    # stackLevel 1 runs 150 s with 7, 9. The higher stack level is the one in force until it expires.
+    base = _profile(profile_id=1, limit=6.0, stack_level=0)
+    base["chargingSchedule"][0]["duration"] = 400
+    base["chargingSchedule"][0]["startSchedule"] = _past(45)
     base["chargingSchedule"][0]["chargingSchedulePeriod"] = [
-        {"startPeriod": 0, "limit": 12.0, "numberPhases": 3},
-        {"startPeriod": 150, "limit": 8.0, "numberPhases": 3},
+        {"startPeriod": 0, "limit": 6.0, "numberPhases": 3},
+        {"startPeriod": 100, "limit": 8.0, "numberPhases": 3},
+        {"startPeriod": 200, "limit": 10.0, "numberPhases": 3},
     ]
     higher = _profile(profile_id=2, limit=7.0, stack_level=1)
+    higher["chargingSchedule"][0]["duration"] = 150
+    higher["chargingSchedule"][0]["startSchedule"] = _past(45)
     higher["chargingSchedule"][0]["chargingSchedulePeriod"] = [
         {"startPeriod": 0, "limit": 7.0, "numberPhases": 3},
         {"startPeriod": 100, "limit": 9.0, "numberPhases": 3},
@@ -596,13 +603,29 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
     # the profile's own offsets fails against any station that computes this correctly - which is
     # what happened the first time these profiles carried a startSchedule at all.
     # The response field is scheduleStart; startSchedule is what the request side calls it.
-    ok, expected, shift = composite_periods_match(
-        got,
-        profile_start_schedule=base["chargingSchedule"][0].get("startSchedule"),
-        composite_start=schedule.get("scheduleStart") or schedule.get("startSchedule"),
-    )
+    # x is how long ago the profiles started, so a boundary the profile puts at 100 appears in the
+    # composite at 100 - x. The table fixes the limit at each of those offsets; a station that
+    # splits a period in two without changing the limit is not wrong.
+    composite_start = schedule.get("scheduleStart") or schedule.get("startSchedule")
+    try:
+        started = datetime.fromisoformat(str(base["chargingSchedule"][0]["startSchedule"]).replace("Z", "+00:00"))
+        began = datetime.fromisoformat(str(composite_start).replace("Z", "+00:00"))
+        shift = (began - started).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        shift = 0.0
+    expected_offsets = [0.0, 100.0 - shift, 150.0 - shift, 200.0 - shift]
+    expected_limits = [7.0, 9.0, 8.0, 10.0]
+    got_at = []
+    for offset in expected_offsets:
+        value = None
+        for start, limit in got:
+            if start <= offset:
+                value = limit
+        got_at.append(value)
+    ok = got_at == expected_limits
+    expected = list(zip(expected_offsets, expected_limits))
     ctx.check(
-        "the composite takes the lowest limit that applies at each step",
+        "the composite follows the highest stack level at each step",
         ok,
         f"periods={got} expected={expected} shift={shift}s",
         fr="Part 6 (2025-12-03) TC_K_40_CS, step 2 tool validation: startPeriod 0 limit 7, (100 - x) limit 9 and "
@@ -625,11 +648,11 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
         "the composite takes the lowest limit that applies at each step",
     ),
     fault=FaultSpec(
-        name="composite_ignores_stacking",
-        description="Returns only the highest stack level instead of the lower of the two limits.",
+        name="stack_precedence_ignored",
+        description="Lets every stack level contribute and keeps the lowest, so a lower stack level caps a higher one.",
         expected_case="TC_K_40_CS",
-        expected_check="the composite takes the lowest limit that applies at each step",
-        station_switch="composite_ignores_stacking",
+        expected_check="the composite follows the highest stack level at each step",
+        station_switch="composite_ignores_stack_precedence",
     ),
 )
 async def tc_k_40_cs(ctx: CaseContext) -> None:
@@ -1759,27 +1782,58 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.energy_transfer_started(ctx)
     evse = ctx.cp.cfg.evse_id
-    max_profile = _profile(profile_id=121, purpose="ChargingStationMaxProfile", limit=32.0)
+    # The preparations' three profiles, field for field: a MaxProfile of 10 for the day, a
+    # TxDefaultProfile of 300 s with 6, 10, 8, 15, 8, and a TxProfile of 260 s with 8, 11, 16, 6, 12.
+    # The composite takes the highest stack-level purpose in force and caps it at the max profile, so
+    # its boundaries are where that result changes: 8, 10, 6, 10, 8, 10.
+    max_profile = _profile(profile_id=121, purpose="ChargingStationMaxProfile", limit=10.0)
+    max_profile["chargingSchedule"][0]["duration"] = 86400
     await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": max_profile})
-    await _install(ctx, profile_id=122, evse_id=evse, limit=16.0)
-    two = await _composite(ctx, 300)
-    ctx.check(
-        "the lower of the max and TxDefault limits wins",
-        all(limit == 16.0 for _o, limit in two),
-        f"periods={two}",
-        fr="Part 6 (2025-12-03) TC_K_41_CS, step 2 tool validation: the composite applies the lower of the "
-        "ChargingStationMaxProfile limit and the TxDefaultProfile limit at each period",
-    )
+    default = _profile(profile_id=122, limit=6.0)
+    default["chargingSchedule"][0]["duration"] = 300
+    default["chargingSchedule"][0]["chargingSchedulePeriod"] = [
+        {"startPeriod": 0, "limit": 6.0, "numberPhases": 3},
+        {"startPeriod": 60, "limit": 10.0, "numberPhases": 3},
+        {"startPeriod": 120, "limit": 8.0, "numberPhases": 3},
+        {"startPeriod": 180, "limit": 15.0, "numberPhases": 3},
+        {"startPeriod": 260, "limit": 8.0, "numberPhases": 3},
+    ]
+    await ctx.send("SetChargingProfile", {"evseId": evse, "chargingProfile": default})
     transaction_id = getattr(ctx.cp.transaction, "transaction_id", None)
     tx_profile = _profile(profile_id=123, purpose="TxProfile", limit=8.0, transaction_id=transaction_id)
+    tx_profile["chargingSchedule"][0]["duration"] = 260
+    tx_profile["chargingSchedule"][0]["chargingSchedulePeriod"] = [
+        {"startPeriod": 0, "limit": 8.0, "numberPhases": 3},
+        {"startPeriod": 50, "limit": 11.0, "numberPhases": 3},
+        {"startPeriod": 140, "limit": 16.0, "numberPhases": 3},
+        {"startPeriod": 200, "limit": 6.0, "numberPhases": 3},
+        {"startPeriod": 240, "limit": 12.0, "numberPhases": 3},
+    ]
     await ctx.send("SetChargingProfile", {"evseId": evse, "chargingProfile": tx_profile})
-    three = await _composite(ctx, 300)
+    composite = await _composite(ctx, 400)
+    starts = [offset for offset, _limit in composite]
+    limits = [limit for _offset, limit in composite]
+    # The table fixes the limit at each of its offsets, not the number of periods: a station may
+    # split a period in two without changing the limit, and that is not a defect. x moves every
+    # offset equally, so the comparison is made on offsets relative to the first.
+    expected_offsets = [0, 50, 200, 240, 260, 300]
+    expected_limits = [8.0, 10.0, 6.0, 10.0, 8.0, 10.0]
+    base_offset = starts[0] if starts else 0
+    got_at = []
+    for offset in expected_offsets:
+        value = None
+        for start, limit in zip(starts, limits):
+            if start - base_offset <= offset:
+                value = limit
+        got_at.append(value)
     ctx.check(
-        "the transaction profile caps them both",
-        all(limit == 8.0 for _o, limit in three),
-        f"periods={three}",
-        fr="Part 6 (2025-12-03) TC_K_41_CS, step 2 tool validation: startPeriod 0, limit 8 * <limit multiplier> "
-        "for the TxProfile, which is lower than the ChargingStationMaxProfile period at (50 - x)",
+        "the composite follows the stack of profiles and the max profile cap",
+        got_at == expected_limits,
+        f"periods={composite} limits at {expected_offsets} = {got_at} expected {expected_limits}",
+        fr="Part 6 (2025-12-03) TC_K_41_CS, step 2 tool validation: startPeriod 0 limit 8 (TxProfile), "
+        "(50 - x) limit 10 (ChargingStationMaxProfile), (200 - x) limit 6 (TxProfile), (240 - x) limit 10 "
+        "(ChargingStationMaxProfile), (260 - x) limit 8 (TxDefaultProfile), (300 - x) limit 10 "
+        "(ChargingStationMaxProfile)",
     )
 
 
@@ -1800,7 +1854,7 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
         name="composite_uses_highest_limit",
         description="Combines the purposes but keeps the highest limit instead of the lowest.",
         expected_case="TC_K_41_CS",
-        expected_check="the lower of the max and TxDefault limits wins",
+        expected_check="the composite follows the stack of profiles and the max profile cap",
         station_switch="composite_uses_highest_limit",
     ),
 )
