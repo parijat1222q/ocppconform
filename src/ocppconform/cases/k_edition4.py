@@ -2285,14 +2285,19 @@ async def run_k_57_cs(ctx: CaseContext) -> None:
     if transaction is None:
         ctx.fail("K57: the transaction is still running", "no transaction")
         return
-    profile = _tx_profile(transaction_id=transaction.transaction_id, limit=64.0, profile_id=9)
+    # The reusable state's own step 3: a TxProfile for the transaction with duration 300 and limit
+    # 10 A (10000 W when the rate unit is W). The case used to send its own limit of 64, which is
+    # not the state the table names.
+    profile = _tx_profile(transaction_id=transaction.transaction_id, limit=10.0, profile_id=9)
+    profile["chargingSchedule"][0]["duration"] = 300
     reply = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
     ctx.check_equal(
         "K57: SetChargingProfileResponse status is Accepted",
         reply.get("status"),
         "Accepted",
-        fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 4 "
-        "tool validation is SetChargingProfileResponse status Accepted",
+        fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 3 "
+        "sets the TxProfile of duration 300 and limit 10 A and whose step 4 tool validation is "
+        "SetChargingProfileResponse status Accepted",
     )
     await ctx.settle(0.8)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
@@ -2304,11 +2309,19 @@ async def run_k_57_cs(ctx: CaseContext) -> None:
         "is the NotifyEVChargingScheduleRequest",
     )
     if schedules:
-        periods = ((schedules[-1].payload or {}).get("chargingSchedule") or {}).get("chargingSchedulePeriod") or []
+        last = schedules[-1].payload or {}
+        ctx.check_equal(
+            "K57: the schedule names the EVSE",
+            last.get("evseId"),
+            ctx.cp.cfg.evse_id,
+            fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 5 "
+            "tool validation is NotifyEVChargingScheduleRequest evseId <Configured evseId>",
+        )
+        periods = (last.get("chargingSchedule") or {}).get("chargingSchedulePeriod") or []
         limits = [period.get("limit") for period in periods]
         ctx.check(
             "K57: the renegotiated schedule stays within the limit the CSMS set",
-            bool(limits) and all(limit is not None and limit <= 64.0 for limit in limits),
+            bool(limits) and all(limit is not None and limit <= 10.0 for limit in limits),
             f"limits={limits}",
             fr="Part 6 (2025-12-03) TC_K_57_CS, step 1: execute Reusable State RenegotiateChargingLimits, whose step 3 "
             "sets the TxProfile this schedule must fit inside",
@@ -2641,6 +2654,18 @@ async def run_k_24_cs(ctx: CaseContext) -> None:
 # The three cases below gained the table's report path, so each needs a fault that breaks that
 # path and nothing else: the station answers the get and sends no report. One switch, three
 # cases, each naming the check that must catch it.
+for _renegotiate_fault in (
+    FaultSpec(
+        name="renegotiated_profile_not_applied",
+        description="Accepts the renegotiated TxProfile and leaves the EV on the schedule it had.",
+        expected_case="TC_K_57_CS",
+        expected_check="K57: the renegotiated schedule stays within the limit the CSMS set",
+        station_switch="ev_schedule_exceeds_profile",
+        protocol="2.0.1",
+    ),
+):
+    register(_renegotiate_fault)
+
 for _remote_start_fault in (
     FaultSpec(
         name="remote_start_profile_not_stored",

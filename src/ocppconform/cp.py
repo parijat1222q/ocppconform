@@ -3962,6 +3962,10 @@ class ReferenceChargePoint:
         periods = [dict(period) for period in schedule.get("chargingSchedulePeriod") or []]
         if self.faults.on("ev_schedule_periods_dropped") and len(periods) > 1:
             periods = periods[:1]
+        if self.faults.on("ev_schedule_exceeds_profile"):
+            # Hands the EV the station's own limit instead of the one the CSMS set: the EV then
+            # draws more than it was allowed, which is the defect K_57's schedule check names.
+            periods = [dict(period, limit=self.cfg.local_limit_amps) for period in periods]
         if not periods:
             periods = [{"startPeriod": 0, "limit": self.cfg.local_limit_amps}]
         payload = {
