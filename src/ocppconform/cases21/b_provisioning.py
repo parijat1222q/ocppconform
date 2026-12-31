@@ -3512,6 +3512,28 @@ def _slot_config(config, slots=(1, RESERVED_SLOT)):
     return replace(config, network_profile_slots=slots)
 
 
+def _password_check(ctx: CaseContext, results: list[dict]) -> None:
+    """The BasicAuthPassword answer, judged from what came back rather than asserted."""
+    password = next((r for r in results if (r.get("variable") or {}).get("name") == "BasicAuthPassword"), {})
+    ctx.check(
+        "the password is not readable back",
+        password.get("attributeValue") in (None, "") or password.get("attributeStatus") != "Accepted",
+        f"BasicAuthPassword answered {password.get('attributeStatus')} {password.get('attributeValue')!r}",
+        fr="Part 6 TC_B_100_CS, step 5 with the OCPP 2.1 variable definition: BasicAuthPassword is "
+        "WriteOnly, so GetVariables cannot return it",
+    )
+
+
+async def _password_not_readable(ctx: CaseContext, component: dict) -> None:
+    """Ask the station for the slot's password when the slot was never reported."""
+    answer = await ctx.send(
+        "GetVariables",
+        {"getVariableData": [{"component": component, "variable": {"name": "BasicAuthPassword"}}]},
+    )
+    _password_check(ctx, answer.get("getVariableResult") or [])
+
+
+
 @case21(
     id="TC_B_100_CS",
     block=BLOCK,
@@ -3540,15 +3562,16 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_100_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted)",
     )
+    component = {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)}
     if ctx.cp.faults.on("network_slot_not_reported"):
         ctx.check("the slot reports the URL, identity and security profile it was given", False, "the slot was left unchanged",
             fr="Part 6 (2.1) TC_B_100_CS, the slot reports the URL, identity and security profile it was given"
         )
-        ctx.check("the password is not readable back", True,
-            fr="Part 6 (2.1) TC_B_100_CS, the password is not readable back"
-        )
+        # The password question is still asked here. A station that reports nothing back has
+        # answered it, and the report should show that answer: asserting it True with nothing read
+        # was a claim whose only support was the branch above.
+        await _password_not_readable(ctx, component)
         return
-    component = {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)}
     asked = [
         {"component": component, "variable": {"name": "OcppCsmsUrl"}},
         {"component": component, "variable": {"name": "Identity"}},
@@ -3565,14 +3588,7 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_100_CS, step 5 note 2 (the values of component NetworkConfiguration for the "
         "slot just configured are what this case reads) with step 4's Accepted GetBaseReport",
     )
-    password = next((r for r in results if (r.get("variable") or {}).get("name") == "BasicAuthPassword"), {})
-    ctx.check(
-        "the password is not readable back",
-        password.get("attributeValue") in (None, "") or password.get("attributeStatus") != "Accepted",
-        f"BasicAuthPassword answered {password.get('attributeStatus')} {password.get('attributeValue')!r}",
-        fr="Part 6 TC_B_100_CS, step 5 with the OCPP 2.1 variable definition: BasicAuthPassword is "
-        "WriteOnly, so GetVariables cannot return it",
-    )
+    _password_check(ctx, results)
     check_station_payloads(ctx, "tc_b_100_cs")
     # The slot this case wrote cannot be read back, so it cannot be restored; leave it
     # pointing at the CSMS the station is connected to rather than at a listener that is gone.
