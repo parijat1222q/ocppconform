@@ -83,7 +83,7 @@ class AnchorTableTest(unittest.TestCase):
         authority and a case that declares something else is wrong. A ratchet because the
         fix is a sweep, and a sweep that silently grows is how 140 of them accumulated.
         """
-        known = {("2.0.1", 4): 140, ("2.1", 2): 85}
+        known = {("2.0.1", 4): 63, ("2.1", 2): 22}
         for (protocol, edition), allowed in known.items():
             cases = all_cases() if protocol == "2.0.1" else all_cases21()
             with self.subTest(protocol=protocol):

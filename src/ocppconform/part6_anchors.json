@@ -123,10 +123,10 @@
        "A00.FR.312",
        "A00.FR.318",
        "A00.FR.321",
-       "A00.FR.50",
        "A00.FR.502",
        "A00.FR.503",
        "A00.FR.507",
+       "A00.FR.508",
        "A00.FR.510"
       ],
       "table": 451
@@ -139,10 +139,10 @@
        "A00.FR.312",
        "A00.FR.318",
        "A00.FR.321",
-       "A00.FR.50",
        "A00.FR.502",
        "A00.FR.503",
        "A00.FR.507",
+       "A00.FR.508",
        "A00.FR.510"
       ],
       "use_case": "A00"
@@ -233,10 +233,10 @@
        "A00.FR.415",
        "A00.FR.416",
        "A00.FR.422",
-       "A00.FR.50",
        "A00.FR.502",
        "A00.FR.503",
        "A00.FR.507",
+       "A00.FR.508",
        "A00.FR.511"
       ],
       "table": 5
@@ -249,10 +249,10 @@
        "A00.FR.415",
        "A00.FR.416",
        "A00.FR.422",
-       "A00.FR.50",
        "A00.FR.502",
        "A00.FR.503",
        "A00.FR.507",
+       "A00.FR.508",
        "A00.FR.511"
       ],
       "use_case": "A00"
@@ -2129,36 +2129,52 @@
     "TC_C_08_CS": {
      "3": {
       "page": 95,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "table": 70
      },
      "4": {
       "page": 96,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_08_CSMS": {
      "3": {
       "page": 625,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_03"
+      ],
       "table": 486
      },
      "4": {
       "page": 658,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_03"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_09_CS": {
      "3": {
       "page": 96,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "table": 71
      },
      "4": {
       "page": 97,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
@@ -2174,24 +2190,36 @@
     "TC_C_10_CS": {
      "3": {
       "page": 97,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "table": 72
      },
      "4": {
       "page": 98,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_11_CS": {
      "3": {
       "page": 98,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "table": 73
      },
      "4": {
       "page": 99,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
@@ -2210,24 +2238,36 @@
     "TC_C_12_CS": {
      "3": {
       "page": 99,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "table": 74
      },
      "4": {
       "page": 100,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_13_CS": {
      "3": {
       "page": 100,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "table": 75
      },
      "4": {
       "page": 101,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
@@ -2235,6 +2275,7 @@
      "3": {
       "page": 101,
       "requirements": [
+       "C12_FR_09",
        "C16.FR.03"
       ],
       "table": 76
@@ -2242,6 +2283,7 @@
      "4": {
       "page": 102,
       "requirements": [
+       "C12_FR_09",
        "C16.FR.03"
       ],
       "use_case": "C12"
@@ -2250,19 +2292,28 @@
     "TC_C_15_CS": {
      "3": {
       "page": 102,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "table": 77
      },
      "4": {
       "page": 103,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_16_CS": {
      "3": {
       "page": 104,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "table": 78
      },
      "4": {
@@ -2278,7 +2329,10 @@
     "TC_C_17_CS": {
      "3": {
       "page": 106,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "table": 79
      },
      "4": {
@@ -2294,24 +2348,34 @@
     "TC_C_18_CS": {
      "3": {
       "page": 108,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "table": 80
      },
      "4": {
       "page": 109,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_20_CSMS": {
      "3": {
       "page": 626,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_03"
+      ],
       "table": 487
      },
      "4": {
       "page": 659,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_03"
+      ],
       "use_case": "C12"
      }
     },
@@ -2422,72 +2486,96 @@
     "TC_C_27_CS": {
      "3": {
       "page": 111,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_02"
+      ],
       "table": 82
      },
      "4": {
       "page": 113,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_02"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_28_CS": {
      "3": {
       "page": 112,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "table": 83
      },
      "4": {
       "page": 114,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_29_CS": {
      "3": {
       "page": 113,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "table": 84
      },
      "4": {
       "page": 115,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_30_CS": {
      "3": {
       "page": 114,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "table": 85
      },
      "4": {
       "page": 116,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_31_CS": {
      "3": {
       "page": 115,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "table": 86
      },
      "4": {
       "page": 117,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_32_CS": {
      "3": {
       "page": 117,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_02"
+      ],
       "table": 88
      },
      "4": {
       "page": 119,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_02"
+      ],
       "use_case": "C10"
      }
     },
@@ -2495,6 +2583,7 @@
      "3": {
       "page": 118,
       "requirements": [
+       "C10_FR_04",
        "C12.FR.06"
       ],
       "table": 89
@@ -2512,6 +2601,7 @@
      "3": {
       "page": 120,
       "requirements": [
+       "C10_FR_05",
        "C12.FR.06"
       ],
       "table": 90
@@ -2519,6 +2609,7 @@
      "4": {
       "page": 121,
       "requirements": [
+       "C10_FR_05",
        "C12.FR.06"
       ],
       "use_case": "C10"
@@ -2527,12 +2618,16 @@
     "TC_C_36_CS": {
      "3": {
       "page": 121,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_11"
+      ],
       "table": 91
      },
      "4": {
       "page": 122,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_11"
+      ],
       "use_case": "C10"
      }
     },
@@ -2541,7 +2636,8 @@
       "page": 122,
       "requirements": [
        "C11.FR.02",
-       "C11.FR.03"
+       "C11.FR.03",
+       "C11_FR_01"
       ],
       "table": 92
      },
@@ -2549,7 +2645,8 @@
       "page": 123,
       "requirements": [
        "C11.FR.02",
-       "C11.FR.03"
+       "C11.FR.03",
+       "C11.FR_01"
       ],
       "use_case": "C11"
      }
@@ -2571,7 +2668,8 @@
       "page": 123,
       "requirements": [
        "C11.FR.02",
-       "C11.FR.04"
+       "C11.FR.04",
+       "C11_FR_01"
       ],
       "table": 93
      },
@@ -2579,7 +2677,8 @@
       "page": 124,
       "requirements": [
        "C11.FR.02",
-       "C11.FR.04"
+       "C11.FR.04",
+       "C11_FR_01"
       ],
       "use_case": "C11"
      }
@@ -2599,108 +2698,170 @@
     "TC_C_39_CS": {
      "3": {
       "page": 124,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_05"
+      ],
       "table": 94
      },
      "4": {
       "page": 125,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_05"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_39_CSMS": {
      "3": {
       "page": 629,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "table": 490
      },
      "4": {
       "page": 662,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_40_CS": {
      "3": {
       "page": 126,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "table": 95
      },
      "4": {
       "page": 127,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_40_CSMS": {
      "3": {
       "page": 631,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "table": 491
      },
      "4": {
       "page": 664,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_41_CS": {
      "3": {
       "page": 128,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "table": 96
      },
      "4": {
       "page": 129,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_42_CS": {
      "3": {
       "page": 130,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_11"
+      ],
       "table": 97
      },
      "4": {
       "page": 131,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_11"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_43_CS": {
      "3": {
       "page": 132,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "table": 98
      },
      "4": {
       "page": 133,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_43_CSMS": {
      "3": {
       "page": 632,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "table": 492
      },
      "4": {
       "page": 666,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_44_CS": {
      "3": {
       "page": 134,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "table": 99
      },
      "4": {
       "page": 135,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
@@ -2723,84 +2884,112 @@
     "TC_C_46_CS": {
      "3": {
       "page": 137,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_08"
+      ],
       "table": 101
      },
      "4": {
       "page": 138,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_08"
+      ],
       "use_case": "C10"
      }
     },
     "TC_C_47_CS": {
      "3": {
       "page": 138,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "table": 102
      },
      "4": {
       "page": 139,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_47_CSMS": {
      "3": {
       "page": 634,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "table": 493
      },
      "4": {
       "page": 668,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_48_CS": {
      "3": {
       "page": 139,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "table": 103
      },
      "4": {
       "page": 141,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_48_CSMS": {
      "3": {
       "page": 635,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "table": 494
      },
      "4": {
       "page": 669,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_49_CS": {
      "3": {
       "page": 140,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_02"
+      ],
       "table": 104
      },
      "4": {
       "page": 143,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_02"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_49_CSMS": {
      "3": {
       "page": 636,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_02"
+      ],
       "table": 495
      },
      "4": {
       "page": 670,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_02"
+      ],
       "use_case": "C16"
      }
     },
@@ -2981,7 +3170,10 @@
     "TC_C_57_CS": {
      "3": {
       "page": 110,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "table": 81
      },
      "4": {
@@ -2996,156 +3188,236 @@
     "TC_C_58_CS": {
      "3": {
       "page": 116,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "table": 87
      },
      "4": {
       "page": 118,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_D_01_CS": {
      "3": {
       "page": 156,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_15"
+      ],
       "table": 118
      },
      "4": {
       "page": 164,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_15"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_01_CSMS": {
      "3": {
       "page": 640,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "table": 499
      },
      "4": {
       "page": 674,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_02_CS": {
      "3": {
       "page": 157,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_16"
+      ],
       "table": 119
      },
      "4": {
       "page": 165,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_16"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_02_CSMS": {
      "3": {
       "page": 641,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "table": 500
      },
      "4": {
       "page": 675,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_03_CS": {
      "3": {
       "page": 158,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_17"
+      ],
       "table": 120
      },
      "4": {
       "page": 166,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_17"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_03_CSMS": {
      "3": {
       "page": 642,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_17",
+       "D01_FR_18"
+      ],
       "table": 501
      },
      "4": {
       "page": 676,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_17",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_04_CS": {
      "3": {
       "page": 159,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_04"
+      ],
       "table": 121
      },
      "4": {
       "page": 167,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_04"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_04_CSMS": {
      "3": {
       "page": 643,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "table": 502
      },
      "4": {
       "page": 677,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_05_CS": {
      "3": {
       "page": 160,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_05"
+      ],
       "table": 122
      },
      "4": {
       "page": 168,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_05"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_06_CS": {
      "3": {
       "page": 161,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_19"
+      ],
       "table": 123
      },
      "4": {
       "page": 169,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_19"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_07_CS": {
      "3": {
       "page": 162,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_10"
+      ],
       "table": 124
      },
      "4": {
       "page": 170,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_10"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_08_CS": {
      "3": {
       "page": 163,
-      "requirements": [],
+      "requirements": [
+       "D02_FR_01"
+      ],
       "table": 125
      },
      "4": {
       "page": 171,
-      "requirements": [],
+      "requirements": [
+       "D02_FR_01"
+      ],
       "use_case": "D02"
      }
     },
@@ -3176,12 +3448,16 @@
     "TC_D_10_CS": {
      "3": {
       "page": 164,
-      "requirements": [],
+      "requirements": [
+       "D02_FR_03"
+      ],
       "table": 126
      },
      "4": {
       "page": 172,
-      "requirements": [],
+      "requirements": [
+       "D02_FR_03"
+      ],
       "use_case": "D02"
      }
     },
@@ -3269,7 +3545,6 @@
      "3": {
       "page": 178,
       "requirements": [
-       "C01.FR.02",
        "C02.FR.01",
        "C06.FR.02",
        "E01.FR.16",
@@ -3287,7 +3562,6 @@
      "4": {
       "page": 187,
       "requirements": [
-       "C01.FR.02",
        "C02.FR.01",
        "C06.FR.02",
        "E01.FR.16",
@@ -8216,7 +8490,8 @@
        "L01.FR.13",
        "L01.FR.15",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "table": 297
      },
@@ -8232,7 +8507,8 @@
        "L01.FR.13",
        "L01.FR.15",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "use_case": "L01"
      }
@@ -8270,7 +8546,8 @@
        "L01.FR.15",
        "L01.FR.16",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "table": 298
      },
@@ -8286,7 +8563,8 @@
        "L01.FR.15",
        "L01.FR.16",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "use_case": "L01"
      }
@@ -8324,7 +8602,8 @@
        "L01.FR.13",
        "L01.FR.15",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "table": 299
      },
@@ -8340,7 +8619,8 @@
        "L01.FR.13",
        "L01.FR.15",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "use_case": "L01"
      }
@@ -10200,7 +10480,9 @@
     "TC_N_23_CS": {
      "3": {
       "page": 468,
-      "requirements": [],
+      "requirements": [
+       "N07.FR.04"
+      ],
       "table": 356
      },
      "4": {
@@ -11075,36 +11357,56 @@
     "TC_O_01_CS": {
      "3": {
       "page": 506,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_12"
+      ],
       "table": 387
      },
      "4": {
       "page": 528,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_12"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_01_CSMS": {
      "3": {
       "page": 835,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_04"
+      ],
       "table": 675
      },
      "4": {
       "page": 878,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_04"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_02_CS": {
      "3": {
       "page": 507,
-      "requirements": [],
+      "requirements": [
+       "O03_FR_01",
+       "O03_FR_02",
+       "O03_FR_03",
+       "O03_FR_04",
+       "O03_FR_05"
+      ],
       "table": 388
      },
      "4": {
       "page": 530,
-      "requirements": [],
+      "requirements": [
+       "O03_FR_01",
+       "O03_FR_02",
+       "O03_FR_03",
+       "O03_FR_04",
+       "O03_FR_05"
+      ],
       "use_case": "O03"
      }
     },
@@ -11123,12 +11425,16 @@
     "TC_O_03_CS": {
      "3": {
       "page": 508,
-      "requirements": [],
+      "requirements": [
+       "O03_FR_06"
+      ],
       "table": 389
      },
      "4": {
       "page": 531,
-      "requirements": [],
+      "requirements": [
+       "O03_FR_06"
+      ],
       "use_case": "O03"
      }
     },
@@ -11147,12 +11453,16 @@
     "TC_O_04_CS": {
      "3": {
       "page": 509,
-      "requirements": [],
+      "requirements": [
+       "O05_FR_01"
+      ],
       "table": 390
      },
      "4": {
       "page": 532,
-      "requirements": [],
+      "requirements": [
+       "O05_FR_01"
+      ],
       "use_case": "O05"
      }
     },
@@ -11171,12 +11481,16 @@
     "TC_O_05_CS": {
      "3": {
       "page": 510,
-      "requirements": [],
+      "requirements": [
+       "O05_FR_02"
+      ],
       "table": 391
      },
      "4": {
       "page": 533,
-      "requirements": [],
+      "requirements": [
+       "O05_FR_02"
+      ],
       "use_case": "O05"
      }
     },
@@ -11196,14 +11510,16 @@
      "3": {
       "page": 511,
       "requirements": [
-       "O02.FR.02"
+       "O02.FR.02",
+       "O02_FR_14"
       ],
       "table": 392
      },
      "4": {
       "page": 534,
       "requirements": [
-       "O02.FR.02"
+       "O02.FR.02",
+       "O02_FR_14"
       ],
       "use_case": "O02"
      }
@@ -11223,12 +11539,24 @@
     "TC_O_07_CS": {
      "3": {
       "page": 512,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "table": 393
      },
      "4": {
       "page": 535,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "use_case": "O04"
      }
     },
@@ -11247,12 +11575,24 @@
     "TC_O_08_CS": {
      "3": {
       "page": 513,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "table": 394
      },
      "4": {
       "page": 536,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "use_case": "O04"
      }
     },
@@ -11271,12 +11611,24 @@
     "TC_O_09_CS": {
      "3": {
       "page": 514,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "table": 395
      },
      "4": {
       "page": 537,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "use_case": "O04"
      }
     },
@@ -11295,12 +11647,16 @@
     "TC_O_10_CS": {
      "3": {
       "page": 515,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_01"
+      ],
       "table": 396
      },
      "4": {
       "page": 538,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_01"
+      ],
       "use_case": "O02"
      }
     },
@@ -11319,12 +11675,16 @@
     "TC_O_11_CS": {
      "3": {
       "page": 516,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "table": 397
      },
      "4": {
       "page": 539,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "use_case": "O04"
      }
     },
@@ -11343,12 +11703,16 @@
     "TC_O_12_CS": {
      "3": {
       "page": 517,
-      "requirements": [],
+      "requirements": [
+       "O06_FR_01"
+      ],
       "table": 398
      },
      "4": {
       "page": 540,
-      "requirements": [],
+      "requirements": [
+       "O06_FR_01"
+      ],
       "use_case": "O06"
      }
     },
@@ -11367,55 +11731,73 @@
     "TC_O_13_CS": {
      "3": {
       "page": 518,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_06"
+      ],
       "table": 399
      },
      "4": {
       "page": 541,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_06"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_13_CSMS": {
      "3": {
       "page": 847,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_05"
+      ],
       "table": 687
      },
      "4": {
       "page": 890,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_05"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_14_CS": {
      "3": {
       "page": 519,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_07"
+      ],
       "table": 400
      },
      "4": {
       "page": 543,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_07"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_14_CSMS": {
      "3": {
       "page": 848,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_05"
+      ],
       "table": 688
      },
      "4": {
       "page": 891,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_05"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_15_CS": {
      "3": {
       "page": 520,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_08"
+      ],
       "table": 401
      }
     },
@@ -11423,6 +11805,7 @@
      "3": {
       "page": 521,
       "requirements": [
+       "O01_FR_01",
        "O02.FR.03"
       ],
       "table": 402
@@ -11430,6 +11813,7 @@
      "4": {
       "page": 545,
       "requirements": [
+       "O01_FR_01",
        "O02.FR.03"
       ],
       "use_case": "O01"
@@ -11451,6 +11835,7 @@
      "3": {
       "page": 522,
       "requirements": [
+       "O01_FR_02",
        "O02.FR.04"
       ],
       "table": 403
@@ -11458,6 +11843,7 @@
      "4": {
       "page": 546,
       "requirements": [
+       "O01_FR_02",
        "O02.FR.04"
       ],
       "use_case": "O01"
@@ -11479,6 +11865,7 @@
      "3": {
       "page": 523,
       "requirements": [
+       "O01_FR_03",
        "O02.FR.05"
       ],
       "table": 404
@@ -11486,6 +11873,7 @@
      "4": {
       "page": 547,
       "requirements": [
+       "O01_FR_03",
        "O02.FR.05"
       ],
       "use_case": "O01"
@@ -11506,36 +11894,48 @@
     "TC_O_20_CS": {
      "3": {
       "page": 524,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_10"
+      ],
       "table": 405
      },
      "4": {
       "page": 548,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_10"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_22_CS": {
      "3": {
       "page": 525,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_14"
+      ],
       "table": 406
      },
      "4": {
       "page": 550,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_14"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_24_CS": {
      "3": {
       "page": 527,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_16"
+      ],
       "table": 407
      },
      "4": {
       "page": 552,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_16"
+      ],
       "use_case": "O01"
      }
     },
@@ -11566,12 +11966,16 @@
     "TC_O_27_CS": {
      "3": {
       "page": 529,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_06"
+      ],
       "table": 408
      },
      "4": {
       "page": 554,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_06"
+      ],
       "use_case": "O02"
      }
     },
@@ -11590,12 +11994,16 @@
     "TC_O_28_CS": {
      "3": {
       "page": 530,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_07"
+      ],
       "table": 409
      },
      "4": {
       "page": 556,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_07"
+      ],
       "use_case": "O02"
      }
     },
@@ -11614,60 +12022,80 @@
     "TC_O_30_CS": {
      "3": {
       "page": 531,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_16"
+      ],
       "table": 410
      },
      "4": {
       "page": 557,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_16"
+      ],
       "use_case": "O02"
      }
     },
     "TC_O_32_CS": {
      "3": {
       "page": 533,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_18"
+      ],
       "table": 411
      },
      "4": {
       "page": 559,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_18"
+      ],
       "use_case": "O02"
      }
     },
     "TC_O_33_CS": {
      "3": {
       "page": 535,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_07"
+      ],
       "table": 412
      },
      "4": {
       "page": 561,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_07"
+      ],
       "use_case": "O04"
      }
     },
     "TC_O_34_CS": {
      "3": {
       "page": 536,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "table": 413
      },
      "4": {
       "page": 562,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "use_case": "O04"
      }
     },
     "TC_O_35_CS": {
      "3": {
       "page": 537,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "table": 414
      },
      "4": {
       "page": 563,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "use_case": "O04"
      }
     },
@@ -11881,10 +12309,10 @@
        "A00.FR.312",
        "A00.FR.318",
        "A00.FR.321",
-       "A00.FR.50",
        "A00.FR.502",
        "A00.FR.503",
        "A00.FR.507",
+       "A00.FR.508",
        "A00.FR.510"
       ],
       "use_case": "A00"
@@ -11940,10 +12368,10 @@
        "A00.FR.415",
        "A00.FR.416",
        "A00.FR.422",
-       "A00.FR.50",
        "A00.FR.502",
        "A00.FR.503",
        "A00.FR.507",
+       "A00.FR.508",
        "A00.FR.511"
       ],
       "use_case": "A00"
@@ -13162,21 +13590,29 @@
     "TC_C_08_CS": {
      "2": {
       "page": 119,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_08_CSMS": {
      "2": {
       "page": 1012,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_03"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_09_CS": {
      "2": {
       "page": 120,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
@@ -13297,7 +13733,10 @@
     "TC_C_10_CS": {
      "2": {
       "page": 121,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
@@ -13428,7 +13867,10 @@
     "TC_C_11_CS": {
      "2": {
       "page": 122,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
@@ -13549,7 +13991,10 @@
     "TC_C_12_CS": {
      "2": {
       "page": 123,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_03",
+       "C12_FR_05"
+      ],
       "use_case": "C12"
      }
     },
@@ -13602,7 +14047,10 @@
     "TC_C_13_CS": {
      "2": {
       "page": 124,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
@@ -13610,6 +14058,7 @@
      "2": {
       "page": 125,
       "requirements": [
+       "C12_FR_09",
        "C16.FR.03"
       ],
       "use_case": "C12"
@@ -13618,7 +14067,10 @@
     "TC_C_15_CS": {
      "2": {
       "page": 126,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
@@ -13647,14 +14099,19 @@
     "TC_C_18_CS": {
      "2": {
       "page": 132,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_02",
+       "C12_FR_04"
+      ],
       "use_case": "C12"
      }
     },
     "TC_C_20_CSMS": {
      "2": {
       "page": 1013,
-      "requirements": [],
+      "requirements": [
+       "C12_FR_03"
+      ],
       "use_case": "C12"
      }
     },
@@ -13719,42 +14176,54 @@
     "TC_C_27_CS": {
      "2": {
       "page": 136,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_02"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_28_CS": {
      "2": {
       "page": 137,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_29_CS": {
      "2": {
       "page": 138,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_30_CS": {
      "2": {
       "page": 139,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_31_CS": {
      "2": {
       "page": 140,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_C_32_CS": {
      "2": {
       "page": 142,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_02"
+      ],
       "use_case": "C10"
      }
     },
@@ -13772,6 +14241,7 @@
      "2": {
       "page": 144,
       "requirements": [
+       "C10_FR_05",
        "C12.FR.06"
       ],
       "use_case": "C10"
@@ -13780,7 +14250,9 @@
     "TC_C_36_CS": {
      "2": {
       "page": 145,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_11"
+      ],
       "use_case": "C10"
      }
     },
@@ -13789,7 +14261,8 @@
       "page": 146,
       "requirements": [
        "C11.FR.02",
-       "C11.FR.03"
+       "C11.FR.03",
+       "C11.FR_01"
       ],
       "use_case": "C11"
      }
@@ -13806,7 +14279,8 @@
       "page": 147,
       "requirements": [
        "C11.FR.02",
-       "C11.FR.04"
+       "C11.FR.04",
+       "C11_FR_01"
       ],
       "use_case": "C11"
      }
@@ -13821,63 +14295,94 @@
     "TC_C_39_CS": {
      "2": {
       "page": 148,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_05"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_39_CSMS": {
      "2": {
       "page": 1016,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_40_CS": {
      "2": {
       "page": 150,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_40_CSMS": {
      "2": {
       "page": 1018,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_41_CS": {
      "2": {
       "page": 152,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_42_CS": {
      "2": {
       "page": 154,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_11"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_43_CS": {
      "2": {
       "page": 156,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_43_CSMS": {
      "2": {
       "page": 1020,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03"
+      ],
       "use_case": "C09"
      }
     },
     "TC_C_44_CS": {
      "2": {
       "page": 158,
-      "requirements": [],
+      "requirements": [
+       "C09_FR_02",
+       "C09_FR_03",
+       "C09_FR_07"
+      ],
       "use_case": "C09"
      }
     },
@@ -13893,49 +14398,63 @@
     "TC_C_46_CS": {
      "2": {
       "page": 161,
-      "requirements": [],
+      "requirements": [
+       "C10_FR_08"
+      ],
       "use_case": "C10"
      }
     },
     "TC_C_47_CS": {
      "2": {
       "page": 162,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_47_CSMS": {
      "2": {
       "page": 1022,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_48_CS": {
      "2": {
       "page": 164,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_48_CSMS": {
      "2": {
       "page": 1023,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_01"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_49_CS": {
      "2": {
       "page": 166,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_02"
+      ],
       "use_case": "C16"
      }
     },
     "TC_C_49_CSMS": {
      "2": {
       "page": 1024,
-      "requirements": [],
+      "requirements": [
+       "C16_FR_02"
+      ],
       "use_case": "C16"
      }
     },
@@ -14049,91 +14568,131 @@
     "TC_C_58_CS": {
      "2": {
       "page": 141,
-      "requirements": [],
+      "requirements": [
+       "C14_FR_03"
+      ],
       "use_case": "C14"
      }
     },
     "TC_D_01_CS": {
      "2": {
       "page": 224,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_15"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_01_CSMS": {
      "2": {
       "page": 1050,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_02_CS": {
      "2": {
       "page": 225,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_16"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_02_CSMS": {
      "2": {
       "page": 1051,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_03_CS": {
      "2": {
       "page": 226,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_17"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_03_CSMS": {
      "2": {
       "page": 1052,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_17",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_04_CS": {
      "2": {
       "page": 227,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_04"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_04_CSMS": {
      "2": {
       "page": 1053,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_01",
+       "D01_FR_06",
+       "D01_FR_18"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_05_CS": {
      "2": {
       "page": 228,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_02",
+       "D01_FR_05"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_06_CS": {
      "2": {
       "page": 229,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_19"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_07_CS": {
      "2": {
       "page": 230,
-      "requirements": [],
+      "requirements": [
+       "D01_FR_10"
+      ],
       "use_case": "D01"
      }
     },
     "TC_D_08_CS": {
      "2": {
       "page": 231,
-      "requirements": [],
+      "requirements": [
+       "D02_FR_01"
+      ],
       "use_case": "D02"
      }
     },
@@ -14154,7 +14713,9 @@
     "TC_D_10_CS": {
      "2": {
       "page": 232,
-      "requirements": [],
+      "requirements": [
+       "D02_FR_03"
+      ],
       "use_case": "D02"
      }
     },
@@ -14206,7 +14767,6 @@
      "2": {
       "page": 247,
       "requirements": [
-       "C01.FR.02",
        "C02.FR.01",
        "C06.FR.02",
        "E01.FR.16",
@@ -18024,7 +18584,8 @@
        "L01.FR.13",
        "L01.FR.15",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "use_case": "L01"
      }
@@ -18053,7 +18614,8 @@
        "L01.FR.15",
        "L01.FR.16",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "use_case": "L01"
      }
@@ -18082,7 +18644,8 @@
        "L01.FR.13",
        "L01.FR.15",
        "L01.FR.20",
-       "L01.FR.21"
+       "L01.FR.21",
+       "L01.FR.23"
       ],
       "use_case": "L01"
      }
@@ -19844,21 +20407,31 @@
     "TC_O_01_CS": {
      "2": {
       "page": 759,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_12"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_01_CSMS": {
      "2": {
       "page": 1311,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_04"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_02_CS": {
      "2": {
       "page": 761,
-      "requirements": [],
+      "requirements": [
+       "O03_FR_01",
+       "O03_FR_02",
+       "O03_FR_03",
+       "O03_FR_04",
+       "O03_FR_05"
+      ],
       "use_case": "O03"
      }
     },
@@ -19872,7 +20445,9 @@
     "TC_O_03_CS": {
      "2": {
       "page": 762,
-      "requirements": [],
+      "requirements": [
+       "O03_FR_06"
+      ],
       "use_case": "O03"
      }
     },
@@ -19886,7 +20461,9 @@
     "TC_O_04_CS": {
      "2": {
       "page": 763,
-      "requirements": [],
+      "requirements": [
+       "O05_FR_01"
+      ],
       "use_case": "O05"
      }
     },
@@ -19900,7 +20477,9 @@
     "TC_O_05_CS": {
      "2": {
       "page": 764,
-      "requirements": [],
+      "requirements": [
+       "O05_FR_02"
+      ],
       "use_case": "O05"
      }
     },
@@ -19915,7 +20494,8 @@
      "2": {
       "page": 765,
       "requirements": [
-       "O02.FR.02"
+       "O02.FR.02",
+       "O02_FR_14"
       ],
       "use_case": "O02"
      }
@@ -19930,7 +20510,13 @@
     "TC_O_07_CS": {
      "2": {
       "page": 766,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "use_case": "O04"
      }
     },
@@ -19944,7 +20530,13 @@
     "TC_O_08_CS": {
      "2": {
       "page": 767,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "use_case": "O04"
      }
     },
@@ -19958,7 +20550,13 @@
     "TC_O_09_CS": {
      "2": {
       "page": 768,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_01",
+       "O04_FR_03",
+       "O04_FR_04",
+       "O04_FR_05",
+       "O04_FR_06"
+      ],
       "use_case": "O04"
      }
     },
@@ -20006,7 +20604,9 @@
     "TC_O_10_CS": {
      "2": {
       "page": 769,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_01"
+      ],
       "use_case": "O02"
      }
     },
@@ -20020,7 +20620,9 @@
     "TC_O_11_CS": {
      "2": {
       "page": 770,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "use_case": "O04"
      }
     },
@@ -20034,7 +20636,9 @@
     "TC_O_12_CS": {
      "2": {
       "page": 771,
-      "requirements": [],
+      "requirements": [
+       "O06_FR_01"
+      ],
       "use_case": "O06"
      }
     },
@@ -20048,28 +20652,36 @@
     "TC_O_13_CS": {
      "2": {
       "page": 772,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_06"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_13_CSMS": {
      "2": {
       "page": 1323,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_05"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_14_CS": {
      "2": {
       "page": 774,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_07"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_14_CSMS": {
      "2": {
       "page": 1324,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_05"
+      ],
       "use_case": "O01"
      }
     },
@@ -20077,6 +20689,7 @@
      "2": {
       "page": 776,
       "requirements": [
+       "O01_FR_01",
        "O02.FR.03"
       ],
       "use_case": "O01"
@@ -20093,6 +20706,7 @@
      "2": {
       "page": 777,
       "requirements": [
+       "O01_FR_02",
        "O02.FR.04"
       ],
       "use_case": "O01"
@@ -20109,6 +20723,7 @@
      "2": {
       "page": 778,
       "requirements": [
+       "O01_FR_03",
        "O02.FR.05"
       ],
       "use_case": "O01"
@@ -20124,21 +20739,27 @@
     "TC_O_20_CS": {
      "2": {
       "page": 779,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_10"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_22_CS": {
      "2": {
       "page": 781,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_14"
+      ],
       "use_case": "O01"
      }
     },
     "TC_O_24_CS": {
      "2": {
       "page": 783,
-      "requirements": [],
+      "requirements": [
+       "O01_FR_16"
+      ],
       "use_case": "O01"
      }
     },
@@ -20159,7 +20780,9 @@
     "TC_O_27_CS": {
      "2": {
       "page": 785,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_06"
+      ],
       "use_case": "O02"
      }
     },
@@ -20173,7 +20796,9 @@
     "TC_O_28_CS": {
      "2": {
       "page": 787,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_07"
+      ],
       "use_case": "O02"
      }
     },
@@ -20187,35 +20812,45 @@
     "TC_O_30_CS": {
      "2": {
       "page": 788,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_16"
+      ],
       "use_case": "O02"
      }
     },
     "TC_O_32_CS": {
      "2": {
       "page": 790,
-      "requirements": [],
+      "requirements": [
+       "O02_FR_18"
+      ],
       "use_case": "O02"
      }
     },
     "TC_O_33_CS": {
      "2": {
       "page": 792,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_07"
+      ],
       "use_case": "O04"
      }
     },
     "TC_O_34_CS": {
      "2": {
       "page": 793,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "use_case": "O04"
      }
     },
     "TC_O_35_CS": {
      "2": {
       "page": 794,
-      "requirements": [],
+      "requirements": [
+       "O04_FR_02"
+      ],
       "use_case": "O04"
      }
     },

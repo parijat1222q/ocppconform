@@ -100,10 +100,23 @@ def requirements(protocol: str, edition: int | None, case_id: str) -> list[str] 
     return list(row.get("requirements") or [])
 
 
+#: A requirement id, in either spelling the documents print.
+#:
+#: The 2.1 document prints some blocks as "C12_FR_02" where the rest of the same document
+#: prints "C12.FR.02", and a case written the other way is not a different requirement. The
+#: comparison is on the id, not on the punctuation an edition happened to use.
+REQUIREMENT_ID = re.compile(r"\b([A-Z]\d{2})[._]FR[._](\d+)\b")
+
+
+def normalise_id(text: str) -> str:
+    return REQUIREMENT_ID.sub(r"\1.FR.\2", text.strip())
+
+
 def _as_set(text: str | None) -> set[str]:
     if not text:
         return set()
-    return {part.strip() for part in str(text).replace(";", ",").split(",") if part.strip()}
+    parts = [normalise_id(part) for part in str(text).replace(";", ",").split(",")]
+    return {part for part in parts if part}
 
 
 def table_disagreement(
@@ -145,7 +158,7 @@ def requirement_disagreement(
     declared_set = _as_set(declared)
     if declared_set == {"N/a"}:
         declared_set = set()
-    named_set = set(named)
+    named_set = {normalise_id(one) for one in named}
     if named_set == declared_set:
         return None
     return sorted(named_set - declared_set), sorted(declared_set - named_set)

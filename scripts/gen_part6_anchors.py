@@ -33,7 +33,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-REQUIREMENT = re.compile(r"\b[A-Z]\d{2}\.FR\.\d+\b")
+REQUIREMENT = re.compile(r"\b[A-Z]\d{2}[._]FR[._]\d+(?!\d)")
 PAGE_FOOTER = re.compile(r"^\s*(\d+)/(\d+)\s*$")
 INLINE_FOOTER = re.compile(r"(\d+)/(\d+)\s+Part 6 - Test Cases")
 ED3_TABLE = re.compile(r"^Table (\d+)\.\s+Test Case Id:\s+(TC_[A-Z]+_\d+_[A-Z]+)\s*$")
@@ -93,6 +93,18 @@ def page_numbers(lines: list[str]) -> list[int]:
     return [value for value in page_at]
 
 
+def _drop_truncated(ids: list[str]) -> list[str]:
+    """Remove a fragment that is a prefix of a longer id in the same row.
+
+    A row wrapped across a page break prints "A00.FR.50" at the end of one page and
+    "8,A00.FR.511" at the start of the next, and with the footer between them the join does not
+    repair it. A truncated id is never a requirement of its own, so a prefix of another id in the
+    same row is the fragment and goes.
+    """
+    unique = set(ids)
+    return sorted(one for one in unique if not any(other != one and other.startswith(one) for other in unique))
+
+
 def parse_edition3(lines: list[str], pages: list[int]) -> dict[str, dict]:
     cases: dict[str, dict] = {}
     for index, line in enumerate(lines):
@@ -103,14 +115,29 @@ def parse_edition3(lines: list[str], pages: list[int]) -> dict[str, dict]:
         # The requirement ids of an Edition 3 case are stated under "Requirements" in the
         # table that follows; read until the next table heading.
         requirements: list[str] = []
-        for follow in lines[index + 1 : index + 80]:
+        for offset, follow in enumerate(lines[index + 1 : index + 80]):
             if ED3_TABLE.match(follow):
                 break
-            requirements.extend(REQUIREMENT.findall(follow))
+            row = REQ_LINE.match(follow)
+            if not row:
+                continue
+            text = row.group(1)
+            # Joined without a separator: the row wraps mid-id, printing "A00.FR.50" at the
+            # end of one line and "8,A00.FR.511" at the start of the next, and reading line by
+            # line turns that into a requirement id the document does not have.
+            for extra in lines[index + 2 + offset : index + 6 + offset]:
+                stripped = extra.strip()
+                if not stripped or stripped.startswith(
+                    ("Test", "Use", "System", "Description", "Purpose", "Prerequisite")
+                ):
+                    break
+                text += stripped
+            requirements.extend(REQUIREMENT.findall(text))
+            break
         cases[case_id] = {
             "table": table,
             "page": pages[index],
-            "requirements": sorted(set(requirements)),
+            "requirements": _drop_truncated(requirements),
         }
     return cases
 
@@ -133,21 +160,22 @@ def parse_page_edition(lines: list[str], pages: list[int]) -> dict[str, dict]:
                 break
             req = REQ_LINE.match(line)
             if req:
-                requirements.extend(REQUIREMENT.findall(req.group(1)))
-                for extra in lines[cursor + 1 : cursor + 4]:
-                    if REQUIREMENT.search(extra) and not extra.strip().startswith(
-                        ("Test", "Use", "System", "Description", "Purpose")
+                row = req.group(1)
+                for extra in lines[cursor + 1 : cursor + 5]:
+                    stripped = extra.strip()
+                    if not stripped or stripped.startswith(
+                        ("Test", "Use", "System", "Description", "Purpose", "Prerequisite")
                     ):
-                        requirements.extend(REQUIREMENT.findall(extra))
-                    else:
                         break
+                    row += stripped
+                requirements.extend(REQUIREMENT.findall(row))
             use = USE_CASE_LINE.match(line)
             if use:
                 use_case = use.group(1).strip().split()[0] if use.group(1).strip() else ""
             cursor += 1
         cases[case_id] = {
             "page": pages[index],
-            "requirements": sorted(set(requirements)),
+            "requirements": _drop_truncated(requirements),
             "use_case": use_case,
         }
         index = cursor
