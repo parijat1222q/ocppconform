@@ -766,10 +766,21 @@ async def run_k_30_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _install(ctx, profile_id=4, evse_id=1)
     response = await ctx.send("GetChargingProfiles", {"requestId": 130, "chargingProfile": {}})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_30_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.5)
     reports = _reports(ctx)
-    ctx.check("a report is sent for that EVSE", any(r.get("evseId") == 1 for r in reports), f"reports={reports}")
+    ctx.check(
+        "a report is sent for that EVSE",
+        any(r.get("evseId") == 1 for r in reports),
+        f"reports={reports}",
+        fr="Part 6 (2025-12-03) TC_K_30_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "requestId <Generated requestId> and chargingProfile <Generated ChargingProfile>",
+    )
 
 
 @case(
@@ -800,11 +811,22 @@ async def run_k_32_cs(ctx: CaseContext) -> None:
     await _install(ctx, profile_id=5, evse_id=1)
     await _install(ctx, profile_id=6, evse_id=1, limit=20.0)
     response = await ctx.send("GetChargingProfiles", {"requestId": 132, "chargingProfile": {"chargingProfileId": [6]}})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_32_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.5)
     reports = _reports(ctx)
     ids = [profile.get("id") for report in reports for profile in report.get("chargingProfile") or []]
-    ctx.check("only the profile asked for is reported", ids == [6], f"ids={ids}")
+    ctx.check(
+        "only the profile asked for is reported",
+        ids == [6],
+        f"ids={ids}",
+        fr="Part 6 (2025-12-03) TC_K_32_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "chargingProfile <Configured chargingProfile>, the profile the request of step 1 named by its id",
+    )
 
 
 @case(
@@ -834,7 +856,12 @@ async def run_k_31_cs(ctx: CaseContext) -> None:
     await _install(ctx, profile_id=11, evse_id=0)
     await _install(ctx, profile_id=12, evse_id=1)
     response = await ctx.send("GetChargingProfiles", {"requestId": 131, "chargingProfile": {}})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_31_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.6)
     evses = sorted({report.get("evseId") for report in _reports(ctx)})
     # Containment, not equality: a station may hold its operator's profiles on other EVSEs,
@@ -844,6 +871,8 @@ async def run_k_31_cs(ctx: CaseContext) -> None:
         "the station reports for every EVSE it holds a profile for",
         {0, 1}.issubset(set(evses)),
         f"evseIds={evses}",
+        fr="Part 6 (2025-12-03) TC_K_31_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "chargingProfiles <Configured ChargingProfiles>, one report for each EVSE the station holds a profile for",
     )
 
 
@@ -876,10 +905,21 @@ async def run_k_33_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "GetChargingProfiles", {"requestId": 133, "chargingProfile": {"stackLevel": 1}}
     )
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_33_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.6)
     ids = [profile.get("id") for report in _reports(ctx) for profile in report.get("chargingProfile") or []]
-    ctx.check("only the profile at that stack level is reported", ids == [22], f"ids={ids}")
+    ctx.check(
+        "only the profile at that stack level is reported",
+        ids == [22],
+        f"ids={ids}",
+        fr="Part 6 (2025-12-03) TC_K_33_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "chargingProfile <Configured ChargingProfile>, the profile at the stackLevel the request of step 1 named",
+    )
 
 
 @case(
