@@ -1019,10 +1019,21 @@ async def run_k_35_cs(ctx: CaseContext) -> None:
         "GetChargingProfiles",
         {"requestId": 135, "chargingProfile": {"chargingProfilePurpose": "ChargingStationMaxProfile"}},
     )
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_35_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.6)
     ids = [profile.get("id") for report in _reports(ctx) for profile in report.get("chargingProfile") or []]
-    ctx.check("only the profile with that purpose is reported", ids == [31], f"ids={ids}")
+    ctx.check(
+        "only the profile with that purpose is reported",
+        ids == [31],
+        f"ids={ids}",
+        fr="Part 6 (2025-12-03) TC_K_35_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "ChargingProfile <Configured ChargingProfile>, the one at the purpose the request of step 1 named",
+    )
 
 
 @case(
@@ -1104,11 +1115,19 @@ async def run_k_19_cs(ctx: CaseContext) -> None:
     profile["chargingProfileKind"] = "Recurring"
     profile["recurrencyKind"] = "Daily"
     response = await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": profile})
-    ctx.check_equal("the recurring profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the recurring profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_19_CS, step 2 tool validation: SetChargingProfileResponse status Accepted "
+        "for a TxDefaultProfile with chargingProfileKind Recurring and recurrencyKind Daily",
+    )
     ctx.check(
         "the station keeps the profile and its kind",
         (ctx.cp.charging_profiles.get(51) or {}).get("chargingProfileKind") == "Recurring",
         f"stored={ctx.cp.charging_profiles.get(51)}",
+        fr="Part 6 (2025-12-03) TC_K_19_CS, step 2 tool validation: SetChargingProfileResponse status Accepted, "
+        "so the Recurring profile of step 1 is stored with its kind",
     )
 
 
@@ -1401,12 +1420,20 @@ async def run_k_60_cs(ctx: CaseContext) -> None:
     transaction_id = getattr(ctx.cp.transaction, "transaction_id", None)
     profile = _profile(profile_id=81, purpose="TxProfile", limit=8.0, transaction_id=transaction_id)
     response = await ctx.send("SetChargingProfile", {"evseId": ctx.cp.cfg.evse_id, "chargingProfile": profile})
-    ctx.check_equal("the TxProfile for the running transaction is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the TxProfile for the running transaction is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_60_CS, step 2 tool validation: SetChargingProfileResponse status Accepted "
+        "for the TxProfile that names the running transaction",
+    )
     periods = await _composite(ctx, 300)
     ctx.check(
         "the composite follows the transaction profile",
         any(limit == 8.0 for _offset, limit in periods),
         f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_60_CS, step 4 and step 5 tool validations: the station reports the profile "
+        "set at step 1, and that profile's limit is what the composite follows",
     )
 
 
@@ -1440,12 +1467,20 @@ async def run_k_03_cs(ctx: CaseContext) -> None:
     profile = _profile(profile_id=91, purpose="ChargingStationMaxProfile", limit=10.0)
     profile["chargingProfileKind"] = "Absolute"
     response = await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": profile})
-    ctx.check_equal("the max profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the max profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_03_CS, step 2 tool validation: SetChargingProfileResponse status Accepted "
+        "for the ChargingStationMaxProfile of step 1",
+    )
     periods = await _composite(ctx, 300)
     ctx.check(
         "the station's schedule follows the max profile",
         any(limit == 10.0 for _offset, limit in periods),
         f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_03_CS, step 4 and step 5 tool validations: the station reports the profile it "
+        "holds for EvseId 0, and the composite schedule follows that ChargingStationMaxProfile limit",
     )
 
 
@@ -1720,10 +1755,22 @@ async def run_k_13_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "GetChargingProfiles", {"requestId": 113, "chargingProfile": {"chargingProfileId": [141]}}
     )
-    ctx.check_equal("the profile is still there after the reboot", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the profile is still there after the reboot",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_13_CS, step 5 tool validation: GetChargingProfilesResponse status Accepted "
+        "after the reboot of step 3",
+    )
     await ctx.settle(0.5)
     ids = [profile.get("id") for report in _reports(ctx) for profile in report.get("chargingProfile") or []]
-    ctx.check("the station reports the profile it kept", ids == [141], f"ids={ids}")
+    ctx.check(
+        "the station reports the profile it kept",
+        ids == [141],
+        f"ids={ids}",
+        fr="Part 6 (2025-12-03) TC_K_13_CS, step 6 tool validation: the ReportChargingProfilesRequest carries the "
+        "requestId of step 4, the configured EVSEId and chargingProfile <Configured chargingProfile>",
+    )
 
 
 @case(
