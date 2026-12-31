@@ -59,7 +59,7 @@ register(
 )
 async def tc_s_102_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "RequestBatterySwap",
         {"requestId": 10201, "idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}},
     )
@@ -113,7 +113,7 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
     model = ctx.cp.device_model
     model.set_value("BatterySwapCtrlr", "TargetSoc", "80")
     model.set_value("BatterySwapCtrlr", "MaxSoc", "90")
-    answer = await ctx.csms.call("GetBaseReport", {"requestId": 5, "reportBase": "FullInventory"})
+    answer = await ctx.send("GetBaseReport", {"requestId": 5, "reportBase": "FullInventory"})
     ctx.check_equal("TC_S_104: the full inventory report is accepted", answer.get("status"), "Accepted",
         fr="Part 6 (2.1) TC_S_104_CS, TC_S_104: the full inventory report is accepted"
     )
@@ -164,7 +164,7 @@ async def tc_s_104_cs_21(ctx: CaseContext) -> None:
     )
 
     async def set_variable(name: str, value: str) -> str:
-        reply = await ctx.csms.call(
+        reply = await ctx.send(
             "SetVariables",
             {
                 "setVariableData": [
@@ -237,8 +237,8 @@ register(
 )
 async def tc_n_108_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    await ctx.csms.call("SetMonitoringBase", {"monitoringBase": "All"})
-    answer = await ctx.csms.call(
+    await ctx.send("SetMonitoringBase", {"monitoringBase": "All"})
+    answer = await ctx.send(
         "SetVariableMonitoring",
         {
             "setMonitoringData": [
@@ -272,7 +272,7 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         f"open requests={opened}",
         fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the stream is opened for the monitor"
     )
-    cleared = await ctx.csms.call("ClearVariableMonitoring", {"id": [monitor_id]})
+    cleared = await ctx.send("ClearVariableMonitoring", {"id": [monitor_id]})
     cleared_result = (cleared.get("clearMonitoringResult") or [{}])[0]
     ctx.check(
         "TC_N_108: the station accepts the request that clears the monitor",
@@ -360,7 +360,7 @@ async def _set_monitor(
     ctx: CaseContext, component: str, variable: str, type_: str, value: float
 ) -> tuple[str | None, str | None]:
     """One SetVariableMonitoring call; returns the status and reasonCode the station gave."""
-    response = await ctx.csms.call(
+    response = await ctx.send(
         "SetVariableMonitoring",
         {
             "setMonitoringData": [
@@ -383,7 +383,7 @@ async def _set_monitor(
 
 
 async def _monitoring_report(ctx: CaseContext, criteria: list[str], request_id: int) -> list[str]:
-    await ctx.csms.call("GetMonitoringReport", {"requestId": request_id, "monitoringCriteria": criteria})
+    await ctx.send("GetMonitoringReport", {"requestId": request_id, "monitoringCriteria": criteria})
     await ctx.settle(0.6)
     types: list[str] = []
     for payload in ctx.payloads("NotifyMonitoringReport"):
@@ -427,7 +427,7 @@ async def tc_n_01_cs_21(ctx: CaseContext) -> None:
     await _install_monitor(ctx, "Delta", 500)
     await _install_monitor(ctx, "Periodic", 60)
     await ctx.settle(0.4)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "GetMonitoringReport", {"requestId": 21, "monitoringCriteria": ["ThresholdMonitoring"]}
     )
     ctx.check_equal("TC_N_01: the report is accepted", answer.get("status"), "Accepted",
@@ -485,7 +485,7 @@ async def tc_n_104_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _install_monitor(ctx, "TargetDeltaRelative", 5)
     await ctx.settle(0.4)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "GetMonitoringReport", {"requestId": 104, "monitoringCriteria": ["ThresholdMonitoring"]}
     )
     ctx.check(
@@ -539,7 +539,7 @@ async def tc_n_104_cs_21(ctx: CaseContext) -> None:
 async def tc_s_105_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     evse_id = ctx.cp.cfg.evse_id
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "GetVariables",
         {
             "getVariableData": [
@@ -559,7 +559,7 @@ async def tc_s_105_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 (2.1) TC_S_105_CS, TC_S_105: the station reports the state of charge of each slot"
     )
     for name, value in (("TargetSoc", str(soc + 2)), ("MaxSoc", str(soc + 4))):
-        reply = await ctx.csms.call(
+        reply = await ctx.send(
             "SetVariables",
             {
                 "setVariableData": [

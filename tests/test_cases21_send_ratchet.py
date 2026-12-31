@@ -24,8 +24,8 @@ CASES21 = ROOT / "src" / "ocppconform" / "cases21"
 
 #: Every direct ``ctx.csms.call(`` in cases21 still to convert, and the ones that must stay.
 #: Set at 90 (i_tariff 39, c_settlement 19, s_battery 12, q_external_control 7, q_bpt 7,
-#: n_diagnostics 6). i_tariff is converted apart from the two below and c_settlement is
-#: converted whole, so 34 remain: s_battery 12, q_external_control 7, q_bpt 7, n_diagnostics 6,
+#: n_diagnostics 6). i_tariff is converted apart from the two below, and c_settlement and
+#: s_battery are converted whole, so 22 remain: q_external_control 7, q_bpt 7, n_diagnostics 6,
 #: and the two i_tariff cases that assert on the raised CALLERROR.
 ALLOWED: dict[tuple[str, str, str], int] = {
     # These two stay: the case's own assertion is that the station REFUSES with a CALLERROR
@@ -50,18 +50,6 @@ ALLOWED: dict[tuple[str, str, str], int] = {
     ("q_external_control.py", "tc_q_112_cs_21", "SetChargingProfile"): 1,
     ("q_external_control.py", "tc_q_113_cs_21", "GetCompositeSchedule"): 2,
     ("q_external_control.py", "tc_q_113_cs_21", "SetChargingProfile"): 1,
-    ("s_battery.py", "_monitoring_report", "GetMonitoringReport"): 1,
-    ("s_battery.py", "_set_monitor", "SetVariableMonitoring"): 1,
-    ("s_battery.py", "tc_n_01_cs_21", "GetMonitoringReport"): 1,
-    ("s_battery.py", "tc_n_104_cs_21", "GetMonitoringReport"): 1,
-    ("s_battery.py", "tc_n_108_cs_21", "ClearVariableMonitoring"): 1,
-    ("s_battery.py", "tc_n_108_cs_21", "SetMonitoringBase"): 1,
-    ("s_battery.py", "tc_n_108_cs_21", "SetVariableMonitoring"): 1,
-    ("s_battery.py", "tc_s_102_cs_21", "RequestBatterySwap"): 1,
-    ("s_battery.py", "tc_s_104_cs_21", "GetBaseReport"): 1,
-    ("s_battery.py", "tc_s_104_cs_21", "SetVariables"): 1,
-    ("s_battery.py", "tc_s_105_cs_21", "GetVariables"): 1,
-    ("s_battery.py", "tc_s_105_cs_21", "SetVariables"): 1,
 }
 
 
@@ -107,4 +95,4 @@ class DirectCsmsCallRatchetTest(unittest.TestCase):
     def test_the_allowlist_is_the_whole_number(self) -> None:
         # The count is the point of the ratchet: it can only go down, and it goes down in the same
         # commit as the conversions that lower it.
-        self.assertEqual(34, sum(ALLOWED.values()))
+        self.assertEqual(22, sum(ALLOWED.values()))
