@@ -40,6 +40,12 @@ names.
 - Twelve 2.1 suspects are legitimate: the document's section lists the messages of the full
   scenario and the case asserts a refusal or an absence, so those messages are exactly the ones that
   must not appear.
+- The 1.6 suspects the source method flagged were first dismissed as false positives, and then read
+  line by line anyway. Four of the five connection-level cases in that list were wrong in
+  substance: `TC_077_CS` manufactured its own evidence and asserted the opposite of its document,
+  `TC_078_CS` looked for the 2.0.1 spelling of a 1.6 security event, and `TC_085_CS` and `TC_086_CS`
+  checked less than the tool validations their document tables name. A method's false positives are
+  still worth reading: dismissing them is how four wrong cases stayed green.
 
 ## The limits of this audit, stated with the numbers
 
