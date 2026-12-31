@@ -290,8 +290,8 @@ register(
 async def tc_n_105_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     ctx.csms.set_default("NotifyEVChargingSchedule", {"status": "Accepted"})
-    await ctx.csms.call("SetMonitoringBase", {"monitoringBase": "All"})
-    answer = await ctx.csms.call("SetVariableMonitoring", {"setMonitoringData": [_stream_monitor(ctx, 1, interval=2, values=30)]})
+    await ctx.send("SetMonitoringBase", {"monitoringBase": "All"})
+    answer = await ctx.send("SetVariableMonitoring", {"setMonitoringData": [_stream_monitor(ctx, 1, interval=2, values=30)]})
     result = (answer.get("setMonitoringResult") or [{}])[0]
     ctx.check(
         "N105: the periodic monitor with a stream is accepted",
@@ -371,7 +371,7 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
     without_stream = _stream_monitor(ctx, 1, interval=2, values=30)
     without_stream.pop("periodicEventStream")
     without_stream["id"] = monitor_id
-    await ctx.csms.call("SetVariableMonitoring", {"setMonitoringData": [without_stream]})
+    await ctx.send("SetVariableMonitoring", {"setMonitoringData": [without_stream]})
     await ctx.settle(2.6)
     periodic_after = [
         event
@@ -443,8 +443,8 @@ register(
 async def tc_n_106_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
     ctx.csms.set_default("OpenPeriodicEventStream", {"status": "Rejected"})
-    await ctx.csms.call("SetMonitoringBase", {"monitoringBase": "All"})
-    answer = await ctx.csms.call(
+    await ctx.send("SetMonitoringBase", {"monitoringBase": "All"})
+    answer = await ctx.send(
         "SetVariableMonitoring", {"setMonitoringData": [_stream_monitor(ctx, 1, interval=2, values=30)]}
     )
     result = (answer.get("setMonitoringResult") or [{}])[0]
@@ -581,7 +581,7 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_N_109_CS, tool validation on the stream messages (id is the stream the station "
         "opened in step 3)",
     )
-    adjust = await ctx.csms.call("AdjustPeriodicEventStream", {"id": stream_id, "params": {"interval": 15}})
+    adjust = await ctx.send("AdjustPeriodicEventStream", {"id": stream_id, "params": {"interval": 15}})
     ctx.check_equal(
         "TC_N_109: the station accepts the adjusted interval",
         adjust.get("status"),

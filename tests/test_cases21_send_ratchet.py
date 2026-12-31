@@ -5,8 +5,9 @@ refuses, which escapes into the runner's generic handler and is filed as our cod
 context's ``ctx.send`` turns the same refusal into ``{"__error__": code, "__description__": ...}``
 and records it, so the case can assert on what the device said. Converting them one file at a time
 needs the count to be visible and the number to only go down, which is what this file is: the
-allowlist is the current 90 sites, keyed by file, enclosing function and action so a line moving
-does not break it, and every conversion removes its own entries in the same commit.
+allowlist started at 90 sites and is now the two that must stay, keyed by file, enclosing function
+and action so a line moving does not break it, and every conversion removes its own entries in the
+same commit.
 
 A new direct call fails this test until it is either converted or added here with a reason. A site
 that is converted and left in the allowlist fails it too, so the ratchet cannot go slack.
@@ -24,20 +25,14 @@ CASES21 = ROOT / "src" / "ocppconform" / "cases21"
 
 #: Every direct ``ctx.csms.call(`` in cases21 still to convert, and the ones that must stay.
 #: Set at 90 (i_tariff 39, c_settlement 19, s_battery 12, q_external_control 7, q_bpt 7,
-#: n_diagnostics 6). i_tariff is converted apart from the two below, and c_settlement, s_battery,
-#: q_external_control and q_bpt are converted whole, so 8 remain: n_diagnostics 6, and the two
-#: i_tariff cases that assert on the raised CALLERROR.
+#: n_diagnostics 6). Every file is converted whole except i_tariff, which keeps the two cases
+#: below: what they assert is the raised CALLERROR itself, which ctx.send would swallow.
 ALLOWED: dict[tuple[str, str, str], int] = {
     # These two stay: the case's own assertion is that the station REFUSES with a CALLERROR
     # ("the tariff is refused with a call error"), so the raise is the outcome under test and
     # ctx.send would replace it with a payload the case cannot assert the absence of.
     ("i_tariff.py", "tc_i_103_cs_21", "SetDefaultTariff"): 1,
     ("i_tariff.py", "tc_i_112_cs_21", "ClearTariffs"): 1,
-    ("n_diagnostics.py", "tc_n_105_cs_21", "SetMonitoringBase"): 1,
-    ("n_diagnostics.py", "tc_n_105_cs_21", "SetVariableMonitoring"): 2,
-    ("n_diagnostics.py", "tc_n_106_cs_21", "SetMonitoringBase"): 1,
-    ("n_diagnostics.py", "tc_n_106_cs_21", "SetVariableMonitoring"): 1,
-    ("n_diagnostics.py", "tc_n_109_cs_21", "AdjustPeriodicEventStream"): 1,
 }
 
 
@@ -83,4 +78,4 @@ class DirectCsmsCallRatchetTest(unittest.TestCase):
     def test_the_allowlist_is_the_whole_number(self) -> None:
         # The count is the point of the ratchet: it can only go down, and it goes down in the same
         # commit as the conversions that lower it.
-        self.assertEqual(8, sum(ALLOWED.values()))
+        self.assertEqual(2, sum(ALLOWED.values()))
