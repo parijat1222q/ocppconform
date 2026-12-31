@@ -27,37 +27,37 @@
  {
   "id": "TC_A_09_CS",
   "block": "A",
-  "name": "Update Charging Station Password for HTTP Basic Authentication -"
+  "name": "Update Charging Station Password for HTTP Basic Authentication - Accepted"
  },
  {
   "id": "TC_A_10_CS",
   "block": "A",
-  "name": "Update Charging Station Password for HTTP Basic Authentication -"
+  "name": "Update Charging Station Password for HTTP Basic Authentication - Rejected"
  },
  {
   "id": "TC_A_11_CS",
   "block": "A",
-  "name": "Update Charging Station Certificate by request of CSMS - Success -"
+  "name": "Update Charging Station Certificate by request of CSMS - Success - Charging Station Certificate"
  },
  {
   "id": "TC_A_12_CS",
   "block": "A",
-  "name": "Update Charging Station Certificate by request of CSMS - Success -"
+  "name": "Update Charging Station Certificate by request of CSMS - Success - V2G Certificate"
  },
  {
   "id": "TC_A_14_CS",
   "block": "A",
-  "name": "Update Charging Station Certificate by request of CSMS - Invalid"
+  "name": "Update Charging Station Certificate by request of CSMS - Invalid certificate"
  },
  {
   "id": "TC_A_15_CS",
   "block": "A",
-  "name": "Update Charging Station Certificate by request of CSMS -"
+  "name": "Update Charging Station Certificate by request of CSMS - SignCertificateRequest Rejected"
  },
  {
   "id": "TC_A_23_CS",
   "block": "A",
-  "name": "Update Charging Station Certificate by request of CSMS -"
+  "name": "Update Charging Station Certificate by request of CSMS - CertificateSignedRequest Timeout"
  },
  {
   "id": "TC_A_19_CS",
@@ -67,17 +67,22 @@
  {
   "id": "TC_A_20_CS",
   "block": "A",
-  "name": "Upgrade Charging Station Security Profile - No valid"
+  "name": "Upgrade Charging Station Security Profile - No valid CSMSRootCertificate installed"
  },
  {
   "id": "TC_A_21_CS",
   "block": "A",
-  "name": "Upgrade Charging Station Security Profile - No valid"
+  "name": "Upgrade Charging Station Security Profile - No valid ChargingStationCertificate installed"
  },
  {
   "id": "TC_A_22_CS",
   "block": "A",
-  "name": "Upgrade Charging Station Security Profile - Downgrade security"
+  "name": "Upgrade Charging Station Security Profile - Downgrade security profile - Rejected"
+ },
+ {
+  "id": "TC_A_112_CS",
+  "block": "A",
+  "name": "Update Charging Station Certificate by request of CSMS - Success - V2G Certificate -20"
  },
  {
   "id": "TC_B_01_CS",
@@ -192,7 +197,7 @@
  {
   "id": "TC_B_18_CS",
   "block": "B",
-  "name": "Get Custom Report - with component criteria and"
+  "name": "Get Custom Report - with component criteria and component/variable"
  },
  {
   "id": "TC_B_19_CS",
@@ -267,22 +272,22 @@
  {
   "id": "TC_B_46_CS",
   "block": "B",
-  "name": "Migrate to new ConnectionProfile - Fallback mechanism - Same"
+  "name": "Migrate to new ConnectionProfile - Fallback mechanism - Same CSMS Root"
  },
  {
   "id": "TC_B_47_CS",
   "block": "B",
-  "name": "Migrate to new ConnectionProfile - Fallback after"
+  "name": "Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts per"
  },
  {
   "id": "TC_B_49_CS",
   "block": "B",
-  "name": "Migrate to new ConnectionProfile - Fallback after"
+  "name": "Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts per"
  },
  {
   "id": "TC_B_50_CS",
   "block": "B",
-  "name": "Migrate to new ConnectionProfile - Success - New CSMS Root - New"
+  "name": "Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS"
  },
  {
   "id": "TC_B_51_CS",
@@ -327,17 +332,17 @@
  {
   "id": "TC_B_101_CS",
   "block": "B",
-  "name": "Reset ImmediateAndResume - TxResumptionTimeout 0 or"
+  "name": "Reset ImmediateAndResume - With Ongoing Transaction - TxResumptionTimeout 0 or <omitted> -"
  },
  {
   "id": "TC_B_102_CS",
   "block": "B",
-  "name": "Reset ImmediateAndResume - With ongoing transaction - Energy"
+  "name": "Reset ImmediateAndResume - With ongoing transaction - Energy Transfer Suspended"
  },
  {
   "id": "TC_B_103_CS",
   "block": "B",
-  "name": "Reset ImmediateAndResume - With Ongoing Transaction -"
+  "name": "Reset ImmediateAndResume - With Ongoing Transaction - Resuming Energy Transfer"
  },
  {
   "id": "TC_B_104_CS",
@@ -347,42 +352,42 @@
  {
   "id": "TC_B_105_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - Add new"
+  "name": "Set new NetworkConnectionProfile - Add new NetworkConfiguration using SetVariables"
  },
  {
   "id": "TC_B_107_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - Add and remove slot from"
+  "name": "Set new NetworkConnectionProfile - Add and remove slot from NetworkConfigurationPriority"
  },
  {
   "id": "TC_B_108_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - Prevent overwriting configured"
+  "name": "Set new NetworkConnectionProfile - Prevent overwriting configured Network Profile slot"
  },
  {
   "id": "TC_B_109_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - When changing"
+  "name": "Set new NetworkConnectionProfile - When changing SecurityCtrlr.Identity/BasicAuthPassword the"
  },
  {
   "id": "TC_B_110_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - No security downgrade to"
+  "name": "Set new NetworkConnectionProfile - No security downgrade to profile #1"
  },
  {
   "id": "TC_B_111_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - No security downgrade to"
+  "name": "Set new NetworkConnectionProfile - No security downgrade to profile #1 - DM"
  },
  {
   "id": "TC_B_112_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - AllowSecurityDowngrade is"
+  "name": "Set new NetworkConnectionProfile - AllowSecurityDowngrade is false"
  },
  {
   "id": "TC_B_113_CS",
   "block": "B",
-  "name": "Set new NetworkConnectionProfile - AllowSecurityDowngrade ="
+  "name": "Set new NetworkConnectionProfile - AllowSecurityDowngrade = false - DM"
  },
  {
   "id": "TC_C_02_CS",
@@ -437,17 +442,17 @@
  {
   "id": "TC_C_13_CS",
   "block": "C",
-  "name": "Authorization through authorization cache - Accepted but cable not"
+  "name": "Authorization through authorization cache - Accepted but cable not connected yet."
  },
  {
   "id": "TC_C_14_CS",
   "block": "C",
-  "name": "Authorization through authorization cache - GroupID equal to"
+  "name": "Authorization through authorization cache - GroupID equal to MasterPassGroupId."
  },
  {
   "id": "TC_C_15_CS",
   "block": "C",
-  "name": "Authorization through authorization cache - StopTxOnInvalidId ="
+  "name": "Authorization through authorization cache - StopTxOnInvalidId = false, MaxEnergyOnInvalidId > 0"
  },
  {
   "id": "TC_C_16_CS",
@@ -457,17 +462,17 @@
  {
   "id": "TC_C_17_CS",
   "block": "C",
-  "name": "Authorization through authorization cache - StopTxOnInvalidId ="
+  "name": "Authorization through authorization cache - StopTxOnInvalidId = false"
  },
  {
   "id": "TC_C_18_CS",
   "block": "C",
-  "name": "Authorization through authorization cache - StopTxOnInvalidId ="
+  "name": "Authorization through authorization cache - StopTxOnInvalidId = true, MaxEnergyOnInvalidId > 0"
  },
  {
   "id": "TC_C_57_CS",
   "block": "C",
-  "name": "Authorization through authorization cache -"
+  "name": "Authorization through authorization cache - AuthCacheDisablePostAuthorize"
  },
  {
   "id": "TC_C_27_CS",
@@ -477,7 +482,7 @@
  {
   "id": "TC_C_28_CS",
   "block": "C",
-  "name": "Online authorization through local authorization list - Invalid & Not"
+  "name": "Online authorization through local authorization list - Invalid & Not Accepted"
  },
  {
   "id": "TC_C_29_CS",
@@ -492,32 +497,32 @@
  {
   "id": "TC_C_31_CS",
   "block": "C",
-  "name": "Online authorization through local authorization list - Invalid &"
+  "name": "Online authorization through local authorization list - Invalid & Accepted"
  },
  {
   "id": "TC_C_58_CS",
   "block": "C",
-  "name": "Online authorization through local authorization list -"
+  "name": "Online authorization through local authorization list - LocalAuthListDisablePostAuthorize"
  },
  {
   "id": "TC_C_32_CS",
   "block": "C",
-  "name": "Store Authorization Data in the Authorization Cache - Persistent over"
+  "name": "Store Authorization Data in the Authorization Cache - Persistent over reboot"
  },
  {
   "id": "TC_C_33_CS",
   "block": "C",
-  "name": "Store Authorization Data in the Authorization Cache - Update on"
+  "name": "Store Authorization Data in the Authorization Cache - Update on AuthorizeResponse"
  },
  {
   "id": "TC_C_34_CS",
   "block": "C",
-  "name": "Store Authorization Data in the Authorization Cache - Update on"
+  "name": "Store Authorization Data in the Authorization Cache - Update on TransactionResponse"
  },
  {
   "id": "TC_C_36_CS",
   "block": "C",
-  "name": "Store Authorization Data in the Authorization Cache -"
+  "name": "Store Authorization Data in the Authorization Cache - AuthCacheCtrlr.LocalPreAuthorize = false"
  },
  {
   "id": "TC_C_37_CS",
@@ -552,7 +557,7 @@
  {
   "id": "TC_C_43_CS",
   "block": "C",
-  "name": "Authorization by GroupId - Invalid status with Local Authorization"
+  "name": "Authorization by GroupId - Invalid status with Local Authorization List"
  },
  {
   "id": "TC_C_44_CS",
@@ -562,12 +567,12 @@
  {
   "id": "TC_C_45_CS",
   "block": "C",
-  "name": "Authorization by GroupId - Master pass - Not able to start transaction"
+  "name": "Authorization by GroupId - Master pass - Not able to start transaction + groupId"
  },
  {
   "id": "TC_C_46_CS",
   "block": "C",
-  "name": "Store Authorization Data in the Authorization Cache -"
+  "name": "Store Authorization Data in the Authorization Cache - AuthCacheLifeTime"
  },
  {
   "id": "TC_C_47_CS",
@@ -577,7 +582,7 @@
  {
   "id": "TC_C_48_CS",
   "block": "C",
-  "name": "Stop Transaction with a Master Pass - With UI - With UI - Specific"
+  "name": "Stop Transaction with a Master Pass - With UI - With UI - Specific transactions"
  },
  {
   "id": "TC_C_49_CS",
@@ -607,7 +612,7 @@
  {
   "id": "TC_C_25_CS",
   "block": "C",
-  "name": "Offline authorization through local authorization list - Local"
+  "name": "Offline authorization through local authorization list - Local Authorization List > Authorization Cache"
  },
  {
   "id": "TC_C_26_CS",
@@ -617,37 +622,42 @@
  {
   "id": "TC_C_50_CS",
   "block": "C",
-  "name": "Authorization using Contract Certificates 15118 - Online - Local"
+  "name": "Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Accepted"
  },
  {
   "id": "TC_C_51_CS",
   "block": "C",
-  "name": "Authorization using Contract Certificates 15118 - Online - Local"
+  "name": "Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Rejected"
  },
  {
   "id": "TC_C_52_CS",
   "block": "C",
-  "name": "Authorization using Contract Certificates 15118 - Online - Central"
+  "name": "Authorization using Contract Certificates 15118 - Online - Central contract certificate validation -"
  },
  {
   "id": "TC_C_53_CS",
   "block": "C",
-  "name": "Authorization using Contract Certificates 15118 - Online - Central"
+  "name": "Authorization using Contract Certificates 15118 - Online - Central contract validation fails"
  },
  {
   "id": "TC_C_54_CS",
   "block": "C",
-  "name": "Authorization using Contract Certificates 15118 - Offline -"
+  "name": "Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is true"
  },
  {
   "id": "TC_C_55_CS",
   "block": "C",
-  "name": "Authorization using Contract Certificates 15118 - Offline -"
+  "name": "Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is false"
  },
  {
   "id": "TC_C_56_CS",
   "block": "C",
   "name": "Local start transaction - Authorization Unknown"
+ },
+ {
+  "id": "TC_C_100_CS",
+  "block": "C",
+  "name": "Local start transaction - Authorization first - Cable plugin timeout"
  },
  {
   "id": "TC_C_103_CS",
@@ -672,7 +682,7 @@
  {
   "id": "TC_C_107_CS",
   "block": "C",
-  "name": "Integrated Payment Terminal - Payment Terminal and CSMS"
+  "name": "Integrated Payment Terminal - Payment Terminal and CSMS authorises"
  },
  {
   "id": "TC_C_108_CS",
@@ -682,27 +692,27 @@
  {
   "id": "TC_C_109_CS",
   "block": "C",
-  "name": "Integrated Payment Terminal - Cancelation prior to transaction -"
+  "name": "Integrated Payment Terminal - Cancelation prior to transaction - Only Payment Terminal authorised -"
  },
  {
   "id": "TC_C_110_CS",
   "block": "C",
-  "name": "Integrated Payment Terminal - Cancelation prior to transaction -"
+  "name": "Integrated Payment Terminal - Cancelation prior to transaction - Payment Terminal and CSMS authorised"
  },
  {
   "id": "TC_C_111_CS",
   "block": "C",
-  "name": "Integrated Payment Terminal - Cancelation prior to transaction -"
+  "name": "Integrated Payment Terminal - Cancelation prior to transaction - Only Payment Terminal authorised -"
  },
  {
   "id": "TC_C_112_CS",
   "block": "C",
-  "name": "Integrated Payment Terminal- Cancelation prior to transaction -"
+  "name": "Integrated Payment Terminal - Cancelation prior to transaction - Payment Terminal and CSMS authorised"
  },
  {
   "id": "TC_C_113_CS",
   "block": "C",
-  "name": "Integrated Payment Terminal - Cancelation after start of transaction"
+  "name": "Integrated Payment Terminal - Cancelation after start of transaction - stopped by EV driver"
  },
  {
   "id": "TC_C_114_CS",
@@ -742,12 +752,12 @@
  {
   "id": "TC_C_123_CS",
   "block": "C",
-  "name": "Ad hoc payment via stand-alone payment terminal - local cost"
+  "name": "Ad hoc payment via stand-alone payment terminal - local cost calculation"
  },
  {
   "id": "TC_C_124_CS",
   "block": "C",
-  "name": "Ad hoc payment via stand-alone payment terminal - central cost"
+  "name": "Ad hoc payment via stand-alone payment terminal - central cost calculation"
  },
  {
   "id": "TC_C_127_CS",
@@ -757,17 +767,17 @@
  {
   "id": "TC_C_128_CS",
   "block": "C",
-  "name": "Ad hoc payment via static or dynamic QR code - URL parameter"
+  "name": "Ad hoc payment via static or dynamic QR code - URL parameter maxTime"
  },
  {
   "id": "TC_C_129_CS",
   "block": "C",
-  "name": "Ad hoc payment via static or dynamic QR code - URL parameter"
+  "name": "Ad hoc payment via static or dynamic QR code - URL parameter maxCost"
  },
  {
   "id": "TC_C_130_CS",
   "block": "C",
-  "name": "Ad hoc payment via static or dynamic QR code - URL parameter"
+  "name": "Ad hoc payment via static or dynamic QR code - URL parameter maxEnergy"
  },
  {
   "id": "TC_D_01_CS",
@@ -887,7 +897,7 @@
  {
   "id": "TC_E_52_CS",
   "block": "E",
-  "name": "Local start transaction - Authorization first -"
+  "name": "Local start transaction - Authorization first - DisableRemoteAuthorization"
  },
  {
   "id": "TC_E_06_CS",
@@ -927,12 +937,12 @@
  {
   "id": "TC_E_20_CS",
   "block": "E",
-  "name": "Stop transaction options - EVDisconnected - EV side (able to charge"
+  "name": "Stop transaction options - EVDisconnected - EV side (able to charge IEC 61851-1 EV)"
  },
  {
   "id": "TC_E_54_CS",
   "block": "E",
-  "name": "Stop transaction options - EVDisconnected - EV side (not able to"
+  "name": "Stop transaction options - EVDisconnected - EV side (not able to charge IEC 61851-1 EV)"
  },
  {
   "id": "TC_E_15_CS",
@@ -952,12 +962,12 @@
  {
   "id": "TC_E_24_CS",
   "block": "E",
-  "name": "Disconnect cable on EV-side - Deauthorize transaction -"
+  "name": "Disconnect cable on EV-side - Deauthorize transaction - UnlockOnEVSideDisconnect is true"
  },
  {
   "id": "TC_E_25_CS",
   "block": "E",
-  "name": "Disconnect cable on EV-side - Deauthorize transaction -"
+  "name": "Disconnect cable on EV-side - Deauthorize transaction - UnlockOnEVSideDisconnect is false"
  },
  {
   "id": "TC_E_26_CS",
@@ -967,7 +977,7 @@
  {
   "id": "TC_E_27_CS",
   "block": "E",
-  "name": "Disconnect cable on EV-side - Suspend transaction - Fixed cable"
+  "name": "Disconnect cable on EV-side - Suspend transaction - Fixed cable connection timeout"
  },
  {
   "id": "TC_E_28_CS",
@@ -977,32 +987,32 @@
  {
   "id": "TC_E_29_CS",
   "block": "E",
-  "name": "Check Transaction status - Transaction with id ongoing - with"
+  "name": "Check Transaction status - Transaction with id ongoing - with message in queue"
  },
  {
   "id": "TC_E_30_CS",
   "block": "E",
-  "name": "Check Transaction status - Transaction with id ongoing - without"
+  "name": "Check Transaction status - Transaction with id ongoing - without message in queue"
  },
  {
   "id": "TC_E_31_CS",
   "block": "E",
-  "name": "Check Transaction status - Transaction with id ended - with message"
+  "name": "Check Transaction status - Transaction with id ended - with message in queue"
  },
  {
   "id": "TC_E_32_CS",
   "block": "E",
-  "name": "Check Transaction status - Transaction with id ended - without"
+  "name": "Check Transaction status - Transaction with id ended - without message in queue"
  },
  {
   "id": "TC_E_33_CS",
   "block": "E",
-  "name": "Check Transaction status - Without transactionId - with message in"
+  "name": "Check Transaction status - Without transactionId - with message in queue"
  },
  {
   "id": "TC_E_34_CS",
   "block": "E",
-  "name": "Check Transaction status - Without transactionId - without message"
+  "name": "Check Transaction status - Without transactionId - without message in queue"
  },
  {
   "id": "TC_E_40_CS",
@@ -1012,22 +1022,22 @@
  {
   "id": "TC_E_41_CS",
   "block": "E",
-  "name": "Retry sending transaction message when failed - Max retry count"
+  "name": "Retry sending transaction message when failed - Max retry count reached"
  },
  {
   "id": "TC_E_50_CS",
   "block": "E",
-  "name": "Retry sending transaction message when failed - Max retry count"
+  "name": "Retry sending transaction message when failed - Max retry count reached - CallError"
  },
  {
   "id": "TC_E_42_CS",
   "block": "E",
-  "name": "Retry sending transaction message when failed - Success before"
+  "name": "Retry sending transaction message when failed - Success before reaching the max retry count"
  },
  {
   "id": "TC_E_51_CS",
   "block": "E",
-  "name": "Retry sending transaction message when failed - Success before"
+  "name": "Retry sending transaction message when failed - Success before reaching the max retry count - CallError"
  },
  {
   "id": "TC_E_43_CS",
@@ -1042,7 +1052,7 @@
  {
   "id": "TC_E_45_CS",
   "block": "E",
-  "name": "Offline Behaviour - Stop transaction during offline period - Same"
+  "name": "Offline Behaviour - Stop transaction during offline period - Same GroupId"
  },
  {
   "id": "TC_E_46_CS",
@@ -1052,72 +1062,72 @@
  {
   "id": "TC_E_100_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CSMS specifies"
+  "name": "Transactions with fixed cost, energy or time - CSMS specifies energy limit"
  },
  {
   "id": "TC_E_101_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CSMS calculates"
+  "name": "Transactions with fixed cost, energy or time - CSMS calculates costs (through CostUpdatedRequest) and"
  },
  {
   "id": "TC_E_102_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CSMS and CS both"
+  "name": "Transactions with fixed cost, energy or time - CSMS and CS both specify limits"
  },
  {
   "id": "TC_E_103_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CS calculates costs"
+  "name": "Transactions with fixed cost, energy or time - CS calculates costs and CSMS specifies limit"
  },
  {
   "id": "TC_E_104_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CSMS calculates"
+  "name": "Transactions with fixed cost, energy or time - CSMS calculates costs (through"
  },
  {
   "id": "TC_E_105_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CSMS specifies time"
+  "name": "Transactions with fixed cost, energy or time - CSMS specifies time limit"
  },
  {
   "id": "TC_E_106_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CS specifies energy"
+  "name": "Transactions with fixed cost, energy or time - CS specifies energy limit"
  },
  {
   "id": "TC_E_107_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CS specifies time"
+  "name": "Transactions with fixed cost, energy or time - CS specifies time limit"
  },
  {
   "id": "TC_E_108_CS",
   "block": "E",
-  "name": "Transactions with fixed cost, energy or time - CS calculates costs"
+  "name": "Transactions with fixed cost, energy or time - CS calculates costs and specifies limit"
  },
  {
   "id": "TC_E_112_CS",
   "block": "E",
-  "name": "Resuming transaction after interruption - TxResumptionTimeout not"
+  "name": "Resuming transaction after interruption - TxResumptionTimeout not expired -"
  },
  {
   "id": "TC_E_113_CS",
   "block": "E",
-  "name": "Resuming transaction after interruption - TxResumptionTimeout not"
+  "name": "Resuming transaction after interruption - TxResumptionTimeout not expired -"
  },
  {
   "id": "TC_E_114_CS",
   "block": "E",
-  "name": "Resuming transaction after interruption - Powerloss -"
+  "name": "Resuming transaction after interruption - Powerloss - TxResumptionTimeout absent"
  },
  {
   "id": "TC_E_115_CS",
   "block": "E",
-  "name": "Resuming transaction after interruption - Powerloss -"
+  "name": "Resuming transaction after interruption - Powerloss - TxResumptionTimeout = 0"
  },
  {
   "id": "TC_E_116_CS",
   "block": "E",
-  "name": "Resuming transaction after interruption - Powerloss -"
+  "name": "Resuming transaction after interruption - Powerloss - TxResumptionTimeout expired"
  },
  {
   "id": "TC_F_01_CS",
@@ -1127,12 +1137,12 @@
  {
   "id": "TC_F_02_CS",
   "block": "F",
-  "name": "Remote start transaction - Remote start first - AuthorizeRemoteStart"
+  "name": "Remote start transaction - Remote start first - AuthorizeRemoteStart is true"
  },
  {
   "id": "TC_F_03_CS",
   "block": "F",
-  "name": "Remote start transaction - Remote start first - AuthorizeRemoteStart"
+  "name": "Remote start transaction - Remote start first - AuthorizeRemoteStart is false"
  },
  {
   "id": "TC_F_04_CS",
@@ -1152,7 +1162,7 @@
  {
   "id": "TC_F_07_CS",
   "block": "F",
-  "name": "Remote unlock Connector - Without ongoing transaction - No cable"
+  "name": "Remote unlock Connector - Without ongoing transaction - No cable connected"
  },
  {
   "id": "TC_F_08_CS",
@@ -1167,7 +1177,7 @@
  {
   "id": "TC_F_10_CS",
   "block": "F",
-  "name": "Remote unlock Connector - Without ongoing transaction -"
+  "name": "Remote unlock Connector - Without ongoing transaction - UnknownConnector"
  },
  {
   "id": "TC_F_11_CS",
@@ -1202,7 +1212,7 @@
  {
   "id": "TC_F_17_CS",
   "block": "F",
-  "name": "Trigger message - FirmwareStatusNotification - Specific EVSE not"
+  "name": "Trigger message - FirmwareStatusNotification - Specific EVSE not relevant"
  },
  {
   "id": "TC_F_18_CS",
@@ -1407,7 +1417,7 @@
  {
   "id": "TC_H_14_CS",
   "block": "H",
-  "name": "Reserve an unspecified EVSE - Amount of EVSEs available equals the"
+  "name": "Reserve an unspecified EVSE - Amount of EVSEs available equals the amount of reservations"
  },
  {
   "id": "TC_H_15_CS",
@@ -1417,7 +1427,7 @@
  {
   "id": "TC_H_16_CS",
   "block": "H",
-  "name": "Reserve a connector with a specific type - Amount of available"
+  "name": "Reserve a connector with a specific type - Amount of available connectors of a type equals the amount of"
  },
  {
   "id": "TC_H_17_CS",
@@ -1457,7 +1467,7 @@
  {
   "id": "TC_I_01_CS",
   "block": "I",
-  "name": "Show EV Driver running total cost during charging -"
+  "name": "Show EV Driver running total cost during charging - costUpdatedRequest"
  },
  {
   "id": "TC_I_02_CS",
@@ -1467,7 +1477,7 @@
  {
   "id": "TC_I_07_CS",
   "block": "I",
-  "name": "Show EV Driver running total cost during charging -"
+  "name": "Show EV Driver running total cost during charging - transactionEventResponse"
  },
  {
   "id": "TC_I_100_CS",
@@ -1507,7 +1517,7 @@
  {
   "id": "TC_I_107_CS",
   "block": "I",
-  "name": "Receive Driver Tariff - CS cannot process tariff -"
+  "name": "Receive Driver Tariff - CS cannot process tariff - UseDefault/CentralCost"
  },
  {
   "id": "TC_I_108_CS",
@@ -1532,22 +1542,22 @@
  {
   "id": "TC_I_112_CS",
   "block": "I",
-  "name": "Local Cost Calculation - Change transaction tariff - local cost"
+  "name": "Local Cost Calculation - Change transaction tariff - local cost calculation unsupported"
  },
  {
   "id": "TC_I_113_CS",
   "block": "I",
-  "name": "Local Cost Calculation - Change transaction tariff -"
+  "name": "Local Cost Calculation - Change transaction tariff - TariffMaxElements"
  },
  {
   "id": "TC_I_114_CS",
   "block": "I",
-  "name": "Local Cost Calculation - Change transaction tariff -"
+  "name": "Local Cost Calculation - Change transaction tariff - TariffConditionsSupported is false"
  },
  {
   "id": "TC_I_115_CS",
   "block": "I",
-  "name": "Local Cost Calculation - Change transaction tariff -"
+  "name": "Local Cost Calculation - Change transaction tariff - TariffConditionsSupported is true"
  },
  {
   "id": "TC_I_116_CS",
@@ -1562,12 +1572,12 @@
  {
   "id": "TC_I_118_CS",
   "block": "I",
-  "name": "Cost Details of Transaction - no tariff conditions"
+  "name": "Local Cost Calculation - Cost Details of Transaction - no tariff conditions"
  },
  {
   "id": "TC_I_119_CS",
   "block": "I",
-  "name": "Local Cost Calculation - Cost Details of Transaction - with tariff"
+  "name": "Local Cost Calculation - Cost Details of Transaction - with tariff conditions"
  },
  {
   "id": "TC_I_120_CS",
@@ -1577,7 +1587,7 @@
  {
   "id": "TC_I_121_CS",
   "block": "I",
-  "name": "Local Cost Calculation - Cost Details of Transaction -"
+  "name": "Local Cost Calculation - Cost Details of Transaction - minCost/maxCost"
  },
  {
   "id": "TC_J_01_CS",
@@ -1637,7 +1647,7 @@
  {
   "id": "TC_K_02_CS",
   "block": "K",
-  "name": "Set Charging Profile - TxProfile without ongoing transaction on the"
+  "name": "Set Charging Profile - TxProfile without ongoing transaction on the specified EVSE"
  },
  {
   "id": "TC_K_03_CS",
@@ -1657,12 +1667,12 @@
  {
   "id": "TC_K_06_CS",
   "block": "K",
-  "name": "Clear Charging Profile - With stackLevel/purpose combination for"
+  "name": "Clear Charging Profile - With stackLevel/purpose combination for one profile"
  },
  {
   "id": "TC_K_07_CS",
   "block": "K",
-  "name": "Clear Charging Profile - With unknown stackLevel/purpose"
+  "name": "Clear Charging Profile - With unknown stackLevel/purpose combination"
  },
  {
   "id": "TC_K_08_CS",
@@ -1672,7 +1682,7 @@
  {
   "id": "TC_K_09_CS",
   "block": "K",
-  "name": "Clear Charging Profile - Clearing a TxDefaultProfile - With ongoing"
+  "name": "Clear Charging Profile - Clearing a TxDefaultProfile - With ongoing transaction"
  },
  {
   "id": "TC_K_10_CS",
@@ -1732,7 +1742,7 @@
  {
   "id": "TC_K_24_CS",
   "block": "K",
-  "name": "Clear Charging Profile - With stackLevel/purpose combination for"
+  "name": "Clear Charging Profile - With stackLevel/purpose combination for multiple profiles"
  },
  {
   "id": "TC_K_28_CS",
@@ -1777,12 +1787,12 @@
  {
   "id": "TC_K_36_CS",
   "block": "K",
-  "name": "Get Charging Profile - EvseId > 0 + chargingProfilePurpose +"
+  "name": "Get Charging Profile - EvseId > 0 + chargingProfilePurpose + stackLevel"
  },
  {
   "id": "TC_K_60_CS",
   "block": "K",
-  "name": "Set Charging Profile - TxProfile with ongoing transaction on the"
+  "name": "Set Charging Profile - TxProfile with ongoing transaction on the specified EVSE"
  },
  {
   "id": "TC_K_37_CS",
@@ -1792,12 +1802,12 @@
  {
   "id": "TC_K_38_CS",
   "block": "K",
-  "name": "Remote start transaction with charging profile - Ignore"
+  "name": "Remote start transaction with charging profile - Ignore chargingProfile"
  },
  {
   "id": "TC_K_39_CS",
   "block": "K",
-  "name": "Get Composite Schedule - No ChargingProfile installed on Charging"
+  "name": "Get Composite Schedule - No ChargingProfile installed on Charging Station"
  },
  {
   "id": "TC_K_40_CS",
@@ -1822,22 +1832,22 @@
  {
   "id": "TC_K_52_CS",
   "block": "K",
-  "name": "EMS Control - Set / Update External Charging Limit (not on a"
+  "name": "EMS Control - Set / Update External Charging Limit (not on a transaction) -"
  },
  {
   "id": "TC_K_53_CS",
   "block": "K",
-  "name": "Charging with load leveling based on High Level Communication -"
+  "name": "Charging with load leveling based on High Level Communication - Success"
  },
  {
   "id": "TC_K_54_CS",
   "block": "K",
-  "name": "Charging with load leveling based on High Level Communication - No"
+  "name": "Charging with load leveling based on High Level Communication - No SASchedule (rejected)"
  },
  {
   "id": "TC_K_56_CS",
   "block": "K",
-  "name": "Charging with load leveling based on High Level Communication -"
+  "name": "Charging with load leveling based on High Level Communication - Offline"
  },
  {
   "id": "TC_K_57_CS",
@@ -1877,7 +1887,7 @@
  {
   "id": "TC_K_105_CS",
   "block": "K",
-  "name": "Set Charging Profile - ChargingStationMaxProfile persistent over"
+  "name": "Set Charging Profile - ChargingStationMaxProfile persistent over reboot"
  },
  {
   "id": "TC_K_106_CS",
@@ -1902,7 +1912,7 @@
  {
   "id": "TC_K_110_CS",
   "block": "K",
-  "name": "EMS Control - Set Charging Profile - MaxExternalConstraintsId -"
+  "name": "EMS Control - Set Charging Profile - MaxExternalConstraintsId - validations"
  },
  {
   "id": "TC_K_112_CS",
@@ -1912,7 +1922,7 @@
  {
   "id": "TC_K_113_CS",
   "block": "K",
-  "name": "Renegotiating a Charging Schedule ISO 15118-20 - Initiated by"
+  "name": "Renegotiating a Charging Schedule ISO 15118-20 - Initiated by CSMS"
  },
  {
   "id": "TC_K_114_CS",
@@ -1927,7 +1937,7 @@
  {
   "id": "TC_K_116_CS",
   "block": "K",
-  "name": "Renegotiating a Charging Schedule ISO 15118-20 - Adjusting"
+  "name": "Renegotiating a Charging Schedule ISO 15118-20 - Adjusting charging schedule when energy needs"
  },
  {
   "id": "TC_K_118_CS",
@@ -1962,12 +1972,12 @@
  {
   "id": "TC_K_124_CS",
   "block": "K",
-  "name": "Dynamic charging profiles by external system - No Dynamic"
+  "name": "Dynamic charging profiles by external system - No Dynamic charging profile configured"
  },
  {
   "id": "TC_K_125_CS",
   "block": "K",
-  "name": "Dynamic charging profiles by external system - Dynamic charging"
+  "name": "Dynamic charging profiles by external system - Dynamic charging profile configured"
  },
  {
   "id": "TC_K_129_CS",
@@ -2042,7 +2052,7 @@
  {
   "id": "TC_L_08_CS",
   "block": "L",
-  "name": "Secure Firmware Update - InstallVerificationFailed or"
+  "name": "Secure Firmware Update - InstallVerificationFailed or InstallationFailed"
  },
  {
   "id": "TC_L_10_CS",
@@ -2057,32 +2067,32 @@
  {
   "id": "TC_L_12_CS",
   "block": "L",
-  "name": "Secure Firmware Update - Unable to download/install firmware with"
+  "name": "Secure Firmware Update - Unable to download/install firmware with ongoing transaction -"
  },
  {
   "id": "TC_L_13_CS",
   "block": "L",
-  "name": "Secure Firmware Update - Unable to download/install firmware with"
+  "name": "Secure Firmware Update - Unable to download/install firmware with ongoing transaction -"
  },
  {
   "id": "TC_L_14_CS",
   "block": "L",
-  "name": "Secure Firmware Update - Unable to install and activate firmware"
+  "name": "Secure Firmware Update - Unable to install and activate firmware with ongoing transaction -"
  },
  {
   "id": "TC_L_15_CS",
   "block": "L",
-  "name": "Secure Firmware Update - Unable to install and activate firmware"
+  "name": "Secure Firmware Update - Unable to install and activate firmware with ongoing transaction -"
  },
  {
   "id": "TC_L_16_CS",
   "block": "L",
-  "name": "Secure Firmware Update - Able to update firmware with ongoing"
+  "name": "Secure Firmware Update - Able to update firmware with ongoing transaction"
  },
  {
   "id": "TC_L_18_CS",
   "block": "L",
-  "name": "Secure Firmware Update - Missing firmware signing certificate and"
+  "name": "Secure Firmware Update - Missing firmware signing certificate and signature"
  },
  {
   "id": "TC_M_01_CS",
@@ -2117,12 +2127,12 @@
  {
   "id": "TC_M_30_CS",
   "block": "M",
-  "name": "Install CA certificate - AdditionalRootCertificateCheck - Reconnect"
+  "name": "Install CA certificate - AdditionalRootCertificateCheck - Reconnect using new CSMS Root - Success"
  },
  {
   "id": "TC_M_31_CS",
   "block": "M",
-  "name": "Install CA certificate - AdditionalRootCertificateCheck - Reconnect"
+  "name": "Install CA certificate - AdditionalRootCertificateCheck - Reconnect using new CSMS Root - Fallback"
  },
  {
   "id": "TC_M_12_CS",
@@ -2132,7 +2142,7 @@
  {
   "id": "TC_M_13_CS",
   "block": "M",
-  "name": "Retrieve certificates from Charging Station -"
+  "name": "Retrieve certificates from Charging Station - ManufacturerRootCertificate"
  },
  {
   "id": "TC_M_14_CS",
@@ -2152,7 +2162,7 @@
  {
   "id": "TC_M_17_CS",
   "block": "M",
-  "name": "Retrieve certificates from Charging Station - CSMSRootCertificate &"
+  "name": "Retrieve certificates from Charging Station - CSMSRootCertificate & ManufacturerRootCertificate"
  },
  {
   "id": "TC_M_18_CS",
@@ -2162,7 +2172,7 @@
  {
   "id": "TC_M_19_CS",
   "block": "M",
-  "name": "Retrieve certificates from Charging Station - No matching certificate"
+  "name": "Retrieve certificates from Charging Station - No matching certificate found"
  },
  {
   "id": "TC_M_20_CS",
@@ -2172,12 +2182,12 @@
  {
   "id": "TC_M_22_CS",
   "block": "M",
-  "name": "Delete a certificate from a Charging Station - No matching certificate"
+  "name": "Delete a certificate from a Charging Station - No matching certificate found"
  },
  {
   "id": "TC_M_23_CS",
   "block": "M",
-  "name": "Delete a certificate from a Charging Station - Unable to delete the"
+  "name": "Delete a certificate from a Charging Station - Unable to delete the Charging Station Certificate"
  },
  {
   "id": "TC_M_24_CS",
@@ -2192,7 +2202,7 @@
  {
   "id": "TC_M_26_CS",
   "block": "M",
-  "name": "Certificate Installation EV - ISO15118-2 - Success"
+  "name": "Certificate Installation EV - Success"
  },
  {
   "id": "TC_M_27_CS",
@@ -2232,7 +2242,7 @@
  {
   "id": "TC_N_03_CS",
   "block": "N",
-  "name": "Get Monitoring Report - with component criteria and"
+  "name": "Get Monitoring Report - with component criteria and component/variable"
  },
  {
   "id": "TC_N_04_CS",
@@ -2262,12 +2272,12 @@
  {
   "id": "TC_N_09_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - Multiple elements on different component"
+  "name": "Set Variable Monitoring - Multiple elements on different component and variable"
  },
  {
   "id": "TC_N_10_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - Multiple monitors on the same component"
+  "name": "Set Variable Monitoring - Multiple monitors on the same component and variable"
  },
  {
   "id": "TC_N_11_CS",
@@ -2287,7 +2297,7 @@
  {
   "id": "TC_N_15_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - Duplicate Variable type/severity"
+  "name": "Set Variable Monitoring - Duplicate Variable type/severity combination"
  },
  {
   "id": "TC_N_16_CS",
@@ -2322,12 +2332,12 @@
  {
   "id": "TC_N_22_CS",
   "block": "N",
-  "name": "Offline Notification - OfflineMonitoringEventQueuingSeverity set"
+  "name": "Offline Notification - OfflineMonitoringEventQueuingSeverity set equal or lower than severityLevel of the"
  },
  {
   "id": "TC_N_23_CS",
   "block": "N",
-  "name": "Offline Notification - OfflineMonitoringEventQueuingSeverity set"
+  "name": "Offline Notification - OfflineMonitoringEventQueuingSeverity set higher than"
  },
  {
   "id": "TC_N_24_CS",
@@ -2417,7 +2427,7 @@
  {
   "id": "TC_N_39_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - Component/Variable combination does"
+  "name": "Set Variable Monitoring - Component/Variable combination does NOT correspond"
  },
  {
   "id": "TC_N_40_CS",
@@ -2432,7 +2442,7 @@
  {
   "id": "TC_N_43_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - First SetMonitoringData and third"
+  "name": "Set Variable Monitoring - First SetMonitoringData and third SetMonitoringData are valid, but the second"
  },
  {
   "id": "TC_N_44_CS",
@@ -2507,12 +2517,12 @@
  {
   "id": "TC_N_105_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - Set Frequent Periodic Variable Monitoring"
+  "name": "Set Variable Monitoring - Set Frequent Periodic Variable Monitoring - Periodic"
  },
  {
   "id": "TC_N_106_CS",
   "block": "N",
-  "name": "Set Variable Monitoring - Set Frequent Periodic Variable Monitoring"
+  "name": "Set Variable Monitoring - Set Frequent Periodic Variable Monitoring - CSMS rejects stream"
  },
  {
   "id": "TC_N_108_CS",
@@ -2627,12 +2637,12 @@
  {
   "id": "TC_O_27_CS",
   "block": "O",
-  "name": "Set Display Message - Specific transaction - Display message at"
+  "name": "Set Display Message - Specific transaction - Display message at StartTime"
  },
  {
   "id": "TC_O_28_CS",
   "block": "O",
-  "name": "Set Display Message - Specific transaction - Remove message after"
+  "name": "Set Display Message - Specific transaction - Remove message after EndTime"
  },
  {
   "id": "TC_O_30_CS",
@@ -2642,7 +2652,7 @@
  {
   "id": "TC_O_32_CS",
   "block": "O",
-  "name": "Set Display Message - Specific transaction - Second Alwaysfront"
+  "name": "Set Display Message - Specific transaction - Second Alwaysfront priority"
  },
  {
   "id": "TC_O_33_CS",
@@ -2692,7 +2702,7 @@
  {
   "id": "TC_P_01_CS",
   "block": "P",
-  "name": "Data Transfer to the Charging Station - Rejected / Unknown VendorId"
+  "name": "Data Transfer to the Charging Station - Rejected / Unknown VendorId / Unknown MessageId"
  },
  {
   "id": "TC_P_03_CS",
@@ -2707,7 +2717,7 @@
  {
   "id": "TC_Q_100_CS",
   "block": "Q",
-  "name": "V2X Authorisation - ISO15118-20 - V2X Tx Measurands defined"
+  "name": "V2X Authorisation - V2X Tx Measurands defined"
  },
  {
   "id": "TC_Q_101_CS",
@@ -2717,7 +2727,7 @@
  {
   "id": "TC_Q_102_CS",
   "block": "Q",
-  "name": "V2X Authorisation - ISO15118-20 - Charging only (V2X control)"
+  "name": "V2X Authorisation - ISO15118-20 - Charging only (V2X control) before starting V2X - Allowed Energy"
  },
  {
   "id": "TC_Q_103_CS",
@@ -2732,7 +2742,7 @@
  {
   "id": "TC_Q_107_CS",
   "block": "Q",
-  "name": "V2X Authorisation - ISO15118-20 - Charging only (V2X control)"
+  "name": "V2X Authorisation - ISO15118-20 - Charging only (V2X control) before starting V2X"
  },
  {
   "id": "TC_Q_109_CS",
@@ -2757,22 +2767,22 @@
  {
   "id": "TC_Q_113_CS",
   "block": "Q",
-  "name": "External V2X control - with a charging profile from CSMS - Duration"
+  "name": "External V2X control - with a charging profile from CSMS - Duration expired"
  },
  {
   "id": "TC_Q_114_CS",
   "block": "Q",
-  "name": "External V2X control - with a charging profile from an External"
+  "name": "External V2X control - with a charging profile from an External System - Dynamic external limits control"
  },
  {
   "id": "TC_Q_115_CS",
   "block": "Q",
-  "name": "External V2X control - with a charging profile from an External"
+  "name": "External V2X control - with a charging profile from an External System - Dynamic setpoint control"
  },
  {
   "id": "TC_Q_116_CS",
   "block": "Q",
-  "name": "External V2X control - with a charging profile from an External"
+  "name": "External V2X control - with a charging profile from an External System - Scheduled external limits control"
  },
  {
   "id": "TC_Q_117_CS",
@@ -2787,7 +2797,7 @@
  {
   "id": "TC_Q_119_CS",
   "block": "Q",
-  "name": "Frequency Support - Local V2X control - Charging profile"
+  "name": "Frequency Support - Local V2X control - Charging profile validations"
  },
  {
   "id": "TC_Q_120_CS",
@@ -2807,57 +2817,62 @@
  {
   "id": "TC_Q_125_CS",
   "block": "Q",
-  "name": "Idle operationMode - Idle, minimizing energy consumption - Idle"
+  "name": "Idle operationMode - Idle, minimizing energy consumption - Idle with EvseSleep"
  },
  {
   "id": "TC_Q_126_CS",
   "block": "Q",
-  "name": "Idle operationMode - Idle, minimizing energy consumption - Idle"
+  "name": "Idle operationMode - Idle, minimizing energy consumption - Idle with EvseSleep unsupported"
  },
  {
   "id": "TC_Q_127_CS",
   "block": "Q",
-  "name": "Idle operationMode - Idle, minimizing energy consumption -"
+  "name": "Idle operationMode - Idle, minimizing energy consumption - Charging profile validations"
  },
  {
   "id": "TC_Q_128_CS",
   "block": "Q",
-  "name": "Going offline during V2X operation - invalidAfterOfflineDuration ="
+  "name": "Going offline during V2X operation - invalidAfterOfflineDuration = true"
  },
  {
   "id": "TC_Q_130_CS",
   "block": "Q",
-  "name": "V2X Authorisation - ISO15118-20 - has"
+  "name": "V2X Authorisation - ISO15118-20 - has ISO15118ServiceRenegotiationSupport - Charging needs rejected"
  },
  {
   "id": "TC_R_100_CS",
   "block": "R",
-  "name": "Configure DER control - Persistent DERControls"
+  "name": "Starting a V2X session with DER control in EVSE - Persistent DERControls"
+ },
+ {
+  "id": "TC_R_101_CS",
+  "block": "R",
+  "name": "Starting a V2X session with DER control in EVSE - Device model"
  },
  {
   "id": "TC_R_102_CS",
   "block": "R",
-  "name": "Configure DER control - Clearing controlTypes"
+  "name": "Configure DER control settings at CS - clearing controlTypes"
  },
  {
   "id": "TC_R_103_CS",
   "block": "R",
-  "name": "Configure DER control - Validations"
+  "name": "Configure DER control settings at CS - validations"
  },
  {
   "id": "TC_R_104_CS",
   "block": "R",
-  "name": "Configure DER control - Superseding future DER control"
+  "name": "Configure DER control settings at CS - superseding future DER control"
  },
  {
   "id": "TC_R_105_CS",
   "block": "R",
-  "name": "Configure DER control - Superseding active DER control"
+  "name": "Configure DER control settings at CS - superseding active DER control"
  },
  {
   "id": "TC_R_106_CS",
   "block": "R",
-  "name": "Configure DER control - Active DER control supersedes new DER"
+  "name": "Configure DER control settings at CS - Active DER control supersedes new DER control"
  },
  {
   "id": "TC_R_108_CS",
@@ -2878,10 +2893,5 @@
   "id": "TC_S_105_CS",
   "block": "S",
   "name": "Battery Swap - Charging - Battery Swap Charging"
- },
- {
-  "id": "TC_A_112_CS",
-  "block": "A",
-  "name": "Certificate renewal - V2G certificate"
  }
 ]

@@ -1,10 +1,10 @@
 # Coverage: charge-point cases of OCPP 2.1 Part 6 (Edition 2, 2025-12-03)
 
-Status: blocks A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S are complete. A row marked `not_implemented` is the honest state of that case.
+Status: blocks A, B, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, S are complete; blocks C, R are in progress. A row marked `not_implemented` is the honest state of that case.
 
 Source: https://openchargealliance.org/downloads/
 
-577 charge-point cases in the document: 577 implemented, 0 excluded, 0 not implemented.
+579 charge-point cases in the document: 577 implemented, 0 excluded, 2 not implemented.
 
 | Case | Title | Status | Reason |
 | --- | --- | --- | --- |
@@ -13,17 +13,18 @@ Source: https://openchargealliance.org/downloads/
 | TC_A_05_CS | TLS - server-side certificate - Invalid certificate | implemented |  |
 | TC_A_06_CS | TLS - server-side certificate - TLS version too low | implemented |  |
 | TC_A_07_CS | TLS - Client-side certificate - valid certificate | implemented |  |
-| TC_A_09_CS | Update Charging Station Password for HTTP Basic Authentication - | implemented |  |
-| TC_A_10_CS | Update Charging Station Password for HTTP Basic Authentication - | implemented |  |
-| TC_A_11_CS | Update Charging Station Certificate by request of CSMS - Success - | implemented |  |
-| TC_A_12_CS | Update Charging Station Certificate by request of CSMS - Success - | implemented |  |
-| TC_A_14_CS | Update Charging Station Certificate by request of CSMS - Invalid | implemented |  |
-| TC_A_15_CS | Update Charging Station Certificate by request of CSMS - | implemented |  |
-| TC_A_23_CS | Update Charging Station Certificate by request of CSMS - | implemented |  |
+| TC_A_09_CS | Update Charging Station Password for HTTP Basic Authentication - Accepted | implemented |  |
+| TC_A_10_CS | Update Charging Station Password for HTTP Basic Authentication - Rejected | implemented |  |
+| TC_A_11_CS | Update Charging Station Certificate by request of CSMS - Success - Charging Station Certificate | implemented |  |
+| TC_A_12_CS | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate | implemented |  |
+| TC_A_14_CS | Update Charging Station Certificate by request of CSMS - Invalid certificate | implemented |  |
+| TC_A_15_CS | Update Charging Station Certificate by request of CSMS - SignCertificateRequest Rejected | implemented |  |
+| TC_A_23_CS | Update Charging Station Certificate by request of CSMS - CertificateSignedRequest Timeout | implemented |  |
 | TC_A_19_CS | Upgrade Charging Station Security Profile - Accepted | implemented |  |
-| TC_A_20_CS | Upgrade Charging Station Security Profile - No valid | implemented |  |
-| TC_A_21_CS | Upgrade Charging Station Security Profile - No valid | implemented |  |
-| TC_A_22_CS | Upgrade Charging Station Security Profile - Downgrade security | implemented |  |
+| TC_A_20_CS | Upgrade Charging Station Security Profile - No valid CSMSRootCertificate installed | implemented |  |
+| TC_A_21_CS | Upgrade Charging Station Security Profile - No valid ChargingStationCertificate installed | implemented |  |
+| TC_A_22_CS | Upgrade Charging Station Security Profile - Downgrade security profile - Rejected | implemented |  |
+| TC_A_112_CS | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate -20 | implemented |  |
 | TC_B_01_CS | Cold Boot Charging Station - Accepted | implemented |  |
 | TC_B_02_CS | Cold Boot Charging Station - Pending | implemented |  |
 | TC_B_03_CS | Cold Boot Charging Station - Rejected | implemented |  |
@@ -46,7 +47,7 @@ Source: https://openchargealliance.org/downloads/
 | TC_B_15_CS | Get Base Report - Not Supported base report | implemented |  |
 | TC_B_16_CS | Get Custom Report - with component criteria | implemented |  |
 | TC_B_17_CS | Get Custom Report - with component/variable | implemented |  |
-| TC_B_18_CS | Get Custom Report - with component criteria and | implemented |  |
+| TC_B_18_CS | Get Custom Report - with component criteria and component/variable | implemented |  |
 | TC_B_19_CS | Get Custom Report - for unknown component criteria | implemented |  |
 | TC_B_20_CS | Reset Charging Station - Without ongoing transaction - OnIdle | implemented |  |
 | TC_B_21_CS | Reset Charging Station - With Ongoing Transaction - OnIdle | implemented |  |
@@ -61,10 +62,10 @@ Source: https://openchargealliance.org/downloads/
 | TC_B_29_CS | Reset EVSE - With ongoing transaction - Not Supported | implemented |  |
 | TC_B_43_CS | Set new NetworkConnectionProfile - Rejected | implemented |  |
 | TC_B_45_CS | Migrate to new ConnectionProfile - Success - Same CSMS Root | implemented |  |
-| TC_B_46_CS | Migrate to new ConnectionProfile - Fallback mechanism - Same | implemented |  |
-| TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after | implemented |  |
-| TC_B_49_CS | Migrate to new ConnectionProfile - Fallback after | implemented |  |
-| TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New | implemented |  |
+| TC_B_46_CS | Migrate to new ConnectionProfile - Fallback mechanism - Same CSMS Root | implemented |  |
+| TC_B_47_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts per | implemented |  |
+| TC_B_49_CS | Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts per | implemented |  |
+| TC_B_50_CS | Migrate to new ConnectionProfile - Success - New CSMS Root - New CSMS | implemented |  |
 | TC_B_51_CS | Status change during offline period - > Offline Threshold | implemented |  |
 | TC_B_52_CS | Status change during offline period - < Offline Threshold | implemented |  |
 | TC_B_53_CS | Get Base Report - Test mandatory DM variables via FullInventory | implemented |  |
@@ -73,18 +74,18 @@ Source: https://openchargealliance.org/downloads/
 | TC_B_56_CS | Get Custom Report - with component/variable, but no evseId | implemented |  |
 | TC_B_57_CS | Network Reconnection - After connection loss | implemented |  |
 | TC_B_100_CS | Set new NetworkConnectionProfile - Identity and password | implemented |  |
-| TC_B_101_CS | Reset ImmediateAndResume - TxResumptionTimeout 0 or | implemented |  |
-| TC_B_102_CS | Reset ImmediateAndResume - With ongoing transaction - Energy | implemented |  |
-| TC_B_103_CS | Reset ImmediateAndResume - With Ongoing Transaction - | implemented |  |
+| TC_B_101_CS | Reset ImmediateAndResume - With Ongoing Transaction - TxResumptionTimeout 0 or <omitted> - | implemented |  |
+| TC_B_102_CS | Reset ImmediateAndResume - With ongoing transaction - Energy Transfer Suspended | implemented |  |
+| TC_B_103_CS | Reset ImmediateAndResume - With Ongoing Transaction - Resuming Energy Transfer | implemented |  |
 | TC_B_104_CS | Reset ImmediateAndResume - Without ongoing transaction | implemented |  |
-| TC_B_105_CS | Set new NetworkConnectionProfile - Add new | implemented |  |
-| TC_B_107_CS | Set new NetworkConnectionProfile - Add and remove slot from | implemented |  |
-| TC_B_108_CS | Set new NetworkConnectionProfile - Prevent overwriting configured | implemented |  |
-| TC_B_109_CS | Set new NetworkConnectionProfile - When changing | implemented |  |
-| TC_B_110_CS | Set new NetworkConnectionProfile - No security downgrade to | implemented |  |
-| TC_B_111_CS | Set new NetworkConnectionProfile - No security downgrade to | implemented |  |
-| TC_B_112_CS | Set new NetworkConnectionProfile - AllowSecurityDowngrade is | implemented |  |
-| TC_B_113_CS | Set new NetworkConnectionProfile - AllowSecurityDowngrade = | implemented |  |
+| TC_B_105_CS | Set new NetworkConnectionProfile - Add new NetworkConfiguration using SetVariables | implemented |  |
+| TC_B_107_CS | Set new NetworkConnectionProfile - Add and remove slot from NetworkConfigurationPriority | implemented |  |
+| TC_B_108_CS | Set new NetworkConnectionProfile - Prevent overwriting configured Network Profile slot | implemented |  |
+| TC_B_109_CS | Set new NetworkConnectionProfile - When changing SecurityCtrlr.Identity/BasicAuthPassword the | implemented |  |
+| TC_B_110_CS | Set new NetworkConnectionProfile - No security downgrade to profile #1 | implemented |  |
+| TC_B_111_CS | Set new NetworkConnectionProfile - No security downgrade to profile #1 - DM | implemented |  |
+| TC_B_112_CS | Set new NetworkConnectionProfile - AllowSecurityDowngrade is false | implemented |  |
+| TC_B_113_CS | Set new NetworkConnectionProfile - AllowSecurityDowngrade = false - DM | implemented |  |
 | TC_C_02_CS | Local start transaction - Authorization Invalid/Unknown | implemented |  |
 | TC_C_05_CS | Local start transaction - Authorization invalid - Cable lock | implemented |  |
 | TC_C_04_CS | Local Stop Transaction - Different idToken | implemented |  |
@@ -95,60 +96,61 @@ Source: https://openchargealliance.org/downloads/
 | TC_C_10_CS | Authorization through authorization cache - Blocked | implemented |  |
 | TC_C_11_CS | Authorization through authorization cache - Expired | implemented |  |
 | TC_C_12_CS | Authorization through authorization cache - Invalid & Accepted | implemented |  |
-| TC_C_13_CS | Authorization through authorization cache - Accepted but cable not | implemented |  |
-| TC_C_14_CS | Authorization through authorization cache - GroupID equal to | implemented |  |
-| TC_C_15_CS | Authorization through authorization cache - StopTxOnInvalidId = | implemented |  |
+| TC_C_13_CS | Authorization through authorization cache - Accepted but cable not connected yet. | implemented |  |
+| TC_C_14_CS | Authorization through authorization cache - GroupID equal to MasterPassGroupId. | implemented |  |
+| TC_C_15_CS | Authorization through authorization cache - StopTxOnInvalidId = false, MaxEnergyOnInvalidId > 0 | implemented |  |
 | TC_C_16_CS | Authorization through authorization cache - StopTxOnInvalidId = true | implemented |  |
-| TC_C_17_CS | Authorization through authorization cache - StopTxOnInvalidId = | implemented |  |
-| TC_C_18_CS | Authorization through authorization cache - StopTxOnInvalidId = | implemented |  |
-| TC_C_57_CS | Authorization through authorization cache - | implemented |  |
+| TC_C_17_CS | Authorization through authorization cache - StopTxOnInvalidId = false | implemented |  |
+| TC_C_18_CS | Authorization through authorization cache - StopTxOnInvalidId = true, MaxEnergyOnInvalidId > 0 | implemented |  |
+| TC_C_57_CS | Authorization through authorization cache - AuthCacheDisablePostAuthorize | implemented |  |
 | TC_C_27_CS | Online authorization through local authorization list - Accepted | implemented |  |
-| TC_C_28_CS | Online authorization through local authorization list - Invalid & Not | implemented |  |
+| TC_C_28_CS | Online authorization through local authorization list - Invalid & Not Accepted | implemented |  |
 | TC_C_29_CS | Online authorization through local authorization list - Blocked | implemented |  |
 | TC_C_30_CS | Online authorization through local authorization list - Expired | implemented |  |
-| TC_C_31_CS | Online authorization through local authorization list - Invalid & | implemented |  |
-| TC_C_58_CS | Online authorization through local authorization list - | implemented |  |
-| TC_C_32_CS | Store Authorization Data in the Authorization Cache - Persistent over | implemented |  |
-| TC_C_33_CS | Store Authorization Data in the Authorization Cache - Update on | implemented |  |
-| TC_C_34_CS | Store Authorization Data in the Authorization Cache - Update on | implemented |  |
-| TC_C_36_CS | Store Authorization Data in the Authorization Cache - | implemented |  |
+| TC_C_31_CS | Online authorization through local authorization list - Invalid & Accepted | implemented |  |
+| TC_C_58_CS | Online authorization through local authorization list - LocalAuthListDisablePostAuthorize | implemented |  |
+| TC_C_32_CS | Store Authorization Data in the Authorization Cache - Persistent over reboot | implemented |  |
+| TC_C_33_CS | Store Authorization Data in the Authorization Cache - Update on AuthorizeResponse | implemented |  |
+| TC_C_34_CS | Store Authorization Data in the Authorization Cache - Update on TransactionResponse | implemented |  |
+| TC_C_36_CS | Store Authorization Data in the Authorization Cache - AuthCacheCtrlr.LocalPreAuthorize = false | implemented |  |
 | TC_C_37_CS | Clear Authorization Data in Authorization Cache - Accepted | implemented |  |
 | TC_C_38_CS | Clear Authorization Data in Authorization Cache - Rejected | implemented |  |
 | TC_C_39_CS | Authorization by GroupId - Success | implemented |  |
 | TC_C_40_CS | Authorization by GroupId - Success with Local Authorization List | implemented |  |
 | TC_C_41_CS | Authorization by GroupId - Success with Authorization Cache | implemented |  |
 | TC_C_42_CS | Authorization by GroupId - Not stopped by GroupId | implemented |  |
-| TC_C_43_CS | Authorization by GroupId - Invalid status with Local Authorization | implemented |  |
+| TC_C_43_CS | Authorization by GroupId - Invalid status with Local Authorization List | implemented |  |
 | TC_C_44_CS | Authorization by GroupId - Invalid status with Authorization Cache | implemented |  |
-| TC_C_45_CS | Authorization by GroupId - Master pass - Not able to start transaction | implemented |  |
-| TC_C_46_CS | Store Authorization Data in the Authorization Cache - | implemented |  |
+| TC_C_45_CS | Authorization by GroupId - Master pass - Not able to start transaction + groupId | implemented |  |
+| TC_C_46_CS | Store Authorization Data in the Authorization Cache - AuthCacheLifeTime | implemented |  |
 | TC_C_47_CS | Stop Transaction with a Master Pass - With UI - All transactions | implemented |  |
-| TC_C_48_CS | Stop Transaction with a Master Pass - With UI - With UI - Specific | implemented |  |
+| TC_C_48_CS | Stop Transaction with a Master Pass - With UI - With UI - Specific transactions | implemented |  |
 | TC_C_49_CS | Stop Transaction with a Master Pass - Without UI | implemented |  |
 | TC_C_21_CS | Offline authorization through local authorization list - Accepted | implemented |  |
 | TC_C_22_CS | Offline authorization through local authorization list - Invalid | implemented |  |
 | TC_C_23_CS | Offline authorization through local authorization list - Blocked | implemented |  |
 | TC_C_24_CS | Offline authorization through local authorization list - Expired | implemented |  |
-| TC_C_25_CS | Offline authorization through local authorization list - Local | implemented |  |
+| TC_C_25_CS | Offline authorization through local authorization list - Local Authorization List > Authorization Cache | implemented |  |
 | TC_C_26_CS | Offline Authorization - Unknown Id | implemented |  |
-| TC_C_50_CS | Authorization using Contract Certificates 15118 - Online - Local | implemented |  |
-| TC_C_51_CS | Authorization using Contract Certificates 15118 - Online - Local | implemented |  |
-| TC_C_52_CS | Authorization using Contract Certificates 15118 - Online - Central | implemented |  |
-| TC_C_53_CS | Authorization using Contract Certificates 15118 - Online - Central | implemented |  |
-| TC_C_54_CS | Authorization using Contract Certificates 15118 - Offline - | implemented |  |
-| TC_C_55_CS | Authorization using Contract Certificates 15118 - Offline - | implemented |  |
+| TC_C_50_CS | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Accepted | implemented |  |
+| TC_C_51_CS | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Rejected | implemented |  |
+| TC_C_52_CS | Authorization using Contract Certificates 15118 - Online - Central contract certificate validation - | implemented |  |
+| TC_C_53_CS | Authorization using Contract Certificates 15118 - Online - Central contract validation fails | implemented |  |
+| TC_C_54_CS | Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is true | implemented |  |
+| TC_C_55_CS | Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is false | implemented |  |
 | TC_C_56_CS | Local start transaction - Authorization Unknown | implemented |  |
+| TC_C_100_CS | Local start transaction - Authorization first - Cable plugin timeout | not_implemented |  |
 | TC_C_103_CS | Authorization with prepaid card - success | implemented |  |
 | TC_C_104_CS | Authorization with prepaid card - no credit | implemented |  |
 | TC_C_105_CS | Integrated Payment Terminal - CSMS rejects authorization | implemented |  |
 | TC_C_106_CS | Integrated Payment Terminal - Only Payment Terminal authorises | implemented |  |
-| TC_C_107_CS | Integrated Payment Terminal - Payment Terminal and CSMS | implemented |  |
+| TC_C_107_CS | Integrated Payment Terminal - Payment Terminal and CSMS authorises | implemented |  |
 | TC_C_108_CS | Integrated Payment Terminal - VAT number validation | implemented |  |
-| TC_C_109_CS | Integrated Payment Terminal - Cancelation prior to transaction - | implemented |  |
-| TC_C_110_CS | Integrated Payment Terminal - Cancelation prior to transaction - | implemented |  |
-| TC_C_111_CS | Integrated Payment Terminal - Cancelation prior to transaction - | implemented |  |
-| TC_C_112_CS | Integrated Payment Terminal- Cancelation prior to transaction - | implemented |  |
-| TC_C_113_CS | Integrated Payment Terminal - Cancelation after start of transaction | implemented |  |
+| TC_C_109_CS | Integrated Payment Terminal - Cancelation prior to transaction - Only Payment Terminal authorised - | implemented |  |
+| TC_C_110_CS | Integrated Payment Terminal - Cancelation prior to transaction - Payment Terminal and CSMS authorised | implemented |  |
+| TC_C_111_CS | Integrated Payment Terminal - Cancelation prior to transaction - Only Payment Terminal authorised - | implemented |  |
+| TC_C_112_CS | Integrated Payment Terminal - Cancelation prior to transaction - Payment Terminal and CSMS authorised | implemented |  |
+| TC_C_113_CS | Integrated Payment Terminal - Cancelation after start of transaction - stopped by EV driver | implemented |  |
 | TC_C_114_CS | Settlement at end of transaction - settled by CS, receipt by CS | implemented |  |
 | TC_C_115_CS | Settlement at end of transaction - settled by CSMS | implemented |  |
 | TC_C_116_CS | Settlement at end of transaction - settled by CS, receipt by CSMS | implemented |  |
@@ -156,12 +158,12 @@ Source: https://openchargealliance.org/downloads/
 | TC_C_120_CS | Settlement - is rejected or fails - Rejected | implemented |  |
 | TC_C_121_CS | Incremental authorization - increasing enabled | implemented |  |
 | TC_C_122_CS | Incremental authorization - increasing disabled | implemented |  |
-| TC_C_123_CS | Ad hoc payment via stand-alone payment terminal - local cost | implemented |  |
-| TC_C_124_CS | Ad hoc payment via stand-alone payment terminal - central cost | implemented |  |
+| TC_C_123_CS | Ad hoc payment via stand-alone payment terminal - local cost calculation | implemented |  |
+| TC_C_124_CS | Ad hoc payment via stand-alone payment terminal - central cost calculation | implemented |  |
 | TC_C_127_CS | Ad hoc payment via static or dynamic QR code - no URL parameters | implemented |  |
-| TC_C_128_CS | Ad hoc payment via static or dynamic QR code - URL parameter | implemented |  |
-| TC_C_129_CS | Ad hoc payment via static or dynamic QR code - URL parameter | implemented |  |
-| TC_C_130_CS | Ad hoc payment via static or dynamic QR code - URL parameter | implemented |  |
+| TC_C_128_CS | Ad hoc payment via static or dynamic QR code - URL parameter maxTime | implemented |  |
+| TC_C_129_CS | Ad hoc payment via static or dynamic QR code - URL parameter maxCost | implemented |  |
+| TC_C_130_CS | Ad hoc payment via static or dynamic QR code - URL parameter maxEnergy | implemented |  |
 | TC_D_01_CS | Send Local Authorization List - Full | implemented |  |
 | TC_D_02_CS | Send Local Authorization List - Differential Update | implemented |  |
 | TC_D_03_CS | Send Local Authorization List - Differential Remove | implemented |  |
@@ -185,7 +187,7 @@ Source: https://openchargealliance.org/downloads/
 | TC_E_04_CS | Local start transaction - Authorization first - Success | implemented |  |
 | TC_E_05_CS | Local start transaction - Authorization first - Cable plugin timeout | implemented |  |
 | TC_E_38_CS | Local start transaction - EV not ready | implemented |  |
-| TC_E_52_CS | Local start transaction - Authorization first - | implemented |  |
+| TC_E_52_CS | Local start transaction - Authorization first - DisableRemoteAuthorization | implemented |  |
 | TC_E_06_CS | Local Stop Transaction - Accepted | implemented |  |
 | TC_E_07_CS | Stop transaction options - PowerPathClosed - Local stop | implemented |  |
 | TC_E_35_CS | Stop transaction options - PowerPathClosed - Remote stop | implemented |  |
@@ -193,62 +195,62 @@ Source: https://openchargealliance.org/downloads/
 | TC_E_08_CS | Stop transaction options - EnergyTransfer stopped - StopAuthorized | implemented |  |
 | TC_E_22_CS | Stop transaction options - EnergyTransfer stopped - SuspendedEV | implemented |  |
 | TC_E_14_CS | Stop transaction options - EVDisconnected - Charging Station side | implemented |  |
-| TC_E_20_CS | Stop transaction options - EVDisconnected - EV side (able to charge | implemented |  |
-| TC_E_54_CS | Stop transaction options - EVDisconnected - EV side (not able to | implemented |  |
+| TC_E_20_CS | Stop transaction options - EVDisconnected - EV side (able to charge IEC 61851-1 EV) | implemented |  |
+| TC_E_54_CS | Stop transaction options - EVDisconnected - EV side (not able to charge IEC 61851-1 EV) | implemented |  |
 | TC_E_15_CS | Stop transaction options - StopAuthorized - Local | implemented |  |
 | TC_E_21_CS | Stop transaction options - StopAuthorized - Remote | implemented |  |
 | TC_E_19_CS | Stop transaction options - ParkingBayUnoccupied | implemented |  |
-| TC_E_24_CS | Disconnect cable on EV-side - Deauthorize transaction - | implemented |  |
-| TC_E_25_CS | Disconnect cable on EV-side - Deauthorize transaction - | implemented |  |
+| TC_E_24_CS | Disconnect cable on EV-side - Deauthorize transaction - UnlockOnEVSideDisconnect is true | implemented |  |
+| TC_E_25_CS | Disconnect cable on EV-side - Deauthorize transaction - UnlockOnEVSideDisconnect is false | implemented |  |
 | TC_E_26_CS | Disconnect cable on EV-side - Suspend transaction | implemented |  |
-| TC_E_27_CS | Disconnect cable on EV-side - Suspend transaction - Fixed cable | implemented |  |
+| TC_E_27_CS | Disconnect cable on EV-side - Suspend transaction - Fixed cable connection timeout | implemented |  |
 | TC_E_28_CS | Check Transaction status - TransactionId unknown | implemented |  |
-| TC_E_29_CS | Check Transaction status - Transaction with id ongoing - with | implemented |  |
-| TC_E_30_CS | Check Transaction status - Transaction with id ongoing - without | implemented |  |
-| TC_E_31_CS | Check Transaction status - Transaction with id ended - with message | implemented |  |
-| TC_E_32_CS | Check Transaction status - Transaction with id ended - without | implemented |  |
-| TC_E_33_CS | Check Transaction status - Without transactionId - with message in | implemented |  |
-| TC_E_34_CS | Check Transaction status - Without transactionId - without message | implemented |  |
+| TC_E_29_CS | Check Transaction status - Transaction with id ongoing - with message in queue | implemented |  |
+| TC_E_30_CS | Check Transaction status - Transaction with id ongoing - without message in queue | implemented |  |
+| TC_E_31_CS | Check Transaction status - Transaction with id ended - with message in queue | implemented |  |
+| TC_E_32_CS | Check Transaction status - Transaction with id ended - without message in queue | implemented |  |
+| TC_E_33_CS | Check Transaction status - Without transactionId - with message in queue | implemented |  |
+| TC_E_34_CS | Check Transaction status - Without transactionId - without message in queue | implemented |  |
 | TC_E_40_CS | Offline Behaviour - Connection loss during transaction | implemented |  |
-| TC_E_41_CS | Retry sending transaction message when failed - Max retry count | implemented |  |
-| TC_E_50_CS | Retry sending transaction message when failed - Max retry count | implemented |  |
-| TC_E_42_CS | Retry sending transaction message when failed - Success before | implemented |  |
-| TC_E_51_CS | Retry sending transaction message when failed - Success before | implemented |  |
+| TC_E_41_CS | Retry sending transaction message when failed - Max retry count reached | implemented |  |
+| TC_E_50_CS | Retry sending transaction message when failed - Max retry count reached - CallError | implemented |  |
+| TC_E_42_CS | Retry sending transaction message when failed - Success before reaching the max retry count | implemented |  |
+| TC_E_51_CS | Retry sending transaction message when failed - Success before reaching the max retry count - CallError | implemented |  |
 | TC_E_43_CS | Offline Behaviour - Transaction during offline period | implemented |  |
 | TC_E_44_CS | Offline Behaviour - Stop transaction during offline period | implemented |  |
-| TC_E_45_CS | Offline Behaviour - Stop transaction during offline period - Same | implemented |  |
+| TC_E_45_CS | Offline Behaviour - Stop transaction during offline period - Same GroupId | implemented |  |
 | TC_E_46_CS | End of charging process 15118 | implemented |  |
-| TC_E_100_CS | Transactions with fixed cost, energy or time - CSMS specifies | implemented |  |
-| TC_E_101_CS | Transactions with fixed cost, energy or time - CSMS calculates | implemented |  |
-| TC_E_102_CS | Transactions with fixed cost, energy or time - CSMS and CS both | implemented |  |
-| TC_E_103_CS | Transactions with fixed cost, energy or time - CS calculates costs | implemented |  |
-| TC_E_104_CS | Transactions with fixed cost, energy or time - CSMS calculates | implemented |  |
-| TC_E_105_CS | Transactions with fixed cost, energy or time - CSMS specifies time | implemented |  |
-| TC_E_106_CS | Transactions with fixed cost, energy or time - CS specifies energy | implemented |  |
-| TC_E_107_CS | Transactions with fixed cost, energy or time - CS specifies time | implemented |  |
-| TC_E_108_CS | Transactions with fixed cost, energy or time - CS calculates costs | implemented |  |
-| TC_E_112_CS | Resuming transaction after interruption - TxResumptionTimeout not | implemented |  |
-| TC_E_113_CS | Resuming transaction after interruption - TxResumptionTimeout not | implemented |  |
-| TC_E_114_CS | Resuming transaction after interruption - Powerloss - | implemented |  |
-| TC_E_115_CS | Resuming transaction after interruption - Powerloss - | implemented |  |
-| TC_E_116_CS | Resuming transaction after interruption - Powerloss - | implemented |  |
+| TC_E_100_CS | Transactions with fixed cost, energy or time - CSMS specifies energy limit | implemented |  |
+| TC_E_101_CS | Transactions with fixed cost, energy or time - CSMS calculates costs (through CostUpdatedRequest) and | implemented |  |
+| TC_E_102_CS | Transactions with fixed cost, energy or time - CSMS and CS both specify limits | implemented |  |
+| TC_E_103_CS | Transactions with fixed cost, energy or time - CS calculates costs and CSMS specifies limit | implemented |  |
+| TC_E_104_CS | Transactions with fixed cost, energy or time - CSMS calculates costs (through | implemented |  |
+| TC_E_105_CS | Transactions with fixed cost, energy or time - CSMS specifies time limit | implemented |  |
+| TC_E_106_CS | Transactions with fixed cost, energy or time - CS specifies energy limit | implemented |  |
+| TC_E_107_CS | Transactions with fixed cost, energy or time - CS specifies time limit | implemented |  |
+| TC_E_108_CS | Transactions with fixed cost, energy or time - CS calculates costs and specifies limit | implemented |  |
+| TC_E_112_CS | Resuming transaction after interruption - TxResumptionTimeout not expired - | implemented |  |
+| TC_E_113_CS | Resuming transaction after interruption - TxResumptionTimeout not expired - | implemented |  |
+| TC_E_114_CS | Resuming transaction after interruption - Powerloss - TxResumptionTimeout absent | implemented |  |
+| TC_E_115_CS | Resuming transaction after interruption - Powerloss - TxResumptionTimeout = 0 | implemented |  |
+| TC_E_116_CS | Resuming transaction after interruption - Powerloss - TxResumptionTimeout expired | implemented |  |
 | TC_F_01_CS | Remote start transaction - Cable plugin first | implemented |  |
-| TC_F_02_CS | Remote start transaction - Remote start first - AuthorizeRemoteStart | implemented |  |
-| TC_F_03_CS | Remote start transaction - Remote start first - AuthorizeRemoteStart | implemented |  |
+| TC_F_02_CS | Remote start transaction - Remote start first - AuthorizeRemoteStart is true | implemented |  |
+| TC_F_03_CS | Remote start transaction - Remote start first - AuthorizeRemoteStart is false | implemented |  |
 | TC_F_04_CS | Remote start transaction - Remote start first - Cable plugin timeout | implemented |  |
 | TC_F_05_CS | Remote unlock Connector - With ongoing transaction | implemented |  |
 | TC_F_06_CS | Remote unlock Connector - Without ongoing transaction - Accepted | implemented |  |
-| TC_F_07_CS | Remote unlock Connector - Without ongoing transaction - No cable | implemented |  |
+| TC_F_07_CS | Remote unlock Connector - Without ongoing transaction - No cable connected | implemented |  |
 | TC_F_08_CS | Remote stop transaction - Success | implemented |  |
 | TC_F_09_CS | Remote stop transaction - Rejected | implemented |  |
-| TC_F_10_CS | Remote unlock Connector - Without ongoing transaction - | implemented |  |
+| TC_F_10_CS | Remote unlock Connector - Without ongoing transaction - UnknownConnector | implemented |  |
 | TC_F_11_CS | Trigger message - MeterValues - Specific EVSE | implemented |  |
 | TC_F_12_CS | Trigger message - MeterValues - All EVSE | implemented |  |
 | TC_F_13_CS | Trigger message - TransactionEvent - Specific EVSE | implemented |  |
 | TC_F_14_CS | Trigger message - TransactionEvent - All EVSE | implemented |  |
 | TC_F_15_CS | Trigger message - LogStatusNotification - Idle | implemented |  |
 | TC_F_16_CS | Trigger message - LogStatusNotification - Uploading | implemented |  |
-| TC_F_17_CS | Trigger message - FirmwareStatusNotification - Specific EVSE not | implemented |  |
+| TC_F_17_CS | Trigger message - FirmwareStatusNotification - Specific EVSE not relevant | implemented |  |
 | TC_F_18_CS | Trigger message - FirmwareStatusNotification - Idle | implemented |  |
 | TC_F_19_CS | Trigger message - FirmwareStatusNotification - Downloading | implemented |  |
 | TC_F_20_CS | Trigger message - Heartbeat | implemented |  |
@@ -289,9 +291,9 @@ Source: https://openchargealliance.org/downloads/
 | TC_H_10_CS | Reserve an unspecified EVSE - Occupied - EVSE Occupied | implemented |  |
 | TC_H_12_CS | Reserve an unspecified EVSE - Unavailable | implemented |  |
 | TC_H_13_CS | Reserve an unspecified EVSE - Rejected | implemented |  |
-| TC_H_14_CS | Reserve an unspecified EVSE - Amount of EVSEs available equals the | implemented |  |
+| TC_H_14_CS | Reserve an unspecified EVSE - Amount of EVSEs available equals the amount of reservations | implemented |  |
 | TC_H_15_CS | Reserve a connector with a specific type - Success | implemented |  |
-| TC_H_16_CS | Reserve a connector with a specific type - Amount of available | implemented |  |
+| TC_H_16_CS | Reserve a connector with a specific type - Amount of available connectors of a type equals the amount of | implemented |  |
 | TC_H_17_CS | Cancel reservation of an EVSE - Success | implemented |  |
 | TC_H_18_CS | Cancel reservation of an EVSE - Rejected | implemented |  |
 | TC_H_19_CS | Reserve a specific EVSE - Use a reserved EVSE with GroupId | implemented |  |
@@ -299,9 +301,9 @@ Source: https://openchargealliance.org/downloads/
 | TC_H_22_CS | Reserve a specific EVSE - Configured to Reject | implemented |  |
 | TC_H_23_CS | Reserve a specific EVSE - Replace reservation | implemented |  |
 | TC_H_24_CS | Reserve an unspecified EVSE - GroupIdToken | implemented |  |
-| TC_I_01_CS | Show EV Driver running total cost during charging - | implemented |  |
+| TC_I_01_CS | Show EV Driver running total cost during charging - costUpdatedRequest | implemented |  |
 | TC_I_02_CS | Show EV Driver Final Total Cost After Charging | implemented |  |
-| TC_I_07_CS | Show EV Driver running total cost during charging - | implemented |  |
+| TC_I_07_CS | Show EV Driver running total cost during charging - transactionEventResponse | implemented |  |
 | TC_I_100_CS | Set Default Tariff - validFrom | implemented |  |
 | TC_I_101_CS | Set Default Tariff - startTimeOfDay, endTimeOfDay | implemented |  |
 | TC_I_102_CS | Set Default Tariff - TariffMaxElements | implemented |  |
@@ -309,21 +311,21 @@ Source: https://openchargealliance.org/downloads/
 | TC_I_104_CS | Set Default Tariff - transaction with default tariff | implemented |  |
 | TC_I_105_CS | Set Default Tariff - TariffConditionsSupported is false | implemented |  |
 | TC_I_106_CS | Set Default Tariff - validations | implemented |  |
-| TC_I_107_CS | Receive Driver Tariff - CS cannot process tariff - | implemented |  |
+| TC_I_107_CS | Receive Driver Tariff - CS cannot process tariff - UseDefault/CentralCost | implemented |  |
 | TC_I_108_CS | Receive Driver Tariff - CS cannot process tariff - Deauthorize | implemented |  |
 | TC_I_109_CS | Receive Driver Tariff - Goodflow | implemented |  |
 | TC_I_110_CS | Clear Tariffs - DefaultTariff | implemented |  |
 | TC_I_111_CS | Clear Tariffs - Tariff in use | implemented |  |
-| TC_I_112_CS | Local Cost Calculation - Change transaction tariff - local cost | implemented |  |
-| TC_I_113_CS | Local Cost Calculation - Change transaction tariff - | implemented |  |
-| TC_I_114_CS | Local Cost Calculation - Change transaction tariff - | implemented |  |
-| TC_I_115_CS | Local Cost Calculation - Change transaction tariff - | implemented |  |
+| TC_I_112_CS | Local Cost Calculation - Change transaction tariff - local cost calculation unsupported | implemented |  |
+| TC_I_113_CS | Local Cost Calculation - Change transaction tariff - TariffMaxElements | implemented |  |
+| TC_I_114_CS | Local Cost Calculation - Change transaction tariff - TariffConditionsSupported is false | implemented |  |
+| TC_I_115_CS | Local Cost Calculation - Change transaction tariff - TariffConditionsSupported is true | implemented |  |
 | TC_I_116_CS | Local Cost Calculation - Change transaction tariff - goodflow | implemented |  |
 | TC_I_117_CS | Local Cost Calculation - Change transaction tariff - validations | implemented |  |
-| TC_I_118_CS | Cost Details of Transaction - no tariff conditions | implemented |  |
-| TC_I_119_CS | Local Cost Calculation - Cost Details of Transaction - with tariff | implemented |  |
+| TC_I_118_CS | Local Cost Calculation - Cost Details of Transaction - no tariff conditions | implemented |  |
+| TC_I_119_CS | Local Cost Calculation - Cost Details of Transaction - with tariff conditions | implemented |  |
 | TC_I_120_CS | Local Cost Calculation - Cost Details of Transaction - reservation | implemented |  |
-| TC_I_121_CS | Local Cost Calculation - Cost Details of Transaction - | implemented |  |
+| TC_I_121_CS | Local Cost Calculation - Cost Details of Transaction - minCost/maxCost | implemented |  |
 | TC_J_01_CS | Clock-aligned Meter Values - No transaction ongoing | implemented |  |
 | TC_J_02_CS | Clock-aligned Meter Values - Transaction ongoing | implemented |  |
 | TC_J_03_CS | Clock-aligned Meter Values - EventType Ended | implemented |  |
@@ -335,14 +337,14 @@ Source: https://openchargealliance.org/downloads/
 | TC_J_10_CS | Sampled Meter Values - EventType Ended | implemented |  |
 | TC_J_11_CS | Sampled Meter Values - Signed | implemented |  |
 | TC_K_01_CS | Set Charging Profile - TxDefaultProfile - Specific EVSE | implemented |  |
-| TC_K_02_CS | Set Charging Profile - TxProfile without ongoing transaction on the | implemented |  |
+| TC_K_02_CS | Set Charging Profile - TxProfile without ongoing transaction on the specified EVSE | implemented |  |
 | TC_K_03_CS | Set Charging Profile - ChargingStationMaxProfile | implemented |  |
 | TC_K_04_CS | Replace charging profile - With chargingProfileId | implemented |  |
 | TC_K_05_CS | Clear Charging Profile - With chargingProfileId | implemented |  |
-| TC_K_06_CS | Clear Charging Profile - With stackLevel/purpose combination for | implemented |  |
-| TC_K_07_CS | Clear Charging Profile - With unknown stackLevel/purpose | implemented |  |
+| TC_K_06_CS | Clear Charging Profile - With stackLevel/purpose combination for one profile | implemented |  |
+| TC_K_07_CS | Clear Charging Profile - With unknown stackLevel/purpose combination | implemented |  |
 | TC_K_08_CS | Clear Charging Profile - Without previous charging profile | implemented |  |
-| TC_K_09_CS | Clear Charging Profile - Clearing a TxDefaultProfile - With ongoing | implemented |  |
+| TC_K_09_CS | Clear Charging Profile - Clearing a TxDefaultProfile - With ongoing transaction | implemented |  |
 | TC_K_10_CS | Set Charging Profile - TxDefaultProfile - All EVSE | implemented |  |
 | TC_K_11_CS | Set Charging Profile - Unable to set TxProfile on all EVSE at once | implemented |  |
 | TC_K_12_CS | Set Charging Profile - ChargerRateUnit Rejected | implemented |  |
@@ -354,7 +356,7 @@ Source: https://openchargealliance.org/downloads/
 | TC_K_21_CS | Set Charging Profile - ValidFrom | implemented |  |
 | TC_K_22_CS | Set Charging Profile - ValidTo | implemented |  |
 | TC_K_23_CS | Set Charging Profile - StartSchedule | implemented |  |
-| TC_K_24_CS | Clear Charging Profile - With stackLevel/purpose combination for | implemented |  |
+| TC_K_24_CS | Clear Charging Profile - With stackLevel/purpose combination for multiple profiles | implemented |  |
 | TC_K_28_CS | Set Charging Profile - TxDefaultProfile with transaction ongoing | implemented |  |
 | TC_K_29_CS | Get Charging Profile - EvseId 0 | implemented |  |
 | TC_K_30_CS | Get Charging Profile - EvseId > 0 | implemented |  |
@@ -363,19 +365,19 @@ Source: https://openchargealliance.org/downloads/
 | TC_K_33_CS | Get Charging Profile - EvseId > 0 + stackLevel | implemented |  |
 | TC_K_34_CS | Get Charging Profile - EvseId > 0 + chargingLimitSource | implemented |  |
 | TC_K_35_CS | Get Charging Profile - EvseId > 0 + chargingProfilePurpose | implemented |  |
-| TC_K_36_CS | Get Charging Profile - EvseId > 0 + chargingProfilePurpose + | implemented |  |
-| TC_K_60_CS | Set Charging Profile - TxProfile with ongoing transaction on the | implemented |  |
+| TC_K_36_CS | Get Charging Profile - EvseId > 0 + chargingProfilePurpose + stackLevel | implemented |  |
+| TC_K_60_CS | Set Charging Profile - TxProfile with ongoing transaction on the specified EVSE | implemented |  |
 | TC_K_37_CS | Remote start transaction with charging profile - Success | implemented |  |
-| TC_K_38_CS | Remote start transaction with charging profile - Ignore | implemented |  |
-| TC_K_39_CS | Get Composite Schedule - No ChargingProfile installed on Charging | implemented |  |
+| TC_K_38_CS | Remote start transaction with charging profile - Ignore chargingProfile | implemented |  |
+| TC_K_39_CS | Get Composite Schedule - No ChargingProfile installed on Charging Station | implemented |  |
 | TC_K_40_CS | Get Composite Schedule - Stacking ChargingProfiles | implemented |  |
 | TC_K_41_CS | Get Composite Schedule - Combining chargingProfilePurposes | implemented |  |
 | TC_K_42_CS | Get Composite Schedule - chargingRateUnit not supported | implemented |  |
 | TC_K_47_CS | Get Composite Schedule - Unknown EVSEId | implemented |  |
-| TC_K_52_CS | EMS Control - Set / Update External Charging Limit (not on a | implemented |  |
-| TC_K_53_CS | Charging with load leveling based on High Level Communication - | implemented |  |
-| TC_K_54_CS | Charging with load leveling based on High Level Communication - No | implemented |  |
-| TC_K_56_CS | Charging with load leveling based on High Level Communication - | implemented |  |
+| TC_K_52_CS | EMS Control - Set / Update External Charging Limit (not on a transaction) - | implemented |  |
+| TC_K_53_CS | Charging with load leveling based on High Level Communication - Success | implemented |  |
+| TC_K_54_CS | Charging with load leveling based on High Level Communication - No SASchedule (rejected) | implemented |  |
+| TC_K_56_CS | Charging with load leveling based on High Level Communication - Offline | implemented |  |
 | TC_K_57_CS | Renegotiating a Charging Schedule ISO 15118-2 - Initiated by EV | implemented |  |
 | TC_K_58_CS | Renegotiating a Charging Schedule ISO 15118-2 - Initiated by CSMS | implemented |  |
 | TC_K_100_CS | Set Charging Profile - maxOfflineDuration | implemented |  |
@@ -383,25 +385,25 @@ Source: https://openchargealliance.org/downloads/
 | TC_K_102_CS | Set Charging Profile - limitAtSoc | implemented |  |
 | TC_K_103_CS | Set Charging Profile - Local time - TimeOffset | implemented |  |
 | TC_K_104_CS | Set Charging Profile - PriorityCharging | implemented |  |
-| TC_K_105_CS | Set Charging Profile - ChargingStationMaxProfile persistent over | implemented |  |
+| TC_K_105_CS | Set Charging Profile - ChargingStationMaxProfile persistent over reboot | implemented |  |
 | TC_K_106_CS | Set Charging Profile - randomizedDelay | implemented |  |
 | TC_K_107_CS | Set Charging Profile - randomizedDelay - validations | implemented |  |
 | TC_K_108_CS | Set Charging Profile - randomizedDelay - random for each tx | implemented |  |
 | TC_K_109_CS | EMS Control - Set Charging Profile - MaxExternalConstraintsId | implemented |  |
-| TC_K_110_CS | EMS Control - Set Charging Profile - MaxExternalConstraintsId - | implemented |  |
+| TC_K_110_CS | EMS Control - Set Charging Profile - MaxExternalConstraintsId - validations | implemented |  |
 | TC_K_112_CS | Get Composite Schedule - randomizedDelay | implemented |  |
-| TC_K_113_CS | Renegotiating a Charging Schedule ISO 15118-20 - Initiated by | implemented |  |
+| TC_K_113_CS | Renegotiating a Charging Schedule ISO 15118-20 - Initiated by CSMS | implemented |  |
 | TC_K_114_CS | Renegotiating a Charging Schedule ISO 15118-20 - Initiated by EV | implemented |  |
 | TC_K_115_CS | ISO 15118-20 Dynamic Control Mode - Success | implemented |  |
-| TC_K_116_CS | Renegotiating a Charging Schedule ISO 15118-20 - Adjusting | implemented |  |
+| TC_K_116_CS | Renegotiating a Charging Schedule ISO 15118-20 - Adjusting charging schedule when energy needs | implemented |  |
 | TC_K_118_CS | Priority Charging - Requesting priority charging remotely | implemented |  |
 | TC_K_119_CS | Priority Charging - Requesting priority charging locally | implemented |  |
 | TC_K_120_CS | EMS Control - Smart Charging with EMS and LocalGeneration | implemented |  |
 | TC_K_121_CS | Dynamic charging profiles from CSMS - Pull | implemented |  |
 | TC_K_122_CS | Dynamic charging profiles from CSMS - Push | implemented |  |
 | TC_K_123_CS | Dynamic charging profiles from CSMS - validations | implemented |  |
-| TC_K_124_CS | Dynamic charging profiles by external system - No Dynamic | implemented |  |
-| TC_K_125_CS | Dynamic charging profiles by external system - Dynamic charging | implemented |  |
+| TC_K_124_CS | Dynamic charging profiles by external system - No Dynamic charging profile configured | implemented |  |
+| TC_K_125_CS | Dynamic charging profiles by external system - Dynamic charging profile configured | implemented |  |
 | TC_K_129_CS | Set Charging Profile - PriorityCharging persistent over reboot | implemented |  |
 | TC_K_130_CS | Set Charging Profile - PriorityCharging unsupported | implemented |  |
 | TC_K_131_CS | Set Charging Profile - LocalGeneration unsupported | implemented |  |
@@ -416,37 +418,37 @@ Source: https://openchargealliance.org/downloads/
 | TC_L_05_CS | Secure Firmware Update - InvalidCertificate | implemented |  |
 | TC_L_06_CS | Secure Firmware Update - InvalidSignature | implemented |  |
 | TC_L_07_CS | Secure Firmware Update - DownloadFailed | implemented |  |
-| TC_L_08_CS | Secure Firmware Update - InstallVerificationFailed or | implemented |  |
+| TC_L_08_CS | Secure Firmware Update - InstallVerificationFailed or InstallationFailed | implemented |  |
 | TC_L_10_CS | Secure Firmware Update - AcceptedCanceled | implemented |  |
 | TC_L_11_CS | Secure Firmware Update - Unable to cancel | implemented |  |
-| TC_L_12_CS | Secure Firmware Update - Unable to download/install firmware with | implemented |  |
-| TC_L_13_CS | Secure Firmware Update - Unable to download/install firmware with | implemented |  |
-| TC_L_14_CS | Secure Firmware Update - Unable to install and activate firmware | implemented |  |
-| TC_L_15_CS | Secure Firmware Update - Unable to install and activate firmware | implemented |  |
-| TC_L_16_CS | Secure Firmware Update - Able to update firmware with ongoing | implemented |  |
-| TC_L_18_CS | Secure Firmware Update - Missing firmware signing certificate and | implemented |  |
+| TC_L_12_CS | Secure Firmware Update - Unable to download/install firmware with ongoing transaction - | implemented |  |
+| TC_L_13_CS | Secure Firmware Update - Unable to download/install firmware with ongoing transaction - | implemented |  |
+| TC_L_14_CS | Secure Firmware Update - Unable to install and activate firmware with ongoing transaction - | implemented |  |
+| TC_L_15_CS | Secure Firmware Update - Unable to install and activate firmware with ongoing transaction - | implemented |  |
+| TC_L_16_CS | Secure Firmware Update - Able to update firmware with ongoing transaction | implemented |  |
+| TC_L_18_CS | Secure Firmware Update - Missing firmware signing certificate and signature | implemented |  |
 | TC_M_01_CS | Install CA certificate - CSMSRootCertificate | implemented |  |
 | TC_M_02_CS | Install CA certificate - ManufacturerRootCertificate | implemented |  |
 | TC_M_03_CS | Install CA certificate - V2GRootCertificate | implemented |  |
 | TC_M_04_CS | Install CA certificate - MORootCertificate | implemented |  |
 | TC_M_07_CS | Install CA certificate - Rejected - Certificate invalid | implemented |  |
 | TC_M_09_CS | Install CA certificate - AdditionalRootCertificateCheck - Rejected | implemented |  |
-| TC_M_30_CS | Install CA certificate - AdditionalRootCertificateCheck - Reconnect | implemented |  |
-| TC_M_31_CS | Install CA certificate - AdditionalRootCertificateCheck - Reconnect | implemented |  |
+| TC_M_30_CS | Install CA certificate - AdditionalRootCertificateCheck - Reconnect using new CSMS Root - Success | implemented |  |
+| TC_M_31_CS | Install CA certificate - AdditionalRootCertificateCheck - Reconnect using new CSMS Root - Fallback | implemented |  |
 | TC_M_12_CS | Retrieve certificates from Charging Station - CSMSRootCertificate | implemented |  |
-| TC_M_13_CS | Retrieve certificates from Charging Station - | implemented |  |
+| TC_M_13_CS | Retrieve certificates from Charging Station - ManufacturerRootCertificate | implemented |  |
 | TC_M_14_CS | Retrieve certificates from Charging Station - V2GRootCertificate | implemented |  |
 | TC_M_15_CS | Retrieve certificates from Charging Station - V2GCertificateChain | implemented |  |
 | TC_M_16_CS | Retrieve certificates from Charging Station - MORootCertificate | implemented |  |
-| TC_M_17_CS | Retrieve certificates from Charging Station - CSMSRootCertificate & | implemented |  |
+| TC_M_17_CS | Retrieve certificates from Charging Station - CSMSRootCertificate & ManufacturerRootCertificate | implemented |  |
 | TC_M_18_CS | Retrieve certificates from Charging Station - All certificateTypes | implemented |  |
-| TC_M_19_CS | Retrieve certificates from Charging Station - No matching certificate | implemented |  |
+| TC_M_19_CS | Retrieve certificates from Charging Station - No matching certificate found | implemented |  |
 | TC_M_20_CS | Delete a certificate from a Charging Station - Success | implemented |  |
-| TC_M_22_CS | Delete a certificate from a Charging Station - No matching certificate | implemented |  |
-| TC_M_23_CS | Delete a certificate from a Charging Station - Unable to delete the | implemented |  |
+| TC_M_22_CS | Delete a certificate from a Charging Station - No matching certificate found | implemented |  |
+| TC_M_23_CS | Delete a certificate from a Charging Station - Unable to delete the Charging Station Certificate | implemented |  |
 | TC_M_24_CS | Get Charging Station Certificate status - Success | implemented |  |
 | TC_M_25_CS | Get Charging Station Certificate status - Rejected | implemented |  |
-| TC_M_26_CS | Certificate Installation EV - ISO15118-2 - Success | implemented |  |
+| TC_M_26_CS | Certificate Installation EV - Success | implemented |  |
 | TC_M_27_CS | Certificate Installation EV - Failed | implemented |  |
 | TC_M_28_CS | Certificate Update EV - Success | implemented |  |
 | TC_M_29_CS | Certificate Update EV - Failed | implemented |  |
@@ -454,26 +456,26 @@ Source: https://openchargealliance.org/downloads/
 | TC_M_101_CS | Install CA certificate - OEMRootCertificate | implemented |  |
 | TC_N_01_CS | Get Monitoring Report - with monitoringCriteria | implemented |  |
 | TC_N_02_CS | Get Monitoring Report - with component/variable | implemented |  |
-| TC_N_03_CS | Get Monitoring Report - with component criteria and | implemented |  |
+| TC_N_03_CS | Get Monitoring Report - with component criteria and component/variable | implemented |  |
 | TC_N_04_CS | Get Monitoring Report - for unknown component criteria | implemented |  |
 | TC_N_05_CS | Set Monitoring Base - success | implemented |  |
 | TC_N_06_CS | Set Monitoring Base - test removal custom monitors | implemented |  |
 | TC_N_07_CS | Set Monitoring Base - for unknown base type | implemented |  |
 | TC_N_08_CS | Set Variable Monitoring - one setMonitoringData element | implemented |  |
-| TC_N_09_CS | Set Variable Monitoring - Multiple elements on different component | implemented |  |
-| TC_N_10_CS | Set Variable Monitoring - Multiple monitors on the same component | implemented |  |
+| TC_N_09_CS | Set Variable Monitoring - Multiple elements on different component and variable | implemented |  |
+| TC_N_10_CS | Set Variable Monitoring - Multiple monitors on the same component and variable | implemented |  |
 | TC_N_11_CS | Set Variable Monitoring - Unknown component | implemented |  |
 | TC_N_12_CS | Set Variable Monitoring - Value out of range - Delta monitor | implemented |  |
 | TC_N_13_CS | Set Variable Monitoring - Value out of range - Threshold monitor | implemented |  |
-| TC_N_15_CS | Set Variable Monitoring - Duplicate Variable type/severity | implemented |  |
+| TC_N_15_CS | Set Variable Monitoring - Duplicate Variable type/severity combination | implemented |  |
 | TC_N_16_CS | Set Monitoring Level - Success | implemented |  |
 | TC_N_17_CS | Set Monitoring Level - Out of range | implemented |  |
 | TC_N_18_CS | Clear Monitoring - Success | implemented |  |
 | TC_N_19_CS | Clear Monitoring - Not found | implemented |  |
 | TC_N_20_CS | Alert Event - Threshold value exceeded | implemented |  |
 | TC_N_21_CS | Alert Event - Caused by hardwired trigger | implemented |  |
-| TC_N_22_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set | implemented |  |
-| TC_N_23_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set | implemented |  |
+| TC_N_22_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set equal or lower than severityLevel of the | implemented |  |
+| TC_N_23_CS | Offline Notification - OfflineMonitoringEventQueuingSeverity set higher than | implemented |  |
 | TC_N_24_CS | Set Variable Monitoring - Periodic event | implemented |  |
 | TC_N_25_CS | Retrieve Log Information - Diagnostics Log - Success | implemented |  |
 | TC_N_26_CS | Retrieve Log Information - Diagnostics Log - Upload failed | implemented |  |
@@ -491,10 +493,10 @@ Source: https://openchargealliance.org/downloads/
 | TC_N_36_CS | Retrieve Log Information - Second Request | implemented |  |
 | TC_N_37_CS | Set Variable Monitoring - Unknown Variable | implemented |  |
 | TC_N_38_CS | Set Variable Monitoring - Not supported MonitorType | implemented |  |
-| TC_N_39_CS | Set Variable Monitoring - Component/Variable combination does | implemented |  |
+| TC_N_39_CS | Set Variable Monitoring - Component/Variable combination does NOT correspond | implemented |  |
 | TC_N_40_CS | Set Variable Monitoring - Replace Variable Monitor | implemented |  |
 | TC_N_41_CS | Set Variable Monitoring - Return to FactoryDefault | implemented |  |
-| TC_N_43_CS | Set Variable Monitoring - First SetMonitoringData and third | implemented |  |
+| TC_N_43_CS | Set Variable Monitoring - First SetMonitoringData and third SetMonitoringData are valid, but the second | implemented |  |
 | TC_N_44_CS | Clear Monitoring - Rejected | implemented |  |
 | TC_N_45_CS | Alert Event - Delta value exceeded | implemented |  |
 | TC_N_47_CS | Get Monitoring report - Report all | implemented |  |
@@ -509,8 +511,8 @@ Source: https://openchargealliance.org/downloads/
 | TC_N_102_CS | Retrieve Log Information - Authentication - HTTP | implemented |  |
 | TC_N_103_CS | Retrieve Log Information - Authentication - HTTPS | implemented |  |
 | TC_N_104_CS | Get Monitoring report - TargetDeltaMonitoring | implemented |  |
-| TC_N_105_CS | Set Variable Monitoring - Set Frequent Periodic Variable Monitoring | implemented |  |
-| TC_N_106_CS | Set Variable Monitoring - Set Frequent Periodic Variable Monitoring | implemented |  |
+| TC_N_105_CS | Set Variable Monitoring - Set Frequent Periodic Variable Monitoring - Periodic | implemented |  |
+| TC_N_106_CS | Set Variable Monitoring - Set Frequent Periodic Variable Monitoring - CSMS rejects stream | implemented |  |
 | TC_N_108_CS | Set Variable Monitoring - Close Periodic Event Streams | implemented |  |
 | TC_N_109_CS | Set Variable Monitoring - Adjust Periodic Event Streams | implemented |  |
 | TC_O_01_CS | Set Display Message - Success | implemented |  |
@@ -533,10 +535,10 @@ Source: https://openchargealliance.org/downloads/
 | TC_O_20_CS | Set Display Message - Persistent over reboot | implemented |  |
 | TC_O_22_CS | Set Display Message - Multiple In front priority | implemented |  |
 | TC_O_24_CS | Set Display Message - Second Alwaysfront priority | implemented |  |
-| TC_O_27_CS | Set Display Message - Specific transaction - Display message at | implemented |  |
-| TC_O_28_CS | Set Display Message - Specific transaction - Remove message after | implemented |  |
+| TC_O_27_CS | Set Display Message - Specific transaction - Display message at StartTime | implemented |  |
+| TC_O_28_CS | Set Display Message - Specific transaction - Remove message after EndTime | implemented |  |
 | TC_O_30_CS | Set Display Message - Specific transaction - Multiple In front priority | implemented |  |
-| TC_O_32_CS | Set Display Message - Specific transaction - Second Alwaysfront | implemented |  |
+| TC_O_32_CS | Set Display Message - Specific transaction - Second Alwaysfront priority | implemented |  |
 | TC_O_33_CS | Get a Specific Display Message - No DisplayMessages configured | implemented |  |
 | TC_O_34_CS | Get a Specific Display Message - Known Id, but not matching State | implemented |  |
 | TC_O_35_CS | Get a Specific Display Message - Known Id, but not matching Priority | implemented |  |
@@ -546,44 +548,44 @@ Source: https://openchargealliance.org/downloads/
 | TC_O_39_CS | Set Display Message - State Faulted | implemented |  |
 | TC_O_100_CS | Set Display Message - unsupported language | implemented |  |
 | TC_O_101_CS | Set Display Message - Language preference of the EV Driver | implemented |  |
-| TC_P_01_CS | Data Transfer to the Charging Station - Rejected / Unknown VendorId | implemented |  |
+| TC_P_01_CS | Data Transfer to the Charging Station - Rejected / Unknown VendorId / Unknown MessageId | implemented |  |
 | TC_P_03_CS | CustomData - Receive custom data | implemented |  |
 | TC_P_04_CS | Able to receive customData - ChargingProfile | implemented |  |
-| TC_Q_100_CS | V2X Authorisation - ISO15118-20 - V2X Tx Measurands defined | implemented |  |
+| TC_Q_100_CS | V2X Authorisation - V2X Tx Measurands defined | implemented |  |
 | TC_Q_101_CS | V2X Authorisation - ISO15118-20 - Processing charging needs | implemented |  |
-| TC_Q_102_CS | V2X Authorisation - ISO15118-20 - Charging only (V2X control) | implemented |  |
+| TC_Q_102_CS | V2X Authorisation - ISO15118-20 - Charging only (V2X control) before starting V2X - Allowed Energy | implemented |  |
 | TC_Q_103_CS | V2X Authorisation - ISO15118-20 - Charging needs rejected | implemented |  |
 | TC_Q_104_CS | V2X Authorisation - ISO15118-20 - Scheduled Control | implemented |  |
-| TC_Q_107_CS | V2X Authorisation - ISO15118-20 - Charging only (V2X control) | implemented |  |
+| TC_Q_107_CS | V2X Authorisation - ISO15118-20 - Charging only (V2X control) before starting V2X | implemented |  |
 | TC_Q_109_CS | Central dynamic schedule control with setpoint - push | implemented |  |
 | TC_Q_110_CS | Central V2X control with dynamic CSMS setpoint - pull | implemented |  |
 | TC_Q_111_CS | External V2X control - with a charging profile from CSMS - setpoint | implemented |  |
 | TC_Q_112_CS | External V2X control - with a charging profile from CSMS - limit | implemented |  |
-| TC_Q_113_CS | External V2X control - with a charging profile from CSMS - Duration | implemented |  |
-| TC_Q_114_CS | External V2X control - with a charging profile from an External | implemented |  |
-| TC_Q_115_CS | External V2X control - with a charging profile from an External | implemented |  |
-| TC_Q_116_CS | External V2X control - with a charging profile from an External | implemented |  |
+| TC_Q_113_CS | External V2X control - with a charging profile from CSMS - Duration expired | implemented |  |
+| TC_Q_114_CS | External V2X control - with a charging profile from an External System - Dynamic external limits control | implemented |  |
+| TC_Q_115_CS | External V2X control - with a charging profile from an External System - Dynamic setpoint control | implemented |  |
+| TC_Q_116_CS | External V2X control - with a charging profile from an External System - Scheduled external limits control | implemented |  |
 | TC_Q_117_CS | Frequency Support - Central V2X control - push | implemented |  |
 | TC_Q_118_CS | Frequency Support - Central V2X control - Duration expired | implemented |  |
-| TC_Q_119_CS | Frequency Support - Local V2X control - Charging profile | implemented |  |
+| TC_Q_119_CS | Frequency Support - Local V2X control - Charging profile validations | implemented |  |
 | TC_Q_120_CS | Frequency Support - Local V2X control - AFRR support | implemented |  |
 | TC_Q_122_CS | Local V2X control for load balancing - threshold validations | implemented |  |
 | TC_Q_123_CS | Local V2X control for load balancing - not supported | implemented |  |
-| TC_Q_125_CS | Idle operationMode - Idle, minimizing energy consumption - Idle | implemented |  |
-| TC_Q_126_CS | Idle operationMode - Idle, minimizing energy consumption - Idle | implemented |  |
-| TC_Q_127_CS | Idle operationMode - Idle, minimizing energy consumption - | implemented |  |
-| TC_Q_128_CS | Going offline during V2X operation - invalidAfterOfflineDuration = | implemented |  |
-| TC_Q_130_CS | V2X Authorisation - ISO15118-20 - has | implemented |  |
-| TC_R_100_CS | Configure DER control - Persistent DERControls | implemented |  |
-| TC_R_102_CS | Configure DER control - Clearing controlTypes | implemented |  |
-| TC_R_103_CS | Configure DER control - Validations | implemented |  |
-| TC_R_104_CS | Configure DER control - Superseding future DER control | implemented |  |
-| TC_R_105_CS | Configure DER control - Superseding active DER control | implemented |  |
-| TC_R_106_CS | Configure DER control - Active DER control supersedes new DER | implemented |  |
+| TC_Q_125_CS | Idle operationMode - Idle, minimizing energy consumption - Idle with EvseSleep | implemented |  |
+| TC_Q_126_CS | Idle operationMode - Idle, minimizing energy consumption - Idle with EvseSleep unsupported | implemented |  |
+| TC_Q_127_CS | Idle operationMode - Idle, minimizing energy consumption - Charging profile validations | implemented |  |
+| TC_Q_128_CS | Going offline during V2X operation - invalidAfterOfflineDuration = true | implemented |  |
+| TC_Q_130_CS | V2X Authorisation - ISO15118-20 - has ISO15118ServiceRenegotiationSupport - Charging needs rejected | implemented |  |
+| TC_R_100_CS | Starting a V2X session with DER control in EVSE - Persistent DERControls | implemented |  |
+| TC_R_101_CS | Starting a V2X session with DER control in EVSE - Device model | not_implemented |  |
+| TC_R_102_CS | Configure DER control settings at CS - clearing controlTypes | implemented |  |
+| TC_R_103_CS | Configure DER control settings at CS - validations | implemented |  |
+| TC_R_104_CS | Configure DER control settings at CS - superseding future DER control | implemented |  |
+| TC_R_105_CS | Configure DER control settings at CS - superseding active DER control | implemented |  |
+| TC_R_106_CS | Configure DER control settings at CS - Active DER control supersedes new DER control | implemented |  |
 | TC_R_108_CS | Charging station reporting a DER event | implemented |  |
 | TC_S_102_CS | Battery Swap - Remote Start - not enough batteries | implemented |  |
 | TC_S_104_CS | Battery Swap - Charging - Variables validation | implemented |  |
 | TC_S_105_CS | Battery Swap - Charging - Battery Swap Charging | implemented |  |
-| TC_A_112_CS | Certificate renewal - V2G certificate | implemented |  |
 
 - `TC_N_17_CS`: only the too-high half is asserted here: 2.1's SetMonitoringLevelRequest gives severity a minimum of 0, so a negative level cannot be put on the wire for the station to refuse. The 2.0.1 case keeps both halves, where the schema has no minimum.

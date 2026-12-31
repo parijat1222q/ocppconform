@@ -272,7 +272,12 @@ class ReconciliationNumbersTest(unittest.TestCase):
             "part6": [d["edition4_part6"], d["21_part6"]],
             "matrix": [d["201_matrix_cs"], d["21_matrix_cs"]],
             "implements": [d["edition4_registry"], d["21_registry"]],
-            "missing": [0, 0],
+            # The document's cases minus the ones the registry carries: 2.0.1 Edition 4
+            # is fully covered, 2.1 has TC_C_100_CS and TC_R_101_CS left.
+            "missing": [
+                d["edition4_part6"] - d["edition4_registry"],
+                d["21_part6"] - d["21_registry"],
+            ],
         }
         labels = {
             "part6": "Part 6 charge-point cases",

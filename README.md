@@ -652,7 +652,7 @@ Three documents, each counted case for case against the edition it comes from:
 | --- | --- | --- | --- |
 | OCPP 1.6 Test case document OCTT | 2026-02 | 107 | 107 |
 | OCPP 2.0.1 Part 6 | Edition 4, 2025-12-03, with Errata 2026-11 | 423 | 423 |
-| OCPP 2.1 Part 6 | Edition 2, 2025-12-03, with Errata 2026-11 | 577 | 577 |
+| OCPP 2.1 Part 6 | Edition 2, 2025-12-03, with Errata 2026-11 | 579 | 577 |
 
 `docs/COVERAGE-16.md`, `docs/COVERAGE.md` and `docs/COVERAGE-21.md` list every case of
 each document with its status, and the run report prints the same reconciliation. Part
