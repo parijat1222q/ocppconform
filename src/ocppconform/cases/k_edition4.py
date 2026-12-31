@@ -11,7 +11,7 @@ keeps its own case where it does not.
 
 from __future__ import annotations
 
-from ..case import CaseContext, case
+from ..case import CaseAborted, CaseContext, case
 from ..faults import FaultSpec, register
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -709,9 +709,14 @@ async def _install(ctx: CaseContext, *, profile_id: int, evse_id: int, purpose: 
     profile = _profile(profile_id=profile_id, purpose=purpose, limit=limit, stack_level=stack_level)
     response = await ctx.send("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
     if response.get("status") != "Accepted":
-        # A guard, not a check: the case cannot run without the fixture, and the station's answer
-        # is reported by the case's own check against the step its table gives for it.
-        raise RuntimeError(f"the station refused the profile this case installs: {response!r}")
+        # A station that will not take the profile has nothing for these cases to report or clear.
+        # Raising a bare RuntimeError filed that as our own code failing; the case stops with the
+        # station's own answer in the verdict instead. It is a fail, not a skip: a station that
+        # cannot install a charging profile is the finding.
+        raise CaseAborted(
+            "the station refused the profile this case installs (SetChargingProfile answered "
+            f"{response.get('status')!r}), so the case has nothing to report"
+        )
     return response
 
 

@@ -72,17 +72,24 @@ prerequisite the device does not satisfy fell through to the report's harness-er
 station that supports smart charging would have been told the tool broke. It has its own class now,
 with the station's own answer verbatim.
 
+**The K block's refusal (fixed).** Twelve cases in each of 2.0.1 and 2.1 stopped on a bare
+`RuntimeError` when the station refused the profile the case installs, which the runner filed as our
+own code failing. They now stop as a fail with the station's own answer in the verdict - "the
+station refused the profile this case installs (SetChargingProfile answered 'NotSupported')" - which
+is what the table says the case is about. Measured with every CSMS request refused: all twelve fail
+with that reason, and all twelve still pass normally (0.03 s to 1.1 s).
+
 **A station that goes away (run).** The cases the run never reached were recorded as errors. They now
 carry `not_run`, the reason names the last case that produced a verdict and the last message the
 station sent, and a pre-cert report over such a run is INCONCLUSIVE.
 
 ## Still open
 
-- The K block's "the station refused the profile this case installs" (12 cases in each of 2.0.1 and
-  2.1): a helper raises instead of the case stopping with a verdict.
-- A CALLERROR that escapes a case through `ctx.csms.call` rather than `ctx.send` (55 cases in 2.1
-  refusing, 48 inert, and most of 1.6's errors). `ctx.send` already converts a CALLERROR into a
-  payload; the direct calls do not.
+- A CALLERROR that escapes a case through `ctx.csms.call` rather than `ctx.send`. The 2.1 conversion
+  is finished: 88 of the 90 direct calls go through `ctx.send`, and the two that remain are the
+  i_tariff cases whose own assertion is the raised CALLERROR. In the refusing sweep that took the
+  class from 55 cases to 4, and those four asked through the shared 2.0.1 body
+  (`cases/e_transactions.py`) and now do too. The 1.6 tree's errors are not converted.
 - 128 of 423 2.0.1 cases declare no precondition at all. That is a gap to look at, not a finding.
 - Prerequisites that are not a station capability - the local authorization list cases, the cached
   token cases, a preconfigured monitor - cannot be expressed as a readable fact today. The report
