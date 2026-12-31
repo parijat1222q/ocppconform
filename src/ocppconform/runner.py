@@ -19,7 +19,7 @@ from .cp import ChargePointConfig, ReferenceChargePoint
 from .csms import CsmsConfig, MockCSMS
 from .external import ActionUnavailable, ExternalChargePoint
 from .faults import Faults
-from .instrument import InstrumentFailure
+from .instrument import InstrumentFailure, instrument_of
 from .payload_checks import check_payloads
 from .schema import SchemaStore
 from .trace import FrameRecord
@@ -1438,7 +1438,14 @@ class SuiteRunner:
             error = str(exc)
             instrument = exc.as_dict()
         except Exception as exc:
-            if not await _station_still_there(cp, csms):
+            failure = instrument_of(exc, case.id)
+            if failure is not None:
+                # The exception came out of one of the suite's own instruments - the 2.1 and 1.6
+                # cases call their schema checkers themselves, so the runner judges by origin.
+                status = "instrument_failed"
+                error = str(failure)
+                instrument = failure.as_dict()
+            elif not await _station_still_there(cp, csms):
                 # The station left while this case was running and the case died of it. That is
                 # a finding about the device, and the case is the one it died during: the same
                 # fact the pre-case check reports, reached through an exception instead of
@@ -1667,7 +1674,12 @@ class SuiteRunner:
             error = str(exc)
             instrument = exc.as_dict()
         except Exception as exc:
-            if cp is not None and not await _station_still_there(cp, csms):
+            failure = instrument_of(exc, case.id)
+            if failure is not None:
+                status = "instrument_failed"
+                error = str(failure)
+                instrument = failure.as_dict()
+            elif cp is not None and not await _station_still_there(cp, csms):
                 # Same rule as the external path: a station that left during the case is a
                 # finding about the device, not a defect in our code.
                 self.station_lost = True

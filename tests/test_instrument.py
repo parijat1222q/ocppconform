@@ -231,3 +231,48 @@ with mock.patch("ocppconform.runner.check_payloads", side_effect=RuntimeError("s
                 row,
             )
             self.assertEqual(row["selected"], row["run"], "every selected case was carried by the run")
+
+
+class TwoPointOneAndCaseCodeTest(unittest.TestCase):
+    """The 2.1 and 1.6 cases call their own schema checkers, so the runner judges by origin."""
+
+    def test_a_two_point_one_schema_checker_failure_is_an_instrument_failure(self) -> None:
+        script = """
+import json, sys
+from unittest import mock
+from ocppconform.cli import main
+
+with mock.patch("ocppconform.cases21._schema_checks._violations",
+                side_effect=RuntimeError("schema set is unreadable")):
+    code = main(["run", "--protocol", "2.1", "--case", "TC_B_01_CS", "--case", "TC_B_02_CS",
+                 "--out", sys.argv[1], "--quiet"])
+document = json.load(open(sys.argv[1] + "/suite.json"))
+print(json.dumps({"code": code, "statuses": [c["status"] for c in document["cases"]],
+                  "instrument": document["cases"][0].get("instrument")}))
+"""
+        import os
+
+        out = pathlib.Path(tempfile.mkdtemp()) / "report"
+        env = dict(os.environ, PYTHONPATH=str(SRC.parent))
+        completed = subprocess.run(
+            [sys.executable, "-c", script, str(out)],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300,
+        )
+        self.assertEqual(0, completed.returncode, completed.stdout[-2000:] + completed.stderr[-2000:])
+        answer = json.loads(completed.stdout.strip().splitlines()[-1])
+        self.assertEqual(["instrument_failed", "instrument_failed"], answer["statuses"])
+        self.assertEqual("the 2.1 schema checker", answer["instrument"]["instrument"])
+        self.assertIn("checking the payloads of", answer["instrument"]["action"])
+        self.assertEqual(2, answer["code"], "a run that measured nothing cannot exit 0")
+
+    def test_a_raise_from_the_cases_own_code_is_still_an_error(self) -> None:
+        # The origin test must not become a way for a broken case to file itself as our fault.
+        def broken(ctx) -> None:
+            raise ZeroDivisionError("the case's own arithmetic")
+
+        case = Case(id="TC_T_90_CS", title="broken", part6="test", purpose="", run=broken, block="T")
+        runner = runner_with_payload_sweep()
+        result = asyncio.run(runner.run([case]))
+        self.assertEqual("error", result.cases[0].status)
+        self.assertEqual(1, result.summary["errors"])
+        self.assertEqual(0, result.summary["instrument_failed"])
