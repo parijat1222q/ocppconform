@@ -80,35 +80,40 @@ async def run_c_50_cs(ctx: CaseContext) -> None:
         "setup: the station holds the contract certificate",
         ctx.cp.install_contract_certificate(_pem("contract-cert-valid")),
         pnc.ACCEPTED,
+        fr="Part 6 (2025-12-03) TC_C_50_CS, Memory State: CertificateInstalled for V2GRootCertificate and MORootCertificate, then RenewV2GChargingStationCertificate",
     )
     await common.ev_connected_pre_session(ctx)
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}, "certificateStatus": "Accepted"})
     status = await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
-    ctx.check_equal("C50: the station accepts the contract certificate", status, "Accepted")
+    ctx.check_equal("C50: the station accepts the contract certificate", status, "Accepted", fr="Part 6 (2025-12-03) TC_C_50_CS, step 1: with CentralContractValidationAllowed false the station validates the contract certificate itself, and the CSMS answers Authorize Accepted")
     payload = _authorize_payload(ctx)
     ctx.check(
         "C50: an AuthorizeRequest carries the EMAID as an eMAID idToken",
         (payload.get("idToken") or {}).get("idToken") == EMAID
         and (payload.get("idToken") or {}).get("type") == "eMAID",
         f"AuthorizeRequest={payload.get('idToken')}",
+        fr="Part 6 (2025-12-03) TC_C_50_CS, step 1 tool validation: idToken.type must be eMAID",
     )
     ctx.check_schema("AuthorizeRequest", payload, label="C50: the AuthorizeRequest matches the 2.0.1 schema")
     ctx.check(
         "C50: the AuthorizeRequest carries the contract certificate hash data",
         bool(payload.get("iso15118CertificateHashData")),
         f"iso15118CertificateHashData={payload.get('iso15118CertificateHashData')}",
+        fr="Part 6 (2025-12-03) TC_C_50_CS, step 1 tool validation: iso15118CertificateHashData is provided",
     )
     events = _tx(ctx)
     ctx.check(
         "C50: a TransactionEventRequest reports the transaction started, triggerReason Authorized",
         any(event.get("triggerReason") == "Authorized" for event in events),
         f"triggerReasons={[event.get('triggerReason') for event in events]}",
+        fr="Part 6 (2025-12-03) TC_C_50_CS, step 3 tool validation: triggerReason must be Authorized",
     )
     await common.energy_transfer_started(ctx)
     ctx.check(
         "C50: the transaction reaches chargingState Charging",
         any((event.get("transactionInfo") or {}).get("chargingState") == "Charging" for event in _tx(ctx)),
         f"chargingStates={[(e.get('transactionInfo') or {}).get('chargingState') for e in _tx(ctx)]}",
+        fr="Part 6 (2025-12-03) TC_C_50_CS, step 5: Execute Reusable State EnergyTransferStarted, whose own validation is chargingState Charging",
     )
 
 
@@ -122,18 +127,20 @@ async def run_c_51_cs(ctx: CaseContext) -> None:
     )
     before = len(ctx.cp_calls("TransactionEvent"))
     status = await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
-    ctx.check_equal("C51: the station reports the refused contract certificate", status, "Invalid")
+    ctx.check_equal("C51: the station reports the refused contract certificate", status, "Invalid", fr="Part 6 (2025-12-03) TC_C_51_CS, step 1: the CSMS answers with idTokenInfo.status Invalid and certificateStatus ContractCancelled, and the station reports the refusal")
     payload = _authorize_payload(ctx)
     ctx.check(
         "C51: an AuthorizeRequest carries the EMAID as an eMAID idToken",
         (payload.get("idToken") or {}).get("idToken") == EMAID
         and (payload.get("idToken") or {}).get("type") == "eMAID",
         f"AuthorizeRequest={payload.get('idToken')}",
+        fr="Part 6 (2025-12-03) TC_C_51_CS, step 1 tool validation: idToken.type must be eMAID",
     )
     ctx.check(
         "C51: the AuthorizeRequest carries the contract certificate hash data",
         bool(payload.get("iso15118CertificateHashData")),
         f"iso15118CertificateHashData={payload.get('iso15118CertificateHashData')}",
+        fr="Part 6 (2025-12-03) TC_C_51_CS, step 1 tool validation: iso15118CertificateHashData is provided",
     )
     await ctx.settle(0.4)
     events = _tx(ctx, before)
@@ -145,11 +152,13 @@ async def run_c_51_cs(ctx: CaseContext) -> None:
             for event in events
         ),
         f"events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_C_51_CS, post scenario validation: the station does not send TransactionEventRequest with triggerReason Authorized or chargingState Charging",
     )
     ctx.check(
         "C51: the station holds no transaction",
         ctx.cp.transaction is None,
         f"transaction={ctx.cp.transaction.to_dict() if ctx.cp.transaction else None}",
+        fr="Part 6 (2025-12-03) TC_C_51_CS, post scenario validation: the EV is not authorized and shall not charge",
     )
 
 
@@ -187,7 +196,7 @@ async def run_c_54_cs(ctx: CaseContext) -> None:
     _seed_iso15118_cache(ctx)
     before = await _offline_plug_in(ctx)
     status = await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
-    ctx.check_equal("C54: the station authorizes the cached EMAID offline", status, "Accepted")
+    ctx.check_equal("C54: the station authorizes the cached EMAID offline", status, "Accepted", fr="Part 6 (2025-12-03) TC_C_54_CS, step 1: the WebSocket is closed, and with ContractValidationOffline true the station validates the contract certificate against its own cache")
     await ctx.settle(0.3)
     await _reconnect(ctx, before)
     events = _tx(ctx)
@@ -198,17 +207,20 @@ async def run_c_54_cs(ctx: CaseContext) -> None:
         and plugged[-1].get("offline") is True
         and (plugged[-1].get("transactionInfo") or {}).get("chargingState") == "EVConnected",
         f"events={[(e.get('triggerReason'), e.get('offline'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_C_54_CS, step 5: the TransactionEventRequest for the cable plug-in, sent while the station is offline",
     )
     authorized = [event for event in events if event.get("triggerReason") == "Authorized"]
     ctx.check(
         "C54: a TransactionEventRequest reports the EMAID authorized, offline",
         bool(authorized) and authorized[-1].get("offline") is True,
         f"events={[(e.get('triggerReason'), e.get('offline')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_C_54_CS, step 7: the TransactionEventRequest carrying the cached EMAID authorized",
     )
     ctx.check(
         "C54: no AuthorizeRequest is sent while the station is offline",
         not ctx.cp_calls("Authorize"),
         f"AuthorizeRequests={[f.payload for f in ctx.cp_calls('Authorize')]}",
+        fr="Part 6 (2025-12-03) TC_C_54_CS, step 1: with the connection closed there is nobody to ask, so the cache is the only authority",
     )
 
 
@@ -219,7 +231,7 @@ async def run_c_55_cs(ctx: CaseContext) -> None:
     _seed_iso15118_cache(ctx)
     before = await _offline_plug_in(ctx)
     status = await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
-    ctx.check_equal("C55: the station refuses the contract certificate offline", status, "Invalid")
+    ctx.check_equal("C55: the station refuses the contract certificate offline", status, "Invalid", fr="Part 6 (2025-12-03) TC_C_55_CS, step 1: ContractValidationOffline is false, so the station cannot validate the certificate it is offered while it is offline")
     await ctx.settle(0.3)
     await _reconnect(ctx, before)
     events = _tx(ctx)
@@ -230,6 +242,7 @@ async def run_c_55_cs(ctx: CaseContext) -> None:
         and plugged[-1].get("offline") is True
         and (plugged[-1].get("transactionInfo") or {}).get("chargingState") == "EVConnected",
         f"events={[(e.get('triggerReason'), e.get('offline'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_C_55_CS, step 5: the TransactionEventRequest for the cable plug-in, sent while the station is offline",
     )
     ctx.check(
         "C55: no TransactionEventRequest reports the EMAID authorized or the transaction charging",
@@ -239,11 +252,13 @@ async def run_c_55_cs(ctx: CaseContext) -> None:
             for event in events
         ),
         f"events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_C_55_CS, step 7: the station has not started charging and sends no TransactionEventRequest with triggerReason Authorized or chargingState Charging",
     )
     ctx.check(
         "C55: the station holds no authorization for the EMAID",
         ctx.cp.auth_status != "Accepted",
         f"auth_status={ctx.cp.auth_status}",
+        fr="Part 6 (2025-12-03) TC_C_55_CS, step 7: the EV is not authorized and shall not charge",
     )
 
 
@@ -254,34 +269,38 @@ async def run_c_52_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "InstallCertificate", {"certificateType": "V2GRootCertificate", "certificate": _pem("root-ca-1")}
     )
-    ctx.check_equal("setup: the V2GRootCertificate is installed", response.get("status"), "Accepted")
+    ctx.check_equal("setup: the V2GRootCertificate is installed", response.get("status"), "Accepted", fr="Part 6 (2025-12-03) TC_C_52_CS, Memory State: CertificateInstalled for V2GRootCertificate")
     ctx.check(
         "setup: the station holds no mobility operator root",
         not ctx.cp.installed.get("MORootCertificate"),
         f"MORootCertificate={len(ctx.cp.installed.get('MORootCertificate') or [])}",
+        fr="Part 6 (2025-12-03) TC_C_52_CS, Configuration State: with CentralContractValidationAllowed true the station hands the chain to the CSMS instead of checking it against a mobility operator root",
     )
     await common.ev_connected_pre_session(ctx)
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}, "certificateStatus": "Accepted"})
     status = await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
-    ctx.check_equal("C52: the station accepts the contract certificate", status, "Accepted")
+    ctx.check_equal("C52: the station accepts the contract certificate", status, "Accepted", fr="Part 6 (2025-12-03) TC_C_52_CS, step 1: the CSMS answers Authorize with idTokenInfo.status Accepted and certificateStatus Accepted")
     payload = _authorize_payload(ctx)
     ctx.check(
         "C52: an AuthorizeRequest carries the EMAID as an eMAID idToken",
         (payload.get("idToken") or {}).get("idToken") == EMAID
         and (payload.get("idToken") or {}).get("type") == "eMAID",
         f"AuthorizeRequest={payload.get('idToken')}",
+        fr="Part 6 (2025-12-03) TC_C_52_CS, step 1 tool validation: idToken.type must be eMAID",
     )
     ctx.check_schema("AuthorizeRequest", payload, label="C52: the AuthorizeRequest matches the 2.0.1 schema")
     ctx.check(
         "C52: the AuthorizeRequest carries the contract certificate for the CSMS to validate",
         bool(payload.get("certificate")),
         f"certificate={'present' if payload.get('certificate') else 'absent'}",
+        fr="Part 6 (2025-12-03) TC_C_52_CS, step 1 tool validation: certificate is provided",
     )
     events = _tx(ctx)
     ctx.check(
         "C52: a TransactionEventRequest reports the transaction started, triggerReason Authorized",
         any(event.get("triggerReason") == "Authorized" for event in events),
         f"triggerReasons={[event.get('triggerReason') for event in events]}",
+        fr="Part 6 (2025-12-03) TC_C_52_CS, step 3 tool validation: triggerReason must be Authorized",
     )
     await common.energy_transfer_started(ctx)
 
@@ -292,19 +311,20 @@ async def run_c_53_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "InstallCertificate", {"certificateType": "V2GRootCertificate", "certificate": _pem("root-ca-1")}
     )
-    ctx.check_equal("setup: the V2GRootCertificate is installed", response.get("status"), "Accepted")
+    ctx.check_equal("setup: the V2GRootCertificate is installed", response.get("status"), "Accepted", fr="Part 6 (2025-12-03) TC_C_53_CS, Memory State: CertificateInstalled for V2GRootCertificate")
     await common.ev_connected_pre_session(ctx)
     ctx.csms.set_default(
         "Authorize", {"idTokenInfo": {"status": "Invalid"}, "certificateStatus": "CertificateRevoked"}
     )
     before = len(ctx.cp_calls("TransactionEvent"))
     status = await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
-    ctx.check_equal("C53: the station reports the refused contract certificate", status, "Invalid")
+    ctx.check_equal("C53: the station reports the refused contract certificate", status, "Invalid", fr="Part 6 (2025-12-03) TC_C_53_CS, step 1: the CSMS answers with certificateStatus CertificateRevoked, and the station reports the refusal")
     payload = _authorize_payload(ctx)
     ctx.check(
         "C53: an AuthorizeRequest carries the contract certificate for the CSMS to validate",
         bool(payload.get("certificate")),
         f"certificate={'present' if payload.get('certificate') else 'absent'}",
+        fr="Part 6 (2025-12-03) TC_C_53_CS, step 1 tool validation: certificate is provided",
     )
     await ctx.settle(0.4)
     events = _tx(ctx, before)
@@ -316,11 +336,13 @@ async def run_c_53_cs(ctx: CaseContext) -> None:
             for event in events
         ),
         f"events={[(e.get('triggerReason'), (e.get('transactionInfo') or {}).get('chargingState')) for e in events]}",
+        fr="Part 6 (2025-12-03) TC_C_53_CS, post scenario validation: the station does not send TransactionEventRequest with triggerReason Authorized or chargingState Charging",
     )
     ctx.check(
         "C53: the station holds no transaction",
         ctx.cp.transaction is None,
         f"transaction={ctx.cp.transaction.to_dict() if ctx.cp.transaction else None}",
+        fr="Part 6 (2025-12-03) TC_C_53_CS, post scenario validation: the EV is not authorized and shall not charge",
     )
 
 
