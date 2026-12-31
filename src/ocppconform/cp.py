@@ -1112,11 +1112,39 @@ class ReferenceChargePoint:
                     transaction_id=(payload.get("transactionInfo") or {}).get("transactionId"),
                 )
             return {}
+        if self.faults.on("queued_frame_dropped"):
+            # The station queues the frame and then loses it. This is the fault a queue that
+            # treats "queued" as "delivered" would hide: the case still has to see the frame
+            # on the wire, and this proves it fails when the frame never arrives.
+            self.outbox.put(
+                action,
+                payload,
+                offline=True,
+                transaction_id=(payload.get("transactionInfo") or {}).get("transactionId"),
+            )
+            return {}
         if self.registration_status != "Accepted" and action != "BootNotification":
             self.messages_before_registration.append(action)
         payload = self.faults.mutate(action, payload)
         try:
             return await self.peer.call(action, payload)
+        except ws.ConnectionClosed as exc:
+            # A clean close (1000) while a frame is being sent is the station's own reboot
+            # passing through: it believed it was online when it started, and the reconnect
+            # that is already running will flush this frame. Queue it exactly as the offline
+            # branch above does, so delivery is still something the case asserts on the wire
+            # and a frame the station never delivers still fails the case that wanted it.
+            # Any other close code is a transport failure and keeps its exception: papering
+            # over an unclean close would hide a real defect behind a queued frame.
+            if exc.code != 1000 or not queue_when_offline:
+                raise
+            self.outbox.put(
+                action,
+                payload,
+                offline=True,
+                transaction_id=(payload.get("transactionInfo") or {}).get("transactionId"),
+            )
+            return {}
         except rpc.CallErrorResponse as exc:
             self.errors.append(f"{action}: {exc.code} {exc.description}")
             raise
@@ -1124,6 +1152,18 @@ class ReferenceChargePoint:
             self.errors.append(f"{action}: timeout ({exc})")
             raise
         except rpc.RpcError as exc:
+            # A call that was in flight when the station's own reboot closed the socket comes
+            # back as an RpcError, not as a ConnectionClosed: the peer fails every pending
+            # future on close. The peer knows whether that close was clean, so the same rule
+            # applies as above, without parsing the message.
+            if self.peer is not None and self.peer.close_code == 1000 and queue_when_offline:
+                self.outbox.put(
+                    action,
+                    payload,
+                    offline=True,
+                    transaction_id=(payload.get("transactionInfo") or {}).get("transactionId"),
+                )
+                return {}
             self.errors.append(f"{action}: {exc}")
             raise
 
@@ -1196,6 +1236,10 @@ class ReferenceChargePoint:
             item = self.outbox.peek()
             if item is None:
                 return
+            if self.faults.on("queued_frame_dropped"):
+                self.events.append(f"outbox: dropped {item.action}")
+                self.outbox.pop()
+                continue
             if item.action == "TransactionEvent":
                 # TransactionEventRequest.offline says the message was *queued* while the
                 # station was offline, so it is set where the message comes off the queue,

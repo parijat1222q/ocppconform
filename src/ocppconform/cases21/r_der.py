@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from ..case import CaseContext
 from ..cases import _common as common
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import case21
 from ._schema_checks import check_csms_payloads, check_station_payloads
 
@@ -771,3 +771,18 @@ async def tc_r_101_cs_21(ctx: CaseContext) -> None:
             f"component.name DCDERCtrlr, variable.name {name}, attributeType Actual, "
             "attributeValue not omitted)",
         )
+
+
+register(
+    FaultSpec(
+        name="queued_frame_dropped_21",
+        description=(
+            "Queues every frame the station sends and loses it on the flush, so the frame the case "
+            "waits for never reaches the CSMS."
+        ),
+        expected_case="TC_R_100_CS",
+        expected_check="Booted: BootNotificationRequest was sent",
+        station_switch="queued_frame_dropped",
+        protocol="2.1",
+    )
+)

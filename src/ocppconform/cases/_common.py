@@ -120,6 +120,29 @@ async def boot(
     # station that dialled in, the connection also carries the status reports of every case
     # since, so this reads the first report per connector after the boot.
     boot_index = first.index if first is not None else -1
+
+    def _connectors_reported() -> bool:
+        keys = set()
+        for frame in _calls(ctx, "StatusNotification"):
+            if frame.index <= boot_index:
+                continue
+            payload = frame.payload or {}
+            evse = payload.get("evse") or {}
+            keys.add(
+                (
+                    evse.get("id", payload.get("evseId")),
+                    evse.get("connectorId", payload.get("connectorId")),
+                )
+            )
+        return len(keys) >= len(ctx.cp.cfg.connectors)
+
+    # The boot's status reports arrive over a short window, and a station that has just
+    # reconnected can be slower than a single read: wait for the connectors to be covered
+    # instead of reading once and calling a slow station wrong. A station that is already
+    # covered costs nothing here.
+    if not getattr(ctx.cp, "external", False):
+        await ctx.wait_until(_connectors_reported, timeout=2.0)
+        status_calls = _calls(ctx, "StatusNotification")
     after_boot = [frame for frame in status_calls if frame.index > boot_index] or status_calls
     first_status: dict[tuple, str | None] = {}
     if getattr(ctx.cp, "external", False):

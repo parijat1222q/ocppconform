@@ -341,6 +341,10 @@ class RpcPeer:
         self._reader: asyncio.Task | None = None
         self.closed = asyncio.Event()
         self.close_reason: str | None = None
+        #: The close code the peer put on the wire, when it closed. None if the transport
+        #: died without one. A caller that has to tell a clean reboot from a broken link
+        #: reads this rather than parsing close_reason.
+        self.close_code: int | None = None
 
     # ------------------------------------------------------------- lifecycle
     def start(self) -> None:
@@ -489,6 +493,7 @@ class RpcPeer:
                         future.set_result(message.payload)
         except wsmod.ConnectionClosed as exc:
             self.close_reason = str(exc)
+            self.close_code = exc.code
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # pragma: no cover - defensive

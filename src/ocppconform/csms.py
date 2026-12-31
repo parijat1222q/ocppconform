@@ -697,6 +697,16 @@ class MockCSMS:
         return await self.reopen_listener(listener)
 
     # convenience passthroughs (valid only once a CP is connected)
+    def _replacement_for(self, session: Session) -> Session | None:
+        """The live session that replaced ``session`` after a reconnect, if there is one."""
+        for candidate in reversed(self.sessions):
+            if candidate is session:
+                continue
+            peer = getattr(candidate, "peer", None)
+            if peer is not None and not peer.closed.is_set():
+                return candidate
+        return None
+
     def _session(self) -> Session:
         if self.session is None:
             raise RuntimeError("no charge point connected yet")
@@ -718,13 +728,41 @@ class MockCSMS:
         self._session().error_next(action, count, code)
 
     async def call(self, action: str, payload: dict | None = None, *, timeout: float | None = None) -> dict:
-        return await self._session().call(action, payload, timeout=timeout)
+        session = self._session()
+        try:
+            return await session.call(action, payload, timeout=timeout)
+        except (ws.ConnectionClosed, rpc.RpcError) as exc:
+            # A clean close means the station rebooted and dialled in again, which is not a
+            # failure: this Session is the one the old socket left behind. Resolve the call
+            # once against the session that replaced it. Only a clean close is retried - an
+            # unclean one is a transport failure and keeps its exception - and only once,
+            # because a call that keeps landing on closed sessions is a defect of its own.
+            # The replayed frame may have reached the station before the close; every action
+            # a case sends during a reboot is idempotent by its own id, which is why the
+            # replay is safe here and would not be for an arbitrary action.
+            if not _closed_cleanly(session, exc):
+                raise
+            replacement = self._replacement_for(session)
+            if replacement is None:
+                raise
+            return await replacement.call(action, payload, timeout=timeout)
 
     async def wait_call(self, action: str, *, timeout: float | None = None) -> rpc.Call:
-        return await self._session().wait_call(action, timeout=timeout)
+        try:
+            return await self._session().wait_call(action, timeout=timeout)
+        except (rpc.RpcError, ws.ConnectionClosed) as exc:
+            session = self.session
+            if session is not None:
+                _trace_close("csms-wait_call", exc, session, note=f"action={action}")
+            raise
 
     def drain(self, action: str) -> list[rpc.Call]:
-        return self._session().peer.drain_queue(action)
+        session = self._session()
+        try:
+            return session.peer.drain_queue(action)
+        except (rpc.RpcError, ws.ConnectionClosed) as exc:
+            _trace_close("drain", exc, session, note=f"action={action}")
+            raise
 
     async def send_raw(self, text: str) -> None:
         await self._session().send_raw(text)
