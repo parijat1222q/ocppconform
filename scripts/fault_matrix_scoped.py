@@ -130,13 +130,17 @@ async def _run(names: list[str], protocol: str) -> list[dict]:
         _, _, result = await cli._run_fault(name, args)
         expected = next((c for c in result.cases if c.case.id == spec.expected_case), None)
         failed = [check.name for check in expected.failed_checks] if expected else []
-        caught = bool(expected) and expected.status in ("fail", "error") and any(
-            spec.expected_check in label for label in failed
+        caught = faults_mod.fault_caught(
+            expected.status if expected else None, failed, spec.expected_check
         )
         if caught:
             kind = None
         elif expected is not None and expected.status in ("fail", "error"):
             kind = "miswired: the case failed, but not on the check this fault declares"
+        elif expected is not None and expected.status == "station_lost":
+            # The station left and the declared check is not among the failures: no verdict.
+            kind = ("undetected: the case lost its station before the check this fault declares "
+                    "could fail, so it returned no verdict on this fault")
         elif expected is not None:
             kind = "undetected: the case passed, so nothing it asserts depends on this fault"
         else:

@@ -200,5 +200,24 @@ def build(names: list[str] | None) -> Faults:
     return Faults(chosen)
 
 
+def fault_caught(status: str | None, failed_checks: list[str], expected_check: str) -> bool:
+    """Did the case a fault declares fail on the check that fault declares?
+
+    There are three verdict statuses, not two. A fault whose effect is the station leaving the
+    wire ends its case as ``station_lost``: the runner keeps the checks the case made but not the
+    verdict, because a run that lost its station cannot return one. When the declared check is
+    among the ones that failed, the fault demonstrably bit - the case does depend on it - and a
+    reader that accepted only "fail" and "error" reported the opposite ("the case passed, so
+    nothing it asserts depends on this fault") about a case that had just proved otherwise.
+
+    This lives here, next to the specs, because two callers ask the question - the full matrix in
+    cli.py and the scoped matrix in scripts/ - and the day it was answered in only one of them,
+    the other went on printing the wrong sentence.
+    """
+    if status not in ("fail", "error", "station_lost"):
+        return False
+    return any(expected_check in check_name for check_name in failed_checks)
+
+
 def names() -> list[str]:
     return sorted(CATALOGUE)

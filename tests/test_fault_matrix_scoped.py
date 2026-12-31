@@ -57,3 +57,16 @@ class CaughtTest(unittest.TestCase):
         from ocppconform.cli import _fault_caught
 
         self.assertFalse(_fault_caught("skip", ["the declared check"], "the declared check"))
+
+    def test_both_matrices_ask_the_same_question(self):
+        # The scoped script had its own copy of the predicate and the day the answer changed in
+        # cli.py alone, the scoped job went on printing "the case passed" about a case whose
+        # declared check had just failed. The predicate is one function now, and both call it.
+        import pathlib as _p
+
+        root = _p.Path(__file__).resolve().parent.parent
+        for path in (root / "src/ocppconform/cli.py", root / "scripts/fault_matrix_scoped.py"):
+            source = path.read_text()
+            self.assertIn("fault_caught", source, f"{path} does not use the shared predicate")
+            self.assertNotIn('caught = bool(expected) and expected.status in', source,
+                             f"{path} still answers the question itself")

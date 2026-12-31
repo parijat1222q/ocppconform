@@ -1304,18 +1304,10 @@ def _faults_for(protocol: str) -> list[str]:
 
 
 def _fault_caught(status: str | None, failed_checks: list[str], expected_check: str) -> bool:
-    """Did the case the fault declares fail on the check the fault declares?
+    """One answer, shared with the scoped matrix: see faults.fault_caught."""
+    from .faults import fault_caught
 
-    The status set is three, not two. A fault whose effect is the station leaving the wire ends
-    its case as ``station_lost``: the runner keeps the checks the case made but not the verdict,
-    because a run that lost its station cannot return one. When the declared check is among the
-    ones that failed, the fault demonstrably bit - the case does depend on it - and reading only
-    "fail" and "error" reported the opposite ("nothing it asserts depends on this fault") about a
-    case that had just proved otherwise.
-    """
-    if status not in ("fail", "error", "station_lost"):
-        return False
-    return any(expected_check in check_name for check_name in failed_checks)
+    return fault_caught(status, failed_checks, expected_check)
 
 
 async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
