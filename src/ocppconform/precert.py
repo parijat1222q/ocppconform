@@ -521,10 +521,20 @@ def _not_tested(suite: dict) -> dict:
         "timeout": [],
         "station_lost": [],
         "instrument_failed": [],
+        "not_run": [],
         "harness_error": [],
     }
     not_run = {(entry.get("case") if isinstance(entry, dict) else entry) for entry in suite.get("not_run") or []}
     for case in suite.get("cases") or []:
+        if case.get("status") == "not_run":
+            # The run stopped before this case: abandoned instruments, or a station that went
+            # away. Not a skip, and not counted anywhere else in this section until now.
+            classes["not_run"].append({
+                "case": case.get("id"),
+                "reason": case.get("error") or "the run never reached this case",
+                "bench_action": None,
+            })
+            continue
         if case.get("status") == "instrument_failed":
             # Not a skip: nothing about this case was measured, and the reason is our instrument.
             instrument = case.get("instrument") or {}
@@ -709,7 +719,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
         instrument_sentence = (
             f"{never} case(s) measured nothing because the suite's own instrument failed: "
             f"{detail.get('instrument', 'an instrument')} while "
-            f"{detail.get('action', 'measuring')} (first at {first.get('id')}). "
+            f"{detail.get('action', 'measuring')}. "
             "The run cannot be read as a statement about the device until it is repeated."
         )
     mode = (suite.get("run") or {}).get("mode") or "unknown"
@@ -907,7 +917,19 @@ def render_markdown(report: dict) -> str:
     add("")
     defects = report["S5"]["defects"]
     if not defects:
-        add("Nothing: no check failed in this run.")
+        counts = report["S1"]["counts"]
+        measured = counts.get("total", 0) - counts.get("skipped", 0) - counts.get("not_run", 0) - counts.get("instrument_failed", 0)
+        if counts.get("instrument_failed") or counts.get("not_run"):
+            # "Nothing" over a run that measured two cases of twelve is the sentence that made
+            # an INCONCLUSIVE report read as if nothing had been found.
+            add(
+                f"Nothing: no check failed in the {measured} case(s) that were measured. "
+                f"{counts.get('instrument_failed', 0)} case(s) measured nothing because an "
+                f"instrument of the suite failed and {counts.get('not_run', 0)} were never run, so "
+                "this is not a clean sheet about the device."
+            )
+        else:
+            add("Nothing: no check failed in this run.")
     else:
         for defect in defects:
             add(f"### {defect['defect_id']} - {defect['case']} - {defect['severity']} - status: {defect['status']}")
