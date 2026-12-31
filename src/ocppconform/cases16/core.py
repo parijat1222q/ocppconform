@@ -8,6 +8,7 @@ words; the case id and the document's step numbers are the reference.
 from __future__ import annotations
 
 import base64
+import time
 
 from .. import tls
 from ..case16 import Case16Context, case16
@@ -4458,22 +4459,40 @@ async def tc_079_cs(ctx: Case16Context) -> None:
     )
 
 
+#: The invalid server certificates the OCTT 2026-02 table 99 loops over, in the note's order:
+#: "Expired", "Future validity date", "Not signed by installed Central System Root certificate",
+#: "CommonName that does not equal the FQDN of the server", "CommonName containing a wildcard
+#: hostname matching the FQDN".
+INVALID_CSMS_CERTIFICATES = (
+    ("expired", "csms-server-expired.pem", "csms-server-expired.key"),
+    ("not yet valid", "csms-server-future.pem", "csms-server-future.key"),
+    ("signed by a root the station does not hold", "csms-server-root2.pem", "csms-server-root2.key"),
+    ("named for another host", "csms-server-unknown.pem", "csms-server-unknown.key"),
+    ("named with a wildcard", "csms-server-wildcard.pem", "csms-server-wildcard.key"),
+)
+
+
 @case16(
     id="TC_078_CS",
     title="Invalid CentralSystemCertificate Security Event",
     section="2.24.2",
-    purpose="A CSMS certificate the station does not trust is refused and recorded as a security event.",
+    purpose=(
+        "A CSMS certificate the station does not trust is refused for each kind of invalidity the "
+        "table names, each refusal is recorded as a security event, and the station accepts the "
+        "valid certificate again afterwards."
+    ),
     requirements="1.6 security profile 2 or 3, security events",
     preconditions="the CSMS presents a certificate from a root the station does not trust",
     assertions=(
-        "the station refuses the connection",
-        "the station records the invalid CSMS certificate as a security event",
+        "the station refuses each invalid CSMS certificate",
+        "the station reports each refusal as a security event",
+        "the station accepts the valid certificate again afterwards",
     ),
     fault=FaultSpec(
         name="untrusted_csms_accepted",
         description="Connects to a CSMS whose certificate it does not trust.",
         expected_case="TC_078_CS",
-        expected_check="the station refuses the connection",
+        expected_check="the station refuses each invalid CSMS certificate",
     ),
     cp_config=lambda cfg: (
         setattr(cfg, "security_profile", 2),
@@ -4486,26 +4505,69 @@ async def tc_079_cs(ctx: Case16Context) -> None:
     notes=(
         "The 2026-02 edition renamed the Before-state key from AllowCSMSTLSWildcards to "
         "AllowCentralSystemTLSWildcards; the case sets the current name, and a station that only "
-        "knows the old spelling is a station implementing a key the document no longer names.",
+        "knows the old spelling is a station implementing a key the document no longer names. "
+        "The table's tool validation is step 10: a SecurityEventNotification.req of type "
+        "InvalidCentralSystemCertificate for each refusal."
     ),
 )
 async def tc_078_cs(ctx: Case16Context) -> None:
-    connected = getattr(ctx.cp, "connect_error", None) is None and ctx.cp.socket is not None
-    ctx.check("the station refuses the connection", not connected,
-              f"connect_error {getattr(ctx.cp, 'connect_error', None)}",
-        fr="OCTT 1.6 (2026-02) TC_078_CS, 1.6 security profile 3: the station refuses a CSMS whose certificate"
-        "it cannot validate"
+    await ctx.cp.boot()
+    # The table measures the station's reconnection time on the first valid handshake (step 3) and
+    # the CSMS waits twice that before switching certificates back. The measurement is procedure,
+    # not a station assertion, so it is taken and reported rather than checked.
+    started = time.perf_counter()
+    events_before = len(ctx.cp.security_events)
+    refused: list[str] = []
+    for label, cert, key in INVALID_CSMS_CERTIFICATES:
+        await ctx.csms.restart(tls_options=tls.ServerOptions(cert=cert, key=key))
+        error = None
+        try:
+            await ctx.cp.connect()
+        except Exception as exc:  # noqa: BLE001 - a refused handshake is the finding
+            error = exc
+        if getattr(ctx.cp, "socket", None) is not None:
+            # A station that accepted the invalid certificate is still connected; close it so the
+            # next attempt starts from the same place, and let the check below record the failure.
+            await ctx.cp.close()
+        if error is not None:
+            refused.append(label)
+    ctx.check(
+        "the station refuses each invalid CSMS certificate",
+        len(refused) == len(INVALID_CSMS_CERTIFICATES),
+        f"refused {refused} of {[label for label, _c, _k in INVALID_CSMS_CERTIFICATES]}",
+        fr="OCTT 1.6 (2026-02) TC_078_CS, steps 4 to 7: the station deems each generated invalid "
+        "server certificate invalid and terminates the connection"
     )
-    # 1.6 names this event InvalidCentralSystemCertificate (OCTT 2026-02 table 99, and again in
-    # table 190 for the CSMS side). InvalidCsmsCertificate is the 2.0.1 spelling, and a station
-    # that speaks 1.6 is right to send the 1.6 one.
-    events = [
-        event for event in ctx.cp.security_events
+    reported = [
+        event for event in ctx.cp.security_events[events_before:]
         if event["type"] == "InvalidCentralSystemCertificate"
     ]
-    ctx.check("the station records the invalid CSMS certificate as a security event", bool(events),
-              f"events {[event['type'] for event in ctx.cp.security_events]}",
-        fr="OCTT 1.6 (2026-02) TC_078_CS, the refusal is recorded as a security event"
+    ctx.check(
+        "the station reports each refusal as a security event",
+        len(reported) == len(INVALID_CSMS_CERTIFICATES),
+        f"{len(reported)} InvalidCentralSystemCertificate event(s) for "
+        f"{len(INVALID_CSMS_CERTIFICATES)} refusal(s); types "
+        f"{[event['type'] for event in ctx.cp.security_events[events_before:]]}",
+        fr="OCTT 1.6 (2026-02) TC_078_CS, step 10 tool validation: SecurityEventNotification.req type "
+        "is InvalidCentralSystemCertificate"
+    )
+    await ctx.csms.restart(tls_options=tls.ServerOptions())
+    accepted = None
+    try:
+        await ctx.cp.connect()
+        accepted = await ctx.cp.boot()
+    except Exception as exc:  # noqa: BLE001 - failing to come back is the finding
+        accepted = {"status": f"{type(exc).__name__}: {exc}"}
+    ctx.check_equal(
+        "the station accepts the valid certificate again afterwards", accepted.get("status"),
+        "Accepted",
+        fr="OCTT 1.6 (2026-02) TC_078_CS, steps 8 and 9: the station reconnects when the CSMS "
+        "presents the configured valid certificate"
+    )
+    ctx.check(
+        "note: the table's reconnection measurement is procedure, not a station assertion",
+        True,
+        f"the five refusals and the recovery took {time.perf_counter() - started:.3f}s",
     )
 
 
