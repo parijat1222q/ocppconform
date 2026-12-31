@@ -4161,7 +4161,9 @@ async def tc_085_cs(ctx: Case16Context) -> None:
     assertions=(
         "the connection is TLS",
         "the station accepts the server certificate",
+        "the station's TLS version and cipher meet the table's requirement",
         "the station boots on that connection",
+        "the station reports its connector status on that connection",
     ),
     fault=FaultSpec(
         name="plain_ws_on_profile_2",
@@ -4174,19 +4176,41 @@ async def tc_085_cs(ctx: Case16Context) -> None:
 )
 async def tc_086_cs(ctx: Case16Context) -> None:
     socket = ctx.cp.socket
-    ctx.check("the connection is TLS", socket is not None and socket.tls is not None,
-              f"tls {getattr(socket, 'tls', None)}",
+    info = getattr(socket, "tls", None)
+    ctx.check("the connection is TLS", info is not None, f"tls {info}",
         fr="OCTT 1.6 (2026-02) TC_086_CS, 1.6 security profile 2: the connection to the CSMS is TLS"
     )
-    certificate = getattr(getattr(socket, "tls", None), "peer_certificate", None)
+    certificate = getattr(info, "peer_certificate", None)
     ctx.check("the station accepts the server certificate", certificate is not None,
               f"certificate {certificate}",
         fr="OCTT 1.6 (2026-02) TC_086_CS, the station accepts the CSMS server certificate"
+    )
+    # Table 106 step 2: the station must use TLS 1.2 or above and one of the named suites. The
+    # helper is the one the 2.0.1 and 2.1 A cases use, and its docstring says what it widens.
+    version = getattr(info, "version", "") or ""
+    cipher = getattr(info, "cipher", "") or ""
+    ctx.check(
+        "the station's TLS version and cipher meet the table's requirement",
+        version in ("TLSv1.2", "TLSv1.3") and tls.cipher_family_satisfied(cipher),
+        f"{version or 'no version'} with {cipher or 'no cipher'}",
+        fr="OCTT 1.6 (2026-02) TC_086_CS, step 2 tool validation: TLS 1.2 or above and one of the "
+        "named cipher suites"
     )
     boot = await ctx.cp.boot()
     ctx.check_equal("the station boots on that connection", boot.get("status"), "Accepted",
         fr="OCTT 1.6 (2026-02) TC_086_CS, step 2: the BootNotification on the TLS connection is answered"
         "Accepted"
+    )
+    await ctx.settle(0.2)
+    reported = {
+        (call.get("payload") or {}).get("connectorId") for call in ctx.cp_calls("StatusNotification")
+    }
+    wanted = {0, *ctx.cp.cfg.connectors}
+    ctx.check(
+        "the station reports its connector status on that connection", wanted <= reported,
+        f"connectorIds {sorted(cid for cid in reported if cid is not None)} of {sorted(wanted)}",
+        fr="OCTT 1.6 (2026-02) TC_086_CS, steps 9 and 10: a StatusNotification.req per connector and "
+        "connectorId 0 is answered"
     )
 
 
@@ -4200,6 +4224,9 @@ async def tc_086_cs(ctx: Case16Context) -> None:
     assertions=(
         "the CSMS received a client certificate",
         "the client certificate is the one the station was given",
+        "the certificate's key length meets the table's requirement",
+        "the certificate carries a serial number",
+        "the station's TLS version and cipher meet the table's requirement",
         "the station boots on that connection",
     ),
     fault=FaultSpec(
@@ -4230,6 +4257,32 @@ async def tc_087_cs(ctx: Case16Context) -> None:
               f"commonName {getattr(certificate, 'common_name', None)!r}",
         fr="OCTT 1.6 (2026-02) TC_087_CS, the client certificate the CSMS receives is the one the station was"
         "given"
+    )
+    # Table 107 step 4: 2048-bit RSA or 224-bit EC, a serial number, and the PEM X.509 form the
+    # CSMS received - the certificate object exists only because it parsed as X.509.
+    strong = certificate is not None and (
+        (certificate.key_type == "RSA" and certificate.key_bits >= 2048)
+        or (certificate.key_type == "EC" and certificate.key_bits >= 224)
+    )
+    ctx.check(
+        "the certificate's key length meets the table's requirement", strong,
+        f"{getattr(certificate, 'key_type', '')} {getattr(certificate, 'key_bits', 0)} bits",
+        fr="OCTT 1.6 (2026-02) TC_087_CS, step 4 tool validation: 2048-bit RSA or 224-bit elliptic curve"
+    )
+    ctx.check(
+        "the certificate carries a serial number",
+        certificate is not None and bool(certificate.serial),
+        f"serial {getattr(certificate, 'serial', '')!r}",
+        fr="OCTT 1.6 (2026-02) TC_087_CS, step 4 tool validation: the certificate includes a serial number"
+    )
+    version = getattr(session.socket.tls, "version", "") if session is not None and session.socket.tls else ""
+    cipher = getattr(session.socket.tls, "cipher", "") if session is not None and session.socket.tls else ""
+    ctx.check(
+        "the station's TLS version and cipher meet the table's requirement",
+        version in ("TLSv1.2", "TLSv1.3") and tls.cipher_family_satisfied(cipher),
+        f"{version or 'no version'} with {cipher or 'no cipher'}",
+        fr="OCTT 1.6 (2026-02) TC_087_CS, step 4 tool validation: TLS 1.2 or above and one of the "
+        "named cipher suites"
     )
     try:
         boot = await ctx.cp.boot()
