@@ -1971,8 +1971,14 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     ctx.check_equal("ResetResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_B_25_CS, ResetResponse status is Accepted"
     )
-    await ctx.settle(0.5)
-    ctx.check_equal("no BootNotificationRequest follows: only the EVSE restarted", len(ctx.cp_calls("BootNotification")), before,
+    # An absence read over the station's own silence budget, not a 0.5s sample: a station that
+    # reboots the whole charging station instead of the EVSE can be slower than the sample, and
+    # then a wrong station passes the check that says it did nothing.
+    stayed = await common.no_reboot(ctx, before)
+    ctx.check(
+        "no BootNotificationRequest follows: only the EVSE restarted",
+        stayed,
+        f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) after the EVSE reset",
         fr="Part 6 (2.0.1) TC_B_25_CS, no BootNotificationRequest follows: only the EVSE restarted"
     )
     status = ctx.cp_calls("StatusNotification")[statuses_before:]
@@ -2106,8 +2112,12 @@ async def tc_b_28_cs(ctx: CaseContext) -> None:
     ctx.check_equal("ResetResponse status is Rejected", response.get("status"), "Rejected",
         fr="Part 6 (2.0.1) TC_B_28_CS, ResetResponse status is Rejected"
     )
-    await ctx.settle(0.4)
-    ctx.check_equal("the station does not reboot", len(ctx.cp_calls("BootNotification")), boots,
+    # Same absence read as TC_B_25_CS: the station's silence budget, not a sample.
+    stayed = await common.no_reboot(ctx, boots)
+    ctx.check(
+        "the station does not reboot",
+        stayed,
+        f"{len(ctx.cp_calls('BootNotification')) - boots} boot(s) after the reset",
         fr="Part 6 (2.0.1) TC_B_28_CS, the station does not reboot"
     )
 
