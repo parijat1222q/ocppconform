@@ -2059,5 +2059,6 @@ register(
         expected_case="TC_N_53_CS",
         expected_check="Rebooted: the charge point dialled in again after the reset",
         station_switch="reset_no_reboot",
+        protocol="2.0.1",
     )
 )

@@ -2944,6 +2944,7 @@ register(
         expected_case="TC_B_41_CS",
         expected_check="no reboot happens while a transaction is still running",
         station_switch="reset_ignores_second_transaction",
+        protocol="2.0.1",
     )
 )
 
@@ -2957,6 +2958,7 @@ register(
         expected_case="TC_B_26_CS",
         expected_check="the EVSE reset waits for the transaction to end",
         station_switch="evse_reset_restarts_immediately",
+        protocol="2.0.1",
     )
 )
 
@@ -2971,6 +2973,7 @@ register(
         expected_case="TC_B_27_CS",
         expected_check="the station does not reboot",
         station_switch="evse_reset_restarts_immediately",
+        protocol="2.0.1",
     )
 )
 
@@ -2985,5 +2988,6 @@ register(
         expected_case="TC_B_29_CS",
         expected_check="the transaction keeps running",
         station_switch="evse_reset_restarts_immediately",
+        protocol="2.0.1",
     )
 )
