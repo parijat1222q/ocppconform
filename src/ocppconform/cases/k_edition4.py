@@ -100,7 +100,12 @@ async def run_k_05_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": _profile()})
     cleared = await ctx.send("ClearChargingProfile", {"chargingProfileId": 1})
-    ctx.check_equal("the clear is accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal(
+        "the clear is accepted",
+        cleared.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_05_CS, step 2 tool validation: ClearChargingProfileResponse status Accepted",
+    )
     found = await ctx.send(
         "GetChargingProfiles", {"requestId": 5, "chargingProfile": {"chargingProfileId": [1]}}
     )
@@ -108,6 +113,7 @@ async def run_k_05_cs(ctx: CaseContext) -> None:
         "the station no longer holds the profile",
         found.get("status") == "NoProfiles",
         f"status={found.get('status')} profiles={found.get('chargingProfile')}",
+        fr="Part 6 (2025-12-03) TC_K_05_CS, step 4 tool validation: GetChargingProfilesResponse status NoProfiles",
     )
 
 async def run_k_11_cs(ctx: CaseContext) -> None:
@@ -117,8 +123,19 @@ async def run_k_11_cs(ctx: CaseContext) -> None:
         "SetChargingProfile",
         {"evseId": 0, "chargingProfile": _profile(purpose="TxProfile", limit=16.0)},
     )
-    ctx.check_equal("the profile is rejected", response.get("status"), "Rejected")
-    ctx.check("the station stores nothing", not ctx.cp.charging_profiles, f"profiles={list(ctx.cp.charging_profiles)}")
+    ctx.check_equal(
+        "the profile is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_11_CS, step 2 tool validation: SetChargingProfileResponse status Rejected",
+    )
+    ctx.check(
+        "the station stores nothing",
+        not ctx.cp.charging_profiles,
+        f"profiles={list(ctx.cp.charging_profiles)}",
+        fr="Part 6 (2025-12-03) TC_K_11_CS, step 2 tool validation: SetChargingProfileResponse status Rejected, so "
+        "the profile of step 1 is not stored",
+    )
 
 async def run_k_12_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
@@ -126,7 +143,12 @@ async def run_k_12_cs(ctx: CaseContext) -> None:
     response = await ctx.send(
         "SetChargingProfile", {"evseId": 0, "chargingProfile": _profile(unit="W", limit=6000.0)}
     )
-    ctx.check_equal("the profile is rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "the profile is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_12_CS, step 2 tool validation: SetChargingProfileResponse status Rejected",
+    )
 
 async def run_k_14_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
@@ -135,7 +157,12 @@ async def run_k_14_cs(ctx: CaseContext) -> None:
         "SetChargingProfile",
         {"evseId": max((key[0] for key in ctx.cp.evs), default=1) + 1, "chargingProfile": _profile()},
     )
-    ctx.check_equal("the profile is rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "the profile is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_14_CS, step 2 tool validation: SetChargingProfileResponse status Rejected",
+    )
 
 async def run_k_16_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
@@ -147,7 +174,12 @@ async def run_k_16_cs(ctx: CaseContext) -> None:
             "chargingProfile": _profile(purpose="TxProfile", transaction_id="UNKNOWN-TRANSACTION-ID"),
         },
     )
-    ctx.check_equal("the profile is rejected", response.get("status"), "Rejected")
+    ctx.check_equal(
+        "the profile is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_16_CS, step 2 tool validation: SetChargingProfileResponse status Rejected",
+    )
 
 async def run_k_02_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
@@ -161,8 +193,19 @@ async def run_k_02_cs(ctx: CaseContext) -> None:
             "chargingProfile": _profile(purpose="TxProfile", transaction_id="UNKNOWN-TRANSACTION-ID"),
         },
     )
-    ctx.check_equal("the profile is rejected", response.get("status"), "Rejected")
-    ctx.check("the station stores nothing", not ctx.cp.charging_profiles, f"profiles={list(ctx.cp.charging_profiles)}")
+    ctx.check_equal(
+        "the profile is rejected",
+        response.get("status"),
+        "Rejected",
+        fr="Part 6 (2025-12-03) TC_K_02_CS, step 2 tool validation: SetChargingProfileResponse status Rejected",
+    )
+    ctx.check(
+        "the station stores nothing",
+        not ctx.cp.charging_profiles,
+        f"profiles={list(ctx.cp.charging_profiles)}",
+        fr="Part 6 (2025-12-03) TC_K_02_CS, step 2 tool validation: SetChargingProfileResponse status Rejected, so "
+        "the profile of step 1 is not stored",
+    )
 
 async def run_k_07_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
@@ -171,13 +214,25 @@ async def run_k_07_cs(ctx: CaseContext) -> None:
         "ClearChargingProfile",
         {"chargingProfileCriteria": {"chargingProfilePurpose": "ChargingStationMaxProfile", "stackLevel": 0}},
     )
-    ctx.check_equal("the clear answers Unknown", response.get("status"), "Unknown")
+    ctx.check_equal(
+        "the clear answers Unknown",
+        response.get("status"),
+        "Unknown",
+        fr="Part 6 (2025-12-03) TC_K_07_CS, step 2 tool validation: ClearChargingProfileResponse status Unknown, "
+        "because no ChargingStationMaxProfile at stackLevel 0 is held",
+    )
 
 async def run_k_08_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
     response = await ctx.send("ClearChargingProfile", {"chargingProfileId": 424242})
-    ctx.check_equal("the clear answers Unknown", response.get("status"), "Unknown")
+    ctx.check_equal(
+        "the clear answers Unknown",
+        response.get("status"),
+        "Unknown",
+        fr="Part 6 (2025-12-03) TC_K_08_CS, step 2 tool validation: ClearChargingProfileResponse status Unknown, "
+        "because the chargingProfileId of step 1 is not held",
+    )
 
 @case(
     id="TC_K_04_CS",
