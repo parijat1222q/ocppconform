@@ -381,6 +381,11 @@ class SuiteResult:
             return "no-result"
         if (
             self.station_lost
+            # The flags and the case statuses are two records of the same two facts, and a
+            # report loaded back from JSON carries only the statuses. Reading one and not the
+            # other let a suite whose cases all lost their station read as a pass.
+            or summary["station_lost"]
+            or summary["instrument_failed"]
             or self.restore_failures
             or self.instrument_failures
             or (self.ocmf_key_binding or {}).get("verdict") == "failed"
@@ -398,6 +403,20 @@ class SuiteResult:
         reader to infer it from a missing case.
         """
         reasons: list[str] = []
+        summary = self.summary
+        if summary["station_lost"] and not self.station_lost:
+            # The case statuses are the only record a report loaded back from JSON carries. A
+            # suite built from such a file lost its station in the same sense, and reading only
+            # the flag let it exit 0.
+            reasons.append(
+                f"{summary['station_lost']} case(s) lost their station, so those cases are not "
+                "evidence about it"
+            )
+        if summary["instrument_failed"] and not self.instrument_failures:
+            reasons.append(
+                f"{summary['instrument_failed']} case(s) measured nothing because the suite's own "
+                "instrument failed, so this run cannot be read as a statement about the device"
+            )
         if self.station_lost:
             reasons.append(
                 "the station was lost during the run and did not come back, so the cases after "

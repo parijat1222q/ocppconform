@@ -574,6 +574,15 @@ def _not_tested(suite: dict) -> dict:
                 "bench_action": None,
             })
             continue
+        if case.get("status") == "station_lost":
+            # The station went away during this case: it measured nothing, and a report that
+            # leaves it out of this table claims it was measured.
+            classes["station_lost"].append({
+                "case": case.get("id"),
+                "reason": case.get("error") or "the station stopped answering during this case",
+                "bench_action": _bench_actions().get(case.get("id")),
+            })
+            continue
         if case.get("status") == "instrument_failed":
             # Not a skip: nothing about this case was measured, and the reason is our instrument.
             instrument = case.get("instrument") or {}

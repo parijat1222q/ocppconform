@@ -172,11 +172,11 @@ def by_obligation(protocol: str, cases: list, left_out: list[str] = ()) -> dict 
     buckets = {
         MANDATORY: {
             "total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
-            "station_lost": 0, "not_run": 0, "left_out": 0,
+            "station_lost": 0, "not_run": 0, "instrument_failed": 0, "left_out": 0,
         },
         CONDITIONAL: {
             "total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
-            "station_lost": 0, "not_run": 0, "left_out": 0,
+            "station_lost": 0, "not_run": 0, "instrument_failed": 0, "left_out": 0,
         },
         "none": {
             "total": 0,
@@ -186,6 +186,7 @@ def by_obligation(protocol: str, cases: list, left_out: list[str] = ()) -> dict 
             "skipped": 0,
             "station_lost": 0,
             "not_run": 0,
+            "instrument_failed": 0,
             "left_out": 0,
             "cases": [],
         },
@@ -204,7 +205,10 @@ def by_obligation(protocol: str, cases: list, left_out: list[str] = ()) -> dict 
             bucket["errors"] += 1
         elif status == "fail":
             bucket["failed"] += 1
-        elif status in ("station_lost", "not_run"):
+        elif status in ("station_lost", "not_run", "instrument_failed"):
+            # Every status counts in exactly one place, and this tuple is the whole of the
+            # remainder: a status missing from it leaves a bucket whose counts do not add up to
+            # its total, which is what happened to instrument_failed.
             bucket[status] += 1
         if requirement == "none":
             bucket["cases"].append(result.case.id)
