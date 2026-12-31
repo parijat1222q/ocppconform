@@ -399,10 +399,13 @@ def _cases_for(protocol: str, wanted: list[str] | None, part6_edition: int = 3) 
         registry = runner21.register_all()
     elif protocol == "1.6":
         # The 1.6 cases own faults the other protocols do not have, and a fault can only be
-        # enabled once its case module has been imported.
-        from . import cases16  # noqa: F401 - importing registers the cases and their faults
+        # enabled once its case module has been imported. The registry has to be the 1.6 one:
+        # reading the 2.0.1 registry here matched no 1.6 case, so `run --fault` refused every
+        # 1.6 fault name as if no case declared it, while the fault matrix (which selects through
+        # runner16.register_all) ran them correctly.
+        from . import runner16
 
-        registry = all_cases()
+        registry = runner16.register_all()
     else:
         wanted_ids = coverage_mod.edition_ids(part6_edition)
         registry = [case for case in all_cases() if case.id in wanted_ids]

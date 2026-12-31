@@ -294,3 +294,20 @@ class CallErrorNeverEscapesTest(unittest.TestCase):
             if "ctx.csms.request(" in path.read_text(encoding="utf-8")
         ]
         self.assertEqual(offenders, [], f"go through ctx.send, which converts a CALLERROR: {offenders}")
+
+
+class SixteenSelectionTest(unittest.TestCase):
+    """`run --fault` on the 1.6 tree has to see the 1.6 cases.
+
+    The selector for protocol 1.6 read the 2.0.1 registry, so no 1.6 case id matched, the declared
+    fault set came back empty, and every 1.6 `--fault` name was refused as if no case owned it -
+    while the fault matrix, which selects through runner16.register_all, ran the same faults
+    correctly.
+    """
+
+    def test_a_16_case_is_selected_by_its_id(self):
+        from ocppconform.cli import _cases_for
+
+        chosen = _cases_for("1.6", ["TC_023_4_CS"])
+        self.assertEqual([c.id for c in chosen], ["TC_023_4_CS"])
+        self.assertIsNotNone(getattr(chosen[0], "fault", None))
