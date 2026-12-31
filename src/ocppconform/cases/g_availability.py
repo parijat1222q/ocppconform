@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..case import CaseContext, case
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from . import _common as common
 
 BLOCK = "G"
@@ -635,8 +635,13 @@ async def _persist_case(
     await _inoperative(ctx, evse=evse, expect="Accepted", label=f"{label} setup")
     before = len(ctx.cp_calls("StatusNotification"))
     events_before = len(ctx.cp_calls("NotifyEvent"))
+    boots_before = len(ctx.cp_calls("BootNotification"))
+    connections_before = ctx.csms.connection_count
     await ctx.send("Reset", {"type": "Immediate"})
-    await ctx.settle(1.5)
+    # The connectors report their persisted state after the reboot, so wait for the station to
+    # dial in again: a 1.5s settle reads whatever arrived in that window and calls a station
+    # that never rebooted correct.
+    await common.rebooted(ctx, boots_before, connections_before=connections_before)
     reported = _statuses(ctx, before)
     ctx.check(
         f"{label}: the connectors report Unavailable again after the reboot",
@@ -817,3 +822,18 @@ async def tc_g_20_cs(ctx: CaseContext) -> None:
         f"chargingStates={states}",
         fr="Part 6 (2.0.1) TC_G_20_CS, no charge starts through that connector"
     )
+
+
+register(
+    FaultSpec(
+        name="reset_no_reboot_g_11_21",
+        description=(
+            "Accepts the Reset and never reboots. The availability state is read back after the "
+            "reboot, so a station that skips it must fail rather than answer from the connection "
+            "it never left."
+        ),
+        expected_case="TC_G_18_CS",
+        expected_check="Rebooted: the charge point dialled in again after the reset",
+        station_switch="reset_no_reboot",
+    )
+)

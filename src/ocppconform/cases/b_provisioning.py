@@ -15,7 +15,7 @@ from dataclasses import replace
 from ..case import CaseAborted, CaseContext, case
 from ..device_model import MANDATORY_VARIABLES, LIST_TYPES
 from ..external import ActionUnavailable
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from ..netprofile import RESERVED_SLOT, leave_slot_usable
 from ..tls import ServerOptions
 from . import _common as common
@@ -1881,11 +1881,13 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         "Scheduled",
     )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 1, 1)
-    await ctx.settle(0.5)
-    ctx.check_equal(
+    # An absence read over the station's silence budget, not a 0.5s sample: a station that
+    # reboots slowly would pass a check that says it did not reboot.
+    stayed = await common.no_reboot(ctx, before)
+    ctx.check(
         "no reboot happens while a transaction is still running",
-        len(ctx.cp_calls("BootNotification")),
-        before,
+        stayed,
+        f"{len(ctx.cp_calls('BootNotification')) - before} boot(s) while a transaction was running",
         fr="Part 6 (2.0.1) TC_B_41_CS (Table 19), steps 3 to 9: the station ends the transactions before it resets itself",
     )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 2, 1)
@@ -2896,3 +2898,17 @@ async def tc_b_19_cs(ctx: CaseContext) -> None:
         f"statusInfo={info}",
         fr="Part 6 (2.0.1) TC_B_19_CS, the reason code, when present, names an unsupported or invalid parameter"
     )
+
+
+register(
+    FaultSpec(
+        name="reset_no_reboot_b_41_201",
+        description=(
+            "Accepts the OnIdle Reset and reboots at once, while a transaction is still running. The "
+            "case asserts no reboot happens then, and has to fail rather than pass on a sample."
+        ),
+        expected_case="TC_B_41_CS",
+        expected_check="no reboot happens while a transaction is still running",
+        station_switch="reset_ignores_second_transaction",
+    )
+)
