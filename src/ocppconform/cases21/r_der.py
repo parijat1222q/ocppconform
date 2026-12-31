@@ -112,11 +112,21 @@ async def tc_r_100_cs_21(ctx: CaseContext) -> None:
     # Step 9: the table reboots the station with a Reset and requires the answer, then reads
     # the two sets back separately - the default control in the field for its own type, and
     # the other type's field omitted.
+    connections_before = ctx.csms.connection_count
+    boots_before = len(ctx.cp_calls("BootNotification"))
     reset = await ctx.send("Reset", {"type": "Immediate"})
     ctx.check_equal("R100: the reset is accepted", reset.get("status"), "Accepted",
         fr="Part 6 (2.1) TC_R_100_CS, the reset is accepted"
     )
-    await common.booted(ctx)
+    # The table reboots the station here. Wait for it to dial in again before reading the
+    # controls back: reading them on the old connection passes against a station that never
+    # rebooted, which is exactly what this case is supposed to catch.
+    if not await common.rebooted(ctx, boots_before, connections_before=connections_before):
+        ctx.fail(
+            "R100: the station rebooted after the Reset",
+            "no new connection and BootNotification after the reset",
+        )
+        raise CaseAborted("charge point did not reboot")
     for request_id, is_default, expected in ((10001, True, "control1"), (10002, False, "control2")):
         response = await ctx.send("GetDERControl", {"requestId": request_id, "isDefault": is_default})
         ctx.check_equal(
@@ -783,6 +793,22 @@ register(
         expected_case="TC_R_100_CS",
         expected_check="Booted: BootNotificationRequest was sent",
         station_switch="queued_frame_dropped",
+        protocol="2.1",
+    )
+)
+
+
+register(
+    FaultSpec(
+        name="reset_no_reboot_21",
+        description=(
+            "Accepts the Reset and never reboots. The persistence cases read the controls back after "
+            "the reboot, so a station that skips it has to fail them rather than answer from the "
+            "connection it never left."
+        ),
+        expected_case="TC_R_100_CS",
+        expected_check="R100: the station rebooted after the Reset",
+        station_switch="reset_no_reboot",
         protocol="2.1",
     )
 )

@@ -233,33 +233,41 @@ async def booted(ctx: CaseContext, *, require_availability_event: bool = False) 
     await boot(ctx, require_availability_event=require_availability_event)
 
 
-# ---------------------------------------------------------------------------
-# Offline periods: waiting for what the station owes after a reconnect
-# ---------------------------------------------------------------------------
-#: The charge point's own boot budget after a reconnect: cp.py holds every
-#: BootNotificationRequest inside ``asyncio.wait_for(self.boot(...), 8.0)`` before it gives
-#: up on the boot, and the question a case asks the station is asked inside that boot. A
-#: station that takes most of that budget to boot is still behaving, so a deadline for it
-#: cannot be shorter than this.
-BOOT_ANSWER_BUDGET = 8.0
-
 #: How long a station is given to come back after a Reset it accepted. The document sets no
 #: limit - Part 6 TC_B_20_CS step 2 says only that the station reboots and boots again - and
-#: run 52080628215 measured EVerest taking 6.5s (hard reset at 08:53:18.26, "OCPP started" at
-#: 08:53:24.58). A real charger's boot can take tens of seconds, so a case that reads the boot
-#: after a 0.6s settle is measuring its own patience: that is how TC_B_20_CS and TC_B_23_CS
-#: failed against EVerest while the station was still starting up.
+#: run 52080628215 measured EVerest taking 6.5s. A real charger's boot can take tens of
+#: seconds, so a case that reads the boot after a 0.6s settle is measuring its own patience.
 #:
 #: 45s, because the suite's own case timeout is 60s by default: a wait longer than that can
 #: only ever be cut short by the runner, which turns a slow station into an errored case
-#: instead of a measured one. A run that expects a slower boot raises the case timeout with
-#: --case-timeout; the interop workflow passes 180 for exactly that reason.
+#: instead of a measured one.
 REBOOT_BUDGET = 45.0
 
-async def rebooted(ctx, before: int, budget: float = REBOOT_BUDGET) -> bool:
-    """Wait for the BootNotificationRequest that follows a Reset, and say whether it came."""
+
+async def rebooted(
+    ctx,
+    before: int,
+    budget: float | None = None,
+    *,
+    connections_before: int | None = None,
+) -> bool:
+    """Wait for the station to come back after a Reset, and say whether it did.
+
+    ``before`` is the BootNotification count from before the reset. ``connections_before`` is
+    the CSMS's connection count from before the reset, and passing it is what makes the reboot
+    the thing under test: without it a case only waits for a BootNotificationRequest, and the
+    case's own boot sends one on the connection it already had, so a station that never
+    rebooted satisfies the wait. That is how TC_R_100_CS passed against a station with the
+    reboot switched off.
+    """
+    window = REBOOT_BUDGET if budget is None else budget
+    if connections_before is not None:
+        try:
+            await ctx.csms.wait_for_cp(timeout=window, after=connections_before)
+        except asyncio.TimeoutError:
+            return False
     return await ctx.wait_until(
-        lambda: len(ctx.cp_calls("BootNotification")) > before, timeout=budget
+        lambda: len(ctx.cp_calls("BootNotification")) > before, timeout=window
     )
 
 
