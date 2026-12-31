@@ -1185,7 +1185,7 @@ async def tc_e_27_cs(ctx: CaseContext) -> None:
 )
 async def tc_e_28_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    response = await ctx.csms.call("GetTransactionStatus", {"transactionId": "TX-DOES-NOT-EXIST"})
+    response = await ctx.send("GetTransactionStatus", {"transactionId": "TX-DOES-NOT-EXIST"})
     ctx.check_equal("GetTransactionStatusResponse ongoingIndicator is false", response.get("ongoingIndicator"), False,
         fr="Part 6 TC_E_28_CS, GetTransactionStatusResponse ongoingIndicator is false"
     )
@@ -1206,7 +1206,7 @@ async def tc_e_28_cs(ctx: CaseContext) -> None:
 async def tc_e_30_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await common.energy_transfer_started(ctx)
-    response = await ctx.csms.call("GetTransactionStatus", {"transactionId": common.running_transaction(ctx).transaction_id})
+    response = await ctx.send("GetTransactionStatus", {"transactionId": common.running_transaction(ctx).transaction_id})
     ctx.check_equal("ongoingIndicator is true", response.get("ongoingIndicator"), True,
         fr="Part 6 TC_E_30_CS, ongoingIndicator is true"
     )
@@ -1232,7 +1232,7 @@ async def tc_e_32_cs(ctx: CaseContext) -> None:
     await common.ev_disconnected(ctx)
     await ctx.cp.leave_parking_bay()
     await ctx.settle(0.3)
-    response = await ctx.csms.call("GetTransactionStatus", {"transactionId": transaction_id})
+    response = await ctx.send("GetTransactionStatus", {"transactionId": transaction_id})
     ctx.check_equal("ongoingIndicator is false", response.get("ongoingIndicator"), False,
         fr="Part 6 TC_E_32_CS, ongoingIndicator is false"
     )
@@ -1251,7 +1251,7 @@ async def tc_e_32_cs(ctx: CaseContext) -> None:
 )
 async def tc_e_34_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    response = await ctx.csms.call("GetTransactionStatus", {})
+    response = await ctx.send("GetTransactionStatus", {})
     ctx.check("ongoingIndicator is omitted", "ongoingIndicator" not in response, f"response={response}",
         fr="Part 6 TC_E_34_CS, ongoingIndicator is omitted"
     )
