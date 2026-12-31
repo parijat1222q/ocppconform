@@ -562,6 +562,28 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
     gates = _continuity(suite)
     verdict, why = _verdict(suite, counts, gates)
     mode = (suite.get("run") or {}).get("mode") or "unknown"
+    station = (suite.get("run") or {}).get("station") or {}
+    vendor = str(station.get("vendor_name") or "").lower()
+    model = str(station.get("model") or "").lower()
+    is_reference = vendor in ("ocppconform", "referencecp") or "reference" in model
+    if mode == "external" and is_reference:
+        run_kind = "external_reference"
+    elif mode == "external":
+        run_kind = "external_device"
+    elif mode == "simulated":
+        run_kind = "simulated"
+    else:
+        run_kind = "unknown"
+    # Only a run against a third-party device can carry a PASS that means anything about a
+    # product. A run against the suite's own reference station, in either mode, exercises the
+    # machinery and says nothing about any manufacturer's charging station, so it cannot pass.
+    if run_kind == "external_reference" and verdict == "PASS":
+        verdict = "INCONCLUSIVE"
+        why = (
+            "every case passed and all three continuity gates held, but the station that dialled "
+            "in is the suite's own reference station, so a PASS here would read as evidence about "
+            "a product and it is not one"
+        )
     if mode == "simulated":
         mode_note = (
             "This run was made against the suite's own reference station, not against a product. "
@@ -569,21 +591,19 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
             "station, and PASS is unreachable in this mode by design, because a simulated run has "
             "no single device whose firmware and configuration could be shown unchanged."
         )
-    elif mode == "external":
-        station = (suite.get("run") or {}).get("station") or {}
-        vendor = str(station.get("vendor_name") or "").lower()
-        model = str(station.get("model") or "").lower()
-        if vendor in ("ocppconform", "referencecp") or "reference" in model:
-            mode_note = (
-                "This run was made in external mode, but the station that dialled in identifies "
-                "itself as the suite's own reference station. It proves the external path end to "
-                "end; it is not evidence about any manufacturer's charging station."
-            )
-        else:
-            mode_note = (
-                "This run was made against one station held for the whole run in external mode, "
-                "which is the only mode in which this document speaks about a device."
-            )
+    elif run_kind == "external_reference":
+        mode_note = (
+            "This run was made in external mode, but the station that dialled in identifies itself "
+            f"as the suite's own reference station ({station.get('vendor_name')} "
+            f"{station.get('model')} {station.get('serial_number')}). It proves the external path "
+            "end to end and says nothing about any manufacturer's charging station, so it cannot "
+            "report PASS."
+        )
+    elif run_kind == "external_device":
+        mode_note = (
+            "This run was made against one station held for the whole run in external mode, which "
+            "is the only mode in which this document speaks about a device."
+        )
     else:
         mode_note = f"This run recorded no mode, so what it tested cannot be stated."
     manifest = _manifest(suite, run_dir)
@@ -604,6 +624,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
             "documents_tested_against": manifest["documents"]["part6_document"],
             "not_a_certificate": NOT_A_CERTIFICATE,
             "mode": mode,
+            "run_kind": run_kind,
             "mode_note": mode_note,
             "continuity_gates": gates,
             "why_not_certifiable": [f"{name}: {reason}" for name, reason in LAB_GAPS],

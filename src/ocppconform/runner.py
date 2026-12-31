@@ -884,11 +884,14 @@ class SuiteRunner:
             cp.errors.append(f"could not read the station's local list version at the start: {exc}")
         # The station booted while this run was waiting for it, so its identity and firmware
         # version are in the CSMS's own log and in no case's frames.
-        boots = [
-            call.payload or {}
-            for call in getattr(csms, "calls", []) or []
-            if getattr(call, "action", "") == "BootNotification"
-        ]
+        # The CSMS records every frame it sees in its trace, both directions, including the
+        # ones that arrive before the first case starts.
+        boots = []
+        for frame in getattr(getattr(csms, "trace", None), "frames", []) or []:
+            if getattr(frame, "direction", "") != "cp->csms":
+                continue
+            if getattr(frame, "action", "") == "BootNotification" and isinstance(getattr(frame, "payload", None), dict):
+                boots.append(frame.payload)
         # A station writes its own connection settings while it boots and connects - the
         # reference station sets its CSMS URL and OCPP version after dialling in - so a snapshot
         # taken the instant the socket is up reports those as a change later. Give the station a

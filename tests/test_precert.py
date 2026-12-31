@@ -146,6 +146,30 @@ class PrecertReport(unittest.TestCase):
         self.assertEqual(report["S1"]["verdict"], "PASS")
         self.assertEqual(len(report["S2"]["time"]["config_snapshot_unreadable"]), 1)
 
+
+    def _external(self, vendor: str, model: str) -> dict:
+        run = dict(_suite()["run"])
+        run.update({"mode": "external",
+                    "firmware_version_at_first_boot": "1.4.2",
+                    "firmware_version_at_last_boot": "1.4.2",
+                    "single_continuous_run": True, "interruptions": 0,
+                    "config_snapshot_start_sha256": "b" * 64,
+                    "config_snapshot_end_sha256": "b" * 64,
+                    "station": {"vendor_name": vendor, "model": model, "serial_number": "SN1"}})
+        return _suite(run=run)
+
+    def test_a_third_party_device_with_all_gates_held_can_pass(self):
+        report = _build(self._external("Acme Chargers", "AC22-7"))
+        self.assertEqual(report["S1"]["run_kind"], "external_device")
+        self.assertEqual(report["S1"]["verdict"], "PASS")
+
+    def test_the_suites_own_reference_station_cannot_pass_even_in_external_mode(self):
+        report = _build(self._external("ocppconform", "ReferenceCP"))
+        self.assertEqual(report["S1"]["run_kind"], "external_reference")
+        self.assertEqual(report["S1"]["verdict"], "INCONCLUSIVE")
+        self.assertIn("reference station", report["S1"]["verdict_reason"])
+        self.assertIn("cannot report PASS", report["S1"]["mode_note"])
+
     def test_markdown_carries_the_lab_caveat_and_every_section_heading(self):
         text = precert.render_markdown(_build(_suite()))
         for number in range(1, 11):
