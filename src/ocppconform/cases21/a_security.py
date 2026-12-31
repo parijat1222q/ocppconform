@@ -135,30 +135,6 @@ async def tc_a_01_cs(ctx: CaseContext) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _csr_is_acceptable(ctx: CaseContext, label: str) -> bool:
-    requests = ctx.cp_calls("SignCertificate")
-    if not requests:
-        ctx.fail(f"{label}: SignCertificateRequest is sent", "no SignCertificateRequest on the wire")
-        return False
-    csr_text = (requests[0].payload or {}).get("csr") or ""
-    ctx.check_schema("SignCertificateRequest", requests[0].payload or {}, label=f"{label}: SignCertificateRequest matches the 2.0.1 schema")
-    try:
-        csr = x509.csr_in(csr_text)
-    except x509.X509Error as exc:
-        ctx.fail(f"{label}: the csr field holds a PEM certificate signing request", str(exc))
-        return False
-    ctx.check(
-        f"{label}: the csr field holds a PEM certificate signing request",
-        True,
-        f"the csr parsed as a {csr.key_type} key of {csr.key_bits} bits",
-    )
-    ctx.check(
-        f"{label}: the CSR public key meets the strength the document asks for",
-        key_is_strong(csr.key_type, csr.key_bits),
-        f"key is {csr.key_type} {csr.key_bits} bits",
-    )
-    return True
-
 
 #: How long a station may take to answer TriggerMessage(SignChargingStationCertificate)
 #: with a SignCertificateRequest. The request is the station's own, made after it has
@@ -167,17 +143,6 @@ def _csr_is_acceptable(ctx: CaseContext, label: str) -> bool:
 CSR_WINDOW_S = 5.0
 
 
-async def _wait_for_csr(ctx: CaseContext, count: int = 1, timeout: float = CSR_WINDOW_S) -> bool:
-    """Wait until the station has sent ``count`` SignCertificateRequest(s), or give up."""
-    return await ctx.wait_until(lambda: len(ctx.cp_calls("SignCertificate")) >= count, timeout=timeout)
-
-
-async def _trigger_sign_certificate(ctx: CaseContext, label: str) -> dict:
-    response = await ctx.send("TriggerMessage", {"requestedMessage": "SignChargingStationCertificate"})
-    ctx.check_equal(f"{label}: TriggerMessageResponse.status is Accepted", response.get("status"), "Accepted")
-    # The CSR follows the accepted trigger; wait for it instead of sleeping and hoping.
-    await _wait_for_csr(ctx)
-    return response
 
 
 @case21(

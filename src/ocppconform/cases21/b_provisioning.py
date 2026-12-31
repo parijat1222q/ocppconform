@@ -107,9 +107,6 @@ def _status_after(ctx: CaseContext, action: str) -> list[dict]:
 # Boot: accepted, pending, rejected
 # ---------------------------------------------------------------------------
 
-def _reset_reasons(ctx: CaseContext) -> list:
-    return [(f.payload or {}).get("reason") for f in ctx.cp_calls("BootNotification")]
-
 
 from . import case21
 from ._schema_checks import check_station_payloads
