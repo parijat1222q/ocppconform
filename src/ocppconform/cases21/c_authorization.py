@@ -1698,7 +1698,7 @@ async def tc_c_52_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Authorization using Contract Certificates 15118 - Online - Central contract validation fails",
     purpose="A certificate the CSMS calls revoked starts nothing.",
-    requirements="C07.FR.01, C07.FR.02, C07.FR.06",
+    requirements="",
     preconditions="EVConnectedPreSession, V2GRootCertificate installed and no MORootCertificate",
     assertions=(
         "an AuthorizeRequest carries the contract certificate for the CSMS to validate",

@@ -664,7 +664,7 @@ async def run_n_08_cs(ctx: CaseContext) -> None:
     "TC_N_09_CS",
     "Set Variable Monitoring - Multiple elements on different components",
     "Two monitors on different components in one request are both installed.",
-    "N04.FR.01, N04.FR.02, N04.FR.09",
+    "N04.FR.01, N04.FR.02, N04.FR.08, N04.FR.11",
     (
         "both monitors are accepted",
         "each answer carries its own id",
@@ -701,7 +701,7 @@ async def run_n_09_cs(ctx: CaseContext) -> None:
     "TC_N_10_CS",
     "Set Variable Monitoring - Multiple monitors on the same component",
     "Two monitors on the same component and variable with different severities are both installed.",
-    "N04.FR.01, N04.FR.09",
+    "N04.FR.01, N04.FR.02, N04.FR.08, N04.FR.11",
     (
         "both monitors are accepted",
         "the station holds both severities",
@@ -888,7 +888,7 @@ async def run_n_15_cs(ctx: CaseContext) -> None:
     "TC_N_18_CS",
     "Clear Monitoring - Success",
     "A monitor that exists is removed and the station no longer reports it.",
-    "N06.FR.01",
+    "N06.FR.01, N06.FR.05",
     (
         "ClearVariableMonitoring answers Accepted for the monitor",
         "the station no longer reports the monitor",
@@ -950,7 +950,7 @@ async def run_n_19_cs(ctx: CaseContext) -> None:
     "TC_N_44_CS",
     "Clear Monitoring - Rejected",
     "A hard-wired monitor is not the CSMS's to remove, and ClearMonitoring says so.",
-    "N06.FR.02",
+    "N06.FR.03",
     (
         "the station holds the hard-wired monitor",
         "ClearVariableMonitoring is rejected for it",
@@ -1179,7 +1179,7 @@ async def run_n_41_cs(ctx: CaseContext) -> None:
     "TC_N_43_CS",
     "Set Variable Monitoring - First and third element valid, the second out of range",
     "In one request the out-of-range element is refused and the two valid ones are installed.",
-    "N04.FR.01, N04.FR.14",
+    "",
     (
         "the first element is accepted",
         "the out-of-range element is refused",
@@ -1235,7 +1235,7 @@ def _alert_events(ctx: CaseContext, since: int = 0) -> list[dict]:
     "Alert Event - Threshold value exceeded",
     "A Power monitor with an upper threshold raises an Alerting event when the station starts delivering "
     "power above it.",
-    "N07.FR.01, N07.FR.02, N07.FR.07",
+    "N07.FR.06, N07.FR.07, N07.FR.16, N07.FR.17",
     (
         "the monitor is installed with its severity",
         "an Alerting event reports the value above the threshold",
@@ -1405,7 +1405,7 @@ async def run_n_52_cs(ctx: CaseContext) -> None:
     "Alert Event - Caused by hardwired trigger",
     "The notification the station raises for its own availability carries the type the message set gives it, "
     "and a hard-wired monitor's alert carries the hard-wired monitor type.",
-    "N07.FR.05",
+    "",
     (
         "the NotifyEventRequest matches the schema",
         "the station's own availability notification is a HardWiredNotification",
@@ -2004,7 +2004,7 @@ async def run_n_61_cs(ctx: CaseContext) -> None:
     "Set Variable Monitoring - Not supported MonitorType",
     "A threshold monitor on a variable the station cannot compare numbers with is refused with "
     "UnsupportedMonitorType, before any judgement about the value it carries.",
-    "N04.FR.02",
+    "N04.FR.05",
     (
         "the monitor is not installed",
         "the answer names the monitor type and the variable that was refused",

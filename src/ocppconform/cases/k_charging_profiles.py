@@ -24,7 +24,7 @@ DOC = "Part 6 (2023-06-30)"
     title="Remote start transaction with charging profile - Ignore chargingProfile",
     part6=f"{DOC} Table 189, TC_K_38_CS",
     purpose="A remote start that carries a TxProfile is accepted, authorized and reported as a remote start.",
-    requirements="F01.FR.12",
+    requirements="F01.FR.12, F01.FR.13",
     preconditions="State is EVConnectedPreSession",
     assertions=(
         "RequestStartTransactionResponse status is Accepted",
@@ -94,7 +94,7 @@ async def tc_k_38_cs(ctx: CaseContext) -> None:
     part6=f"{DOC} Table 96, TC_K_15_CS",
     purpose="A station that does not support smart charging answers the call with a NotSupported error rather "
             "than with a status the CSMS would have to interpret.",
-    requirements="N/a",
+    requirements="K01.FR.29",
     preconditions="SmartChargingCtrlr.Enabled is false",
     assertions=("the call is answered with a CALLERROR NotSupported",),
     fault=FaultSpec(
@@ -142,7 +142,7 @@ async def tc_k_15_cs(ctx: CaseContext) -> None:
     part6=f"{DOC} Table 189, TC_K_52_CS",
     purpose="A limit an external energy management system put on the station is reported when the CSMS asks "
             "for the station's own external-constraint profiles.",
-    requirements="K12.FR.01",
+    requirements="K12.FR.05",
     preconditions="an external system has limited the station outside a transaction",
     assertions=(
         "the report request is accepted",

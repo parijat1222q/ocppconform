@@ -428,7 +428,7 @@ async def tc_j_07_cs(ctx: CaseContext) -> None:
 @_j(
     "TC_J_08_CS", "Table 185", "Sampled Meter Values - Context Transaction.Begin - EVSE not known",
     "A transaction the station starts without being told its EVSE reports the Transaction.Begin values on the event that names the EVSE.",
-    "J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10, E01.FR.17, E03.FR.11, E04.FR.11, E05.FR.08",
+    "E01.FR.16, E01.FR.17, E03.FR.11, E04.FR.11, E05.FR.08, J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10",
     ("the Updated event carries meterValue with context Transaction.Begin",),
     _fault("TC_J_08_CS", "cable_started_without_begin_values",
            "Starts a transaction without an EVSE and never reports the Transaction.Begin values.",
@@ -519,7 +519,7 @@ async def _sampled_ended(ctx: CaseContext) -> dict:
 @_j(
     "TC_J_10_CS", "Table 187", "Sampled Meter Values - EventType Ended",
     "The Ended event carries Transaction.End meter values.",
-    "J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10, E06.FR.11, E06.FR.17, E07.FR.08, E07.FR.13, E08.FR.09, E09.FR.05, E10.FR.04, E12.FR.07",
+    "E06.FR.11, E07.FR.08, E08.FR.09, E09.FR.05, E10.FR.04, E12.FR.07, J02.FR.01, J02.FR.02, J02.FR.03, J02.FR.04, J02.FR.10",
     ("the Ended event carries meterValue", "one sampled value has context Transaction.End"),
     _fault("TC_J_10_CS", "ended_without_sampled_values", "Ends the transaction without Transaction.End meter values.",
            "one sampled value has context Transaction.End"),

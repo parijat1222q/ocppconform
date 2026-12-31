@@ -391,7 +391,7 @@ async def tc_a_06_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="TLS - Client-side certificate - valid certificate",
     purpose="A security profile 3 charge point presents a client certificate the CSMS accepts.",
-    requirements="A00.FR.401, A00.FR.402, A00.FR.415, A00.FR.416, A00.FR.422, A00.FR.50, A00.FR.502, A00.FR.503, A00.FR.507, A00.FR.511",
+    requirements="A00.FR.401, A00.FR.402, A00.FR.415, A00.FR.416, A00.FR.422, A00.FR.502, A00.FR.503, A00.FR.507, A00.FR.508, A00.FR.511",
     preconditions="security profile 3, a ChargingStationCertificate installed",
     assertions=(
         "the TLS handshake completes with a client certificate presented",

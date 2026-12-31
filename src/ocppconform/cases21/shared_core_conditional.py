@@ -52,7 +52,7 @@ _TWINS = {case.id: case for case in _CASES}
     title='Local start transaction - EV not ready',
     block='E',
     purpose='An EV that is not ready leaves the transaction in chargingState SuspendedEV.',
-    requirements='E02.FR.01',
+    requirements="",
     preconditions='State is Authorized',
     assertions=(
         'an Updated event reports chargingState SuspendedEV',
@@ -519,7 +519,7 @@ async def tc_c_57_cs_21(ctx: CaseContext) -> None:
     title='Local start transaction - Cable plugin first - Success',
     block='E',
     purpose='Cable first: authorization then energy transfer start the session.',
-    requirements="C01.FR.02, C02.FR.01, C06.FR.02, E01.FR.16, E02.FR.01, E02.FR.05, E02.FR.06, E02.FR.07, E02.FR.13, E02.FR.15, E02.FR.16, E02.FR.17",
+    requirements="C02.FR.01, C06.FR.02, E01.FR.16, E02.FR.01, E02.FR.05, E02.FR.06, E02.FR.07, E02.FR.13, E02.FR.15, E02.FR.16, E02.FR.17",
     preconditions='State is EVConnectedPreSession',
     assertions=(
         'the cable is plugged before the idToken is presented',
@@ -1782,7 +1782,7 @@ async def tc_j_04_cs_21(ctx: CaseContext) -> None:
     title='Clock-aligned Meter Values - No Meter Values during transaction',
     block='J',
     purpose='With no sampled measurands configured the transaction carries no periodic values, but clock-aligned ones continue.',
-    requirements='J01.FR.01',
+    requirements="",
     preconditions='State is EnergyTransferStarted',
     assertions=(
         'no TransactionEventRequest carries a Sample.Periodic meter value',
@@ -3267,7 +3267,7 @@ async def run_n_41_cs_21(ctx: CaseContext) -> None:
     title='Set Variable Monitoring - First and third element valid, the second out of range',
     block='N',
     purpose='In one request the out-of-range element is refused and the two valid ones are installed.',
-    requirements='N04.FR.01, N04.FR.14',
+    requirements="",
     preconditions='the station implements device model monitoring',
     assertions=(
         'the first element is accepted',
@@ -3507,7 +3507,7 @@ async def run_n_20_cs_21(ctx: CaseContext) -> None:
     title='Alert Event - Caused by hardwired trigger',
     block='N',
     purpose="The notification the station raises for its own availability carries the type the message set gives it, and a hard-wired monitor's alert carries the hard-wired monitor type.",
-    requirements='N07.FR.05',
+    requirements="",
     preconditions='the station implements device model monitoring',
     assertions=(
         'the NotifyEventRequest matches the schema',

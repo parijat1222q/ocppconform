@@ -76,14 +76,14 @@ class AnchorTableTest(unittest.TestCase):
         self.assertEqual([], [c for c in cases if anchors.table_disagreement("2.0.1", 4, c.id, c.part6)],
                          "Edition 4 prints no table numbers, so no case can disagree about one")
 
-    def test_the_requirements_disagreements_only_shrink(self) -> None:
+    def test_no_case_declares_a_requirement_its_document_row_does_not_name(self) -> None:
         """Cases whose declared Requirement(s) differ from the document's own row.
 
         Both numbers are defects waiting to be fixed, not targets: the document is the
         authority and a case that declares something else is wrong. A ratchet because the
         fix is a sweep, and a sweep that silently grows is how 140 of them accumulated.
         """
-        known = {("2.0.1", 4): 58, ("2.1", 2): 16}
+        known = {("2.0.1", 4): 0, ("2.1", 2): 0}
         for (protocol, edition), allowed in known.items():
             cases = all_cases() if protocol == "2.0.1" else all_cases21()
             with self.subTest(protocol=protocol):

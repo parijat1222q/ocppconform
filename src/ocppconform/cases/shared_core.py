@@ -45,7 +45,7 @@ async def tc_b_14_cs_201(ctx: CaseContext) -> None:
     title='Get Custom Report - with component criteria',
     part6=f"{DOC}, TC_B_16_CS",
     purpose='A custom report filtered by the Enabled criterion reports exactly the components that are enabled.',
-    requirements='B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.07, B08.FR.09, B08.FR.10, B08.FR.12, B08.FR.13, B08.FR.14',
+    requirements="B06.FR.09, B08.FR.01, B08.FR.03, B08.FR.04, B08.FR.07, B08.FR.09, B08.FR.10, B08.FR.12, B08.FR.13, B08.FR.14",
     preconditions='',
     assertions=('GetReportResponse.status is Accepted', 'only components whose Enabled variable is true are reported', 'every enabled component is reported'),
     fault=FaultSpec(

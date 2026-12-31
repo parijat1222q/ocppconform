@@ -171,7 +171,7 @@ async def run_k_08_cs(ctx: CaseContext) -> None:
     title="Replace charging profile - With chargingProfileId",
     part6=f"{DOC}, TC_K_04_CS",
     purpose="A second profile with the same id replaces the first, and the station reports Accepted.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.05",
     preconditions="a TxDefaultProfile with that id is installed",
     assertions=(
         "the first profile is accepted",
@@ -195,7 +195,7 @@ async def tc_k_04_cs(ctx: CaseContext) -> None:
     title="Clear Charging Profile - With chargingProfileId",
     part6=f"{DOC}, TC_K_05_CS",
     purpose="Clearing by profile id is accepted, and a later request for that id finds no profile.",
-    requirements="K01.FR.02",
+    requirements="K10.FR.03",
     preconditions="a TxDefaultProfile with that id is installed",
     assertions=(
         "the clear is accepted",
@@ -218,7 +218,7 @@ async def tc_k_05_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - Unable to set TxProfile on all EVSE at once",
     part6=f"{DOC}, TC_K_11_CS",
     purpose="A TxProfile for evseId 0 is rejected: a transaction profile belongs to one EVSE.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.04, K01.FR.16",
     preconditions="a transaction is running on one EVSE",
     assertions=("the profile is rejected", "the station stores nothing"),
     fault=FaultSpec(
@@ -238,7 +238,7 @@ async def tc_k_11_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - ChargerRateUnit Rejected",
     part6=f"{DOC}, TC_K_12_CS",
     purpose="A charging rate unit the station does not declare is rejected.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.26",
     preconditions="the station declares the amp rate unit and not the watt one",
     assertions=("the profile is rejected",),
     fault=FaultSpec(
@@ -258,7 +258,7 @@ async def tc_k_12_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - Unexisting EVSEid",
     part6=f"{DOC}, TC_K_14_CS",
     purpose="A profile addressed to an EVSE the station does not have is rejected.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.28",
     preconditions="the station has fewer EVSE than the one addressed",
     assertions=("the profile is rejected",),
     fault=FaultSpec(
@@ -278,7 +278,7 @@ async def tc_k_14_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - Unknown transactionId",
     part6=f"{DOC}, TC_K_16_CS",
     purpose="A TxProfile that names a transaction the station does not know is rejected.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.33",
     preconditions="a transaction is running on one EVSE",
     assertions=("the profile is rejected",),
     fault=FaultSpec(
@@ -299,7 +299,7 @@ async def tc_k_16_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_02_CS",
     purpose="A TxProfile that names a transaction the station does not have is rejected when no "
             "transaction runs on that EVSE.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.04, K01.FR.07, K01.FR.09",
     preconditions="no transaction runs on the addressed EVSE",
     assertions=("the profile is rejected", "the station stores nothing"),
     fault=FaultSpec(
@@ -319,7 +319,7 @@ async def tc_k_02_cs(ctx: CaseContext) -> None:
     title="Clear Charging Profile - With unknown stackLevel/purpose",
     part6=f"{DOC}, TC_K_07_CS",
     purpose="A clear whose criteria match no installed profile answers Unknown.",
-    requirements="K01.FR.02",
+    requirements="K10.FR.01",
     preconditions="no ChargingStationMaxProfile is installed",
     assertions=("the clear answers Unknown",),
     fault=FaultSpec(
@@ -339,7 +339,7 @@ async def tc_k_07_cs(ctx: CaseContext) -> None:
     title="Clear Charging Profile - Without previous charging profile",
     part6=f"{DOC}, TC_K_08_CS",
     purpose="A clear for a profile id the station never stored answers Unknown.",
-    requirements="K01.FR.02",
+    requirements="K10.FR.01",
     preconditions="no profile with that id was installed",
     assertions=("the clear answers Unknown",),
     fault=FaultSpec(
@@ -376,7 +376,7 @@ async def run_k_39_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_39_CS",
     purpose="With no profile installed the station still answers with a schedule: its own limit from "
             "period 0 for the requested duration.",
-    requirements="K05.FR.01",
+    requirements="K08.FR.02, K08.FR.03, K08.FR.06",
     preconditions="no charging profile is installed",
     assertions=(
         "the request is accepted",
@@ -490,7 +490,7 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_40_CS",
     purpose="Two profiles with different stack levels stack: at every step the lower limit wins, "
             "whichever profile it comes from.",
-    requirements="K05.FR.02",
+    requirements="K08.FR.02, K08.FR.06",
     preconditions="a stackLevel 0 and a stackLevel 1 TxDefaultProfile are installed on the EVSE",
     assertions=(
         "each profile is accepted",
@@ -524,7 +524,7 @@ async def run_k_47_cs(ctx: CaseContext) -> None:
     title="Get Composite Schedule - Unknown EVSEId",
     part6=f"{DOC}, TC_K_47_CS",
     purpose="A composite schedule for an EVSE the station does not have is rejected, with no schedule.",
-    requirements="K05.FR.01",
+    requirements="K08.FR.05",
     preconditions="the station has fewer EVSE than the one addressed",
     assertions=("the request is rejected", "no schedule is returned"),
     fault=FaultSpec(
@@ -574,7 +574,7 @@ async def run_k_01_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_01_CS",
     purpose="A TxDefaultProfile for one EVSE is accepted, and the station reports it back when the "
             "CSMS asks for the profiles of that EVSE.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.07, K01.FR.15",
     preconditions="no profile is installed on the EVSE",
     assertions=(
         "the request is accepted",
@@ -612,7 +612,7 @@ async def run_k_10_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - TxDefaultProfile - All EVSE",
     part6=f"{DOC}, TC_K_10_CS",
     purpose="A TxDefaultProfile for all EVSE at once is accepted and reported with evseId 0.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.07, K01.FR.14",
     preconditions="no profile is installed",
     assertions=(
         "the request is accepted",
@@ -649,7 +649,7 @@ async def run_k_29_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_29_CS",
     purpose="Asking for the profiles of evseId 0 is accepted, and the station answers with a report for "
             "that EVSE.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.05",
     preconditions="a TxDefaultProfile for all EVSE is installed",
     assertions=("the request is accepted", "a report is sent for evseId 0"),
     fault=FaultSpec(
@@ -682,7 +682,7 @@ async def run_k_30_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_30_CS",
     purpose="Asking for the profiles of one EVSE is accepted, and the station answers with a report for "
             "that EVSE.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.04",
     preconditions="a TxDefaultProfile is installed on that EVSE",
     assertions=("the request is accepted", "a report is sent for that EVSE"),
     fault=FaultSpec(
@@ -716,7 +716,7 @@ async def run_k_32_cs(ctx: CaseContext) -> None:
     title="Get Charging Profile - chargingProfileId",
     part6=f"{DOC}, TC_K_32_CS",
     purpose="A request for one profile id reports that profile and no other.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.01, K09.FR.02",
     preconditions="two profiles are installed on the EVSE",
     assertions=("the request is accepted", "only the profile asked for is reported"),
     fault=FaultSpec(
@@ -756,7 +756,7 @@ async def run_k_31_cs(ctx: CaseContext) -> None:
     title="Get Charging Profile - No EvseId",
     part6=f"{DOC}, TC_K_31_CS",
     purpose="A request that names no EVSE reports the profiles of every EVSE, not just one.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.06",
     preconditions="profiles are installed for evseId 0 and for one EVSE",
     assertions=("the request is accepted", "the station reports for every EVSE it holds a profile for"),
     fault=FaultSpec(
@@ -791,7 +791,7 @@ async def run_k_33_cs(ctx: CaseContext) -> None:
     title="Get Charging Profile - EvseId > 0 + stackLevel",
     part6=f"{DOC}, TC_K_33_CS",
     purpose="A stack level in the request narrows the report to the profile at that level.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.04",
     preconditions="two profiles with different stack levels are installed on the EVSE",
     assertions=("the request is accepted", "only the profile at that stack level is reported"),
     fault=FaultSpec(
@@ -827,7 +827,7 @@ async def run_k_35_cs(ctx: CaseContext) -> None:
     title="Get Charging Profile - EvseId > 0 + chargingProfilePurpose",
     part6=f"{DOC}, TC_K_35_CS",
     purpose="A purpose in the request narrows the report to the profiles of that purpose.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.04",
     preconditions="a max profile and a TxDefaultProfile are installed",
     assertions=("the request is accepted", "only the profile with that purpose is reported"),
     fault=FaultSpec(
@@ -867,7 +867,7 @@ async def run_k_36_cs(ctx: CaseContext) -> None:
     title="Get Charging Profile - EvseId > 0 + chargingProfilePurpose + stackLevel",
     part6=f"{DOC}, TC_K_36_CS",
     purpose="Purpose and stack level together narrow the report to one profile.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.04",
     preconditions="three profiles are installed with different purposes and stack levels",
     assertions=("the request is accepted", "purpose and stack level together narrow the report"),
     fault=FaultSpec(
@@ -903,7 +903,7 @@ async def run_k_19_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - ChargingProfileKind is Recurring",
     part6=f"{DOC}, TC_K_19_CS",
     purpose="A recurring profile is accepted and kept with its kind and recurrency.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.40",
     preconditions="no profile is installed",
     assertions=("the recurring profile is accepted", "the station keeps the profile and its kind"),
     fault=FaultSpec(
@@ -961,7 +961,7 @@ async def run_k_21_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_21_CS",
     purpose="A profile with a validFrom in the future does not apply yet: the station's own limit holds "
             "until that moment, then the profile's limit.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.36",
     preconditions="no profile is installed",
     assertions=("the profile is accepted", "the profile applies only from validFrom"),
     fault=FaultSpec(
@@ -1003,7 +1003,7 @@ async def run_k_22_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_22_CS",
     purpose="A profile whose validTo falls inside the requested window stops applying there, and the "
             "station's own limit takes over.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.37",
     preconditions="no profile is installed",
     assertions=("the profile is accepted", "the profile stops applying at validTo"),
     fault=FaultSpec(
@@ -1041,7 +1041,7 @@ async def run_k_23_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - StartSchedule",
     part6=f"{DOC}, TC_K_23_CS",
     purpose="An absolute profile with a startSchedule in the future applies from that moment, not before.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.30",
     preconditions="no profile is installed",
     assertions=("the profile is accepted", "the profile applies from its startSchedule"),
     fault=FaultSpec(
@@ -1084,7 +1084,7 @@ async def run_k_34_cs(ctx: CaseContext) -> None:
     title="Get Charging Profile - EvseId > 0 + chargingLimitSource",
     part6=f"{DOC}, TC_K_34_CS",
     purpose="A chargingLimitSource in the request narrows the report to the profiles that came from it.",
-    requirements="K09.FR.01",
+    requirements="K09.FR.02, K09.FR.04",
     preconditions="two profiles from different sources are installed on the EVSE",
     assertions=("each profile is accepted", "only the profile from that source is reported"),
     fault=FaultSpec(
@@ -1113,7 +1113,7 @@ async def run_k_42_cs(ctx: CaseContext) -> None:
     title="Get Composite Schedule - chargingRateUnit not supported",
     part6=f"{DOC}, TC_K_42_CS",
     purpose="A composite schedule in a rate unit the station does not declare is rejected.",
-    requirements="K05.FR.01",
+    requirements="K08.FR.07",
     preconditions="the station declares the amp rate unit and not the watt one",
     assertions=("a rate unit the station does not declare is rejected", "no schedule is returned"),
     fault=FaultSpec(
@@ -1149,7 +1149,7 @@ async def run_k_60_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - TxProfile with ongoing transaction on the EVSE",
     part6=f"{DOC}, TC_K_60_CS",
     purpose="A TxProfile for the running transaction is accepted and the composite schedule follows it.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.04, K01.FR.07, K01.FR.15",
     preconditions="a transaction is running on the EVSE",
     assertions=(
         "the TxProfile for the running transaction is accepted",
@@ -1188,7 +1188,7 @@ async def run_k_03_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - ChargingStationMaxProfile",
     part6=f"{DOC}, TC_K_03_CS",
     purpose="A ChargingStationMaxProfile for the whole station is accepted and caps the schedule of an EVSE.",
-    requirements="K01.FR.02",
+    requirements="",
     preconditions="no profile is installed",
     assertions=("the max profile is accepted", "the station's schedule follows the max profile"),
     fault=FaultSpec(
@@ -1231,7 +1231,7 @@ async def run_k_06_cs(ctx: CaseContext) -> None:
     title="Clear Charging Profile - With stackLevel/purpose combination",
     part6=f"{DOC}, TC_K_06_CS",
     purpose="A clear by purpose and stack level removes exactly the profile that matches both.",
-    requirements="K01.FR.02",
+    requirements="K10.FR.04",
     preconditions="two TxDefaultProfiles at different stack levels are installed",
     assertions=(
         "the clear is accepted",
@@ -1277,7 +1277,7 @@ async def run_k_09_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_09_CS",
     purpose="Clearing the TxDefaultProfile while a transaction runs is accepted, the schedule falls back "
             "to the station's own limit, and the transaction keeps running.",
-    requirements="K01.FR.02",
+    requirements="K10.FR.07",
     preconditions="a transaction runs and a TxDefaultProfile is installed",
     assertions=(
         "the clear is accepted",
@@ -1319,7 +1319,7 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_41_CS",
     purpose="A composite schedule combines the purposes: the max profile, the TxDefaultProfile and the "
             "TxProfile all apply, and the lowest limit wins.",
-    requirements="K05.FR.02",
+    requirements="K08.FR.02, K08.FR.04",
     preconditions="a transaction runs, a max profile and a TxDefaultProfile are installed",
     assertions=(
         "the lower of the max and TxDefault limits wins",
@@ -1371,7 +1371,7 @@ async def run_k_37_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_37_CS",
     purpose="A remote start carrying a TxProfile is accepted, the transaction starts, and it is reported "
             "as a remote start.",
-    requirements="K01.FR.01",
+    requirements="E01.FR.02, F01.FR.10, F01.FR.13, K05.FR.03",
     preconditions="the EV is connected and no transaction runs",
     assertions=("the remote start is accepted", "a transaction starts", "the started event says RemoteStart"),
     fault=FaultSpec(
@@ -1407,7 +1407,7 @@ async def run_k_13_cs(ctx: CaseContext) -> None:
     title="Set Charging Profile - Persistent over reboot",
     part6=f"{DOC}, TC_K_13_CS",
     purpose="An installed profile survives a reboot of the station and is still reported afterwards.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.27",
     preconditions="a TxDefaultProfile is installed",
     assertions=("the profile is still there after the reboot", "the station reports the profile it kept"),
     fault=FaultSpec(
@@ -1447,7 +1447,7 @@ async def run_k_28_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_28_CS",
     purpose="A TxDefaultProfile installed while a transaction runs is accepted and the running charge "
             "follows it.",
-    requirements="K01.FR.02",
+    requirements="K01.FR.32",
     preconditions="a transaction is running on the EVSE",
     assertions=(
         "the profile is accepted while the transaction runs",

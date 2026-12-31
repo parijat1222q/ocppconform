@@ -696,7 +696,7 @@ async def tc_k_60_cs_21(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Set Charging Profile - ChargingStationMaxProfile",
     purpose="A ChargingStationMaxProfile for the whole station is accepted and caps the schedule of an EVSE.",
-    requirements="K01.FR.02",
+    requirements="",
     preconditions="no profile is installed",
     assertions=("the max profile is accepted", "the station's schedule follows the max profile"),
     fault=FaultSpec(
@@ -1504,7 +1504,7 @@ def _constraint_band(band: str):
         "With an id band reserved for its own external constraints, the station reports the constraint it "
         "generated inside that band."
     ),
-    requirements="K01.FR.81",
+    requirements="",
     preconditions="SmartChargingCtrlr.MaxExternalConstraintsId is 10",
     assertions=(
         "GetChargingProfilesResponse status is Accepted",

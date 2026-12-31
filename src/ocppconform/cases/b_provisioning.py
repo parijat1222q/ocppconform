@@ -1566,7 +1566,7 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     title="Reset Charging Station - With Ongoing Transaction - OnIdle",
     part6=f"{DOC} Table 37, TC_B_21_CS",
     purpose="An OnIdle reset during a transaction is scheduled and runs once the transaction has ended.",
-    requirements="B12.FR.01, B12.FR.03, E07.FR.03",
+    requirements="B12.FR.01, B12.FR.03",
     preconditions="EnergyTransferStarted",
     assertions=(
         "ResetResponse status is Scheduled",
@@ -2003,7 +2003,7 @@ async def tc_b_25_cs(ctx: CaseContext) -> None:
     title="Reset EVSE - With Ongoing Transaction - OnIdle",
     part6=f"{DOC} Table 42, TC_B_26_CS",
     purpose="An OnIdle EVSE reset during a transaction is scheduled until the transaction ends.",
-    requirements="B12.FR.01, B12.FR.07, E07.FR.03",
+    requirements="B12.FR.01, B12.FR.07",
     preconditions="EnergyTransferStarted",
     assertions=(
         "ResetResponse status is Scheduled",
@@ -2470,7 +2470,7 @@ async def tc_b_47_cs(ctx: CaseContext) -> None:
     title="Migrate to new ConnectionProfile - Fallback after NetworkProfileConnectionAttempts",
     part6=f"{DOC} Table 50, TC_B_49_CS",
     purpose="After both the new and the previous profile refuse, the station waits RetryBackOffWaitMinimum and retries.",
-    requirements="B10.FR.07",
+    requirements="B10.FR.03, B10.FR.07",
     preconditions="NetworkProfileConnectionAttempts is 1, RetryBackOffWaitMinimum configured",
     assertions=(
         "ResetResponse status is Accepted",

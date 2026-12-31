@@ -2780,7 +2780,7 @@ async def tc_b_52_cs(ctx: CaseContext) -> None:
     block=BLOCK,
     title="Get Base Report - Test mandatory DM variables via FullInventory",
     purpose="A FullInventory report contains at least the mandatory variables of the implemented blocks.",
-    requirements="B07.FR.02",
+    requirements="",
     assertions=(
         "GetBaseReportResponse status is Accepted",
         "the report pages follow the seqNo and tbc rules",
@@ -2861,7 +2861,7 @@ def _reset_reasons(ctx: CaseContext) -> list:
     block=BLOCK,
     title="Network Reconnection - After connection loss",
     purpose="Reconnection waits at least RetryBackOffWaitMinimum, and the wait grows when attempts fail.",
-    requirements="B03.FR.07",
+    requirements="",
     preconditions="RetryBackOffRepeatTimes is 2, RetryBackOffRandomRange is 0",
     assertions=(
         "the first reconnection waits at least RetryBackOffWaitMinimum",

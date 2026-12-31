@@ -952,7 +952,7 @@ async def tc_j_10_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - Installation successful',
     block='L',
     purpose='A firmware update downloads, verifies, installs, reboots and reports the new firmware.',
-    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.13, L01.FR.15, L01.FR.20, L01.FR.21",
+    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.13, L01.FR.15, L01.FR.20, L01.FR.21, L01.FR.23",
     assertions=(
         'the status notifications run Downloading, Downloaded, SignatureVerified, Installing, InstallRebooting',
         'the reboot reports reason FirmwareUpdate',
@@ -976,7 +976,7 @@ async def tc_l_01_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - InstallScheduled',
     block='L',
     purpose='The station may schedule the installation: InstallScheduled then Installing.',
-    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.15, L01.FR.16, L01.FR.20, L01.FR.21",
+    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.15, L01.FR.16, L01.FR.20, L01.FR.21, L01.FR.23",
     assertions=(
         'the status notifications include InstallScheduled before Installing',
     ),
@@ -998,7 +998,7 @@ async def tc_l_02_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - DownloadScheduled',
     block='L',
     purpose='The station may schedule the download: DownloadScheduled then Downloading.',
-    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.13, L01.FR.15, L01.FR.20, L01.FR.21",
+    requirements="L01.FR.01, L01.FR.04, L01.FR.05, L01.FR.09, L01.FR.10, L01.FR.12, L01.FR.13, L01.FR.15, L01.FR.20, L01.FR.21, L01.FR.23",
     assertions=(
         'the status notifications include DownloadScheduled before Downloading',
     ),
@@ -1140,7 +1140,7 @@ async def tc_l_08_cs_21(ctx: CaseContext) -> None:
     title='Secure Firmware Update - Missing firmware signing certificate and signature',
     block='L',
     purpose='An update without a signing certificate and signature is refused.',
-    requirements='L01.FR.02',
+    requirements="",
     assertions=(
         'UpdateFirmwareResponse status is Rejected or InvalidCertificate',
     ),
@@ -1489,7 +1489,7 @@ async def tc_p_01_cs_21(ctx: CaseContext) -> None:
     title='CustomData - Receive custom data',
     block='P',
     purpose='A value written with SetVariables can be read back with GetVariables.',
-    requirements='P02.FR.01',
+    requirements="",
     assertions=(
         'SetVariablesResponse reports Accepted for OfflineThreshold',
         'GetVariablesResponse returns 200 for OfflineThreshold',
