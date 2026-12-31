@@ -1395,8 +1395,20 @@ async def run_k_34_cs(ctx: CaseContext) -> None:
         ids == [local_id],
         f"ids={ids} expected {local_id}",
         fr="Part 6 (2025-12-03) TC_K_34_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
-        "chargingProfile <ChargingProfile>, and step 6 tool validation: a request for the other "
-        "chargingLimitSource answers NoProfiles",
+        "chargingProfile <ChargingProfile>",
+    )
+    # Steps 5 and 6: the same request for a source the station holds no profile from. The filter is
+    # only proven by both directions - the right profile comes back, and the wrong one does not.
+    other = await ctx.send(
+        "GetChargingProfiles", {"requestId": 135, "chargingProfile": {"chargingLimitSource": ["Other"]}}
+    )
+    ctx.check_equal(
+        "a source with no profiles answers NoProfiles",
+        other.get("status"),
+        "NoProfiles",
+        fr="Part 6 (2025-12-03) TC_K_34_CS, step 5: the GetChargingProfilesRequest names "
+        "chargingLimitSource <Configured chargingLimitSource2>, and step 6 tool validation: "
+        "GetChargingProfilesResponse status NoProfiles",
     )
 
 
@@ -1408,7 +1420,11 @@ async def run_k_34_cs(ctx: CaseContext) -> None:
     purpose="A chargingLimitSource in the request narrows the report to the profiles that came from it.",
     requirements="K09.FR.02, K09.FR.04",
     preconditions="two profiles from different sources are installed on the EVSE",
-    assertions=("each profile is accepted", "only the profile from that source is reported"),
+    assertions=(
+        "each profile is accepted",
+        "only the profile from that source is reported",
+        "a source with no profiles answers NoProfiles",
+    ),
     fault=FaultSpec(
         name="charging_limit_source_filter_ignored",
         description="Reports profiles from every source although the request named one.",
