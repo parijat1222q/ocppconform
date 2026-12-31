@@ -159,6 +159,14 @@ class SuiteResult:
     #: station need not support must not block a verdict, and one it must support is the case's
     #: business rather than the gate's.
     config_snapshot_unreadable: list[str] = field(default_factory=list)
+    #: BootNotification payloads the station sent before the first case - an external station
+    #: boots while the suite is waiting for it, so its identity and firmware version are not in
+    #: any case's frames and would otherwise be lost.
+    boots: list[dict] = field(default_factory=list)
+    #: Variables whose reported value differs between the two configuration snapshots, by name,
+    #: and how many the station answered at each end. Both are facts the report prints.
+    config_snapshot_changed: list[str] = field(default_factory=list)
+    config_snapshot_counts: dict = field(default_factory=dict)
     #: Set when the station went away and did not come back: the rest of the run cannot be
     #: read as evidence about it, so it is reported as incomplete rather than green.
     station_lost: bool = False
@@ -358,7 +366,7 @@ class SuiteResult:
         facts this run already holds in its frames; the third needs a device-model snapshot at
         both ends, which a run that did not take one must report as unknown rather than assume.
         """
-        boots: list[dict] = []
+        boots: list[dict] = list(self.boots or [])
         for case in self.cases:
             for frame in case.frames:
                 if frame.action == "BootNotification" and frame.direction == "cp->csms":
@@ -368,7 +376,10 @@ class SuiteResult:
         station = (last.get("chargingStation") or {}) if isinstance(last.get("chargingStation"), dict) else {}
         if not station and isinstance(first.get("chargingStation"), dict):
             station = first.get("chargingStation") or {}
-        interruptions = len(self.restore_failures) + (1 if self.station_lost else 0)
+        # An interruption is the station going away, not a restore step this run could not
+        # perform because no rig answered: a missing action API is a gap in what the run could
+        # do, and it is reported as such in its own field, not as a device that dropped.
+        interruptions = 1 if self.station_lost else 0
         return {
             "firmware_version_at_first_boot": (first.get("chargingStation") or {}).get("firmwareVersion")
             or first.get("firmwareVersion"),
@@ -380,11 +391,13 @@ class SuiteResult:
                 "serial_number": station.get("serialNumber"),
                 "boots": len(boots),
             },
-            "single_continuous_run": not self.station_lost and not self.restore_failures,
+            "single_continuous_run": not self.station_lost,
             "interruptions": interruptions,
             "config_snapshot_start_sha256": getattr(self, "config_snapshot_start_sha256", None),
             "config_snapshot_end_sha256": getattr(self, "config_snapshot_end_sha256", None),
             "config_snapshot_unreadable": list(getattr(self, "config_snapshot_unreadable", []) or []),
+            "config_snapshot_changed": list(self.config_snapshot_changed or []),
+            "config_snapshot_counts": dict(self.config_snapshot_counts or {}),
             "config_snapshot_note": (
                 "a simulated run creates a fresh reference station for every case, so there is no "
                 "single device whose configuration could be read at both ends of the run: this "
@@ -650,10 +663,11 @@ class SuiteRunner:
                 return None
         items: list[dict] = []
         for entry in model.entries():
-            if entry.mutability == "WriteOnly":
-                # A WriteOnly variable cannot be read, so asking for it says nothing about the
-                # configuration and would make the hash depend on the station's answer to an
-                # unanswerable question.
+            if entry.mutability != "ReadWrite":
+                # Only the writable settings are the configuration. A ReadOnly variable is the
+                # station's runtime state - a connector's availability, a transaction's state of
+                # charge - and hashing it would report every ordinary case as a configuration
+                # change. A WriteOnly variable cannot be read at all.
                 continue
             item: dict = {"component": entry.key.component.to_json(), "variable": {"name": entry.key.variable}}
             if entry.key.instance is not None:
@@ -668,11 +682,13 @@ class SuiteRunner:
             limit = 0
         chunk = max(1, limit) if limit else 50
         rows: list[tuple[str, str, str, str, str]] = []
+        failed_chunks = 0
         for offset in range(0, len(items), chunk):
             batch = items[offset : offset + chunk]
             try:
                 answer = await csms.call("GetVariables", {"getVariableData": batch}, timeout=20.0)
             except Exception:  # noqa: BLE001
+                failed_chunks += 1
                 continue
             for result in (answer or {}).get("getVariableResult") or []:
                 component = _json.dumps(result.get("component") or {}, sort_keys=True)
@@ -688,6 +704,14 @@ class SuiteRunner:
                 )
         if not rows:
             return None, []
+        if label == "start":
+            self._snapshot_rows_start = rows
+            self._snapshot_count_start = len(rows)
+            self._snapshot_failed_start = failed_chunks
+        else:
+            self._snapshot_rows_end = rows
+            self._snapshot_count_end = len(rows)
+            self._snapshot_failed_end = failed_chunks
         # What the station would not answer is named rather than folded into the hash: a variable
         # a station is not required to support must not block a verdict, and a variable it is
         # required to support is the case's business, not this gate's.
@@ -702,6 +726,18 @@ class SuiteRunner:
         for row in sorted(rows):
             digest.update(("|".join(row) + "\n").encode())
         return digest.hexdigest(), unreadable
+
+    def _snapshot_changes(self) -> list[str]:
+        """The variables whose reported value differs between the two ends, by name."""
+        start_rows = getattr(self, "_snapshot_rows_start", []) or []
+        end_rows = getattr(self, "_snapshot_rows_end", []) or []
+        start = {tuple(row[:2]): row[3:] for row in start_rows}
+        end = {tuple(row[:2]): row[3:] for row in end_rows}
+        changed = []
+        for key in sorted(set(start) & set(end)):
+            if start[key] != end[key]:
+                changed.append(f"{key[0]} {key[1]}: {start[key][-1]!r} -> {end[key][-1]!r}")
+        return changed
 
     async def run(self, cases: list[Case]) -> SuiteResult:
         # The signing key is a fact about this run, not about the process: a second run in
@@ -846,7 +882,22 @@ class SuiteRunner:
             await cp.snapshot_local_list_version()
         except Exception as exc:
             cp.errors.append(f"could not read the station's local list version at the start: {exc}")
+        # The station booted while this run was waiting for it, so its identity and firmware
+        # version are in the CSMS's own log and in no case's frames.
+        boots = [
+            call.payload or {}
+            for call in getattr(csms, "calls", []) or []
+            if getattr(call, "action", "") == "BootNotification"
+        ]
+        # A station writes its own connection settings while it boots and connects - the
+        # reference station sets its CSMS URL and OCPP version after dialling in - so a snapshot
+        # taken the instant the socket is up reports those as a change later. Give the station a
+        # moment to finish settling, and record how long that was, so the report can say when the
+        # first snapshot was taken rather than leaving the reader to wonder.
+        settle_started = time.monotonic()
+        await asyncio.sleep(1.5)
         snapshot_start, unreadable_start = await self._config_snapshot(csms, cp, "start")
+        self._snapshot_after_boot_s = round(time.monotonic() - settle_started + 1.5, 1)
         results: list[CaseResult] = []
         try:
             # With an action API the rig can do what the suite cannot: a case that needs a
@@ -961,6 +1012,15 @@ class SuiteRunner:
             config_snapshot_start_sha256=snapshot_start,
             config_snapshot_end_sha256=snapshot_end,
             config_snapshot_unreadable=unreadable_start,
+            config_snapshot_changed=self._snapshot_changes(),
+            config_snapshot_counts={
+                "start": getattr(self, "_snapshot_count_start", None),
+                "end": getattr(self, "_snapshot_count_end", None),
+                "failed_chunks_start": getattr(self, "_snapshot_failed_start", 0),
+                "failed_chunks_end": getattr(self, "_snapshot_failed_end", 0),
+                "after_boot_s": getattr(self, "_snapshot_after_boot_s", None),
+            },
+            boots=boots,
             restore_failures=list(self.restore_failures),
             authorization_fallbacks=list(self.authorization_fallback_cases),
             coverage=self._coverage(),

@@ -159,6 +159,18 @@ def _continuity(suite: dict) -> list[dict]:
             or "no device-model snapshot was taken at the start and the end of the run, so "
                "this report cannot show that the configuration was unchanged",
         }
+    elif (run.get("config_snapshot_counts") or {}).get("start") != (run.get("config_snapshot_counts") or {}).get("end"):
+        counts = run.get("config_snapshot_counts") or {}
+        config_gate = {
+            "state": "unknown",
+            "detail": (
+                "the station answered "
+                f"{counts.get('start')} variable(s) at the start of the run and {counts.get('end')} at "
+                "the end, so the two snapshots do not cover the same set and cannot be compared; "
+                f"{counts.get('failed_chunks_start', 0)} chunk(s) failed at the start and "
+                f"{counts.get('failed_chunks_end', 0)} at the end"
+            ),
+        }
     elif start_hash == end_hash:
         config_gate = {
             "state": "held",
@@ -171,9 +183,13 @@ def _continuity(suite: dict) -> list[dict]:
             ),
         }
     else:
+        changed = run.get("config_snapshot_changed") or []
         config_gate = {
             "state": "failed",
-            "detail": f"configuration changed during the run: {start_hash[:16]} -> {end_hash[:16]}",
+            "detail": (
+                f"configuration changed during the run: {start_hash[:16]} -> {end_hash[:16]}"
+                + ("; changed: " + "; ".join(changed[:5]) if changed else "")
+            ),
         }
 
     return [
@@ -554,10 +570,20 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
             "no single device whose firmware and configuration could be shown unchanged."
         )
     elif mode == "external":
-        mode_note = (
-            "This run was made against one station held for the whole run in external mode, which "
-            "is the only mode in which this document speaks about a device."
-        )
+        station = (suite.get("run") or {}).get("station") or {}
+        vendor = str(station.get("vendor_name") or "").lower()
+        model = str(station.get("model") or "").lower()
+        if vendor in ("ocppconform", "referencecp") or "reference" in model:
+            mode_note = (
+                "This run was made in external mode, but the station that dialled in identifies "
+                "itself as the suite's own reference station. It proves the external path end to "
+                "end; it is not evidence about any manufacturer's charging station."
+            )
+        else:
+            mode_note = (
+                "This run was made against one station held for the whole run in external mode, "
+                "which is the only mode in which this document speaks about a device."
+            )
     else:
         mode_note = f"This run recorded no mode, so what it tested cannot be stated."
     manifest = _manifest(suite, run_dir)
