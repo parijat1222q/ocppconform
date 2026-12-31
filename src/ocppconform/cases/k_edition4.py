@@ -12,7 +12,7 @@ keeps its own case where it does not.
 from __future__ import annotations
 
 from ..case import CaseContext, case
-from ..faults import FaultSpec
+from ..faults import FaultSpec, register
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -94,6 +94,33 @@ async def run_k_04_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2025-12-03) TC_K_04_CS, steps 1 and 2: a profile set for the same chargingProfile.id replaces the one "
         "already stored, so one profile is held and it carries the later limit",
     )
+    asked = await ctx.send(
+        "GetChargingProfiles", {"requestId": 104, "chargingProfile": {"chargingProfileId": [1]}}
+    )
+    ctx.check_equal(
+        "the get is accepted",
+        asked.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_04_CS, step 4 tool validation: GetChargingProfilesResponse status Accepted",
+    )
+    await ctx.settle(0.5)
+    reported = _reports(ctx)
+    ctx.check(
+        "the station reports the profile it holds after the replacement",
+        bool(reported),
+        "no ReportChargingProfiles was sent",
+        fr="Part 6 (2025-12-03) TC_K_04_CS, step 5: the station sends a ReportChargingProfilesRequest once the request of "
+        "step 3 is accepted",
+    )
+    if reported:
+        ids = [profile.get("id") for report in reported for profile in report.get("chargingProfile") or []]
+        ctx.check(
+            "the report names the replaced profile once",
+            sorted(ids) == sorted([1]),
+            f"ids={ids}",
+            fr="Part 6 (2025-12-03) TC_K_04_CS, step 5 tool validation: the report carries chargingProfile, and the profile "
+            "it names is the one the station holds after the step before",
+        )
 
 async def run_k_05_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
@@ -246,6 +273,8 @@ async def run_k_08_cs(ctx: CaseContext) -> None:
         "the first profile is accepted",
         "the replacement is accepted",
         "the station holds one profile for that id, with the new limit",
+        "the station reports the profile it holds after the replacement",
+        "the report names the replaced profile once",
     ),
     fault=FaultSpec(
         name="profile_replace_appends_21",
@@ -1448,9 +1477,35 @@ async def run_k_60_cs(ctx: CaseContext) -> None:
         any(limit == 8.0 for _offset, limit in periods),
         f"periods={periods}",
         fr="Part 6 (2025-12-03) TC_K_60_CS, step 2: the TxProfile of step 1 is accepted, and its limit is what the "
-        "station applies. This body reads that limit through the composite schedule; the table's report path, "
-        "steps 3 to 6, is not run here yet",
+        "station applies",
     )
+    asked = await ctx.send(
+        "GetChargingProfiles", {"requestId": 1360, "chargingProfile": {"chargingProfileId": [81]}}
+    )
+    ctx.check_equal(
+        "the get is accepted",
+        asked.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_60_CS, step 4 tool validation: GetChargingProfilesResponse status Accepted",
+    )
+    await ctx.settle(0.5)
+    reported = _reports(ctx)
+    ctx.check(
+        "the station reports the transaction profile it holds",
+        bool(reported),
+        "no ReportChargingProfiles was sent",
+        fr="Part 6 (2025-12-03) TC_K_60_CS, step 5: the station sends a ReportChargingProfilesRequest once the request of "
+        "step 3 is accepted",
+    )
+    if reported:
+        ids = [profile.get("id") for report in reported for profile in report.get("chargingProfile") or []]
+        ctx.check(
+            "the report carries the transaction profile",
+            sorted(ids) == sorted([81]),
+            f"ids={ids}",
+            fr="Part 6 (2025-12-03) TC_K_60_CS, step 5 tool validation: the report carries chargingProfile, and the profile "
+            "it names is the one the station holds after the step before",
+        )
 
 
 @case(
@@ -1464,6 +1519,8 @@ async def run_k_60_cs(ctx: CaseContext) -> None:
     assertions=(
         "the TxProfile for the running transaction is accepted",
         "the composite follows the transaction profile",
+        "the station reports the transaction profile it holds",
+        "the report carries the transaction profile",
     ),
     fault=FaultSpec(
         name="tx_profile_not_applied",
@@ -1496,9 +1553,35 @@ async def run_k_03_cs(ctx: CaseContext) -> None:
         any(limit == 10.0 for _offset, limit in periods),
         f"periods={periods}",
         fr="Part 6 (2025-12-03) TC_K_03_CS, step 2: the ChargingStationMaxProfile of step 1 is accepted, and the "
-        "limit it carries is what the station applies. This body reads that limit through the composite schedule; "
-        "the table's report path, steps 3 to 6, is not run here yet",
+        "limit it carries is what the station applies",
     )
+    asked = await ctx.send(
+        "GetChargingProfiles", {"requestId": 1303, "chargingProfile": {"chargingProfileId": [91]}}
+    )
+    ctx.check_equal(
+        "the get is accepted",
+        asked.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_03_CS, step 4 tool validation: GetChargingProfilesResponse status Accepted",
+    )
+    await ctx.settle(0.5)
+    reported = _reports(ctx)
+    ctx.check(
+        "the station reports the max profile it holds",
+        bool(reported),
+        "no ReportChargingProfiles was sent",
+        fr="Part 6 (2025-12-03) TC_K_03_CS, step 5: the station sends a ReportChargingProfilesRequest once the request of "
+        "step 3 is accepted",
+    )
+    if reported:
+        ids = [profile.get("id") for report in reported for profile in report.get("chargingProfile") or []]
+        ctx.check(
+            "the report carries the max profile",
+            sorted(ids) == sorted([91]),
+            f"ids={ids}",
+            fr="Part 6 (2025-12-03) TC_K_03_CS, step 5 tool validation: the report carries chargingProfile, and the profile "
+            "it names is the one the station holds after the step before",
+        )
 
 
 @case(
@@ -1509,7 +1592,12 @@ async def run_k_03_cs(ctx: CaseContext) -> None:
     purpose="A ChargingStationMaxProfile for the whole station is accepted and caps the schedule of an EVSE.",
     requirements="",
     preconditions="no profile is installed",
-    assertions=("the max profile is accepted", "the station's schedule follows the max profile"),
+    assertions=(
+        "the max profile is accepted",
+        "the station's schedule follows the max profile",
+        "the station reports the max profile it holds",
+        "the report carries the max profile",
+    ),
     fault=FaultSpec(
         name="max_profile_not_applied",
         description="Accepts a station max profile and ignores it in the composite schedule.",
@@ -2486,3 +2574,34 @@ async def run_k_24_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2025-12-03) TC_K_24_CS, step 4 tool validation: GetChargingProfilesResponse status "
         "NoProfiles, because the clear at step 1 removed the profile from every EVSE it was set on",
     )
+
+# The three cases below gained the table's report path, so each needs a fault that breaks that
+# path and nothing else: the station answers the get and sends no report. One switch, three
+# cases, each naming the check that must catch it.
+for _report_fault in (
+    FaultSpec(
+        name="max_profile_not_reported",
+        description="Holds the ChargingStationMaxProfile, answers the get and sends no report.",
+        expected_case="TC_K_03_CS",
+        expected_check="the station reports the max profile it holds",
+        station_switch="charging_profiles_not_reported",
+        protocol="2.0.1",
+    ),
+    FaultSpec(
+        name="replaced_profile_not_reported",
+        description="Replaces the profile, answers the get and sends no report.",
+        expected_case="TC_K_04_CS",
+        expected_check="the station reports the profile it holds after the replacement",
+        station_switch="charging_profiles_not_reported",
+        protocol="2.0.1",
+    ),
+    FaultSpec(
+        name="transaction_profile_not_reported",
+        description="Holds the TxProfile, answers the get and sends no report.",
+        expected_case="TC_K_60_CS",
+        expected_check="the station reports the transaction profile it holds",
+        station_switch="charging_profiles_not_reported",
+        protocol="2.0.1",
+    ),
+):
+    register(_report_fault)
