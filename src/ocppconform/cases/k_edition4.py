@@ -64,9 +64,21 @@ async def run_k_04_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
     first = await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": _profile(limit=10.0)})
-    ctx.check_equal("the first profile is accepted", first.get("status"), "Accepted")
+    ctx.check_equal(
+        "the first profile is accepted",
+        first.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_04_CS, step 2 tool validation: the SetChargingProfileResponse for the profile of step 1 "
+        "has status Accepted",
+    )
     second = await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": _profile(limit=20.0)})
-    ctx.check_equal("the replacement is accepted", second.get("status"), "Accepted")
+    ctx.check_equal(
+        "the replacement is accepted",
+        second.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_04_CS, step 2: a second SetChargingProfileRequest carrying the same "
+        "chargingProfile.id is answered Accepted as well",
+    )
     stored = ctx.cp.charging_profiles
     limit = None
     if 1 in stored:
@@ -79,6 +91,8 @@ async def run_k_04_cs(ctx: CaseContext) -> None:
         "the station holds one profile for that id, with the new limit",
         len(stored) == 1 and limit == 20.0,
         f"profiles={list(stored)} limit={limit}",
+        fr="Part 6 (2025-12-03) TC_K_04_CS, steps 1 and 2: a profile set for the same chargingProfile.id replaces the one "
+        "already stored, so one profile is held and it carries the later limit",
     )
 
 async def run_k_05_cs(ctx: CaseContext) -> None:
@@ -625,12 +639,28 @@ async def run_k_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _install(ctx, profile_id=2, evse_id=0)
     response = await ctx.send("GetChargingProfiles", {"requestId": 110, "chargingProfile": {}})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_10_CS, step 4: the GetChargingProfilesResponse answers the request of step 3",
+    )
     await ctx.settle(0.5)
     reports = _reports(ctx)
-    ctx.check("the station reports the profiles it holds", bool(reports), "no ReportChargingProfiles was sent")
+    ctx.check(
+        "the station reports the profiles it holds",
+        bool(reports),
+        "no ReportChargingProfiles was sent",
+        fr="Part 6 (2025-12-03) TC_K_10_CS, step 5: the station sends a ReportChargingProfilesRequest",
+    )
     if reports:
-        ctx.check_equal("the report names evseId 0", reports[0].get("evseId"), 0)
+        ctx.check_equal(
+            "the report names evseId 0",
+            reports[0].get("evseId"),
+            0,
+            fr="Part 6 (2025-12-03) TC_K_10_CS, step 5 tool validation: EVSEId is the configured EVSEId, and this case "
+            "installs the profile for evseId 0, the whole station",
+        )
 
 
 @case(
@@ -1239,16 +1269,30 @@ async def run_k_06_cs(ctx: CaseContext) -> None:
         "ClearChargingProfile",
         {"chargingProfileCriteria": {"chargingProfilePurpose": "TxDefaultProfile", "stackLevel": 1}},
     )
-    ctx.check_equal("the clear is accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal(
+        "the clear is accepted",
+        cleared.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_06_CS, step 2 tool validation: the ClearChargingProfileResponse for a criteria naming both "
+        "purpose and stackLevel has status Accepted",
+    )
     response = await ctx.send(
         "GetChargingProfiles",
         {"requestId": 106, "chargingProfile": {"chargingProfilePurpose": "TxDefaultProfile", "stackLevel": 1}},
     )
-    ctx.check_equal("the later request finds nothing", response.get("status"), "NoProfiles")
+    ctx.check_equal(
+        "the later request finds nothing",
+        response.get("status"),
+        "NoProfiles",
+        fr="Part 6 (2025-12-03) TC_K_06_CS, step 4 tool validation: the GetChargingProfilesResponse for the same purpose and "
+        "stack level has status NoProfiles",
+    )
     ctx.check(
         "the profile at the other stack level is untouched",
         101 in ctx.cp.charging_profiles and 102 not in ctx.cp.charging_profiles,
         f"profiles={sorted(ctx.cp.charging_profiles)}",
+        fr="Part 6 (2025-12-03) TC_K_06_CS, step 1: the ClearChargingProfileRequest names a stackLevel as well as a purpose, so "
+        "only the profile that matches both is cleared",
     )
 
 
@@ -1283,18 +1327,37 @@ async def run_k_09_cs(ctx: CaseContext) -> None:
     evse = ctx.cp.cfg.evse_id
     await _install(ctx, profile_id=111, evse_id=evse, limit=8.0)
     before = await _composite(ctx, 300)
-    ctx.check("the schedule follows the TxDefaultProfile", any(limit == 8.0 for _o, limit in before), f"periods={before}")
+    ctx.check(
+        "the schedule follows the TxDefaultProfile",
+        any(limit == 8.0 for _o, limit in before),
+        f"periods={before}",
+        fr="Part 6 (2025-12-03) TC_K_09_CS, step 2 tool validation: the composite schedule of step 2 reflects the TxDefaultProfile "
+        "installed before it",
+    )
     cleared = await ctx.send(
         "ClearChargingProfile", {"chargingProfileCriteria": {"chargingProfilePurpose": "TxDefaultProfile"}}
     )
-    ctx.check_equal("the clear is accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal(
+        "the clear is accepted",
+        cleared.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_09_CS, step 4: the ClearChargingProfileResponse for the TxDefaultProfile purpose is Accepted",
+    )
     after = await _composite(ctx, 300)
     ctx.check(
         "the schedule falls back to the station's own limit",
         all(limit == ctx.cp.cfg.local_limit_amps for _o, limit in after),
         f"periods={after}",
+        fr="Part 6 (2025-12-03) TC_K_09_CS, step 6: with the profile cleared, the composite schedule the station reports falls "
+        "back to its own limit",
     )
-    ctx.check("the transaction is still running", ctx.cp.transaction is not None, "the transaction ended")
+    ctx.check(
+        "the transaction is still running",
+        ctx.cp.transaction is not None,
+        "the transaction ended",
+        fr="Part 6 (2025-12-03) TC_K_09_CS: clearing a charging profile is not a stop point, so the transaction the case "
+        "started before step 1 is still running at the end",
+    )
 
 
 @case(
