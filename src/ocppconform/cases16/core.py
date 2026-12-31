@@ -4388,7 +4388,13 @@ async def tc_078_cs(ctx: Case16Context) -> None:
         fr="OCTT 1.6 (2026-02) TC_078_CS, 1.6 security profile 3: the station refuses a CSMS whose certificate"
         "it cannot validate"
     )
-    events = [event for event in ctx.cp.security_events if event["type"] == "InvalidCsmsCertificate"]
+    # 1.6 names this event InvalidCentralSystemCertificate (OCTT 2026-02 table 99, and again in
+    # table 190 for the CSMS side). InvalidCsmsCertificate is the 2.0.1 spelling, and a station
+    # that speaks 1.6 is right to send the 1.6 one.
+    events = [
+        event for event in ctx.cp.security_events
+        if event["type"] == "InvalidCentralSystemCertificate"
+    ]
     ctx.check("the station records the invalid CSMS certificate as a security event", bool(events),
               f"events {[event['type'] for event in ctx.cp.security_events]}",
         fr="OCTT 1.6 (2026-02) TC_078_CS, the refusal is recorded as a security event"

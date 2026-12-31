@@ -148,6 +148,14 @@ class Transaction16:
     stopped_reason: str | None = None
 
 
+#: The SecurityEvent type 1.6 gives a CSMS certificate the station cannot trust. The 2026-02 OCTT
+#: names it in table 99 (TC_078_CS) and again in table 190 (TC_078_CSMS). InvalidCsmsCertificate is
+#: the 2.0.1 and 2.1 spelling; a station that speaks 1.6 is right to send this one, and before this
+#: the case and the station both used the 2.0.1 name, so they agreed with each other and disagreed
+#: with the document.
+INVALID_CSMS_CERTIFICATE_EVENT = "InvalidCentralSystemCertificate"
+
+
 class ReferenceChargePoint16:
     """A charge point that speaks 1.6J and can be driven step by step."""
 
@@ -225,7 +233,7 @@ class ReferenceChargePoint16:
         except ssl.SSLCertVerificationError as exc:
             # The station keeps the event even though it cannot connect: that is the point
             # of the security-event cases.
-            self.record_security_event("InvalidCsmsCertificate", str(exc))
+            self.record_security_event(INVALID_CSMS_CERTIFICATE_EVENT, str(exc))
             raise
         except ssl.SSLError as exc:
             self.record_security_event("InvalidTLSVersion", str(exc))
