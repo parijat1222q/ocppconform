@@ -1868,6 +1868,11 @@ async def tc_j_11_cs_21(ctx: CaseContext) -> None:
         expected_check='RequestStartTransactionResponse status is Accepted',
         station_switch='remote_start_with_profile_rejected',
     ),
+    # The body is the 2.0.1 case's, and it now reads the table's prerequisite (a station that does
+    # not support smart charging) before it runs. This case drives the suite's own station, so it
+    # configures that premise the same way the 2.0.1 case does; without it the shared body skips
+    # here, and a skip where a fault should be caught is a hole in the matrix, not a result.
+    configure=_TWINS['TC_K_38_CS'].configure,
 )
 async def tc_k_38_cs_21(ctx: CaseContext) -> None:
     await k_charging_profiles.tc_k_38_cs(ctx)

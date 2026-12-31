@@ -1278,6 +1278,14 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
         # stale), or the case passed (nothing it asserts depends on what the fault breaks).
         if not caught and expected is not None and expected.status in ("fail", "error"):
             miss_kind = "miswired: the case failed, but not on the check this fault declares"
+        elif not caught and expected is not None and expected.status == "skip":
+            # A skip is not a pass: the case never judged this fault at all. Calling that
+            # "the case passed" sent a reader looking for assertions that do not depend on the
+            # fault, when the truth was that the case did not run its scenario.
+            miss_kind = (
+                "undetected: the case was skipped, so it never judged this fault - read its "
+                "reason, and check whether the case can reach its own scenario at all"
+            )
         elif not caught and expected is not None:
             miss_kind = "undetected: the case passed, so nothing it asserts depends on this fault"
         else:
