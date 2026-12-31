@@ -25,7 +25,7 @@ DOC = "Part 6 (2023-06-30)"
     part6=f"{DOC} Table 189, TC_K_38_CS",
     purpose="A remote start that carries a TxProfile is accepted, authorized and reported as a remote start.",
     requirements="F01.FR.12",
-    preconditions="State is EVConnectedPreSession",
+    preconditions="State is EVConnectedPreSession; the Charging Station does NOT support Smart Charging",
     assertions=(
         "RequestStartTransactionResponse status is Accepted",
         "an AuthorizeRequest carries the remote idToken",
@@ -38,9 +38,16 @@ DOC = "Part 6 (2023-06-30)"
         expected_case="TC_K_38_CS",
         expected_check="RequestStartTransactionResponse status is Accepted",
     ),
+    # The table's prerequisite is a station that does not support smart charging, and it says
+    # nothing about configuring one. Our own station supports it, so the case configures it off;
+    # against a real device the case reads the value instead and skips when it is supported.
+    configure=lambda config: replace(
+        config, variables={("SmartChargingCtrlr", "Enabled"): "false"}
+    ),
 )
 async def tc_k_38_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await common.require_absent_capability(ctx, "SmartChargingCtrlr", "Enabled")
     await common.ev_connected_pre_session(ctx)
     response = await ctx.send(
         "RequestStartTransaction",

@@ -999,6 +999,34 @@ async def require_capability(
     return str(value)
 
 
+async def require_absent_capability(
+    ctx: CaseContext, component: str, variable: str, instance: str | None = None
+) -> None:
+    """Skip the case when the station *has* the feature the case is written about not having.
+
+    Some tables are written for a station without a feature - TC_K_38_CS is about a station that
+    does not support smart charging and must ignore a TxProfile in a remote start. Against our own
+    station the configuration hook makes that true, but against a real device it has to be read:
+    a station that supports smart charging is a station the case does not reach, and running it
+    there would report a pass about a scenario the station was never in.
+    """
+    entry: dict = {"component": {"name": component}, "variable": {"name": variable}}
+    if instance:
+        entry["variable"]["instance"] = instance
+    entry["attributeType"] = "Actual"
+    response = await ctx.send("GetVariables", {"getVariableData": [entry]})
+    results = response.get("getVariableResult") or []
+    result = results[0] if results else {}
+    value = result.get("attributeValue")
+    status = result.get("attributeStatus")
+    name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
+    if status == "Accepted" and str(value).strip().lower() in ("true", "1", "yes"):
+        raise CaseSkipped(
+            f"the station supports {name}: attributeStatus={status}, value={value!r}; this case's "
+            "prerequisite is a station that does not, so it is not the station this table is about"
+        )
+
+
 async def wait_for_tx_end(ctx: CaseContext, timeout: float = 3.0) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout

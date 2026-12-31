@@ -147,3 +147,28 @@ class RequirementCitationsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StationPrerequisiteTest(unittest.TestCase):
+    """A case whose table presumes a station without a feature has to establish that itself.
+
+    TC_K_38_CS is written for a station that does not support smart charging. Our reference
+    station does, so without the configuration hook the case passed while its own premise was
+    false - a pass about a scenario the station was never in. This holds the hook in place.
+    """
+
+    def test_k38_runs_against_a_station_without_smart_charging(self):
+        from ocppconform.cp import ChargePointConfig
+        from ocppconform.cases import find
+
+        case = find(["TC_K_38_CS"])[0]
+        self.assertIsNotNone(case.configure, "TC_K_38_CS must configure its own station")
+        configured = case.configure(ChargePointConfig())
+        self.assertEqual(configured.variables.get(("SmartChargingCtrlr", "Enabled")), "false")
+
+    def test_the_reference_station_supports_smart_charging_by_default(self):
+        # The reason the hook is needed: if this ever becomes false the hook is still correct,
+        # but the skip path below would stop being exercised anywhere.
+        from ocppconform.device_model import DeviceModel
+
+        self.assertTrue(DeviceModel().get_bool("SmartChargingCtrlr", "Enabled"))
