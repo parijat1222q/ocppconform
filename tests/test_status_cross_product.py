@@ -138,3 +138,27 @@ class StatusCrossProductTest(unittest.TestCase):
                     self.assertEqual(0, code, f"{status}: exits {code} under fail-on none")
                     code_all, _ = _trust_exit(suite, earned, "all")
                     self.assertEqual(earned, code_all, f"{status}: exits {code_all} under fail-on all")
+
+    def test_the_per_block_summary_counts_every_status(self) -> None:
+        for status in STATUSES:
+            counter = CASE_STATUSES[status].counter
+            blocks = _suite(status).blocks()
+            with self.subTest(status=status):
+                bucket = blocks["A"]
+                self.assertIn(counter, bucket, f"{status}: the block has no {counter!r} key")
+                self.assertEqual(1, bucket[counter], f"{status}: counted {bucket[counter]} times")
+                counted = sum(bucket[CASE_STATUSES[s].counter] for s in STATUSES)
+                self.assertEqual(bucket["total"], counted,
+                                 f"{status}: the block's counters add up to {counted} of {bucket['total']}")
+
+    def test_the_document_comparison_reads_every_status(self) -> None:
+        empty = {"cases": [], "run": {}, "suite": {}, "summary": {}}
+        for status in STATUSES:
+            document = _suite(status).to_dict()
+            with self.subTest(status=status):
+                added = ci.compare_documents(empty, document)
+                self.assertEqual(["TC_A_01_CS"], list(added.added),
+                                 f"{status}: a new case of this status is not reported as added")
+                same = ci.compare_documents(document, document)
+                self.assertTrue(same.ok, f"{status}: a run compared with itself is not equal: "
+                                         f"{same.regressions or same.fixes}")
