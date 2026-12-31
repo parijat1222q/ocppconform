@@ -1786,10 +1786,18 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     # TxDefaultProfile of 300 s with 6, 10, 8, 15, 8, and a TxProfile of 260 s with 8, 11, 16, 6, 12.
     # The composite takes the highest stack-level purpose in force and caps it at the max profile, so
     # its boundaries are where that result changes: 8, 10, 6, 10, 8, 10.
+    # One start instant for all three schedules. The table's offsets carry a single x, which is
+    # only true when the profiles share a start; letting each _profile() call take its own now()
+    # gave each schedule a different x, so on a loaded machine the installs drifted a second or
+    # two apart and the boundaries moved with them. That is what made this case flip between runs
+    # of the same commit (CI: TC_K_41_CS red on a dispatch run, green on the push run).
+    start = _start_schedule()
     max_profile = _profile(profile_id=121, purpose="ChargingStationMaxProfile", limit=10.0)
+    max_profile["chargingSchedule"][0]["startSchedule"] = start
     max_profile["chargingSchedule"][0]["duration"] = 86400
     await ctx.send("SetChargingProfile", {"evseId": 0, "chargingProfile": max_profile})
     default = _profile(profile_id=122, limit=6.0)
+    default["chargingSchedule"][0]["startSchedule"] = start
     default["chargingSchedule"][0]["duration"] = 300
     default["chargingSchedule"][0]["chargingSchedulePeriod"] = [
         {"startPeriod": 0, "limit": 6.0, "numberPhases": 3},
@@ -1801,6 +1809,7 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     await ctx.send("SetChargingProfile", {"evseId": evse, "chargingProfile": default})
     transaction_id = getattr(ctx.cp.transaction, "transaction_id", None)
     tx_profile = _profile(profile_id=123, purpose="TxProfile", limit=8.0, transaction_id=transaction_id)
+    tx_profile["chargingSchedule"][0]["startSchedule"] = start
     tx_profile["chargingSchedule"][0]["duration"] = 260
     tx_profile["chargingSchedule"][0]["chargingSchedulePeriod"] = [
         {"startPeriod": 0, "limit": 8.0, "numberPhases": 3},
