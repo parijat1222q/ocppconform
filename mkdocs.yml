@@ -64,6 +64,7 @@ nav:
       - Your charger on a bench: QUICKSTART-EXTERNAL.md
       - How this suite is measured: MEASURED.md
       - Composite-schedule cases: COMPOSITE-SCHEDULE-CASES.md
+      - The pre-certification report: PRECERT-REPORT-SPEC.md
       - What a bench has to do: BENCH.md
       - What a case may assume about the station: STATION-SETUP.md
       - What 1.6 external mode needs: EXTERNAL-16.md
