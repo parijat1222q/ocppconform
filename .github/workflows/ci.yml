@@ -63,6 +63,12 @@ jobs:
       # are in that state, so the rule is that the number never grows and a fix is recorded.
       - name: No check is added without the requirement it tests
         run: python scripts/citation_ratchet.py --check
+      # A body that stops before its table does is a false pass: the station is never asked to do
+      # what the table asks for, so a station that cannot do it reads green. The station steps are
+      # derived from the held Part 6 text by the same script; CI has no document, so this checks the
+      # code side and the derivation is verified wherever the text is present.
+      - name: No case body runs fewer of its table's station steps than it declares
+        run: python scripts/step_coverage.py --check
       - name: A report renders from the installed command
         run: |
           ocppconform run --case TC_A_01_CS --out reports/ci --quiet
