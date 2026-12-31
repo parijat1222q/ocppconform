@@ -491,6 +491,7 @@ def _bench_actions() -> dict[str, str]:
 def _not_tested(suite: dict) -> dict:
     classes: dict[str, list[dict]] = {
         "physical_action_unavailable": [],
+        "device_prerequisite_not_met": [],
         "edition_debt": [],
         "excluded_by_pics": [],
         "timeout": [],
@@ -505,6 +506,10 @@ def _not_tested(suite: dict) -> dict:
         case_id = case.get("id")
         if case_id in not_run:
             bucket = "excluded_by_pics"
+        elif reason.startswith("device prerequisite not met"):
+            # The table is written for a station this one is not. That is a fact about the device
+            # and belongs in the report as one, not as a harness error and not as a pass.
+            bucket = "device_prerequisite_not_met"
         elif "timeout" in reason or "timed out" in reason:
             bucket = "timeout"
         elif "lost" in reason or "did not come back" in reason:
@@ -886,6 +891,12 @@ def render_markdown(report: dict) -> str:
         for entry in entries:
             action = f" [needs: {entry['bench_action']}]" if entry.get("bench_action") else ""
             add(f"- {entry['case']}{action}: {entry['reason']}")
+        if name == "device_prerequisite_not_met":
+            add(
+                "These cases are written for a station without a capability this device reports. "
+                "They say nothing about whether the device is conformant: the requirement does not "
+                "reach it, and the answer the device gave is recorded above."
+            )
         add("")
     if not any_class:
         add("Nothing: every selected case was measured.")

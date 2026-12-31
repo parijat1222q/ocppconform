@@ -234,3 +234,27 @@ class PrecertReport(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DevicePrerequisiteSkipTest(unittest.TestCase):
+    """A device that does not meet a table's premise is a fact about the device, not a harness bug.
+
+    TC_K_38_CS is written for a station that does not support smart charging. Against a device that
+    does, the case skips carrying the station's own answer; filing that as a harness error would
+    blame the suite for a property of the device under test.
+    """
+
+    def test_a_device_prerequisite_skip_is_not_a_harness_error(self):
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "skipped": 1})
+        suite["cases"] = [{
+            "id": "TC_K_38_CS", "block": "K", "status": "skip",
+            "error": "device prerequisite not met: the station supports SmartChargingCtrlr.Enabled "
+                     "(attributeStatus=Accepted, value='true'), and this case's prerequisite is a "
+                     "station that does not, so the case is not about this device",
+        }]
+        classes = _build(suite)["S6"]["classes"]
+        self.assertEqual([c["case"] for c in classes["device_prerequisite_not_met"]], ["TC_K_38_CS"])
+        self.assertEqual(classes["harness_error"], [])
+        text = precert.render_markdown(_build(suite))
+        self.assertIn("the station supports SmartChargingCtrlr.Enabled", text)

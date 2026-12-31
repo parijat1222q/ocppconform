@@ -999,6 +999,11 @@ async def require_capability(
     return str(value)
 
 
+#: Prefix a skip carries when the device itself does not meet a table's prerequisite. It is a fact
+#: about the device, not a suite defect and not a missing rig, and the report has to say which.
+DEVICE_PREREQUISITE = "device prerequisite not met"
+
+
 async def require_absent_capability(
     ctx: CaseContext, component: str, variable: str, instance: str | None = None
 ) -> None:
@@ -1022,8 +1027,9 @@ async def require_absent_capability(
     name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
     if status == "Accepted" and str(value).strip().lower() in ("true", "1", "yes"):
         raise CaseSkipped(
-            f"the station supports {name}: attributeStatus={status}, value={value!r}; this case's "
-            "prerequisite is a station that does not, so it is not the station this table is about"
+            f"{DEVICE_PREREQUISITE}: the station supports {name} (attributeStatus={status}, "
+            f"value={value!r}), and this case's prerequisite is a station that does not, so the "
+            "case is not about this device"
         )
 
 
