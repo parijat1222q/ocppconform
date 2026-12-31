@@ -383,7 +383,10 @@ class CaseContext:
 
     # ------------------------------------------------------------------- CSMS
     async def send(self, action: str, payload: dict, *, timeout: float = 5.0) -> dict:
-        """Send a CSMS request; returns the response payload (or {} on CALLERROR)."""
+        """Send a CSMS request; returns the response payload, or on a CALLERROR
+        {"__error__": code, "__description__": description} with the refusal recorded on the
+        charge point's errors. It never raises: a case that expects a refusal asserts on
+        __error__, which is why the two i_tariff cases that assert the raise call csms.call."""
         try:
             return await self.csms.call(action, payload, timeout=timeout)
         except rpc.CallErrorResponse as exc:
