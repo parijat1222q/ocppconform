@@ -462,30 +462,16 @@ def _area(block: str | None) -> str:
 
 
 def _bench_actions() -> dict[str, str]:
-    """case id -> the bench action it needs, read from docs/BENCH.md.
+    """case id -> the bench action it needs.
 
-    The suite records that a case needs a physical action, not which one, and the action is what a
-    maker has to go and build. The table in docs/BENCH.md is the suite's own answer to that
-    question, so the report reads it rather than guessing or leaving the field blank.
+    Carried in the package rather than read from the repository: a report produced from an
+    installed package has no docs/ beside it, and the first version of this silently returned
+    nothing there - every skip lost the action a maker has to build, and only the CI suite job
+    saw it. tests/test_precert.py keeps this mapping and docs/BENCH.md in step.
     """
-    import re
+    from .bench_actions import BENCH_ACTIONS
 
-    path = Path(__file__).resolve().parent.parent.parent / "docs" / "BENCH.md"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return {}
-    mapping: dict[str, str] = {}
-    for line in text.splitlines():
-        if not line.startswith("|"):
-            continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) != 2 or cells[0] in ("Bench action", "---") or set(cells[1]) <= {"-"}:
-            continue
-        action, cases = cells
-        for case_id in re.findall(r"TC_[A-Z0-9_]+_CS", cases):
-            mapping.setdefault(case_id, action)
-    return mapping
+    return dict(BENCH_ACTIONS)
 
 
 def _not_tested(suite: dict) -> dict:

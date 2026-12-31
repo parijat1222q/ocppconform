@@ -258,3 +258,34 @@ class DevicePrerequisiteSkipTest(unittest.TestCase):
         self.assertEqual(classes["harness_error"], [])
         text = precert.render_markdown(_build(suite))
         self.assertIn("the station supports SmartChargingCtrlr.Enabled", text)
+
+
+class BenchActionsInStepTest(unittest.TestCase):
+    """The package's bench-action table and docs/BENCH.md must say the same thing.
+
+    The report used to read the repository's docs/BENCH.md at report time. From an installed
+    package there is no docs/ beside it, so every skip silently lost the action a maker has to
+    build; the source tree could not see the failure and the CI suite job could. The mapping now
+    travels with the package, and this keeps it equal to the document a bench reads.
+    """
+
+    def test_the_mapping_matches_the_document(self):
+        import pathlib
+        import re
+
+        from ocppconform.bench_actions import BENCH_ACTIONS
+
+        doc = pathlib.Path(__file__).resolve().parent.parent / "docs" / "BENCH.md"
+        if not doc.exists():  # an installed package has no docs/ beside the tests
+            self.skipTest("docs/BENCH.md is not in this tree")
+        mapping: dict[str, str] = {}
+        for line in doc.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("|"):
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) != 2 or cells[0] in ("Bench action", "---") or set(cells[1]) <= {"-"}:
+                continue
+            action, cases = cells
+            for case_id in re.findall(r"TC_[A-Z0-9_]+_CS", cases):
+                mapping[case_id] = action
+        self.assertEqual(BENCH_ACTIONS, mapping)
