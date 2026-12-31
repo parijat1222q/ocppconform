@@ -151,6 +151,7 @@ def _continuity(suite: dict) -> list[dict]:
 
     start_hash = run.get("config_snapshot_start_sha256")
     end_hash = run.get("config_snapshot_end_sha256")
+    unreadable = run.get("config_snapshot_unreadable") or []
     if not start_hash or not end_hash:
         config_gate = {
             "state": "unknown",
@@ -159,7 +160,16 @@ def _continuity(suite: dict) -> list[dict]:
                "this report cannot show that the configuration was unchanged",
         }
     elif start_hash == end_hash:
-        config_gate = {"state": "held", "detail": f"configuration hash {start_hash[:16]} unchanged"}
+        config_gate = {
+            "state": "held",
+            "detail": f"configuration hash {start_hash[:16]} unchanged over the readable set"
+            + (
+                f"; {len(unreadable)} variable(s) the station did not answer are named in S2, and "
+                "a variable a station need not support does not bear on this gate"
+                if unreadable
+                else ""
+            ),
+        }
     else:
         config_gate = {
             "state": "failed",
@@ -250,6 +260,7 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "single_continuous_run": run.get("single_continuous_run", "unknown"),
         "config_snapshot_start_sha256": run.get("config_snapshot_start_sha256", "unknown"),
         "config_snapshot_end_sha256": run.get("config_snapshot_end_sha256", "unknown"),
+        "config_snapshot_unreadable": run.get("config_snapshot_unreadable") or [],
         "interruptions": run.get("interruptions", "unknown"),
     }
     parameters = {
@@ -534,6 +545,21 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
     counts = _counts(suite)
     gates = _continuity(suite)
     verdict, why = _verdict(suite, counts, gates)
+    mode = (suite.get("run") or {}).get("mode") or "unknown"
+    if mode == "simulated":
+        mode_note = (
+            "This run was made against the suite's own reference station, not against a product. "
+            "It is a self-test of the suite: it says nothing about any manufacturer's charging "
+            "station, and PASS is unreachable in this mode by design, because a simulated run has "
+            "no single device whose firmware and configuration could be shown unchanged."
+        )
+    elif mode == "external":
+        mode_note = (
+            "This run was made against one station held for the whole run in external mode, which "
+            "is the only mode in which this document speaks about a device."
+        )
+    else:
+        mode_note = f"This run recorded no mode, so what it tested cannot be stated."
     manifest = _manifest(suite, run_dir)
     summary = suite.get("summary") or {}
     report = {
@@ -551,6 +577,8 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
             "red_by_obligation": suite.get("by_obligation") or {},
             "documents_tested_against": manifest["documents"]["part6_document"],
             "not_a_certificate": NOT_A_CERTIFICATE,
+            "mode": mode,
+            "mode_note": mode_note,
             "continuity_gates": gates,
             "why_not_certifiable": [f"{name}: {reason}" for name, reason in LAB_GAPS],
         },
@@ -588,6 +616,9 @@ def render_markdown(report: dict) -> str:
     add("")
     add(f"**Verdict: {s1['verdict']}** - {s1['verdict_reason']}.")
     add("")
+    if s1.get("mode_note"):
+        add(f"**What was tested.** {s1['mode_note']}")
+        add("")
     add("| Count | Value |")
     add("| --- | --- |")
     for key, value in s1["counts"].items():

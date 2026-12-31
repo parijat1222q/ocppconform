@@ -155,6 +155,10 @@ class SuiteResult:
     #: not change during the run; None means no snapshot was taken and the report says unknown.
     config_snapshot_start_sha256: str | None = None
     config_snapshot_end_sha256: str | None = None
+    #: Variables the station would not answer during the snapshot. Named, not hidden: a variable a
+    #: station need not support must not block a verdict, and one it must support is the case's
+    #: business rather than the gate's.
+    config_snapshot_unreadable: list[str] = field(default_factory=list)
     #: Set when the station went away and did not come back: the rest of the run cannot be
     #: read as evidence about it, so it is reported as incomplete rather than green.
     station_lost: bool = False
@@ -380,6 +384,7 @@ class SuiteResult:
             "interruptions": interruptions,
             "config_snapshot_start_sha256": getattr(self, "config_snapshot_start_sha256", None),
             "config_snapshot_end_sha256": getattr(self, "config_snapshot_end_sha256", None),
+            "config_snapshot_unreadable": list(getattr(self, "config_snapshot_unreadable", []) or []),
             "config_snapshot_note": (
                 "a simulated run creates a fresh reference station for every case, so there is no "
                 "single device whose configuration could be read at both ends of the run: this "
@@ -682,11 +687,21 @@ class SuiteRunner:
                     )
                 )
         if not rows:
-            return None
+            return None, []
+        # What the station would not answer is named rather than folded into the hash: a variable
+        # a station is not required to support must not block a verdict, and a variable it is
+        # required to support is the case's business, not this gate's.
+        unreadable = sorted(
+            {
+                _json.dumps({"component": r[0], "variable": r[1]})
+                for r in rows
+                if r[3] not in ("Accepted", "")
+            }
+        )
         digest = _hashlib.sha256()
         for row in sorted(rows):
             digest.update(("|".join(row) + "\n").encode())
-        return digest.hexdigest()
+        return digest.hexdigest(), unreadable
 
     async def run(self, cases: list[Case]) -> SuiteResult:
         # The signing key is a fact about this run, not about the process: a second run in
@@ -831,7 +846,7 @@ class SuiteRunner:
             await cp.snapshot_local_list_version()
         except Exception as exc:
             cp.errors.append(f"could not read the station's local list version at the start: {exc}")
-        snapshot_start = await self._config_snapshot(csms, cp, "start")
+        snapshot_start, unreadable_start = await self._config_snapshot(csms, cp, "start")
         results: list[CaseResult] = []
         try:
             # With an action API the rig can do what the suite cannot: a case that needs a
@@ -929,6 +944,7 @@ class SuiteRunner:
                 if on_case:
                     on_case(result)
         finally:
+            snapshot_end, _unreadable_end = await self._config_snapshot(csms, cp, "end")
             await cp.close()
             await csms.stop()
         return SuiteResult(
@@ -943,7 +959,8 @@ class SuiteRunner:
             mode="external",
             station_lost=self.station_lost,
             config_snapshot_start_sha256=snapshot_start,
-            config_snapshot_end_sha256=await self._config_snapshot(csms, cp, "end"),
+            config_snapshot_end_sha256=snapshot_end,
+            config_snapshot_unreadable=unreadable_start,
             restore_failures=list(self.restore_failures),
             authorization_fallbacks=list(self.authorization_fallback_cases),
             coverage=self._coverage(),

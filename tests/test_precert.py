@@ -115,6 +115,37 @@ class PrecertReport(unittest.TestCase):
         self.assertIn("TC_A_02_CS", placed)
         self.assertIn("edition_debt", [name for name, entries in classes.items() if entries])
 
+
+    def test_a_simulated_run_says_on_page_one_that_it_is_not_evidence(self):
+        report = _build(_suite())
+        self.assertEqual(report["S1"]["mode"], "simulated")
+        self.assertIn("reference station", report["S1"]["mode_note"])
+        self.assertIn("PASS is unreachable", report["S1"]["mode_note"])
+        text = precert.render_markdown(report)
+        self.assertIn("**What was tested.**", text)
+        self.assertLess(text.index("**What was tested.**"), text.index("| Count | Value |"))
+
+    def test_an_external_run_says_it_was_one_station_held_for_the_run(self):
+        run = dict(_suite()["run"])
+        run["mode"] = "external"
+        report = _build(_suite(run=run))
+        self.assertIn("one station held for the whole run", report["S1"]["mode_note"])
+
+    def test_the_config_gate_holds_over_the_readable_set_and_names_the_rest(self):
+        run = dict(_suite()["run"])
+        run.update({"firmware_version_at_first_boot": "1.4.2",
+                    "firmware_version_at_last_boot": "1.4.2",
+                    "single_continuous_run": True, "interruptions": 0,
+                    "config_snapshot_start_sha256": "a" * 64,
+                    "config_snapshot_end_sha256": "a" * 64,
+                    "config_snapshot_unreadable": ['{"component": {"name": "OCPPCommCtrlr"}, "variable": {"name": "X"}}']})
+        report = _build(_suite(run=run))
+        gate = [g for g in report["S1"]["continuity_gates"] if "configuration" in g["gate"]][0]
+        self.assertEqual(gate["state"], "held")
+        self.assertIn("1 variable(s)", gate["detail"])
+        self.assertEqual(report["S1"]["verdict"], "PASS")
+        self.assertEqual(len(report["S2"]["time"]["config_snapshot_unreadable"]), 1)
+
     def test_markdown_carries_the_lab_caveat_and_every_section_heading(self):
         text = precert.render_markdown(_build(_suite()))
         for number in range(1, 11):
