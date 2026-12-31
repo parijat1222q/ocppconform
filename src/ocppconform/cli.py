@@ -1272,6 +1272,16 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
         caught = bool(expected) and expected.status in ("fail", "error") and any(
             spec.expected_check in check_name for check_name in failed_checks
         )
+        # A miss has two shapes and they are fixed differently, so the matrix names which one it
+        # is instead of leaving it to be worked out: the case failed somewhere other than the
+        # check this fault declares (the fault fired and the case bit, so the declaration is
+        # stale), or the case passed (nothing it asserts depends on what the fault breaks).
+        if not caught and expected is not None and expected.status in ("fail", "error"):
+            miss_kind = "miswired: the case failed, but not on the check this fault declares"
+        elif not caught and expected is not None:
+            miss_kind = "undetected: the case passed, so nothing it asserts depends on this fault"
+        else:
+            miss_kind = "undetected: the case did not run at all"
         collateral = [
             c.case.id for c in result.cases if c.status != "pass" and c.case.id != spec.expected_case
         ]
@@ -1282,12 +1292,15 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
                 "expected_case": spec.expected_case,
                 "expected_check": spec.expected_check,
                 "caught": caught,
+            "miss_kind": None if caught else miss_kind,
                 "expected_case_status": expected.status if expected else None,
                 "failed_checks": failed_checks,
                 "collateral_failures": collateral,
             }
         )
         mark = "caught" if caught else "MISSED"
+        if not caught:
+            print(f"        {miss_kind}")
         print(f"{mark:7s} {name:28s} expected {spec.expected_case}: {spec.expected_check}")
         if not caught:
             print(f"        status={expected.status if expected else 'missing'} failed={failed_checks}")
