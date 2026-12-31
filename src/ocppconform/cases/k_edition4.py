@@ -1786,12 +1786,16 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     # TxDefaultProfile of 300 s with 6, 10, 8, 15, 8, and a TxProfile of 260 s with 8, 11, 16, 6, 12.
     # The composite takes the highest stack-level purpose in force and caps it at the max profile, so
     # its boundaries are where that result changes: 8, 10, 6, 10, 8, 10.
-    # One start instant for all three schedules. The table's offsets carry a single x, which is
-    # only true when the profiles share a start; letting each _profile() call take its own now()
-    # gave each schedule a different x, so on a loaded machine the installs drifted a second or
-    # two apart and the boundaries moved with them. That is what made this case flip between runs
-    # of the same commit (CI: TC_K_41_CS red on a dispatch run, green on the push run).
-    start = _start_schedule()
+    # One start instant for all three schedules, and it is the case's own clock that says how much
+    # of it has already passed. The table writes its offsets as "(50 - x)", "(200 - x)" and so on,
+    # where x is the time between the schedule start and the GetCompositeSchedule request; the
+    # station reports the periods in the composite's own time base, so x has to be measured, not
+    # assumed. _start_schedule() truncates to the minute, which made x anything from 0 to 59 s
+    # depending on when the run happened to reach this case - the flapping gate: TC_K_41_CS red on
+    # a dispatch run and green on the push run of the same commit. This case takes its own start
+    # instant, to the second, and subtracts the measured x below.
+    start_dt = datetime.now(timezone.utc).replace(microsecond=0)
+    start = start_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     max_profile = _profile(profile_id=121, purpose="ChargingStationMaxProfile", limit=10.0)
     max_profile["chargingSchedule"][0]["startSchedule"] = start
     max_profile["chargingSchedule"][0]["duration"] = 86400
@@ -1819,15 +1823,33 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
         {"startPeriod": 240, "limit": 12.0, "numberPhases": 3},
     ]
     await ctx.send("SetChargingProfile", {"evseId": evse, "chargingProfile": tx_profile})
+    # x: how much of the schedule has already run when the composite is asked for.
+    x = max(0.0, (datetime.now(timezone.utc) - start_dt).total_seconds())
     composite = await _composite(ctx, 400)
     starts = [offset for offset, _limit in composite]
     limits = [limit for _offset, limit in composite]
-    # The table fixes the limit at each of its offsets, not the number of periods: a station may
-    # split a period in two without changing the limit, and that is not a defect. x moves every
-    # offset equally, so the comparison is made on offsets relative to the first.
-    expected_offsets = [0, 50, 200, 240, 260, 300]
-    expected_limits = [8.0, 10.0, 6.0, 10.0, 8.0, 10.0]
-    base_offset = starts[0] if starts else 0
+    # The table fixes the limit over each span, not the number of periods: a station may split a
+    # period in two without changing the limit, and that is not a defect. Each span is sampled at
+    # its midpoint, moved back by the measured x, so the sample never sits on a boundary that a
+    # second of round-trip time could move either way.
+    spans = [
+        (0, 50, 8.0),      # TxProfile 8, before its first change
+        (50, 140, 10.0),   # TxProfile 11, capped at the max profile's 10
+        (140, 200, 10.0),  # TxProfile 16, capped at 10
+        (200, 240, 6.0),   # TxProfile 6
+        (240, 260, 10.0),  # TxProfile 12, capped at 10
+        (260, 300, 8.0),   # TxDefaultProfile 8 once the TxProfile's 260 s have run out
+        (300, 400, 10.0),  # only the max profile is left
+    ]
+    expected_offsets = []
+    expected_limits = []
+    for span_start, span_end, limit in spans:
+        middle = (span_start + span_end) / 2.0 - x
+        if middle < 0:
+            continue
+        expected_offsets.append(round(middle))
+        expected_limits.append(limit)
+    base_offset = 0
     got_at = []
     for offset in expected_offsets:
         value = None
@@ -1838,7 +1860,7 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     ctx.check(
         "the composite follows the stack of profiles and the max profile cap",
         got_at == expected_limits,
-        f"periods={composite} limits at {expected_offsets} = {got_at} expected {expected_limits}",
+        f"x={x:.1f}s periods={composite} limits at {expected_offsets} = {got_at} expected {expected_limits}",
         fr="Part 6 (2025-12-03) TC_K_41_CS, step 2 tool validation: startPeriod 0 limit 8 (TxProfile), "
         "(50 - x) limit 10 (ChargingStationMaxProfile), (200 - x) limit 6 (TxProfile), (240 - x) limit 10 "
         "(ChargingStationMaxProfile), (260 - x) limit 8 (TxDefaultProfile), (300 - x) limit 10 "
