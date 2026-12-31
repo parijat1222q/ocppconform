@@ -18,7 +18,7 @@ async def _profiles_of_purpose(
     ctx: CaseContext, request_id: int, evse_id: int, purpose: str
 ) -> tuple[dict, list[dict]]:
     """The answer to a profile request and the profiles the station reported for it."""
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "GetChargingProfiles",
         {"requestId": request_id, "evseId": evse_id, "chargingProfile": {"chargingProfilePurpose": purpose}},
     )
@@ -540,7 +540,7 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
             f"NotifyEVChargingSchedule count={len(schedules)}",
             fr="Part 6 (2.1) TC_Q_107_CS, TC_Q_107: the station hands the charging only schedule to the EV"
         )
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "NotifyAllowedEnergyTransfer", {"transactionId": common.running_transaction(ctx).transaction_id, "allowedEnergyTransfer": ["DC", "DC_BPT"]}
     )
     ctx.check_equal(
@@ -639,7 +639,7 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
     multiplier = float(ctx.cp.cfg.external_setpoint_multiplier)
     first_setpoint = round(8.0 * multiplier, 3)
     first_moment = datetime.now(timezone.utc)
-    answer = await ctx.csms.call(
+    answer = await ctx.send(
         "SetChargingProfile",
         {
             "evseId": 0,
@@ -692,7 +692,7 @@ async def tc_q_117_cs_21(ctx: CaseContext) -> None:
     await ctx.settle(3.5)
     update_moment = datetime.now(timezone.utc)
     second_setpoint = round(6.0 * multiplier, 3)
-    update = await ctx.csms.call(
+    update = await ctx.send(
         "UpdateDynamicSchedule", {"chargingProfileId": 123, "scheduleUpdate": {"setpoint": second_setpoint}}
     )
     ctx.check_equal("TC_Q_117: the pushed setpoint is accepted", update.get("status"), "Accepted",
@@ -791,11 +791,11 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
         ],
     }
     for profile, label in ((base, "the profile underneath"), (frequency, "the frequency-support profile")):
-        answer = await ctx.csms.call("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
+        answer = await ctx.send("SetChargingProfile", {"evseId": evse_id, "chargingProfile": profile})
         ctx.check_equal(f"TC_Q_118: {label} is accepted", answer.get("status"), "Accepted",
             fr="Part 6 (2.1) TC_Q_118_CS, the profile is accepted"
         )
-    first = await ctx.csms.call(
+    first = await ctx.send(
         "GetCompositeSchedule", {"evseId": evse_id, "duration": 20, "chargingRateUnit": "W"}
     )
     first_period = ((first.get("schedule") or {}).get("chargingSchedulePeriod") or [{}])[0]
@@ -808,7 +808,7 @@ async def tc_q_118_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 (2.1) TC_Q_118_CS, TC_Q_118: the composite schedule follows the setpoint while the dynamic schedule lasts"
     )
     await ctx.settle(35.0)
-    second = await ctx.csms.call(
+    second = await ctx.send(
         "GetCompositeSchedule", {"evseId": evse_id, "duration": 20, "chargingRateUnit": "W"}
     )
     second_period = ((second.get("schedule") or {}).get("chargingSchedulePeriod") or [{}])[0]

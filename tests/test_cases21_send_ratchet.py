@@ -24,9 +24,9 @@ CASES21 = ROOT / "src" / "ocppconform" / "cases21"
 
 #: Every direct ``ctx.csms.call(`` in cases21 still to convert, and the ones that must stay.
 #: Set at 90 (i_tariff 39, c_settlement 19, s_battery 12, q_external_control 7, q_bpt 7,
-#: n_diagnostics 6). i_tariff is converted apart from the two below, and c_settlement, s_battery
-#: and q_external_control are converted whole, so 15 remain: q_bpt 7, n_diagnostics 6, and the
-#: two i_tariff cases that assert on the raised CALLERROR.
+#: n_diagnostics 6). i_tariff is converted apart from the two below, and c_settlement, s_battery,
+#: q_external_control and q_bpt are converted whole, so 8 remain: n_diagnostics 6, and the two
+#: i_tariff cases that assert on the raised CALLERROR.
 ALLOWED: dict[tuple[str, str, str], int] = {
     # These two stay: the case's own assertion is that the station REFUSES with a CALLERROR
     # ("the tariff is refused with a call error"), so the raise is the outcome under test and
@@ -38,12 +38,6 @@ ALLOWED: dict[tuple[str, str, str], int] = {
     ("n_diagnostics.py", "tc_n_106_cs_21", "SetMonitoringBase"): 1,
     ("n_diagnostics.py", "tc_n_106_cs_21", "SetVariableMonitoring"): 1,
     ("n_diagnostics.py", "tc_n_109_cs_21", "AdjustPeriodicEventStream"): 1,
-    ("q_bpt.py", "_profiles_of_purpose", "GetChargingProfiles"): 1,
-    ("q_bpt.py", "tc_q_107_cs_21", "NotifyAllowedEnergyTransfer"): 1,
-    ("q_bpt.py", "tc_q_117_cs_21", "SetChargingProfile"): 1,
-    ("q_bpt.py", "tc_q_117_cs_21", "UpdateDynamicSchedule"): 1,
-    ("q_bpt.py", "tc_q_118_cs_21", "GetCompositeSchedule"): 2,
-    ("q_bpt.py", "tc_q_118_cs_21", "SetChargingProfile"): 1,
 }
 
 
@@ -89,4 +83,4 @@ class DirectCsmsCallRatchetTest(unittest.TestCase):
     def test_the_allowlist_is_the_whole_number(self) -> None:
         # The count is the point of the ratchet: it can only go down, and it goes down in the same
         # commit as the conversions that lower it.
-        self.assertEqual(15, sum(ALLOWED.values()))
+        self.assertEqual(8, sum(ALLOWED.values()))
