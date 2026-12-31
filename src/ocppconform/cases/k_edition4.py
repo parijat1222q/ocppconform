@@ -372,14 +372,30 @@ async def run_k_39_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
     response = await ctx.send("GetCompositeSchedule", {"evseId": 0, "duration": 300})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_39_CS, step 2 tool validation: GetCompositeScheduleResponse status Accepted",
+    )
     schedule = response.get("schedule") or {}
-    ctx.check_equal("the schedule is for evseId 0", schedule.get("evseId"), 0)
-    ctx.check_equal("the schedule lasts the requested 300 seconds", schedule.get("duration"), 300)
+    ctx.check_equal(
+        "the schedule is for evseId 0",
+        schedule.get("evseId"),
+        0,
+        fr="Part 6 (2025-12-03) TC_K_39_CS, step 2 tool validation: evseId 0, the evseId the request of step 1 named",
+    )
+    ctx.check_equal(
+        "the schedule lasts the requested 300 seconds",
+        schedule.get("duration"),
+        300,
+        fr="Part 6 (2025-12-03) TC_K_39_CS, step 2 tool validation: duration is 300",
+    )
     ctx.check(
         "the schedule starts at period 0",
         [period.get("startPeriod") for period in schedule.get("chargingSchedulePeriod") or []] == [0],
         f"periods={schedule.get('chargingSchedulePeriod')}",
+        fr="Part 6 (2025-12-03) TC_K_39_CS, step 2 tool validation: startPeriod 0",
     )
 
 
@@ -473,9 +489,20 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
     ]
     for profile in (base, higher):
         response = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-        ctx.check_equal("each profile is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(
+            "each profile is accepted",
+            response.get("status"),
+            "Accepted",
+            fr="Part 6 (2025-12-03) TC_K_40_CS, step 2 tool validation: the composite is built from a profile at "
+            "stackLevel 1 and one at stackLevel 0, which the case sets before step 1",
+        )
     response = await ctx.send("GetCompositeSchedule", {"evseId": 1, "duration": 350})
-    ctx.check_equal("the composite request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the composite request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_40_CS, step 2 tool validation: GetCompositeScheduleResponse status Accepted",
+    )
     schedule = response.get("schedule") or {}
     periods = schedule.get("chargingSchedulePeriod") or []
     got = [(period.get("startPeriod"), period.get("limit")) for period in periods]
@@ -494,6 +521,8 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
         "the composite takes the lowest limit that applies at each step",
         ok,
         f"periods={got} expected={expected} shift={shift}s",
+        fr="Part 6 (2025-12-03) TC_K_40_CS, step 2 tool validation: startPeriod 0 limit 7, (100 - x) limit 9 and "
+        "(150 - x) limit 8 * <limit multiplier>, the lowest limit that applies at each step of the two profiles",
     )
 
 
