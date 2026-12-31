@@ -128,7 +128,9 @@ def main(argv: list[str]) -> int:
         return 2
     problems = check(report, part6_editions.EXPECTED_FAILURES, part6_editions.NOT_YET_ENCODED)
     for problem in problems:
-        print(f"part6-edition4 gate: {problem}")
+        # stderr keeps the contract this gate has always had: the problems, one per line, on the
+        # error stream. The annotation below is added to stdout on top of it, never instead of it.
+        print(f"part6-edition4 gate: {problem}", file=sys.stderr)
     if problems:
         _emit(problems)
         print(f"part6-edition4 gate: {len(problems)} case(s) broke the rule", file=sys.stderr)
