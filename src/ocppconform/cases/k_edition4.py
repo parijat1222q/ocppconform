@@ -1440,7 +1440,7 @@ async def tc_k_34_cs(ctx: CaseContext) -> None:
 async def run_k_42_cs(ctx: CaseContext) -> None:
     """The case body, shared with the 2.1 list."""
     await common.booted(ctx)
-    response = await ctx.send("GetCompositeSchedule", {"evseId": 1, "duration": 300, "chargingRateUnit": "W"})
+    response = await ctx.send("GetCompositeSchedule", {"evseId": 0, "duration": 300, "chargingRateUnit": "W"})
     ctx.check_equal(
         "a rate unit the station does not declare is rejected",
         response.get("status"),
