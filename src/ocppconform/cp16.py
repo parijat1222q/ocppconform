@@ -19,7 +19,7 @@ import ssl
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import rpc, tls, ws
+from . import rpc, tls, ws, x509
 from .faults import Faults
 
 OCPP16_SUBPROTOCOL = "ocpp1.6"
@@ -735,6 +735,25 @@ class ReferenceChargePoint16:
     def record_security_event(self, event_type: str, info: str = "") -> None:
         self.security_events.append({"type": event_type, "info": info})
 
+    async def security_event(self, event_type: str, info: str = "") -> None:
+        """Record a security event and tell the CSMS about it.
+
+        1.6 has SecurityEventNotification in its security extension: the OCTT's TC_077_CS step 7
+        and TC_078_CS step 10 both require the station to send it. This station recorded events
+        and never sent one, and the case that covered the invalid-certificate event asserted the
+        absence as if 1.6 had no such message - which is the opposite of its own table.
+        """
+        if self.faults.on("security_event_not_sent"):
+            return
+        self.record_security_event(event_type, info)
+        payload: dict[str, Any] = {"type": event_type, "timestamp": _timestamp()}
+        if info:
+            payload["techInfo"] = info[:255]
+        try:
+            await self.call("SecurityEventNotification", payload)
+        except Exception:  # noqa: BLE001 - a notification that cannot be sent is not this case's subject
+            pass
+
     async def get_log(self, log_type: str = "SecurityLog") -> list[dict[str, Any]]:
         """The 1.6 log upload sequence: Idle, Uploading, Uploaded."""
         sent = [await self.call("LogStatusNotification", {"status": "Idle", "requestId": 1})]
@@ -1440,6 +1459,22 @@ class ReferenceChargePoint16:
         self.inbound.append({"action": call.action, "payload": payload})
         chain = str(payload.get("certificateChain", ""))
         if not chain and not self.faults.on("accept_empty_certificate_chain"):
+            return {"status": "Rejected"}
+        # TC_077_CS step 5 sends a CertificateSigned.req carrying an invalid certificate and its
+        # tool validation is step 6 Rejected plus step 7 a SecurityEventNotification.req of type
+        # InvalidChargePointCertificate. A chain that is not a certificate at all is invalid by
+        # any reading; a chain that parses but does not chain to an installed root is a separate
+        # question and is not decided here.
+        try:
+            parsed = x509.certificates_in(chain) if chain else []
+        except x509.X509Error:
+            # A block that is not even base64 is the same answer as one that is not a
+            # certificate: the station cannot accept it.
+            parsed = []
+        if chain and not parsed:
+            await self.security_event(
+                "InvalidChargePointCertificate", "the signed certificate could not be parsed"
+            )
             return {"status": "Rejected"}
         self.certificates["ChargingStationCertificate"] = chain
         return {"status": "Accepted"}

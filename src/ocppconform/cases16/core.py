@@ -4258,35 +4258,53 @@ async def tc_073_cs(ctx: Case16Context) -> None:
     id="TC_077_CS",
     title="Invalid ChargePointCertificate Security Event",
     section="2.24.1",
-    purpose="An invalid charge point certificate is recorded as a security event.",
-    requirements="1.6 security profile 3, security events",
-    preconditions="the station is asked to use a certificate it cannot validate",
+    purpose=(
+        "A signed certificate the station cannot accept is refused, and the station tells the CSMS "
+        "with a SecurityEventNotification of type InvalidChargePointCertificate."
+    ),
+    requirements="1.6 security extension, CertificateSigned, SecurityEventNotification",
+    preconditions="the CSMS signs the station's request with an invalid certificate",
     assertions=(
-        "the station records the security event",
-        "the station sends no message for it, because 1.6 has none",
+        "the station refuses the invalid signed certificate",
+        "the station sends SecurityEventNotification with type InvalidChargePointCertificate",
     ),
     fault=FaultSpec(
-        name="security_event_not_recorded",
-        description="Does not record a security event it should keep.",
+        name="security_event_not_sent",
+        description="Refuses the invalid certificate and tells the CSMS nothing about it.",
         expected_case="TC_077_CS",
-        expected_check="the station records the security event",
+        expected_check="the station sends SecurityEventNotification with type InvalidChargePointCertificate",
+    ),
+    notes=(
+        "Steps 5 to 7 of the OCTT 2026-02 table 98 are what this case runs: the CSMS sends a "
+        "CertificateSigned.req with an invalid certificate, the station answers Rejected, and it "
+        "sends the security event. Steps 1 to 4 - ExtendedTriggerMessage(SignChargePointCertificate), "
+        "the station's SignCertificate.req and the CSMS's answer - need a station that can generate "
+        "a key pair and a CSR, which the reference station cannot do without a crypto dependency. "
+        "The case says so rather than manufacturing the evidence: it used to call the station's own "
+        "record_security_event() and assert that the list it had just written to was not empty."
     ),
 )
 async def tc_077_cs(ctx: Case16Context) -> None:
     await ctx.cp.boot()
-    if not ctx.cp.faults.on("security_event_not_recorded"):
-        ctx.cp.record_security_event("InvalidChargePointCertificate", "certificate not valid")
-    await ctx.settle(0.05)
-    ctx.check("the station records the security event", bool(ctx.cp.security_events),
-              f"events {ctx.cp.security_events}",
-        fr="OCTT 1.6 (2026-02) TC_077_CS, 1.6 security profile 3: the station records the security event it"
-        "detects"
+    # A certificate that is not a certificate. The document's step 5 says <An invalid certificate>;
+    # this is the invalid kind no station can accept, and the station's answer to it is the subject.
+    invalid = "-----BEGIN CERTIFICATE-----\nnot a certificate\n-----END CERTIFICATE-----\n"
+    answer = await ctx.send("CertificateSigned", {"certificateChain": invalid})
+    ctx.check_equal(
+        "the station refuses the invalid signed certificate", answer.get("status"), "Rejected",
+        fr="OCTT 1.6 (2026-02) TC_077_CS, step 6 tool validation: CertificateSigned.conf status is Rejected"
     )
-    sent_security = [call for call in ctx.cp.calls if call["action"] == "SecurityEvent"]
-    ctx.check("the station sends no message for it, because 1.6 has none", not sent_security,
-              f"{len(sent_security)} SecurityEvent message(s)",
-        fr="OCTT 1.6 (2026-02) TC_077_CS, 1.6 has no SecurityEventNotification, so the event is recorded and not"
-        "sent"
+    await ctx.settle(0.1)
+    events = [
+        call["payload"] for call in ctx.cp_calls("SecurityEventNotification")
+        if (call.get("payload") or {}).get("type") == "InvalidChargePointCertificate"
+    ]
+    ctx.check(
+        "the station sends SecurityEventNotification with type InvalidChargePointCertificate",
+        bool(events),
+        f"types {[(call.get('payload') or {}).get('type') for call in ctx.cp_calls('SecurityEventNotification')]}",
+        fr="OCTT 1.6 (2026-02) TC_077_CS, step 7 tool validation: SecurityEventNotification.req type is "
+        "InvalidChargePointCertificate"
     )
 
 
