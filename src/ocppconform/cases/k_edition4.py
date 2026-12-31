@@ -555,16 +555,43 @@ async def run_k_01_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _install(ctx, profile_id=1, evse_id=1)
     response = await ctx.send("GetChargingProfiles", {"requestId": 101, "chargingProfile": {}})
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_01_CS, step 4: the GetChargingProfilesResponse answers the request of step 3",
+    )
     await ctx.settle(0.5)
     reports = _reports(ctx)
-    ctx.check("the station reports the profiles it holds", bool(reports), "no ReportChargingProfiles was sent")
+    ctx.check(
+        "the station reports the profiles it holds",
+        bool(reports),
+        "no ReportChargingProfiles was sent",
+        fr="Part 6 (2025-12-03) TC_K_01_CS, step 5: the station sends a ReportChargingProfilesRequest for the profiles "
+        "it holds",
+    )
     if reports:
         reported = reports[0]
-        ctx.check_equal("the report carries the request id", reported.get("requestId"), 101)
-        ctx.check_equal("the report names the EVSE", reported.get("evseId"), 1)
+        ctx.check_equal(
+            "the report carries the request id",
+            reported.get("requestId"),
+            101,
+            fr="Part 6 (2025-12-03) TC_K_01_CS, step 5: the report carries the requestId of the GetChargingProfilesRequest",
+        )
+        ctx.check_equal(
+            "the report names the EVSE",
+            reported.get("evseId"),
+            1,
+            fr="Part 6 (2025-12-03) TC_K_01_CS, step 5: the report names the evseId the profile was installed for",
+        )
         ids = [profile.get("id") for profile in reported.get("chargingProfile") or []]
-        ctx.check("the report carries the installed profile", ids == [1], f"ids={ids}")
+        ctx.check(
+            "the report carries the installed profile",
+            ids == [1],
+            f"ids={ids}",
+            fr="Part 6 (2025-12-03) TC_K_01_CS, steps 1 and 5: the TxDefaultProfile installed for the EVSE at step 1 is "
+            "the one the report names",
+        )
 
 
 @case(
@@ -1512,7 +1539,12 @@ async def run_k_53_cs(ctx: CaseContext) -> None:
     await common.ev_connected_pre_session(ctx)
     await _authorized_15118(ctx)
     response = await ctx.cp.notify_ev_charging_needs()
-    ctx.check_equal("K53: the CSMS accepts the charging needs", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "K53: the CSMS accepts the charging needs",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 3: the NotifyEVChargingNeedsResponse answers with status Accepted",
+    )
     needs_calls = ctx.cp_calls("NotifyEVChargingNeeds")
     needs = (needs_calls[-1].payload or {}) if needs_calls else {}
     ctx.check_schema("NotifyEVChargingNeedsRequest", needs, label="K53: the NotifyEVChargingNeedsRequest matches the 2.0.1 schema")
@@ -1521,20 +1553,35 @@ async def run_k_53_cs(ctx: CaseContext) -> None:
         "K53: the charging needs name AC or DC parameters",
         bool(charging_needs.get("acChargingParameters") or charging_needs.get("dcChargingParameters")),
         f"chargingNeeds={charging_needs}",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 2 tool validation: one of acChargingParameters or dcChargingParameters "
+        "is present and the other may be omitted",
     )
     transaction = ctx.cp.transaction
-    ctx.check("K53: the transaction is running", transaction is not None, "no transaction")
+    ctx.check(
+        "K53: the transaction is running",
+        transaction is not None,
+        "no transaction",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 1 tool validation: the Authorized15118 TransactionEventRequest carries "
+        "triggerReason Authorized, so a transaction exists for the profile to apply to",
+    )
     if transaction is None:
         return
     profile = _tx_profile(transaction_id=transaction.transaction_id, limit=96.0)
     reply = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": profile})
-    ctx.check_equal("K53: SetChargingProfileResponse status is Accepted", reply.get("status"), "Accepted")
+    ctx.check_equal(
+        "K53: SetChargingProfileResponse status is Accepted",
+        reply.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 5 tool validation: status must be Accepted",
+    )
     await ctx.settle(0.8)
     schedules = ctx.cp_calls("NotifyEVChargingSchedule")
     ctx.check(
         "K53: a NotifyEVChargingScheduleRequest follows the charging profile",
         bool(schedules),
         f"NotifyEVChargingScheduleRequests={[f.payload for f in schedules]}",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 6: the station sends the schedule it derived to the CSMS in a "
+        "NotifyEVChargingScheduleRequest",
     )
     if schedules:
         schedule = schedules[-1].payload or {}
@@ -1549,13 +1596,21 @@ async def run_k_53_cs(ctx: CaseContext) -> None:
             "K53: the schedule the EV is given stays within the limit the CSMS set",
             bool(limits) and all(limit is not None and limit <= 96.0 for limit in limits),
             f"limits={limits}",
+            fr="Part 6 (2025-12-03) TC_K_53_CS, step 6 tool validation: the chargingSchedule is within the bounds of the "
+            "schedule the CSMS sent at step 4",
         )
     event = common.last_tx_event(ctx)
-    ctx.check_equal("K53: the transaction reports ChargingStateChanged", event.get("triggerReason"), "ChargingStateChanged")
+    ctx.check_equal(
+        "K53: the transaction reports ChargingStateChanged",
+        event.get("triggerReason"),
+        "ChargingStateChanged",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 8 tool validation: triggerReason must be ChargingStateChanged",
+    )
     ctx.check_equal(
         "K53: the transaction reports chargingState Charging",
         (event.get("transactionInfo") or {}).get("chargingState"),
         "Charging",
+        fr="Part 6 (2025-12-03) TC_K_53_CS, step 8 tool validation: transactionInfo.chargingState must be Charging",
     )
 
 
