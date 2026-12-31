@@ -6,14 +6,21 @@ a reader would otherwise have to take on trust: does each of them still catch th
 to catch?
 
 Measured 1 January 2027 against the reference station in this repository with every CSMS request
-refused with `NotSupported`, 539 cases from `runner21.register_all()`. The sweep's whole result was
-122 error, 279 fail, 102 pass, 35 skip, 1 station_lost.
+refused with `NotSupported`, all 580 cases from `runner21.register_all()`. The sweep's whole result
+was 131 error, 305 fail, 108 pass, 35 skip, 1 station_lost. Every one of the 131 errors is the
+sweep's own 5 s cap - 111 with the bare sentence and 20 that now name the budget the case declared -
+so they are cut-off cases, not verdicts, and the page does not count them as anything else.
+
+The same instrument against a station that answers NOTHING (`MODE=inert`: it boots and then ignores
+every request and sends nothing) reports 580 cases: 0 pass, 0 skip, 397 fail, 168 error (all the
+same 5 s cap), 15 station_lost. Not one case goes green on a station that does nothing, which is the
+false-pass measure and the reason the 108 above can be read as real verdicts.
 
 ## The method
 
 A case that passes on a refusing station proves nothing by itself: the question is whether it would
 still pass with its own defect present. So each of the 102 was run again, refusal still in place,
-with every fault the 2.1 catalogue declares for it planted on the station: 103 faults over the 102
+with every fault the 2.1 catalogue declares for it planted on the station: 109 faults over the 108
 cases, 40 s per-case cap so an offline case can reach its checks. A case that goes red with its
 fault planted is doing its job and the refusal is irrelevant to it. A case that stays green with its
 fault planted measures nothing, whatever its body appears to assert.
@@ -24,7 +31,7 @@ fault planted and no refusal at all.
 
 ## The result
 
-- **99 of the 102 go red with their own fault planted**, with the refusal still on.
+- **105 of the 108 go red with their own fault planted**, with the refusal still on.
 - **All 100 red runs failed on the check the fault declares.** Not one went red for an incidental
   reason.
 - **The other 3** - `TC_I_103_CS`, `TC_I_112_CS`, `TC_K_15_CS` - pass every fault while the refusal
@@ -32,7 +39,7 @@ fault planted and no refusal at all.
   on exactly the check the catalogue names: `TC_I_103: the tariff is refused with a call error`,
   `TC_I_112: the clear is refused with a call error`, `K15: the call is answered with a CALLERROR
   NotSupported`.
-- **So 102 of 102 catch their declared fault.** None of the 102 measures nothing, and the 102 green
+- **So 108 of 108 catch their declared fault.** None of them measures nothing, and the 108 green
   lines in the refusing sweep are not false passes.
 
 ## A trap in measuring this
@@ -54,6 +61,12 @@ Select the fault by protocol, and give a case long enough to make its verdict.
 
 | Case | 2.1 faults planted | Caught | Note |
 | --- | --- | --- | --- |
+| `TC_J_01_CS` | 1 | 1 of 1 | |
+| `TC_J_02_CS` | 1 | 1 of 1 | |
+| `TC_J_03_CS` | 1 | 1 of 1 | |
+| `TC_J_07_CS` | 1 | 1 of 1 | |
+| `TC_J_09_CS` | 1 | 1 of 1 | |
+| `TC_J_10_CS` | 1 | 1 of 1 | |
 
 | `TC_A_01_CS` | 1 | 1 of 1 |  |
 | `TC_A_04_CS` | 1 | 1 of 1 |  |
@@ -160,9 +173,9 @@ Select the fault by protocol, and give a case long enough to make its verdict.
 
 ## What this does and does not establish
 
-It establishes that none of the 102 is an empty green line: each one fails when the defect it exists
+It establishes that none of the 108 is an empty green line: each one fails when the defect it exists
 to catch is put in front of it, and fails on the check it says it measures.
 
-It does not establish that the 102 assert anything about a station's answers to CSMS requests - they
+It does not establish that the 108 assert anything about a station's answers to CSMS requests - they
 mostly cannot, since 100 of them send no CSMS request of their own. What it shows is that their
 verdicts are real verdicts about the behaviour they name.
