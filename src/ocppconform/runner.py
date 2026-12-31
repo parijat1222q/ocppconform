@@ -150,6 +150,11 @@ class SuiteResult:
     firmware_image: dict | None = None
     #: Cases the declaration left out, with the capability each needs.
     not_run: list[dict] = field(default_factory=list)
+    #: SHA-256 of the station's whole device model, taken before the first case and after the
+    #: last. Equal hashes are the evidence the OCA procedure asks for that the configuration did
+    #: not change during the run; None means no snapshot was taken and the report says unknown.
+    config_snapshot_start_sha256: str | None = None
+    config_snapshot_end_sha256: str | None = None
     #: Set when the station went away and did not come back: the rest of the run cannot be
     #: read as evidence about it, so it is reported as incomplete rather than green.
     station_lost: bool = False
@@ -341,6 +346,49 @@ class SuiteResult:
             )
         return block
 
+    def continuity(self) -> dict:
+        """The three facts the OCA procedure asks a run to be able to show.
+
+        One continuous run without interruptions, a firmware version that is identical at the
+        first and the last boot, and a configuration that did not change. The first two are
+        facts this run already holds in its frames; the third needs a device-model snapshot at
+        both ends, which a run that did not take one must report as unknown rather than assume.
+        """
+        boots: list[dict] = []
+        for case in self.cases:
+            for frame in case.frames:
+                if frame.action == "BootNotification" and frame.direction == "cp->csms":
+                    boots.append(frame.payload or {})
+        first = boots[0] if boots else {}
+        last = boots[-1] if boots else {}
+        station = (last.get("chargingStation") or {}) if isinstance(last.get("chargingStation"), dict) else {}
+        if not station and isinstance(first.get("chargingStation"), dict):
+            station = first.get("chargingStation") or {}
+        interruptions = len(self.restore_failures) + (1 if self.station_lost else 0)
+        return {
+            "firmware_version_at_first_boot": (first.get("chargingStation") or {}).get("firmwareVersion")
+            or first.get("firmwareVersion"),
+            "firmware_version_at_last_boot": (last.get("chargingStation") or {}).get("firmwareVersion")
+            or last.get("firmwareVersion"),
+            "station": {
+                "vendor_name": station.get("vendorName"),
+                "model": station.get("model"),
+                "serial_number": station.get("serialNumber"),
+                "boots": len(boots),
+            },
+            "single_continuous_run": not self.station_lost and not self.restore_failures,
+            "interruptions": interruptions,
+            "config_snapshot_start_sha256": getattr(self, "config_snapshot_start_sha256", None),
+            "config_snapshot_end_sha256": getattr(self, "config_snapshot_end_sha256", None),
+            "config_snapshot_note": (
+                "the run asked the station for its whole device model with "
+                "GetBaseReport(FullInventory) before the first case and after the last, and "
+                "recorded a hash of the answer whenever the station gave one. No hash here means "
+                "the station did not answer that request, so this run cannot show that its "
+                "configuration was unchanged - not that it changed"
+            ),
+        }
+
     def to_dict(self) -> dict:
         obligation_map = self.obligation_map()
         return {
@@ -367,6 +415,10 @@ class SuiteResult:
                 "case_packs": _loaded_packs(),
                 "python": sys.version.split()[0],
                 "platform": platform.platform(),
+                # The continuity facts a pre-certification report has to show, recorded here
+                # rather than derived later so a report cannot invent them.
+                **{k: v for k, v in self.continuity().items() if k != "station"},
+                "station": self.continuity()["station"],
             },
             "verdict": self.verdict,
             "summary": self.summary,
@@ -562,6 +614,59 @@ class SuiteRunner:
             self.part6_document = part6_document(self.part6_edition)
         self.schemas = SchemaStore(self.schema_directory)
 
+    async def _config_snapshot(self, csms, cp, label: str) -> str | None:
+        """A hash of the station's whole device model, asked for with GetBaseReport.
+
+        The OCA procedure wants the run to show that the configuration did not change. OCPP has
+        one message that reads the whole model: GetBaseReport with FullInventory, answered by a
+        stream of NotifyReport. The hash is over the sorted (component, variable, attribute,
+        value) tuples, so two sweeps that report the same model in a different order hash the
+        same, and any changed value hashes differently. Returns None when the station did not
+        answer, which the report shows as unknown rather than as unchanged.
+        """
+        import hashlib as _hashlib
+        import json as _json
+
+        before = len(csms.calls)
+        request_id = 90000 + (0 if label == "start" else 1)
+        try:
+            answer = await csms.call(
+                "GetBaseReport", {"requestId": request_id, "reportBase": "FullInventory"}, timeout=20.0
+            )
+        except Exception:  # noqa: BLE001
+            return None
+        if (answer or {}).get("status") != "Accepted":
+            return None
+        entries: list[tuple[str, str, str, str]] = []
+        deadline = time.monotonic() + 25.0
+        seen = 0
+        while time.monotonic() < deadline:
+            await asyncio.sleep(0.3)
+            reports = [
+                call.payload or {}
+                for call in csms.calls[before:]
+                if call.action == "NotifyReport"
+            ]
+            for report in reports:
+                for entry in report.get("reportData") or []:
+                    component = entry.get("component") or {}
+                    variable = entry.get("variable") or {}
+                    component_key = _json.dumps(component, sort_keys=True)
+                    variable_key = _json.dumps(variable, sort_keys=True)
+                    attribute = entry.get("variableAttribute") or [{}]
+                    value = (attribute[0] or {}).get("value")
+                    entries.append((component_key, variable_key, str(entry.get("attributeType") or "Actual"),
+                                    "" if value is None else str(value)))
+            if len(entries) == seen and reports and not any(r.get("tbc") for r in reports):
+                break
+            seen = len(entries)
+        if not entries:
+            return None
+        digest = _hashlib.sha256()
+        for row in sorted(entries):
+            digest.update(("|".join(row) + "\n").encode())
+        return digest.hexdigest()
+
     async def run(self, cases: list[Case]) -> SuiteResult:
         # The signing key is a fact about this run, not about the process: a second run in
         # the same process must not inherit the first one's records.
@@ -705,6 +810,7 @@ class SuiteRunner:
             await cp.snapshot_local_list_version()
         except Exception as exc:
             cp.errors.append(f"could not read the station's local list version at the start: {exc}")
+        snapshot_start = await self._config_snapshot(csms, cp, "start")
         results: list[CaseResult] = []
         try:
             # With an action API the rig can do what the suite cannot: a case that needs a
@@ -815,6 +921,8 @@ class SuiteRunner:
             case_timeout_s=self.case_timeout,
             mode="external",
             station_lost=self.station_lost,
+            config_snapshot_start_sha256=snapshot_start,
+            config_snapshot_end_sha256=await self._config_snapshot(csms, cp, "end"),
             restore_failures=list(self.restore_failures),
             authorization_fallbacks=list(self.authorization_fallback_cases),
             coverage=self._coverage(),
