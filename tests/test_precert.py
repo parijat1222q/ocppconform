@@ -170,6 +170,61 @@ class PrecertReport(unittest.TestCase):
         self.assertIn("reference station", report["S1"]["verdict_reason"])
         self.assertIn("cannot report PASS", report["S1"]["mode_note"])
 
+
+    def test_a_skip_names_the_bench_action_it_needed(self):
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "skipped": 1})
+        suite["cases"] = [{"id": "TC_E_112_CS", "block": "E", "status": "skip",
+                           "error": "needs a physical action at the charge point",
+                           "needs_physical_action": True}]
+        report = _build(suite)
+        entry = report["S6"]["classes"]["physical_action_unavailable"][0]
+        self.assertEqual(entry["bench_action"], "cut and restore power to the station")
+        self.assertEqual(report["S6"]["bench_actions"]["cut and restore power to the station"], 1)
+        text = precert.render_markdown(report)
+        self.assertIn("needs: cut and restore power to the station", text)
+        self.assertIn("no action API", text)
+
+    def test_the_matrix_says_it_is_evidence_about_the_suite(self):
+        text = precert.render_markdown(_build(_suite()))
+        self.assertIn("evidence about the suite, not about the device under test", text)
+
+    def test_a_matrix_from_another_commit_is_refused(self):
+        import json as _json
+        import tempfile as _tempfile
+
+        run = dict(_suite()["run"])
+        run["tool_commit"] = "a" * 40
+        suite = _suite(run=run)
+        with _tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "suite.json"
+            path.write_text(_json.dumps(suite), encoding="utf-8")
+            matrix = Path(tmp) / "fault-matrix.json"
+            matrix.write_text(_json.dumps({"commit": "b" * 40, "run_id": "1",
+                                           "faults": [{"fault": "f", "caught": True}]}), encoding="utf-8")
+            report = precert.build(Path(tmp), fault_matrix=matrix)
+        self.assertEqual(report["S7"]["rows"], [])
+        self.assertIn("not attached", report["S7"]["provenance"]["refused"])
+        self.assertIn("not attached", precert.render_markdown(report))
+
+    def test_a_matrix_from_the_same_commit_is_attached_with_its_provenance(self):
+        import json as _json
+        import tempfile as _tempfile
+
+        run = dict(_suite()["run"])
+        run["tool_commit"] = "c" * 40
+        suite = _suite(run=run)
+        with _tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "suite.json"
+            path.write_text(_json.dumps(suite), encoding="utf-8")
+            matrix = Path(tmp) / "fault-matrix.json"
+            matrix.write_text(_json.dumps({"commit": "c" * 40, "run_id": "42",
+                                           "faults": [{"fault": "f", "caught": True}]}), encoding="utf-8")
+            report = precert.build(Path(tmp), fault_matrix=matrix)
+        self.assertEqual(len(report["S7"]["rows"]), 1)
+        self.assertEqual(report["S7"]["provenance"]["run_id"], "42")
+        self.assertIsNone(report["S7"]["provenance"]["refused"])
+
     def test_markdown_carries_the_lab_caveat_and_every_section_heading(self):
         text = precert.render_markdown(_build(_suite()))
         for number in range(1, 11):

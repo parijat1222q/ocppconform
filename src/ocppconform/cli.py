@@ -1306,12 +1306,18 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
             print(f"        status={expected.status if expected else 'missing'} failed={failed_checks}")
 
     caught_count = sum(1 for row in rows if row["caught"])
+    from .declaration import _commit as _suite_commit
+
     matrix = {
         "suite": {
             "name": "ocppconform",
             "version": __version__,
             "ocpp_version": getattr(args, "protocol", "2.0.1"),
         },
+        # Where this matrix came from, so a report can refuse one produced at another commit:
+        # an appendix from a different build proves nothing about the suite that wrote the report.
+        "commit": _suite_commit(),
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
         "summary": {"total": len(rows), "caught": caught_count, "missed": len(rows) - caught_count},
         "faults": rows,
     }

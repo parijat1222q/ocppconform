@@ -153,11 +153,23 @@ def _continuity(suite: dict) -> list[dict]:
     end_hash = run.get("config_snapshot_end_sha256")
     unreadable = run.get("config_snapshot_unreadable") or []
     if not start_hash or not end_hash:
+        counts = run.get("config_snapshot_counts") or {}
+        taken = (
+            f" (the first snapshot was taken {counts['after_boot_s']}s after the station was up, "
+            f"and it answered {counts.get('start') or 0} variable(s))"
+            if counts.get("after_boot_s") is not None
+            else ""
+        )
+        refused = (
+            f"; variables it refused: {', '.join(unreadable[:5])}"
+            if unreadable
+            else ""
+        )
         config_gate = {
             "state": "unknown",
-            "detail": run.get("config_snapshot_note")
+            "detail": (run.get("config_snapshot_note")
             or "no device-model snapshot was taken at the start and the end of the run, so "
-               "this report cannot show that the configuration was unchanged",
+               "this report cannot show that the configuration was unchanged") + taken + refused,
         }
     elif (run.get("config_snapshot_counts") or {}).get("start") != (run.get("config_snapshot_counts") or {}).get("end"):
         counts = run.get("config_snapshot_counts") or {}
@@ -449,6 +461,33 @@ def _area(block: str | None) -> str:
     return BLOCK_ADVICE.get(block or "", "unknown")
 
 
+def _bench_actions() -> dict[str, str]:
+    """case id -> the bench action it needs, read from docs/BENCH.md.
+
+    The suite records that a case needs a physical action, not which one, and the action is what a
+    maker has to go and build. The table in docs/BENCH.md is the suite's own answer to that
+    question, so the report reads it rather than guessing or leaving the field blank.
+    """
+    import re
+
+    path = Path(__file__).resolve().parent.parent.parent / "docs" / "BENCH.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    mapping: dict[str, str] = {}
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 2 or cells[0] in ("Bench action", "---") or set(cells[1]) <= {"-"}:
+            continue
+        action, cases = cells
+        for case_id in re.findall(r"TC_[A-Z0-9_]+_CS", cases):
+            mapping.setdefault(case_id, action)
+    return mapping
+
+
 def _not_tested(suite: dict) -> dict:
     classes: dict[str, list[dict]] = {
         "physical_action_unavailable": [],
@@ -476,17 +515,36 @@ def _not_tested(suite: dict) -> dict:
             bucket = "physical_action_unavailable"
         else:
             bucket = "harness_error"
-        classes[bucket].append({"case": case_id, "reason": case.get("error") or "no reason recorded"})
+        classes[bucket].append({
+            "case": case_id,
+            "reason": case.get("error") or "no reason recorded",
+            "bench_action": _bench_actions().get(case_id),
+        })
     total = sum(len(v) for v in classes.values())
     counts = _counts(suite)
     selected = counts["total"] - len(not_run)
+    actions: dict[str, int] = {}
+    for entries in classes.values():
+        for entry in entries:
+            if entry.get("bench_action"):
+                actions[entry["bench_action"]] = actions.get(entry["bench_action"], 0) + 1
+    action_api = ((suite.get("run") or {}).get("action_api")) or None
     return {
         "header": f"{total} of {selected} selected cases were not measured. A case that did not run is untested, not passed.",
         "classes": classes,
+        "bench_actions": actions,
+        "action_api": action_api,
     }
 
 
-def _fault_matrix(run_dir: Path, given: Path | None) -> dict:
+MATRIX_IS_ABOUT_THE_SUITE = (
+    "The fault matrix is run against the suite's own reference station with faults injected into "
+    "its code, one switch per fault. It measures whether these cases can detect a broken station. "
+    "It is evidence about the suite, not about the device under test."
+)
+
+
+def _fault_matrix(run_dir: Path, given: Path | None, run_commit: str | None = None) -> dict:
     candidates = []
     if given is not None:
         candidates.append(given)
@@ -499,15 +557,41 @@ def _fault_matrix(run_dir: Path, given: Path | None) -> dict:
                 continue
             rows = matrix.get("faults") or matrix.get("rows") or []
             caught = [row for row in rows if row.get("caught")]
+            matrix_commit = matrix.get("commit")
+            provenance = {
+                "commit": matrix_commit,
+                "run_id": matrix.get("run_id"),
+                "refused": None,
+            }
+            if matrix_commit and run_commit and matrix_commit != run_commit:
+                # An appendix from another head proves nothing about the suite that produced this
+                # report, so it is not attached at all.
+                provenance["refused"] = (
+                    f"not attached: the matrix was produced at commit {matrix_commit[:12]} and this "
+                    f"run at {run_commit[:12]}, so it says nothing about the suite that produced "
+                    "this report"
+                )
+                rows, caught = [], []
+            elif not matrix_commit:
+                provenance["refused"] = (
+                    "attached, but the matrix file records no commit, so this report cannot show it "
+                    "came from the same suite build"
+                )
             return {
                 "source": str(path),
                 "rows": rows,
+                "caught": len(caught),
                 "summary": f"{len(caught)} of {len(rows)} faults were caught by the case that owns them",
+                "about": MATRIX_IS_ABOUT_THE_SUITE,
+                "provenance": provenance,
                 "empty": None if rows else "the fault matrix file holds no fault rows",
             }
     return {
         "source": None,
         "rows": [],
+        "caught": 0,
+        "about": MATRIX_IS_ABOUT_THE_SUITE,
+        "provenance": {"commit": None, "run_id": None, "refused": None},
         "summary": "no fault matrix",
         "empty": "this run did not carry a fault-matrix file: the matrix is a separate dispatch, "
                  "and without it this report cannot show that the suite was able to fail on the "
@@ -634,7 +718,9 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
         "S4": {"cases": _case_rows(suite)},
         "S5": _defects(suite),
         "S6": _not_tested(suite),
-        "S7": _fault_matrix(run_dir, Path(fault_matrix) if fault_matrix else None),
+        "S7": _fault_matrix(
+            run_dir, Path(fault_matrix) if fault_matrix else None, (suite.get("run") or {}).get("tool_commit")
+        ),
         "S8": _performance(suite),
         "S9": {"gaps": [{"item": name, "why_the_suite_cannot": reason} for name, reason in LAB_GAPS]},
         "S10": _reproduction(run_dir, manifest),
@@ -775,6 +861,21 @@ def render_markdown(report: dict) -> str:
     add("")
     add(report["S6"]["header"])
     add("")
+    if report["S6"].get("bench_actions"):
+        add("Bench actions these cases needed, by action:")
+        add("")
+        for action, count in sorted(report["S6"]["bench_actions"].items()):
+            add(f"- {action}: {count} case(s)")
+        add("")
+        if report["S6"].get("action_api"):
+            add(
+                "This run had an action API at "
+                f"{report['S6']['action_api']}, so a case needing one of those actions ran where the "
+                "rig answered it; the cases below skipped because it did not."
+            )
+        else:
+            add("This run had no action API, so every case needing a bench action skipped.")
+        add("")
     any_class = False
     for name, entries in report["S6"]["classes"].items():
         if not entries:
@@ -783,7 +884,8 @@ def render_markdown(report: dict) -> str:
         add(f"**{name}** ({len(entries)})")
         add("")
         for entry in entries:
-            add(f"- {entry['case']}: {entry['reason']}")
+            action = f" [needs: {entry['bench_action']}]" if entry.get("bench_action") else ""
+            add(f"- {entry['case']}{action}: {entry['reason']}")
         add("")
     if not any_class:
         add("Nothing: every selected case was measured.")
@@ -791,7 +893,16 @@ def render_markdown(report: dict) -> str:
     add("## S7. Fault matrix")
     add("")
     matrix = report["S7"]
+    add(f"**What this is.** {matrix['about']}")
+    add("")
     add(matrix["summary"] + (f" (from `{matrix['source']}`)" if matrix.get("source") else "") + ".")
+    provenance = matrix.get("provenance") or {}
+    if provenance.get("commit") or provenance.get("run_id"):
+        add("")
+        add(f"Produced at commit {str(provenance.get('commit'))[:12]}, run {provenance.get('run_id')}.")
+    if provenance.get("refused"):
+        add("")
+        add(f"**{provenance['refused']}**")
     if matrix["empty"]:
         add("")
         add(f"Nothing: {matrix['empty']}.")

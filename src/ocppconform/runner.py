@@ -45,6 +45,20 @@ class _SetupFailed(Exception):
 PART6_DOCUMENT = "OCPP 2.0.1 Part 6 - Test Cases, Core & Advanced Security, FINAL, 2023-06-30"
 
 
+def _tool_commit() -> str | None:
+    """The commit this suite was built from, or None when it is not a checkout."""
+    import subprocess
+
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=str(Path(__file__).resolve().parents[2]),
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return completed.stdout.strip() or None if completed.returncode == 0 else None
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -435,6 +449,9 @@ class SuiteResult:
                 "case_packs": _loaded_packs(),
                 "python": sys.version.split()[0],
                 "platform": platform.platform(),
+                # The commit this suite was built from, when it is a checkout. The report needs it
+                # to refuse a fault matrix produced at a different build.
+                "tool_commit": _tool_commit(),
                 # The continuity facts a pre-certification report has to show, recorded here
                 # rather than derived later so a report cannot invent them.
                 **{k: v for k, v in self.continuity().items() if k != "station"},
