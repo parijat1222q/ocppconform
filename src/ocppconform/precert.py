@@ -104,6 +104,9 @@ def _counts(suite: dict) -> dict:
         "failed": summary.get("failed", 0),
         "errors": summary.get("errors", 0),
         "skipped": summary.get("skipped", 0),
+        # Cases the run never reached because the station went away. Not errors and not skips:
+        # the device was never asked, so nothing about it was measured.
+        "not_run": summary.get("not_run", 0),
     }
 
 
@@ -220,6 +223,11 @@ def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
     if "failed" in states:
         named = "; ".join(g["gate"] for g in gates if g["state"] == "failed")
         return "INCONCLUSIVE", f"the run was green but broke a continuity requirement: {named}"
+    if counts.get("not_run"):
+        return (
+            "INCONCLUSIVE",
+            f"the station stopped answering and {counts['not_run']} case(s) were never run",
+        )
     if counts["skipped"]:
         return "INCONCLUSIVE", f"{counts['skipped']} selected case(s) were not measured"
     if "unknown" in states:

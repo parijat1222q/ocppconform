@@ -265,6 +265,7 @@ class SuiteResult:
             "failed": statuses.count("fail"),
             "errors": statuses.count("error"),
             "skipped": statuses.count("skip"),
+            "not_run": statuses.count("not_run"),
             "checks": len(checks),
             "checks_failed": sum(1 for check in checks if not check.ok),
         }
@@ -549,6 +550,18 @@ def _budget_error(case: Case, cp, budget: float) -> str:
     return error
 
 
+def _last_station_message(csms) -> str | None:
+    """The last frame the station sent, in a form a reader can act on."""
+    frames = getattr(getattr(csms, "trace", None), "frames", None) or []
+    for frame in reversed(frames):
+        if getattr(frame, "direction", "in") != "in":
+            continue
+        action = getattr(frame, "action", None)
+        if action:
+            return f"its last message was {action}"
+    return None
+
+
 async def _station_still_there(cp, csms, *, timeout: float = 2.0) -> bool:
     """Whether the station is on the wire, with a moment for one that is reconnecting.
 
@@ -632,6 +645,10 @@ class SuiteRunner:
         #: be read as evidence about it, so the remaining cases are errors, not skips, and
         #: the run reports it rather than looking green.
         self.station_lost = False
+        #: The last case that produced a verdict before the station went away, and the last
+        #: message the station sent, so the report can say where the run stopped and on what.
+        self.station_last_heard_case: str | None = None
+        self.station_last_message: str | None = None
         self.restore_failures: list[str] = []
         #: Cases whose authorization question was answered from the connection's last
         #: AuthorizeRequest because the rig does not report the station's own state.
@@ -978,8 +995,11 @@ class SuiteRunner:
                     if self.station_lost:
                         # Already written off: waiting 90 seconds per remaining case would turn
                         # a dead station into a two-hour run.
-                        result = CaseResult(case=case, status="error", duration_s=0.0, checks=[],
-                                            error=_STATION_LOST)
+                        # Not an error, not a skip and not a failure: the run stopped before it
+                        # reached this case. A reader can tell "your device did this" from "we
+                        # never asked your device", and a report over a dead station says which.
+                        result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[],
+                                            error=self._station_lost_reason())
                         results.append(result)
                         if on_case:
                             on_case(result)
@@ -993,8 +1013,8 @@ class SuiteRunner:
                             # station stopped existing, and a run that carries on marking cases
                             # skipped ends green over a station that was not there.
                             self.station_lost = True
-                            result = CaseResult(case=case, status="error", duration_s=0.0,
-                                                checks=[], error=_STATION_LOST)
+                            result = CaseResult(case=case, status="not_run", duration_s=0.0,
+                                                checks=[], error=self._station_lost_reason())
                             results.append(result)
                             if on_case:
                                 on_case(result)
@@ -1007,6 +1027,9 @@ class SuiteRunner:
                         # state, because the rig does not report that state. Named per case so
                         # the run can say which verdicts were reached on the weaker reading.
                         self.authorization_fallback_cases.append(case.id)
+                    if result.status not in ("not_run",):
+                        self.station_last_heard_case = case.id
+                        self.station_last_message = _last_station_message(csms)
                     if _station_gone(csms):
                         # A case can be the thing that takes the station away: a Reset, a
                         # reboot, a dropped socket. Wait for it to come back here, so the
@@ -1270,6 +1293,20 @@ class SuiteRunner:
         if not self.payload_sweep or case.skips_payload_check:
             return
         check_payloads(ctx, case.id.lower())
+
+    def _station_lost_reason(self) -> str:
+        """What a case the run never reached says about why.
+
+        Not an error, not a skip: the station went away and the run stopped asking. Naming the
+        case that was last answered and the station's last message is what a reader needs to tell
+        a device that died from a suite that gave up.
+        """
+        reason = _STATION_LOST
+        if self.station_last_heard_case:
+            reason += f". The station was last heard from during {self.station_last_heard_case}"
+            if self.station_last_message:
+                reason += f", where {self.station_last_message}"
+        return reason + ". This case was not run."
 
     def _case_timeout(self, case: Case) -> float:
         """The budget for one case.
