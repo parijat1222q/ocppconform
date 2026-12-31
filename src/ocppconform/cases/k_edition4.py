@@ -1123,16 +1123,35 @@ async def run_k_34_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     installed = _profile(profile_id=71, purpose="TxDefaultProfile", limit=16.0)
     response = await ctx.send("SetChargingProfile", {"evseId": 1, "chargingProfile": installed})
-    ctx.check_equal("the CSMS profile is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the CSMS profile is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_34_CS, step 1: the GetChargingProfilesRequest names "
+        "chargingProfile.chargingLimitSource <Configured chargingLimitSource>; the case installs a CSMS-owned "
+        "profile first, so the filter of step 1 has a profile of another source to leave out",
+    )
     local_id = await ctx.cp.apply_local_generation(10.0)
     response = await ctx.send(
         "GetChargingProfiles",
         {"requestId": 134, "chargingProfile": {"chargingLimitSource": ["EMS"]}},
     )
-    ctx.check_equal("the request is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the request is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_34_CS, step 2 tool validation: GetChargingProfilesResponse status Accepted",
+    )
     await ctx.settle(0.6)
     ids = [profile.get("id") for report in _reports(ctx) for profile in report.get("chargingProfile") or []]
-    ctx.check("only the profile from that source is reported", ids == [local_id], f"ids={ids} expected {local_id}")
+    ctx.check(
+        "only the profile from that source is reported",
+        ids == [local_id],
+        f"ids={ids} expected {local_id}",
+        fr="Part 6 (2025-12-03) TC_K_34_CS, step 3 tool validation: the ReportChargingProfilesRequest carries "
+        "chargingProfile <ChargingProfile>, and step 6 tool validation: a request for the other "
+        "chargingLimitSource answers NoProfiles",
+    )
 
 
 @case(
@@ -1443,14 +1462,27 @@ async def run_k_37_cs(ctx: CaseContext) -> None:
             "chargingProfile": profile,
         },
     )
-    ctx.check_equal("the remote start is accepted", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the remote start is accepted",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_37_CS, step 2 tool validation: RequestStartTransactionResponse status Accepted",
+    )
     await ctx.settle(0.5)
-    ctx.check("a transaction starts", ctx.cp.transaction is not None, "no transaction")
+    ctx.check(
+        "a transaction starts",
+        ctx.cp.transaction is not None,
+        "no transaction",
+        fr="Part 6 (2025-12-03) TC_K_37_CS, step 3: the station sends an AuthorizeRequest for the idToken of "
+        "step 1, and step 5: the station sends a TransactionEventRequest that starts the transaction",
+    )
     events = ctx.payloads("TransactionEvent")
     ctx.check(
         "the started event says RemoteStart",
         any(event.get("eventType") == "Started" and event.get("triggerReason") == "RemoteStart" for event in events),
         f"triggerReasons={[e.get('triggerReason') for e in events]}",
+        fr="Part 6 (2025-12-03) TC_K_37_CS, step 5 tool validation: TransactionEventRequest triggerReason must be "
+        "RemoteStart and transactionInfo.remoteStartId must be present",
     )
 
 
@@ -1521,13 +1553,36 @@ async def run_k_28_cs(ctx: CaseContext) -> None:
     profile["chargingSchedule"][0]["duration"] = 400
     profile["chargingSchedule"][0]["startSchedule"] = _past(5)
     response = await ctx.send("SetChargingProfile", {"evseId": evse, "chargingProfile": profile})
-    ctx.check_equal("the profile is accepted while the transaction runs", response.get("status"), "Accepted")
+    ctx.check_equal(
+        "the profile is accepted while the transaction runs",
+        response.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_28_CS, step 2 tool validation: SetChargingProfileResponse status Accepted "
+        "for a TxDefaultProfile with chargingProfileKind Absolute, duration 400 and a startSchedule in the past",
+    )
     composite = await ctx.send("GetCompositeSchedule", {"evseId": evse, "duration": 300})
-    ctx.check_equal("the composite request is accepted", composite.get("status"), "Accepted")
+    ctx.check_equal(
+        "the composite request is accepted",
+        composite.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_28_CS, step 4 tool validation: GetCompositeScheduleResponse status Accepted",
+    )
     schedule = composite.get("schedule") or {}
     periods = [(period.get("startPeriod"), period.get("limit")) for period in schedule.get("chargingSchedulePeriod") or []]
-    ctx.check_equal("the schedule lasts the requested 300 seconds", schedule.get("duration"), 300)
-    ctx.check("the running transaction follows the new profile", periods == [(0, 6.0)], f"periods={periods}")
+    ctx.check_equal(
+        "the schedule lasts the requested 300 seconds",
+        schedule.get("duration"),
+        300,
+        fr="Part 6 (2025-12-03) TC_K_28_CS, step 4 tool validation: ChargingSchedule duration 300, the duration "
+        "the request of step 3 asked for",
+    )
+    ctx.check(
+        "the running transaction follows the new profile",
+        periods == [(0, 6.0)],
+        f"periods={periods}",
+        fr="Part 6 (2025-12-03) TC_K_28_CS, step 4 tool validation: the returned ChargingSchedule has "
+        "startPeriod 0 and limit 6 * <limit multiplier>, the profile the station accepted at step 1",
+    )
 
 
 @case(
@@ -2054,12 +2109,24 @@ async def run_k_24_cs(ctx: CaseContext) -> None:
                 ),
             },
         )
-        ctx.check_equal(f"K24: the profile for EVSE {evse_id} is accepted", response.get("status"), "Accepted")
+        ctx.check_equal(
+            f"K24: the profile for EVSE {evse_id} is accepted",
+            response.get("status"),
+            "Accepted",
+            fr="Part 6 (2025-12-03) TC_K_24_CS, step 1: the SetChargingProfileRequest names "
+            "chargingProfilePurpose <Configured chargingProfilePurpose> and stackLevel <Configured stackLevel>, "
+            "and step 2 answers Accepted; the case sets that profile on each EVSE so the clear has two to remove",
+        )
     cleared = await ctx.send(
         "ClearChargingProfile",
         {"chargingProfileCriteria": {"chargingProfilePurpose": "TxDefaultProfile", "stackLevel": 3}},
     )
-    ctx.check_equal("K24: ClearChargingProfile is Accepted", cleared.get("status"), "Accepted")
+    ctx.check_equal(
+        "K24: ClearChargingProfile is Accepted",
+        cleared.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_24_CS, step 2 tool validation: ClearChargingProfileResponse status Accepted",
+    )
     report = await ctx.send(
         "GetChargingProfiles",
         {
@@ -2067,4 +2134,10 @@ async def run_k_24_cs(ctx: CaseContext) -> None:
             "chargingProfile": {"chargingProfilePurpose": "TxDefaultProfile", "stackLevel": 3},
         },
     )
-    ctx.check_equal("K24: GetChargingProfiles reports NoProfiles", report.get("status"), "NoProfiles")
+    ctx.check_equal(
+        "K24: GetChargingProfiles reports NoProfiles",
+        report.get("status"),
+        "NoProfiles",
+        fr="Part 6 (2025-12-03) TC_K_24_CS, step 4 tool validation: GetChargingProfilesResponse status "
+        "NoProfiles, because the clear at step 1 removed the profile from every EVSE it was set on",
+    )
