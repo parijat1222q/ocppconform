@@ -1090,14 +1090,14 @@ async def tc_k_105_cs_21(ctx: CaseContext) -> None:
         "K105: the report carries the request id of the request",
         10501 in request_ids,
         f"requestIds={request_ids}",
-        fr="Part 6 TC_K_105_CS, step 8 tool validation (requestId is the one from the "
+        fr="Part 6 TC_K_105_CS, step 6 tool validation (requestId is the one from the "
         "GetChargingProfilesRequest in step 4)",
     )
     ctx.check(
         "K105: the report names EVSE 0",
         0 in evse_ids,
         f"evseIds={evse_ids}",
-        fr="Part 6 TC_K_105_CS, step 8 tool validation (EVSEId is 0)",
+        fr="Part 6 TC_K_105_CS, step 6 tool validation (EVSEId is 0)",
     )
     profiles = [
         profile for item in reports for profile in (item.get("chargingProfile") or [])
@@ -1116,7 +1116,7 @@ async def tc_k_105_cs_21(ctx: CaseContext) -> None:
             for profile in profiles
         ),
         f"profiles={profiles}",
-        fr="Part 6 TC_K_105_CS, step 8 tool validation (the same profile is reported as sent in step 1)",
+        fr="Part 6 TC_K_105_CS, step 6 tool validation (the same profile is reported as sent in step 1)",
     )
     check_station_payloads(ctx, "tc_k_105_cs_21")
 
@@ -1986,13 +1986,13 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: priority charging for an unknown transaction is rejected as a transaction not found",
         unknown.get("status"),
         "Rejected",
-        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (an unknown transactionId is rejected)",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingResponse (an unknown transactionId is rejected)",
     )
     ctx.check_equal(
         "K118: the refusal names the missing transaction",
         (unknown.get("statusInfo") or {}).get("reasonCode"),
         "TxNotFound",
-        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (statusInfo.reasonCode TxNotFound)",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingResponse (statusInfo.reasonCode TxNotFound)",
     )
     without_profile = await ctx.send(
         "UsePriorityCharging", {"transactionId": transaction_id, "activate": True}
@@ -2001,7 +2001,7 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: a transaction without a priority profile has no profile to switch to",
         without_profile.get("status"),
         "NoProfile",
-        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (no priority profile installed gives "
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingResponse (no priority profile installed gives "
         "NoProfile)",
     )
     profile = await ctx.send(
@@ -2032,7 +2032,7 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: priority charging for the running transaction is accepted",
         on.get("status"),
         "Accepted",
-        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest (a running transaction with a priority "
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingResponse (a running transaction with a priority "
         "profile is accepted)",
     )
     await ctx.settle(0.3)
@@ -2050,7 +2050,7 @@ async def tc_k_118_cs_21(ctx: CaseContext) -> None:
         "K118: turning it off again is accepted",
         off.get("status"),
         "Accepted",
-        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingRequest with activate false (status Accepted)",
+        fr="Part 6 TC_K_118_CS, tool validation on the UsePriorityChargingResponse with activate false (status Accepted)",
     )
     await ctx.settle(0.3)
     notifications = [frame.payload or {} for frame in ctx.cp_calls("NotifyPriorityCharging")]
@@ -2125,8 +2125,8 @@ async def tc_k_119_cs_21(ctx: CaseContext) -> None:
         "K119: without a priority profile the station tells the driver it cannot do it",
         accepted is False and bool(ctx.cp.driver_display.get("message")),
         f"accepted={accepted} display={ctx.cp.driver_display}",
-        fr="Part 6 TC_K_119_CS, tool validation on the UsePriorityChargingRequest (no priority profile installed gives "
-        "NoProfile) and the driver is told why",
+        fr="Part 6 TC_K_119_CS, step 3 tool validation on the NotifyPriorityChargingRequest (the station reports "
+        "that priority charging was not activated) and the driver is told why",
     )
     profile = await ctx.send(
         "SetChargingProfile",
@@ -2606,7 +2606,7 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: a dynamic profile with two periods is rejected",
         two_periods.get("status"),
         "Rejected",
-        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (a dynamic profile has exactly one period)",
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileResponse (a dynamic profile has exactly one period)",
     )
     two_schedules = await ctx.send(
         "SetChargingProfile",
@@ -2636,7 +2636,7 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: a dynamic profile with two schedules is rejected",
         two_schedules.get("status"),
         "Rejected",
-        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (a dynamic profile has exactly one schedule)",
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileResponse (a dynamic profile has exactly one schedule)",
     )
     late_start = await ctx.send(
         "SetChargingProfile",
@@ -2651,7 +2651,7 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: a dynamic profile whose period does not start at 0 is rejected",
         late_start.get("status"),
         "Rejected",
-        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (the first period of a dynamic profile "
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileResponse (the first period of a dynamic profile "
         "starts at 0)",
     )
     relative_interval = await ctx.send(
@@ -2662,7 +2662,7 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: an update interval on a relative profile is rejected",
         relative_interval.get("status"),
         "Rejected",
-        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileRequest (dynUpdateInterval is only allowed on a "
+        fr="Part 6 TC_K_123_CS, tool validation on the SetChargingProfileResponse (dynUpdateInterval is only allowed on a "
         "dynamic profile)",
     )
     relative = await ctx.send("SetChargingProfile", payload(123, chargingProfileKind="Relative"))
@@ -2679,7 +2679,7 @@ async def tc_k_123_cs_21(ctx: CaseContext) -> None:
         "K123: an update for a schedule that is not dynamic is rejected",
         update.get("status"),
         "Rejected",
-        fr="Part 6 TC_K_123_CS, tool validation on the UpdateDynamicScheduleRequest (the profile named must be dynamic)",
+        fr="Part 6 TC_K_123_CS, tool validation on the UpdateDynamicScheduleResponse (the profile named must be dynamic)",
     )
     check_station_payloads(ctx, "tc_k_123_cs_21")
 
@@ -3395,8 +3395,8 @@ async def tc_k_136_cs_21(ctx: CaseContext) -> None:
         and parsed.utcoffset() == timedelta(0)
         and abs((parsed - expected).total_seconds()) < 60,
         f"reported={start} expected about {expected.isoformat()}",
-        fr="Part 6 TC_K_136_CS, tool validation on the ReportChargingProfilesRequest (a profile set with "
-        "useLocalTime is reported with its start converted to the Zulu instant)",
+        fr="Part 6 TC_K_136_CS, the profile the station reports after the local-time profile of step 3 carries "
+        "its start as the Zulu instant that local start named",
     )
     composite = await ctx.send(
         "GetCompositeSchedule", {"evseId": 0, "duration": 900, "chargingRateUnit": "A"}
@@ -3885,7 +3885,7 @@ async def tc_k_113_cs_21(ctx: CaseContext) -> None:
         "K113: the profile with two schedules is accepted",
         profile.get("status"),
         "Accepted",
-        fr="Part 6 TC_K_113_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+        fr="Part 6 TC_K_113_CS, tool validations on the SetChargingProfileResponse (status must be Accepted)",
     )
     await ctx.settle(0.4)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
@@ -4022,7 +4022,7 @@ async def tc_k_114_cs_21(ctx: CaseContext) -> None:
         "K114: the profile with three schedules is accepted",
         profile.get("status"),
         "Accepted",
-        fr="Part 6 TC_K_114_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+        fr="Part 6 TC_K_114_CS, tool validations on the SetChargingProfileResponse (status must be Accepted)",
     )
     await ctx.settle(0.4)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
@@ -4130,7 +4130,7 @@ async def tc_k_115_cs_21(ctx: CaseContext) -> None:
         "K115: the profile is accepted",
         profile.get("status"),
         "Accepted",
-        fr="Part 6 TC_K_115_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+        fr="Part 6 TC_K_115_CS, tool validations on the SetChargingProfileResponse (status must be Accepted)",
     )
     await ctx.settle(0.4)
     schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
@@ -4232,7 +4232,7 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
             f"K116: profile {profile_id} is accepted",
             answer.get("status"),
             "Accepted",
-            fr="Part 6 TC_K_116_CS, tool validations on the SetChargingProfileRequest (status must be Accepted)",
+            fr="Part 6 TC_K_116_CS, tool validations on the SetChargingProfileResponse (status must be Accepted)",
         )
         await ctx.settle(0.3)
         schedules = [frame.payload or {} for frame in ctx.cp_calls("NotifyEVChargingSchedule")]
