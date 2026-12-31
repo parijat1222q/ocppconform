@@ -381,11 +381,13 @@ class SuiteResult:
             "config_snapshot_start_sha256": getattr(self, "config_snapshot_start_sha256", None),
             "config_snapshot_end_sha256": getattr(self, "config_snapshot_end_sha256", None),
             "config_snapshot_note": (
-                "the run asked the station for its whole device model with "
-                "GetBaseReport(FullInventory) before the first case and after the last, and "
-                "recorded a hash of the answer whenever the station gave one. No hash here means "
-                "the station did not answer that request, so this run cannot show that its "
-                "configuration was unchanged - not that it changed"
+                "a simulated run creates a fresh reference station for every case, so there is no "
+                "single device whose configuration could be read at both ends of the run: this "
+                "gate only means something against one station held for the whole run, which is "
+                "what external mode tests. In external mode the run reads the station's "
+                "configuration with GetVariables before the first case and after the last and "
+                "records a hash of it; no hash there means the station did not answer, which is "
+                "unknown, not unchanged"
             ),
         }
 
@@ -615,55 +617,74 @@ class SuiteRunner:
         self.schemas = SchemaStore(self.schema_directory)
 
     async def _config_snapshot(self, csms, cp, label: str) -> str | None:
-        """A hash of the station's whole device model, asked for with GetBaseReport.
+        """A hash of the station's device model, read with GetVariables at one end of the run.
 
-        The OCA procedure wants the run to show that the configuration did not change. OCPP has
-        one message that reads the whole model: GetBaseReport with FullInventory, answered by a
-        stream of NotifyReport. The hash is over the sorted (component, variable, attribute,
-        value) tuples, so two sweeps that report the same model in a different order hash the
-        same, and any changed value hashes differently. Returns None when the station did not
-        answer, which the report shows as unknown rather than as unchanged.
+        The OCA procedure wants the run to show that the configuration did not change. OCPP's
+        whole-model read is GetBaseReport, but a station is not obliged to implement it, and the
+        reference station does not; every station that can run these cases answers GetVariables,
+        because the cases themselves depend on it. So the sweep asks for every variable the
+        suite's own device model declares, in chunks the station's ItemsPerMessage allows, and
+        hashes the sorted (component, variable, instance, status, value) tuples. Two sweeps that
+        see the same values hash the same; a changed value hashes differently; a variable the
+        station does not know is part of the hash by its status, so a station that starts
+        answering UnknownVariable where it used to answer a value is a change too.
+
+        Returns None when the station answered nothing at all, which the report shows as unknown
+        rather than as unchanged.
         """
         import hashlib as _hashlib
         import json as _json
 
-        before = len(csms.calls)
-        request_id = 90000 + (0 if label == "start" else 1)
+        from . import device_model as _dm
+
+        model = getattr(cp, "device_model", None) or getattr(csms, "device_model", None)
+        if model is None:
+            try:
+                model = _dm.DeviceModel()
+            except Exception:  # noqa: BLE001
+                return None
+        items: list[dict] = []
+        for entry in model.entries():
+            if entry.mutability == "WriteOnly":
+                # A WriteOnly variable cannot be read, so asking for it says nothing about the
+                # configuration and would make the hash depend on the station's answer to an
+                # unanswerable question.
+                continue
+            item: dict = {"component": entry.key.component.to_json(), "variable": {"name": entry.key.variable}}
+            if entry.key.instance is not None:
+                item["variable"]["instance"] = entry.key.instance
+            items.append(item)
+        if not items:
+            return None
+        limit = 0
         try:
-            answer = await csms.call(
-                "GetBaseReport", {"requestId": request_id, "reportBase": "FullInventory"}, timeout=20.0
-            )
+            limit = model.get_int("DeviceDataCtrlr", "ItemsPerMessage", 0, instance="GetVariables")
         except Exception:  # noqa: BLE001
-            return None
-        if (answer or {}).get("status") != "Accepted":
-            return None
-        entries: list[tuple[str, str, str, str]] = []
-        deadline = time.monotonic() + 25.0
-        seen = 0
-        while time.monotonic() < deadline:
-            await asyncio.sleep(0.3)
-            reports = [
-                call.payload or {}
-                for call in csms.calls[before:]
-                if call.action == "NotifyReport"
-            ]
-            for report in reports:
-                for entry in report.get("reportData") or []:
-                    component = entry.get("component") or {}
-                    variable = entry.get("variable") or {}
-                    component_key = _json.dumps(component, sort_keys=True)
-                    variable_key = _json.dumps(variable, sort_keys=True)
-                    attribute = entry.get("variableAttribute") or [{}]
-                    value = (attribute[0] or {}).get("value")
-                    entries.append((component_key, variable_key, str(entry.get("attributeType") or "Actual"),
-                                    "" if value is None else str(value)))
-            if len(entries) == seen and reports and not any(r.get("tbc") for r in reports):
-                break
-            seen = len(entries)
-        if not entries:
+            limit = 0
+        chunk = max(1, limit) if limit else 50
+        rows: list[tuple[str, str, str, str, str]] = []
+        for offset in range(0, len(items), chunk):
+            batch = items[offset : offset + chunk]
+            try:
+                answer = await csms.call("GetVariables", {"getVariableData": batch}, timeout=20.0)
+            except Exception:  # noqa: BLE001
+                continue
+            for result in (answer or {}).get("getVariableResult") or []:
+                component = _json.dumps(result.get("component") or {}, sort_keys=True)
+                variable = _json.dumps(result.get("variable") or {}, sort_keys=True)
+                rows.append(
+                    (
+                        component,
+                        variable,
+                        str(result.get("attributeType") or "Actual"),
+                        str(result.get("attributeStatus") or ""),
+                        str(result.get("attributeValue") or ""),
+                    )
+                )
+        if not rows:
             return None
         digest = _hashlib.sha256()
-        for row in sorted(entries):
+        for row in sorted(rows):
             digest.update(("|".join(row) + "\n").encode())
         return digest.hexdigest()
 
