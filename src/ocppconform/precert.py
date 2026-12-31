@@ -21,6 +21,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from .runner import status_meaning
+
 SPEC = "PRECERT-REPORT-SPEC"
 
 NOT_A_CERTIFICATE = (
@@ -234,10 +236,12 @@ def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
             )
         return "FAIL", reason
     if counts.get("instrument_failed"):
-        named = "; ".join(
-            f"{entry.get('instrument')} while {entry.get('action')}"
-            for entry in (suite.get("instrument_failures") or [])[:3]
-        )
+        failures = suite.get("instrument_failures") or []
+        first = failures[0] if failures else {}
+        named = f"{first.get('instrument')} while {first.get('action')}"
+        if len(failures) > 1:
+            # One instrument and how many more, never a three-item sample that reads as the list.
+            named += f", and the same in {len(failures) - 1} more case(s)"
         return (
             "INCONCLUSIVE",
             f"{counts['instrument_failed']} case(s) measured nothing because the suite's own "
@@ -374,34 +378,69 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
 
 
 def _profiles(suite: dict) -> dict:
-    block = suite.get("profiles") or {}
-    profiles = block.get("profiles") or []
-    if not profiles:
-        return {"rows": [], "empty": "the run recorded no Part 5 profile rows"}
-    rows = []
-    for profile in profiles:
-        selected = profile.get("selected", profile.get("total", 0))
-        failed = profile.get("failed", 0)
-        errors = profile.get("errors", 0)
-        skipped = profile.get("skipped", 0)
-        if failed or errors:
-            cell = "Fail"
-        elif skipped or not profile.get("passed", 0):
-            cell = "Not Tested"
+    """S3: one row per certification profile, counted from the cases this run carries.
+
+    Not from the per-profile block the run records: that block is the suite's implementation
+    view - how many mandatory cases exist and how many the suite implements - so reading
+    selected/run/failed out of it produced a table of zeros and "unknown" names over a run that
+    had selected twelve cases. A profile table that says nothing ran is the worst kind of wrong,
+    because a reader takes it as the answer.
+    """
+    rows: dict[str, dict] = {}
+    for case in suite.get("cases") or []:
+        part5 = case.get("part5")
+        if isinstance(part5, str):
+            # An older report records only the flag. The case still counts: a profile table that
+            # drops it is the zero-row table this function exists to replace.
+            part5 = {"requirement": part5, "profiles": []}
+        part5 = part5 or {}
+        entries = part5.get("profiles") or []
+        if not entries and part5.get("profile"):
+            entries = [{"profile": part5["profile"], "requirement": part5.get("requirement")}]
+        if not entries:
+            if not part5:
+                continue
+            # A Part 5 obligation with no profile named: keep the word unknown and count the case.
+            entries = [{"profile": "unknown", "requirement": part5.get("requirement")}]
+        status = case.get("status") or ""
+        for entry in entries:
+            name = entry.get("profile") or "unknown"
+            row = rows.setdefault(name, {
+                "profile": name,
+                # The case ids this row counts, so a test can hold the rows to the case table
+                # instead of trusting the arithmetic.
+                "cases": [],
+                "selected": 0,
+                "run": 0,
+                "passed": 0,
+                "failed": 0,
+                "errors": 0,
+                "skipped": 0,
+                "instrument_failed": 0,
+                "not_run": 0,
+                "left_out_by_declaration": None,
+            })
+            row["cases"].append(case.get("id"))
+            row["selected"] += 1
+            row["run"] += 1
+            try:
+                row[status_meaning(status).counter] += 1
+            except ValueError:
+                # A status the table does not know is already a defect the run would have
+                # refused to record; it is not counted here and the totals test catches it.
+                pass
+    left_out = len(suite.get("not_run") or [])
+    for row in rows.values():
+        row["left_out_by_declaration"] = 0 if left_out == 0 else None
+        if row["failed"] or row["errors"]:
+            row["cell"] = "Fail"
+        elif row["passed"] == 0:
+            row["cell"] = "Not Tested"
         else:
-            cell = "Pass"
-        rows.append({
-            "profile": profile.get("name") or profile.get("id") or "unknown",
-            "selected": selected,
-            "run": profile.get("run", profile.get("total", 0)),
-            "passed": profile.get("passed", 0),
-            "failed": failed,
-            "errors": errors,
-            "skipped": skipped,
-            "cell": cell,
-            "left_out_by_declaration": profile.get("left_out", 0),
-        })
-    return {"rows": rows, "empty": None}
+            row["cell"] = "Pass"
+    if not rows:
+        return {"rows": [], "empty": "the run recorded no case with a Part 5 profile row"}
+    return {"rows": [rows[name] for name in sorted(rows)], "empty": None}
 
 
 def _case_rows(suite: dict) -> list[dict]:
@@ -886,12 +925,21 @@ def render_markdown(report: dict) -> str:
     if report["S3"]["empty"]:
         add(f"Nothing: {report['S3']['empty']}.")
     else:
-        add("| Profile | Selected | Run | Passed | Failed | Errors | Skipped | Cell | Left out by declaration |")
-        add("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        add("| Profile | Selected | Run | Passed | Failed | Errors | Skipped | Instrument failed | Not run | Cell | Left out by declaration |")
+        add("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for row in report["S3"]["rows"]:
+            left_out = row["left_out_by_declaration"]
             add(f"| {row['profile']} | {row['selected']} | {row['run']} | {row['passed']} | "
-                f"{row['failed']} | {row['errors']} | {row['skipped']} | {row['cell']} | "
-                f"{row['left_out_by_declaration']} |")
+                f"{row['failed']} | {row['errors']} | {row['skipped']} | {row['instrument_failed']} | "
+                f"{row['not_run']} | {row['cell']} | {'-' if left_out is None else left_out} |")
+        add("")
+        add(
+            "Selected and Run both count the cases this run carried for the profile; the columns "
+            "after them say what happened to each one, so Selected always equals the sum of "
+            "Passed, Failed, Errors, Skipped, Instrument failed and Not run. A case that was "
+            "never measured is untested, not passed, and a declaration's left-outs are listed by "
+            "id in S6."
+        )
     add("")
     add("## S4. Case table")
     add("")
@@ -899,6 +947,9 @@ def render_markdown(report: dict) -> str:
     if not cases:
         add("Nothing: the run recorded no case.")
     else:
+        add("Rows are in the document's order, not the order the run executed them, so a case "
+            "the run never reached appears where the document puts it.")
+        add("")
         add("| Case | Block | Status | Checks | ms | Part 5 | Document anchor |")
         add("| --- | --- | --- | --- | --- | --- | --- |")
         for row in cases:

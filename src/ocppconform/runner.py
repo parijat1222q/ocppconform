@@ -628,13 +628,22 @@ INSTRUMENT_FAILURE_FLOOR = 10
 INSTRUMENT_FAILURE_SHARE = 5
 
 
-def _abandoned_reason(case_id: str) -> str:
-    """What the cases a run gave up on say about why.
+def _abandoned_reason(abandoned_at: str, *, failures: int | None = None, attempted: int | None = None) -> str:
+    """What a case the run gave up on says about why.
 
     Not a skip: a skip says the case does not apply. This says the suite's own instruments kept
     failing and the run stopped asking, so the case has no verdict and a re-run is owed.
+
+    The case the threshold crossed at says so in its own words - how many had failed, over how
+    many attempts - because "abandoned at TC_A_23_CS" printed on TC_A_23_CS itself tells a reader
+    nothing about which case was last attempted and which were never reached.
     """
-    return f"the instrument failed repeatedly; run abandoned at case {case_id}. This case was not run."
+    if failures is not None and attempted is not None:
+        return (
+            f"the instrument had failed {failures} times in the {attempted} cases before this one, "
+            "so the run was abandoned here. This case was not run."
+        )
+    return f"the run was abandoned at {abandoned_at}. This case was not run."
 
 
 def _budget_error(case: Case, cp, budget: float) -> str:
@@ -891,8 +900,13 @@ class SuiteRunner:
             if self.abandoned_at or self._instruments_keep_failing(attempted):
                 if not self.abandoned_at:
                     self.abandoned_at = case.id
+                    reason = _abandoned_reason(
+                        case.id, failures=len(self.instrument_failures), attempted=attempted
+                    )
+                else:
+                    reason = _abandoned_reason(self.abandoned_at)
                 result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[],
-                                    error=_abandoned_reason(self.abandoned_at))
+                                    error=reason)
                 results.append(result)
                 if self.on_case:
                     self.on_case(result)
@@ -1125,8 +1139,14 @@ class SuiteRunner:
                         continue
                     if self._instruments_keep_failing(attempted):
                         self.abandoned_at = case.id
-                        result = CaseResult(case=case, status="not_run", duration_s=0.0, checks=[],
-                                            error=_abandoned_reason(self.abandoned_at))
+                        result = CaseResult(
+                            case=case, status="not_run", duration_s=0.0, checks=[],
+                            error=_abandoned_reason(
+                                case.id,
+                                failures=len(self.instrument_failures),
+                                attempted=attempted,
+                            ),
+                        )
                         results.append(result)
                         if on_case:
                             on_case(result)

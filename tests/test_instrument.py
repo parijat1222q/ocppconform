@@ -165,8 +165,15 @@ class InstrumentStopThresholdTest(unittest.TestCase):
         self.assertEqual(10, first_not_run, "the run stops at the case after the tenth attempt")
         self.assertTrue(all(status == "not_run" for status in statuses[first_not_run:]), statuses)
         abandoned = result.cases[first_not_run]
-        self.assertIn("the instrument failed repeatedly; run abandoned at case", abandoned.error or "")
-        self.assertIn(abandoned.case.id, abandoned.error or "")
+        # The case the threshold crossed at says what crossed it, and the later ones name it:
+        # "abandoned at X" printed on X itself tells a reader nothing.
+        self.assertIn(
+            "the instrument had failed 10 times in the 10 cases before this one, so the run was "
+            "abandoned here",
+            abandoned.error or "",
+        )
+        for later in result.cases[first_not_run + 1:]:
+            self.assertIn(f"the run was abandoned at {abandoned.case.id}", later.error or "")
         self.assertEqual(abandoned.case.id, result.abandoned_at)
         # Never a skip: a skip says the case does not apply, and this one was never asked.
         self.assertNotIn("skip", statuses)
@@ -174,3 +181,53 @@ class InstrumentStopThresholdTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProfileTableCountsTheRunTest(unittest.TestCase):
+    """S3 used to be read from the suite's implementation block, so it said nothing ran.
+
+    That block answers "how many mandatory cases exist and how many does the suite implement". It
+    has no selected, run, passed or failed in it, so every cell read zero and every profile read
+    "unknown" - a table that says nothing ran, in a report over twelve selected cases. The rows
+    now come from the cases themselves, and these two tests hold them to the case table.
+    """
+
+    def _report(self):
+        out = pathlib.Path(tempfile.mkdtemp()) / "report"
+        script = """
+import sys
+from unittest import mock
+from ocppconform.cli import main
+
+with mock.patch("ocppconform.runner.check_payloads", side_effect=RuntimeError("schema store is gone")):
+    sys.exit(main(["run", "--case", "TC_B_06_CS", "--case", "TC_B_07_CS", "--case", "TC_B_32_CS",
+                   "--out", sys.argv[1], "--quiet"]))
+"""
+        import os
+
+        env = dict(os.environ, PYTHONPATH=str(SRC.parent))
+        completed = subprocess.run(
+            [sys.executable, "-c", script, str(out)],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300,
+        )
+        self.assertNotEqual(0, completed.returncode, completed.stdout[-2000:] + completed.stderr[-2000:])
+        return precert.build(str(out))
+
+    def test_every_case_in_the_case_table_is_counted_in_a_profile_row(self) -> None:
+        report = self._report()
+        rows = report["S3"]["rows"]
+        self.assertTrue(rows, "the run carried cases with a Part 5 row")
+        counted = {case for row in rows for case in row["cases"]}
+        listed = {row["case"] for row in report["S4"]["cases"] if row["part5_flag"] != "not in Part 5"}
+        self.assertEqual(listed, counted, "S3 must count every case S4 lists, not fewer")
+
+    def test_each_row_adds_up_to_its_own_selected(self) -> None:
+        report = self._report()
+        for row in report["S3"]["rows"]:
+            self.assertEqual(
+                row["selected"],
+                row["passed"] + row["failed"] + row["errors"] + row["skipped"]
+                + row["instrument_failed"] + row["not_run"],
+                row,
+            )
+            self.assertEqual(row["selected"], row["run"], "every selected case was carried by the run")
