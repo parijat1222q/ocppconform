@@ -2158,7 +2158,20 @@ async def tc_e_103_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_E_103_CS, step 4 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet carrying maxCost 0.20, maxEnergy and maxTime omitted)",
     )
-    await ctx.collect(["TransactionEvent"], 12.0)
+    # The tariff prices a minute, so reaching a 0.20 limit takes about twelve seconds of charging.
+    # A single twelve-second window read the session before the station had got there whenever the
+    # run was busy: the full suite at concurrency 8 reported no CostLimitReached at all, and the two
+    # checks below failed on a case that passes alone. The case now collects until the event it is
+    # waiting for arrives, with a bound that is still generous against the twelve seconds.
+    waited = 0.0
+    while waited < 40.0:
+        await ctx.collect(["TransactionEvent"], 1.0)
+        waited += 1.0
+        if any(
+            payload.get("triggerReason") == "CostLimitReached"
+            for payload in ctx.payloads("TransactionEvent")
+        ):
+            break
     running_events = [
         payload
         for payload in ctx.payloads("TransactionEvent")

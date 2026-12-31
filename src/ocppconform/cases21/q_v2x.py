@@ -546,13 +546,32 @@ async def tc_q_110_cs_21(ctx: CaseContext) -> None:
         123,
         fr="Part 6 TC_Q_110_CS, step 3 tool validation (chargingProfileId must be 123)",
     )
-    report = await ctx.send("GetChargingProfiles", {"requestId": 11001, "chargingProfile": {"chargingProfileId": [123]}})
+    # The station applies the scheduleUpdate when the PullDynamicScheduleUpdateResponse reaches it,
+    # and the request is what the case can see. Reading the report once, right after the request,
+    # read the profile as it was before the update under load: in a full suite at concurrency 8 it
+    # reported the limit the CSMS set (8.0) and the time of the set, not the pulled setpoint (6.0)
+    # and the time of the pull. So the case reads until the report carries the update, with a
+    # fresh requestId each time, and only then judges it.
+    report: dict = {}
+    profile: dict = {}
+    periods: list = [{}]
+    waited_for_report = 0.0
+    request_id = 11001
+    while waited_for_report < 15.0:
+        report = await ctx.send(
+            "GetChargingProfiles",
+            {"requestId": request_id, "chargingProfile": {"chargingProfileId": [123]}},
+        )
+        await ctx.settle(0.3)
+        profile = _reported_profile(ctx, request_id)
+        periods = _schedule(profile).get("chargingSchedulePeriod") or [{}]
+        if periods[0].get("limit") == 6.0:
+            break
+        waited_for_report += 0.4
+        request_id += 1
     ctx.check_equal("Q110: the profile is reported", report.get("status"), "Accepted",
         fr="Part 6 (2.1) TC_Q_110_CS, the profile is reported"
     )
-    await ctx.settle(0.4)
-    profile = _reported_profile(ctx, 11001)
-    periods = _schedule(profile).get("chargingSchedulePeriod") or [{}]
     ctx.check_equal("Q110: the report carries the setpoint the CSMS sent", periods[0].get("limit"), 6.0,
         fr="Part 6 (2.1) TC_Q_110_CS, the report carries the setpoint the CSMS sent"
     )
