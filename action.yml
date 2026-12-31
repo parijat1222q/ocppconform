@@ -37,7 +37,7 @@ inputs:
     default: ''
   fail-on-regression:
     description: >-
-      With baseline: exit 2 on a regression between the two builds rather than 1
+      With baseline: exit 5 on a regression between the two builds rather than 1
       on any red case, which is what a station team wants between builds.
     default: 'false'
   require-coverage:

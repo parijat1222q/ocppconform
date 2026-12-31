@@ -21,9 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import OCPP_VERSION, __version__
-from .runner import CaseResult, SuiteResult
+from .runner import CASE_STATUSES, CaseResult, SuiteResult
 
-VERDICT = {"pass": "PASS", "fail": "FAIL", "error": "ERROR", "skip": "SKIP", "not_applicable": "N/A"}
+VERDICT = {status: meaning.label for status, meaning in CASE_STATUSES.items()}
+VERDICT["not_applicable"] = "N/A"
 
 
 class ProfileError(ValueError):

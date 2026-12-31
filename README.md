@@ -514,13 +514,19 @@ ocppconform ci --concurrency 8
 
 One command: runs the suite, writes `junit.xml` (every CI service already renders it,
 with the failed assertion as the message) and the JSON report, prints one summary
-line, and exits 0 green, 1 red. `ocppconform run` uses the same codes and adds one:
-0 passed, 1 failed, 2 refused before running anything, 3 no result, which is what a
-run where every case skipped reports. The verdict is in the JSON too (`"verdict"`), and
+line, and exits 0 green, 1 red. `ocppconform run` uses the same codes and adds the ones
+a pipeline needs to tell a finding from a re-run: 0 the run completed and every case
+passed, 1 it completed and at least one case failed, 2 the run cannot say what the
+device did (the station was lost, an instrument failed, a restore step raised, the
+declaration refused it, or the pre-certification verdict is INCONCLUSIVE), 3 nothing
+ran at all, which is what a run where every case skipped reports. Exit 1 is a finding
+a client acts on; exit 2 is a re-run, and the two are never collapsed into one code.
+`ocppconform precert` exits on the same axis, so an INCONCLUSIVE report exits 2 instead
+of printing its verdict and exiting 0. The verdict is in the JSON too (`"verdict"`), and
 the Markdown and HTML reports say `NO RESULT` rather than `PASS` over zero executed
 cases. Add `--baseline reports/suite.json
 --fail-on-regression` to fail a pipeline on a regression rather than on any red case,
-which is what a station team wants between two builds: that path exits 2, where a red
+which is what a station team wants between two builds: that path exits 5, where a red
 case exits 1.
 
 Add `--require-coverage` when the pipeline should also refuse a document that the

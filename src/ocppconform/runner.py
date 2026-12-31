@@ -64,16 +64,65 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+@dataclass(frozen=True)
+class StatusMeaning:
+    """What one case status means to everything that reads a run.
+
+    ``label`` is what a person sees, ``counter`` is the key it adds to in a block summary, and
+    ``junit`` is the element a pipeline sees for it.
+    """
+
+    label: str
+    counter: str
+    junit: str
+
+
+#: Every status a case can end in. One table, because four call sites each carried their own
+#: copy of this list, and each copy crashed or mislabelled the day ``station_lost`` was added:
+#: the report writer raised KeyError('station_lost') and a run that lost its station died with
+#: a traceback while writing its own report, which is neither the code nor the verdict it owed.
+#: A status that is not here cannot be constructed: CaseResult checks this table.
+CASE_STATUSES: dict[str, StatusMeaning] = {
+    "pass": StatusMeaning("PASS", "passed", ""),
+    "fail": StatusMeaning("FAIL", "failed", "failure"),
+    "error": StatusMeaning("ERROR", "errors", "error"),
+    # The station went away while this case ran: not our code raising (error), not the device
+    # failing a check (fail), and not a case nobody asked for (not_run). A pipeline sees an
+    # error, because the case produced no verdict about the device.
+    "station_lost": StatusMeaning("STATION LOST", "station_lost", "error"),
+    "skip": StatusMeaning("SKIP", "skipped", "skipped"),
+    # The run stopped before it reached this case: nothing was asked of the device.
+    "not_run": StatusMeaning("NOT RUN", "not_run", "skipped"),
+}
+
+
+def status_meaning(status: str) -> StatusMeaning:
+    """What one status means, for a caller that already knows the status is real."""
+    try:
+        return CASE_STATUSES[status]
+    except KeyError:
+        raise ValueError(
+            f"unknown case status {status!r}; add it to CASE_STATUSES so the reports, the block "
+            "summary, the JUnit file and the per-case printer know what it means"
+        ) from None
+
+
 @dataclass
 class CaseResult:
     case: Case
-    status: str  # pass | fail | error | skip
+    status: str  # one of CASE_STATUSES
     duration_s: float
     checks: list[Check] = field(default_factory=list)
     error: str | None = None
     frames: list[FrameRecord] = field(default_factory=list)
     cp_errors: list[str] = field(default_factory=list)
     cp_events: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        # A status nobody registered is a status no report can print or count, and the run used
+        # to find that out with a KeyError halfway through writing its own report. It fails here
+        # instead, naming the status and the table, at the case that invented it.
+        status_meaning(self.status)
 
     @property
     def failed_checks(self) -> list[Check]:
@@ -318,14 +367,19 @@ class SuiteResult:
         return reasons
 
     def blocks(self) -> dict[str, dict]:
+        """Per-block counts, one counter per status in CASE_STATUSES.
+
+        Every counter the table names is in the bucket from the start, so a block whose cases
+        all passed still reports zero station_lost and zero not_run rather than leaving a
+        reader to guess whether the key is missing or the count is zero.
+        """
+        counters = {meaning.counter: 0 for meaning in CASE_STATUSES.values()}
         out: dict[str, dict] = {}
         for case in self.cases:
             key = case.case.block or "?"
-            bucket = out.setdefault(
-                key, {"total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "checks": 0}
-            )
+            bucket = out.setdefault(key, {"total": 0, **counters, "checks": 0})
             bucket["total"] += 1
-            bucket[{"pass": "passed", "fail": "failed", "error": "errors", "skip": "skipped"}[case.status]] += 1
+            bucket[status_meaning(case.status).counter] += 1
             bucket["checks"] += len([c for c in case.checks if not c.name.startswith("note: ")])
         return out
 
@@ -1239,8 +1293,21 @@ class SuiteRunner:
             status = "error"
             error = str(exc)
         except asyncio.TimeoutError:
-            status = "error"
-            error = _budget_error(case, cp, self._case_timeout(case))
+            if not await _station_still_there(cp, csms):
+                # The budget expired with the station off the wire. That is the station going
+                # away, reached through the case that was in flight when it went, not an error
+                # in our code: "error" is reserved for a traceback or a harness defect, and a
+                # reader has to be able to tell a device that stopped answering from a suite
+                # that broke. The rest of the run is written off with it.
+                self.station_lost = True
+                status = "station_lost"
+                error = (
+                    "the station stopped answering during this case, so the checks it made are "
+                    f"a lower bound and not a verdict: {_budget_error(case, cp, self._case_timeout(case))}"
+                )
+            else:
+                status = "error"
+                error = _budget_error(case, cp, self._case_timeout(case))
         except CaseSkipped as exc:
             # A precondition the run could not set up: not a pass and not a failure.
             status = "skip"
@@ -1255,17 +1322,33 @@ class SuiteRunner:
         except CaseAborted as exc:
             status = "fail"
             error = f"case could not complete: {exc}"
-        except Exception as exc:  # pragma: no cover - defensive
-            status = "error"
-            error = f"{type(exc).__name__}: {exc}"
-            if self.verbose:
-                traceback.print_exc()
+        except Exception as exc:
+            if not await _station_still_there(cp, csms):
+                # The station left while this case was running and the case died of it. That is
+                # a finding about the device, and the case is the one it died during: the same
+                # fact the pre-case check reports, reached through an exception instead of
+                # through a quiet socket. "error" stays for our own code raising.
+                self.station_lost = True
+                status = "station_lost"
+                error = (
+                    f"the station stopped answering during this case ({type(exc).__name__}: {exc}), "
+                    "so the checks it made are a lower bound and not a verdict"
+                )
+            else:
+                status = "error"
+                error = f"{type(exc).__name__}: {exc}"
+                if self.verbose:
+                    traceback.print_exc()
         duration = time.perf_counter() - started
         frames = csms.trace.since(frames_start)
         if status == "pass" and not await _station_still_there(cp, csms):
-            status = "fail"
+            # Not "fail": no check failed, and the case has no verdict about a station that was
+            # not there when it ended. It is the case the station died during, and the rest of
+            # the run is written off with it.
+            self.station_lost = True
+            status = "station_lost"
             error = ("the station stopped responding: it was not connected when the case ended, so "
-                     "the checks this case made are a lower bound and not a pass")
+                     "the checks this case made are a lower bound and not a verdict")
         if status == "pass" and suite_errors:
             # A defect in this tool's own CSMS, not a finding about the station.
             status = "error"
@@ -1401,8 +1484,21 @@ class SuiteRunner:
             status = "error"
             error = str(exc)
         except asyncio.TimeoutError:
-            status = "error"
-            error = _budget_error(case, cp, self._case_timeout(case))
+            if not await _station_still_there(cp, csms):
+                # The budget expired with the station off the wire. That is the station going
+                # away, reached through the case that was in flight when it went, not an error
+                # in our code: "error" is reserved for a traceback or a harness defect, and a
+                # reader has to be able to tell a device that stopped answering from a suite
+                # that broke. The rest of the run is written off with it.
+                self.station_lost = True
+                status = "station_lost"
+                error = (
+                    "the station stopped answering during this case, so the checks it made are "
+                    f"a lower bound and not a verdict: {_budget_error(case, cp, self._case_timeout(case))}"
+                )
+            else:
+                status = "error"
+                error = _budget_error(case, cp, self._case_timeout(case))
         except CaseSkipped as exc:
             # A precondition the run could not set up: not a pass and not a failure. The
             # external path has always read it this way; a case whose precondition depends
@@ -1417,11 +1513,21 @@ class SuiteRunner:
             # action the rig answers 501 for, is a skip with a reason.
             status = "skip"
             error = str(exc)
-        except Exception as exc:  # pragma: no cover - defensive
-            status = "error"
-            error = f"{type(exc).__name__}: {exc}"
-            if self.verbose:
-                traceback.print_exc()
+        except Exception as exc:
+            if cp is not None and not await _station_still_there(cp, csms):
+                # Same rule as the external path: a station that left during the case is a
+                # finding about the device, not a defect in our code.
+                self.station_lost = True
+                status = "station_lost"
+                error = (
+                    f"the station stopped answering during this case ({type(exc).__name__}: {exc}), "
+                    "so the checks it made are a lower bound and not a verdict"
+                )
+            else:
+                status = "error"
+                error = f"{type(exc).__name__}: {exc}"
+                if self.verbose:
+                    traceback.print_exc()
         finally:
             duration = time.perf_counter() - started
             frames = csms.trace.since(frames_start)
@@ -1442,9 +1548,10 @@ class SuiteRunner:
                     if status == "error" and error and detail not in error:
                         error = f"{error}; {detail}"
                 if status == "pass" and not await _station_still_there(cp, csms):
-                    status = "fail"
+                    self.station_lost = True
+                    status = "station_lost"
                     error = ("the station stopped responding: it was not connected when the case "
-                             "ended, so the checks this case made are a lower bound and not a pass")
+                             "ended, so the checks this case made are a lower bound and not a verdict")
                 await cp.close()
             await csms.stop()
 

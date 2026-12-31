@@ -156,23 +156,36 @@ def by_obligation(protocol: str, cases: list, left_out: list[str] = ()) -> dict 
 
     ``cases`` are results carrying ``case.id`` and ``status``; ``left_out`` are the ids a
     capability declaration did not owe, which never reach a result. A red case is a failure
-    or an error: a skip is not red, and a case that did not run - skipped or left out - is
-    counted apart because it is untested rather than failed. Cases no profile lists are
-    named, never folded into either count, so a matrix gap cannot pass for an obligation.
+    or an error: a skip is not red, and a case that did not run - skipped, lost with the
+    station, or never reached - is counted apart because it is untested rather than failed.
+    Cases no profile lists are named, never folded into either count, so a matrix gap cannot
+    pass for an obligation.
+
+    Every status counts in exactly one place, because the totals have to add up to ``total``:
+    a station_lost case used to be in none of them, so a bucket said it had three mandatory
+    cases and accounted for two.
     """
     data = matrix(protocol)
     if data is None:
         return None
     rows = _rows_by_case(data)
     buckets = {
-        MANDATORY: {"total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "left_out": 0},
-        CONDITIONAL: {"total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "left_out": 0},
+        MANDATORY: {
+            "total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+            "station_lost": 0, "not_run": 0, "left_out": 0,
+        },
+        CONDITIONAL: {
+            "total": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+            "station_lost": 0, "not_run": 0, "left_out": 0,
+        },
         "none": {
             "total": 0,
             "passed": 0,
             "failed": 0,
             "errors": 0,
             "skipped": 0,
+            "station_lost": 0,
+            "not_run": 0,
             "left_out": 0,
             "cases": [],
         },
@@ -191,6 +204,8 @@ def by_obligation(protocol: str, cases: list, left_out: list[str] = ()) -> dict 
             bucket["errors"] += 1
         elif status == "fail":
             bucket["failed"] += 1
+        elif status in ("station_lost", "not_run"):
+            bucket[status] += 1
         if requirement == "none":
             bucket["cases"].append(result.case.id)
     for case_id in left_out:

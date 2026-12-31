@@ -77,7 +77,7 @@ yourself that a green run means something.
 | `config` | empty | Path to an `ocppconform.toml` or `.json` with the station facts: identity, EVSE and connector layout, idTokens, heartbeat, security profile, certificate paths, mock CSMS answers. |
 | `pics` | empty | Path to a capability declaration. Cases it leaves untestable are reported by id, with the capability each needs. |
 | `baseline` | empty | Path to a `suite.json` from an earlier build. |
-| `fail-on-regression` | `false` | With `baseline`: exit 2 on a regression between the two builds rather than 1 on any red case. |
+| `fail-on-regression` | `false` | With `baseline`: exit 5 on a regression between the two builds rather than 1 on any red case. |
 | `require-coverage` | `false` | Exit 3 when the document defines charge-point cases the suite does not implement. |
 | `fail-on` | `red` | `none` always exits 0, for a report-only run. |
 | `concurrency` | empty | Cases in parallel. Empty uses the CPU count, capped at 8. |

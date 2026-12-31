@@ -76,11 +76,11 @@ class TrustAxisTest(unittest.TestCase):
     def test_the_exit_code_is_not_zero(self) -> None:
         for result in (_result(station_lost=True), _result(restore_failures=["boom"])):
             self.assertNotEqual(cli._exit_for(result), 0)
-            self.assertEqual(cli._exit_for(result), cli.EXIT_UNTRUSTED)
+            self.assertEqual(cli._exit_for(result), cli.EXIT_UNUSABLE)
 
     def test_fail_on_none_cannot_zero_an_untrusted_run(self) -> None:
         code, reasons = cli._trust_exit(_result(station_lost=True), 0, "none")
-        self.assertEqual(code, cli.EXIT_UNTRUSTED)
+        self.assertEqual(code, cli.EXIT_UNUSABLE)
         self.assertTrue(reasons)
 
     def test_fail_on_none_still_zeroes_a_clean_run(self) -> None:
@@ -88,9 +88,13 @@ class TrustAxisTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(reasons, [])
 
-    def test_a_trust_failure_keeps_the_worse_of_the_two_codes(self) -> None:
-        code, _ = cli._trust_exit(_result(restore_failures=["boom"]), 1, "all")
-        self.assertEqual(code, 1)
+    def test_an_untrusted_run_exits_two_even_when_a_case_also_failed(self) -> None:
+        # 1 says "the run completed and the device failed", and a run that lost its station or
+        # a restore did not complete. 1 is a finding a client acts on; 2 is a re-run, and a
+        # pipeline has to be able to tell them apart, so the unusable code wins.
+        code, reasons = cli._trust_exit(_result(restore_failures=["boom"]), 1, "all")
+        self.assertEqual(code, cli.EXIT_UNUSABLE)
+        self.assertTrue(reasons)
 
     def test_a_run_where_nothing_ran_is_not_green(self) -> None:
         # Every case skipped: no untrusted reason fires, so this used to keep exit 0 and print
@@ -103,6 +107,20 @@ class TrustAxisTest(unittest.TestCase):
         self.assertTrue(reasons)
         code, _ = cli._trust_exit(result, 0, "none")
         self.assertEqual(code, cli.EXIT_NO_RESULT, "fail-on none cannot make a no-result run green")
+
+
+    def test_the_codes_a_pipeline_reads_are_distinct(self) -> None:
+        # The whole point of the mapping: a green run, a red run and an unusable run cannot
+        # share a status, and the codes that mean "no evidence" are not 1.
+        codes = {
+            "pass": 0,
+            "fail": 1,
+            "unusable": cli.EXIT_UNUSABLE,
+            "no-result": cli.EXIT_NO_RESULT,
+            "regression": cli.EXIT_REGRESSION,
+        }
+        self.assertEqual(len(set(codes.values())), len(codes), codes)
+        self.assertNotEqual(codes["unusable"], codes["fail"])
 
 
 if __name__ == "__main__":

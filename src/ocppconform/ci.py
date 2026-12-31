@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
-from .runner import SuiteResult
+from .runner import CASE_STATUSES, SuiteResult, status_meaning
 
 
 def render_junit(result: SuiteResult) -> str:
@@ -30,9 +30,17 @@ def render_junit(result: SuiteResult) -> str:
 
     not_run = getattr(result, "not_run", []) or []
     total = len(result.cases) + len(not_run)
-    failures = sum(1 for c in result.cases if c.status == "fail")
-    errors = sum(1 for c in result.cases if c.status == "error")
-    skipped = sum(1 for c in result.cases if c.status == "skip") + len(not_run)
+
+    def junit_kind(case) -> str:
+        # The element a pipeline shows for one case, from the one table that defines what each
+        # status means. Written out by hand here first, which put a station_lost case in the
+        # <failure> branch with the message "assertion failed" while the failures counter left
+        # it out, so the XML disagreed with itself.
+        return status_meaning(case.status).junit
+
+    failures = sum(1 for c in result.cases if junit_kind(c) == "failure")
+    errors = sum(1 for c in result.cases if junit_kind(c) == "error")
+    skipped = sum(1 for c in result.cases if junit_kind(c) == "skipped") + len(not_run)
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         (
@@ -42,9 +50,9 @@ def render_junit(result: SuiteResult) -> str:
     ]
     for block in sorted(by_block):
         cases = by_block[block]
-        b_fail = sum(1 for c in cases if c.status == "fail")
-        b_err = sum(1 for c in cases if c.status == "error")
-        b_skip = sum(1 for c in cases if c.status == "skip")
+        b_fail = sum(1 for c in cases if junit_kind(c) == "failure")
+        b_err = sum(1 for c in cases if junit_kind(c) == "error")
+        b_skip = sum(1 for c in cases if junit_kind(c) == "skipped")
         b_time = sum(c.duration_s for c in cases)
         lines.append(
             f'  <testsuite name={quoteattr(block)} tests="{len(cases)}" failures="{b_fail}" '
@@ -54,14 +62,15 @@ def render_junit(result: SuiteResult) -> str:
             name = quoteattr(case.case.id)
             classname = quoteattr(f"ocppconform.{block}")
             time_attr = f"{case.duration_s:.3f}"
-            if case.status == "pass":
+            kind = junit_kind(case)
+            if kind == "":
                 lines.append(f'    <testcase name={name} classname={classname} time="{time_attr}"/>')
                 continue
             lines.append(f'    <testcase name={name} classname={classname} time="{time_attr}">')
-            if case.status == "skip":
+            if kind == "skipped":
                 reason = case.error or case.case.preconditions or "skipped"
                 lines.append(f"      <skipped message={quoteattr(reason)}/>")
-            elif case.status == "error":
+            elif kind == "error":
                 detail = case.error or "the harness could not run this case"
                 lines.append(f"      <error message={quoteattr(detail)}>{escape(_trace(case))}</error>")
             else:

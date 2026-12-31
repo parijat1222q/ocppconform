@@ -9,9 +9,10 @@ from pathlib import Path
 from . import OCPP_VERSION, __version__, anchors
 from .coverage import edition4_totals
 from .coverage import render_markdown as render_coverage_markdown
-from .runner import PART6_DOCUMENT, CaseResult, SuiteResult
+from .runner import CASE_STATUSES, PART6_DOCUMENT, CaseResult, SuiteResult
 
-STATUS_LABEL = {"pass": "PASS", "fail": "FAIL", "error": "ERROR", "skip": "SKIP"}
+#: One label per status, from the table that also defines how it counts and how JUnit shows it.
+STATUS_LABEL = {status: meaning.label for status, meaning in CASE_STATUSES.items()}
 
 
 def write_json(result: SuiteResult, path: Path) -> Path:
@@ -123,10 +124,11 @@ def red_by_obligation(result: SuiteResult) -> str | None:
         f"{conditional['red']} on conditional cases{clause(conditional)}, "
         f"{unlisted['red']} on cases in no Part 5 profile{clause(unlisted)}."
     )
-    if mandatory["skipped"]:
+    untested = mandatory["skipped"] + mandatory.get("station_lost", 0) + mandatory.get("not_run", 0)
+    if untested:
+        # Lost with the station and never reached are both "no verdict", and neither is a pass.
         text += (
-            f" {mandatory['skipped']} mandatory case(s) did not run, which is untested rather "
-            "than passed."
+            f" {untested} mandatory case(s) did not run, which is untested rather than passed."
         )
     if mandatory["left_out"]:
         core = mandatory.get("left_out_core_mandatory", 0)
@@ -480,6 +482,8 @@ td.id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap
 .pill.fail{background:var(--fail-bg);color:var(--fail)}
 .pill.error{background:var(--error-bg);color:var(--error)}
 .pill.skip{background:#eef1f4;color:#4a5561}
+.pill.not_run{background:#f4f1ea;color:#6b5d3f}
+.pill.station_lost{background:#fbeee6;color:#a0431f;font-weight:600}
 .pill.ext{background:#eef1fb;color:var(--accent);font-weight:600}
 article.case{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:16px}
 article.case.fail{border-left:4px solid var(--fail)}
@@ -508,7 +512,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
 
 
 def _status_class(status: str) -> str:
-    return status if status in ("pass", "fail", "error", "skip") else "error"
+    """The CSS class for one status, which is the status itself: every one has a pill."""
+    return status if status in CASE_STATUSES else "error"
 
 
 def render_html(result: SuiteResult) -> str:

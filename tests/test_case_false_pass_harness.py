@@ -125,8 +125,11 @@ class DeadStationTest(unittest.TestCase):
     def test_a_station_that_dies_is_not_a_pass(self) -> None:
         result = run_with(["TC_B_01_CS"], DiesAfterTheBootStation)
         case = result.cases[0]
+        # Not "fail": no check failed. The station dropped its connection during the case, so
+        # the case is the one it died during - a finding about the device with no verdict - and
+        # "error" stays reserved for our own code raising.
         self.assertEqual(
-            "fail",
+            "station_lost",
             case.status,
             "the station dropped its connection during the case, so the case cannot be a pass "
             f"(checks={len(case.checks)}, error={case.error!r})",

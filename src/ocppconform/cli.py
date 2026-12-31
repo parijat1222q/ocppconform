@@ -46,7 +46,7 @@ from .report import (
     write_json,
     write_markdown,
 )
-from .runner import CaseResult, SuiteResult, SuiteRunner
+from .runner import CaseResult, SuiteResult, SuiteRunner, status_meaning
 
 
 def _shuffle_seed(value) -> int | None:
@@ -142,8 +142,9 @@ def _report_restore_failures(result) -> int:
 
     A restore that raised means the cases after it started from a state the suite did not
     put back. That is not a station finding and not a normal run: it is the tool failing to
-    measure, so it is said out loud and the run exits 4. A clean run prints nothing and
-    returns 0, which is what the test beside this one pins.
+    measure, so it is said out loud and the run exits 2, the code for a run that cannot say
+    what the device did. A clean run prints nothing and returns 0, which is what the test
+    beside this one pins.
     """
     failures = list(getattr(result, "restore_failures", None) or [])
     if not failures:
@@ -155,21 +156,27 @@ def _report_restore_failures(result) -> int:
         print(f"  {line}")
     if len(failures) > 10:
         print(f"  ... and {len(failures) - 10} more")
-    return 4
+    return EXIT_UNUSABLE
 
 
 def _trust_exit(result, exit_code: int, fail_on: str) -> tuple[int, list[str]]:
     """The exit code once the trust axis has had its say, plus the reasons it fired.
 
-    A run that is not evidence about the station - a station lost mid-run, or a restore step
-    that raised - keeps a non-zero status even under --fail-on none. That flag is about which
-    case findings gate a pipeline; it is not permission for a lost station or a broken restore
-    to leave as success. A run with nothing wrong is left to fail_on: none zeroes it, anything
-    else keeps the code the cases earned.
+    A run that is not evidence about the station - a station lost mid-run, an instrument that
+    failed, or a restore step that raised - exits 2, and keeps that status even under --fail-on
+    none. That flag is about which case findings gate a pipeline; it is not permission for a
+    lost station or a broken restore to leave as success.
+
+    It exits 2 even when a case also failed, because the run did not complete: "at least one
+    case failed" is a claim about a finished run, and a run that stopped measuring cannot make
+    it. The reds it did measure are still in the report and on the summary line.
+
+    A run with nothing wrong is left to fail_on: none zeroes it, anything else keeps the code
+    the cases earned.
     """
     untrusted = list(getattr(result, "untrusted_reasons", []))
     if untrusted:
-        return (exit_code or EXIT_UNTRUSTED), untrusted
+        return EXIT_UNUSABLE, untrusted
     if getattr(result, "verdict", "") == "no-result":
         # Nothing ran, so nothing passed: a run whose every case skipped kept exit 0 and printed
         # "green" here, which is the one verdict a conformance run must never print over zero
@@ -215,8 +222,10 @@ def _parse_formats(value: str) -> list[str]:
 
 
 def _print_case(result: CaseResult) -> None:
-    label = {"pass": "PASS", "fail": "FAIL", "error": "ERROR", "skip": "SKIP"}[result.status]
+    label = status_meaning(result.status).label
     checks = f"{sum(1 for c in result.checks if c.ok)}/{len(result.checks)}"
+    # Five columns keeps the PASS/FAIL/SKIP lines the README shows byte for byte; the longer
+    # labels (STATION LOST, NOT RUN) take the room they need rather than moving every line.
     print(f"{label:5s} {result.case.id:12s} {checks:>5s} checks  {result.case.title}")
     for check in result.failed_checks:
         detail = f" - {check.detail}" if check.detail else ""
@@ -364,23 +373,30 @@ def _sign_reports(result: SuiteResult, out_dir: Path, stem: str, key_path: str) 
 
 
 # --------------------------------------------------------------------- run
-#: Exit codes: 0 passed, 1 failed, 2 refused (nothing was run on purpose), 3 no result,
-#: 4 the run is not evidence about the station (station lost, or a restore that raised).
+#: The exit codes answer one question: can this run be read as a statement about the device?
+#: 0 yes, and every case passed. 1 yes, and at least one case failed - a finding a client acts
+#: on. 2 no: the station was lost, an instrument failed, a restore step raised, the declaration
+#: refused the run, or the pre-certification verdict is INCONCLUSIVE. 3 nothing ran at all, so
+#: there was nothing to be evidence about. 5 yes, but a case that passed on the baseline now
+#: fails.
+#: 1 and 2 have to stay apart. A pipeline that cannot tell "the charger failed" from "the run
+#: is unusable" learns to ignore the exit code, and the second is a re-run, not a finding.
+EXIT_UNUSABLE = 2
 EXIT_NO_RESULT = 3
-#: The run finished but is not evidence about the station (station lost, or a restore failed).
-EXIT_UNTRUSTED = 4
+EXIT_REGRESSION = 5
 
 
 def _exit_for(result) -> int:
     """The exit code a finished run deserves, with "nothing ran" kept apart from "passed".
 
-    An untrusted run (station lost, or a restore that raised) is not a pass either, so it
-    exits non-zero here as well as printing the reason.
+    An untrusted run (station lost, an instrument that failed, or a restore that raised) is not
+    a pass either, and it is not a plain red: the cases after the break were never measured, so
+    the run exits 2 rather than 1, which would tell a client the device failed.
     """
     if result.verdict == "no-result":
         return EXIT_NO_RESULT
     if result.verdict == "untrusted":
-        return EXIT_UNTRUSTED
+        return EXIT_UNUSABLE
     return 0 if result.verdict == "pass" else 1
 
 
@@ -911,13 +927,22 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
         print("")
         print(ci_mod.render_comparison(comparison), end="")
         if not comparison.ok and args.fail_on_regression:
-            exit_code = 2
+            exit_code = EXIT_REGRESSION
     exit_code, untrusted = _trust_exit(result, exit_code, args.fail_on)
-    verdict = "green" if exit_code == 0 else ("regression" if exit_code == 2 else "red")
+    if untrusted:
+        # Not "red": the run stopped measuring, and the word a reader sees has to match the
+        # exit status, or the last line of the log argues with the code the pipeline reads.
+        verdict = "unusable"
+    elif exit_code == 0:
+        verdict = "green"
+    elif exit_code == EXIT_REGRESSION:
+        verdict = "regression"
+    else:
+        verdict = "red"
     if args.fail_on_mandatory_red and red and not mandatory_red and not untrusted:
         # Only when the run is evidence at all: this line used to overwrite the verdict string
         # on a run the trust axis had already made non-zero, so the last line of the log said
-        # "green on mandatory cases" over exit 4.
+        # "green on mandatory cases" over exit 2.
         verdict = "green on mandatory cases"
     if untrusted:
         print("")
@@ -960,6 +985,25 @@ async def _cmd_report(args: argparse.Namespace) -> int:
     return 0 if not failures else 1
 
 
+#: What each pre-certification verdict is worth as an exit status, on the same axis as a run:
+#: 0 the run is evidence and it passed, 1 it is evidence and it failed, 2 it cannot say what the
+#: device did, 3 nothing ran. An INCONCLUSIVE report is the one a pipeline must not read as a
+#: finding about the device: it is a re-run.
+PRECERT_EXIT = {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": EXIT_UNUSABLE, "NOT RUN": EXIT_NO_RESULT}
+
+
+def _precert_exit(report) -> int:
+    """The exit status a pre-certification report deserves, from its own verdict.
+
+    This command printed its verdict and exited 0 whatever it said, so a pipeline gating on it
+    went green over an INCONCLUSIVE report - the one verdict that says the run cannot be read
+    as a statement about the device. A verdict this table does not know is not evidence either,
+    so it exits 2 rather than 0.
+    """
+    verdict = str((report.get("S1") or {}).get("verdict", ""))
+    return PRECERT_EXIT.get(verdict, EXIT_UNUSABLE)
+
+
 async def _cmd_precert(args: argparse.Namespace) -> int:
     """The pre-certification readiness report: ten sections, a verdict no better than the evidence."""
     report = precert_mod.build(args.run, fault_matrix=args.fault_matrix)
@@ -967,7 +1011,9 @@ async def _cmd_precert(args: argparse.Namespace) -> int:
     print(f"precert: {paths['markdown']}")
     print(f"precert: {paths['json']}")
     print(f"verdict: {report['S1']['verdict']} - {report['S1']['verdict_reason']}")
-    return 0
+    code = _precert_exit(report)
+    print(f"exit: {code}")
+    return code
 
 
 async def _cmd_compare(args: argparse.Namespace) -> int:
@@ -1658,7 +1704,7 @@ def build_parser() -> argparse.ArgumentParser:
                            help="seconds to wait for the external charge point to connect")
     ci_parser.add_argument("--baseline", default=None, metavar="PATH", help="compare against an earlier suite.json")
     ci_parser.add_argument("--fail-on-regression", action="store_true",
-                           help="exit 2 when the baseline comparison finds a regression")
+                           help="exit 5 when the baseline comparison finds a regression")
     ci_parser.add_argument("--require-coverage", action="store_true",
                            help="exit 3 when the document has charge-point cases this suite does not implement")
     ci_parser.add_argument("--fail-on", default="red", choices=("red", "none"),
