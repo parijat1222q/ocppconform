@@ -311,3 +311,23 @@ class SixteenSelectionTest(unittest.TestCase):
         chosen = _cases_for("1.6", ["TC_023_4_CS"])
         self.assertEqual([c.id for c in chosen], ["TC_023_4_CS"])
         self.assertIsNotNone(getattr(chosen[0], "fault", None))
+
+
+class CommandHandlersAreCoroutinesTest(unittest.TestCase):
+    """Every command handler main feeds to asyncio.run must be a coroutine function.
+
+    `pics import` was a plain function returning an int, so a workbook it did not recognise printed
+    its message and then crashed the whole command with "a coroutine was expected, got 1".
+    """
+
+    def test_every_handler_is_a_coroutine_function(self):
+        import inspect
+
+        from ocppconform.cli import COMMAND_HANDLERS
+
+        offenders = [
+            name
+            for name, handler in COMMAND_HANDLERS.items()
+            if not inspect.iscoroutinefunction(handler)
+        ]
+        self.assertEqual(offenders, [], f"these handlers would crash asyncio.run: {offenders}")

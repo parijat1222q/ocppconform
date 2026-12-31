@@ -1053,7 +1053,7 @@ def _apply_pics_form(cases, path: str, policy: str):
     return selected, not_run, described
 
 
-def _cmd_pics(args: argparse.Namespace) -> int:
+async def _cmd_pics(args: argparse.Namespace) -> int:
     if args.pics_command == "init":
         target = Path(args.path)
         if target.exists() and not args.force:
@@ -1905,25 +1905,33 @@ async def _cmd_verify(args: argparse.Namespace) -> int:
     return failed
 
 
+#: Every command's handler. Each one must be a coroutine function: main feeds it to
+#: asyncio.run, so a plain function that returns an int raises "a coroutine was expected" and the
+#: user gets a traceback instead of the message the handler already printed. That happened to
+#: `pics import` on an unrecognised workbook, and a test walks this table so it cannot happen to
+#: the next command someone adds.
+COMMAND_HANDLERS: dict[str, object] = {
+    "run": _cmd_run,
+    "config": _cmd_config,
+    "pics": _cmd_pics,
+    "ci": _cmd_ci,
+    "compare": _cmd_compare,
+    "report": _cmd_report,
+    "precert": _cmd_precert,
+    "verify": _cmd_verify,
+    "declare": _cmd_declare,
+    "list": _cmd_list,
+    "faults": _cmd_faults,
+    "fault-matrix": _cmd_fault_matrix,
+    "csms": _cmd_csms,
+    "cp": _cmd_cp,
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {
-        "run": _cmd_run,
-        "config": _cmd_config,
-        "pics": _cmd_pics,
-        "ci": _cmd_ci,
-        "compare": _cmd_compare,
-        "report": _cmd_report,
-        "precert": _cmd_precert,
-        "verify": _cmd_verify,
-        "declare": _cmd_declare,
-        "list": _cmd_list,
-        "faults": _cmd_faults,
-        "fault-matrix": _cmd_fault_matrix,
-        "csms": _cmd_csms,
-        "cp": _cmd_cp,
-    }
+    handlers = COMMAND_HANDLERS
     # The commands that bind the suite's fixed ports take the run lock, so a second run in this
     # container is refused by name instead of colliding with the first one on a port. Reading
     # commands do not take it: they bind nothing, and a report should not wait for a run.
