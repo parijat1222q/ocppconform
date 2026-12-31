@@ -123,5 +123,43 @@ class TrustAxisTest(unittest.TestCase):
         self.assertNotEqual(codes["unusable"], codes["fail"])
 
 
+    def test_a_station_lost_case_renders_in_every_format(self) -> None:
+        # The status was added to the runner and not to the report's own tables, so a run that
+        # lost its station raised KeyError('station_lost') halfway through writing its report:
+        # the exit status a pipeline saw was a traceback's 1, not the 2 this run owed. Every
+        # format now reads the one table that defines what a status is called.
+        from ocppconform import ci
+
+        result = _result()
+        result.cases[0].status = "station_lost"
+        result.cases[0].error = "the station went away and did not come back"
+        result.station_lost = True
+        markdown = report.render_markdown(result)
+        rendered_html = report.render_html(result)
+        junit = ci.render_junit(result)
+        self.assertIn("STATION LOST", markdown)
+        self.assertIn("STATION LOST", rendered_html)
+        self.assertIn("the station went away", junit)
+        # A pipeline sees it as an error, not as a failed assertion and not as a grey skip:
+        # the case produced no verdict about the device, and a skip would read as "not
+        # applicable" over a charger that dropped its connection.
+        self.assertIn("<error", junit)
+        self.assertNotIn("<failure", junit)
+        self.assertNotIn("<skipped", junit)
+        self.assertIn('errors="1"', junit)
+        # The message leads with the case id, because a CI page shows it beside the test name.
+        self.assertIn('<error message="TC_T_01_CS: ', junit)
+
+    def test_a_status_nobody_registered_cannot_be_constructed(self) -> None:
+        # The table is the gate: a new status cannot reach a report that does not know it.
+        from ocppconform.runner import CASE_STATUSES
+
+        self.assertEqual(
+            {"pass", "fail", "error", "skip", "not_run", "station_lost"}, set(CASE_STATUSES)
+        )
+        with self.assertRaises(ValueError):
+            CaseResult(case=_passing_case(), status="something_new", duration_s=0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

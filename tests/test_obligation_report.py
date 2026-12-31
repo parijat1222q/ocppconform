@@ -126,7 +126,8 @@ class RedByObligationTest(unittest.TestCase):
         counts = result.obligations()
         self.assertEqual(0, counts["mandatory"]["red"])
         self.assertEqual(1, counts["mandatory"]["skipped"])
-        self.assertIn("1 mandatory case(s) did not run", report.red_by_obligation(result))
+        # Both cases are mandatory, and neither has a verdict: the sentence counts both.
+        self.assertIn("2 mandatory case(s) did not run", report.red_by_obligation(result))
 
     def test_a_mandatory_case_left_out_by_the_declaration_is_counted(self) -> None:
         result = suite(case_result(CONDITIONAL_CASE, "pass"))
@@ -134,6 +135,27 @@ class RedByObligationTest(unittest.TestCase):
         counts = result.obligations()
         self.assertEqual(1, counts["mandatory"]["left_out"])
         self.assertIn("1 mandatory case(s) were left out by the declaration", report.red_by_obligation(result))
+
+    def test_a_case_lost_with_the_station_is_untested_and_the_totals_add_up(self) -> None:
+        # The status counts somewhere or the bucket lies: a station_lost case used to be in
+        # "total" and in no other counter, so a bucket could report three mandatory cases and
+        # account for two of them, and the sentence said nothing had gone unrun.
+        result = suite(
+            case_result(MANDATORY_CASE, "station_lost", error="the station went away"),
+            case_result("TC_B_01_CS", "not_run", error="this case was not run"),
+            case_result(CONDITIONAL_CASE, "pass"),
+        )
+        counts = result.obligations()
+        mandatory = counts["mandatory"]
+        self.assertEqual(1, mandatory["station_lost"])
+        self.assertEqual(0, mandatory["red"])
+        self.assertEqual(
+            mandatory["total"],
+            mandatory["passed"] + mandatory["failed"] + mandatory["errors"]
+            + mandatory["skipped"] + mandatory["station_lost"] + mandatory["not_run"]
+            + mandatory["left_out"],
+        )
+        self.assertIn("1 mandatory case(s) did not run", report.red_by_obligation(result))
 
     def test_a_green_run_says_zero_on_every_bucket(self) -> None:
         result = suite(case_result(MANDATORY_CASE, "pass"))
