@@ -205,7 +205,7 @@ async def tc_a_04_cs(ctx: CaseContext) -> None:
     ctx.check(
         "the negotiated cipher suite is one the document requires",
         tls.cipher_family_satisfied(info.cipher),
-        f"negotiated {info.cipher}",
+        tls.cipher_verdict(info.cipher)[1],
         fr="Part 6 (2.1) TC_A_04_CS, the negotiated cipher suite is one the document requires"
     )
     cert = ctx.csms.session.server_certificate if ctx.csms.session else None

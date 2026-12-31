@@ -165,24 +165,42 @@ REQUIRED_CIPHER_FAMILIES = (
 )
 
 
-def cipher_family_satisfied(cipher_name: str) -> bool:
-    """True when the negotiated suite is one the Part 6 cases ask for.
+def cipher_verdict(cipher_name: str) -> tuple[bool, str]:
+    """(accepted, what to say about it) for one negotiated cipher suite.
 
-    The document names the TLS 1.2 suites a charge point must support.  A TLS
-    1.3 handshake negotiates a TLS 1.3 suite instead, so those count too: the
-    requirement is "at least TLS 1.2 with AEAD suites", not "exactly these
-    four names".  The report shows which suite actually ran.
+    The document names the TLS 1.2 suites a charge point must support. A TLS 1.3 handshake
+    negotiates a TLS 1.3 suite instead, and an OpenSSL server with an RSA certificate negotiates an
+    ECDHE-RSA suite, so both are accepted - failing a modern station on a 2017 list would be a
+    false fail. What must never happen is a check that says the table's requirement is met when
+    the table does not name that suite, so the sentence says which list the suite came from and
+    an auditor can disagree with the widened reading in writing.
     """
-    if cipher_name.startswith("TLS_AES_") and "_GCM_" in cipher_name:
-        return True
     for family in REQUIRED_CIPHER_FAMILIES:
         if cipher_name in family:
-            return True
-    # ECDHE-RSA variants are not named in the document but are what an OpenSSL
-    # server negotiates with an RSA certificate; the report says which suite ran.
-    return cipher_name.startswith("TLS_ECDHE_RSA_WITH_AES_") and cipher_name.endswith("_GCM_SHA256") or (
-        cipher_name.startswith("TLS_ECDHE_RSA_WITH_AES_") and cipher_name.endswith("_GCM_SHA384")
+            return True, f"negotiated {cipher_name}, in the table's list"
+    if cipher_name.startswith("TLS_AES_") and "_GCM_" in cipher_name:
+        return True, (
+            f"negotiated {cipher_name}, not in the table's list (which names TLS 1.2 suites); "
+            "accepted under this suite's widened reading, which takes a TLS 1.3 AEAD suite as "
+            "meeting 'TLS 1.2 or above'"
+        )
+    if cipher_name.startswith("TLS_ECDHE_RSA_WITH_AES_") and (
+        cipher_name.endswith("_GCM_SHA256") or cipher_name.endswith("_GCM_SHA384")
+    ):
+        return True, (
+            f"negotiated {cipher_name}, not in the table's list; accepted under this suite's "
+            "widened reading, because that is what an OpenSSL server negotiates with an RSA "
+            "certificate"
+        )
+    return False, (
+        f"negotiated {cipher_name or 'no cipher'}, which is neither in the table's list nor in "
+        "this suite's widened set"
     )
+
+
+def cipher_family_satisfied(cipher_name: str) -> bool:
+    """True when the negotiated suite is one the cases accept. See cipher_verdict for the words."""
+    return cipher_verdict(cipher_name)[0]
 
 
 # --------------------------------------------------------------------------

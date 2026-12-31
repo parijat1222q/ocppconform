@@ -4189,10 +4189,11 @@ async def tc_086_cs(ctx: Case16Context) -> None:
     # helper is the one the 2.0.1 and 2.1 A cases use, and its docstring says what it widens.
     version = getattr(info, "version", "") or ""
     cipher = getattr(info, "cipher", "") or ""
+    accepted, sentence = tls.cipher_verdict(cipher)
     ctx.check(
         "the station's TLS version and cipher meet the table's requirement",
-        version in ("TLSv1.2", "TLSv1.3") and tls.cipher_family_satisfied(cipher),
-        f"{version or 'no version'} with {cipher or 'no cipher'}",
+        version in ("TLSv1.2", "TLSv1.3") and accepted,
+        f"{version or 'no version'}: {sentence}",
         fr="OCTT 1.6 (2026-02) TC_086_CS, step 2 tool validation: TLS 1.2 or above and one of the "
         "named cipher suites"
     )
@@ -4277,10 +4278,11 @@ async def tc_087_cs(ctx: Case16Context) -> None:
     )
     version = getattr(session.socket.tls, "version", "") if session is not None and session.socket.tls else ""
     cipher = getattr(session.socket.tls, "cipher", "") if session is not None and session.socket.tls else ""
+    accepted, sentence = tls.cipher_verdict(cipher)
     ctx.check(
         "the station's TLS version and cipher meet the table's requirement",
-        version in ("TLSv1.2", "TLSv1.3") and tls.cipher_family_satisfied(cipher),
-        f"{version or 'no version'} with {cipher or 'no cipher'}",
+        version in ("TLSv1.2", "TLSv1.3") and accepted,
+        f"{version or 'no version'}: {sentence}",
         fr="OCTT 1.6 (2026-02) TC_087_CS, step 4 tool validation: TLS 1.2 or above and one of the "
         "named cipher suites"
     )
