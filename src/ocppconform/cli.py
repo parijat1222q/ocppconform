@@ -1303,6 +1303,21 @@ def _faults_for(protocol: str) -> list[str]:
     ]
 
 
+def _fault_caught(status: str | None, failed_checks: list[str], expected_check: str) -> bool:
+    """Did the case the fault declares fail on the check the fault declares?
+
+    The status set is three, not two. A fault whose effect is the station leaving the wire ends
+    its case as ``station_lost``: the runner keeps the checks the case made but not the verdict,
+    because a run that lost its station cannot return one. When the declared check is among the
+    ones that failed, the fault demonstrably bit - the case does depend on it - and reading only
+    "fail" and "error" reported the opposite ("nothing it asserts depends on this fault") about a
+    case that had just proved otherwise.
+    """
+    if status not in ("fail", "error", "station_lost"):
+        return False
+    return any(expected_check in check_name for check_name in failed_checks)
+
+
 async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
     rows = []
     semaphore = asyncio.Semaphore(max(1, args.concurrency))
@@ -1329,15 +1344,21 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
     for name, spec, result in outcomes:
         expected = next((c for c in result.cases if c.case.id == spec.expected_case), None)
         failed_checks = [c.name for c in expected.failed_checks] if expected else []
-        caught = bool(expected) and expected.status in ("fail", "error") and any(
-            spec.expected_check in check_name for check_name in failed_checks
-        )
+        caught = _fault_caught(expected.status if expected else None, failed_checks, spec.expected_check)
         # A miss has two shapes and they are fixed differently, so the matrix names which one it
         # is instead of leaving it to be worked out: the case failed somewhere other than the
         # check this fault declares (the fault fired and the case bit, so the declaration is
         # stale), or the case passed (nothing it asserts depends on what the fault breaks).
         if not caught and expected is not None and expected.status in ("fail", "error"):
             miss_kind = "miswired: the case failed, but not on the check this fault declares"
+        elif not caught and expected is not None and expected.status == "station_lost":
+            # The station left while the case ran, and the check this fault declares is not
+            # among the ones that failed. The fault did not bite, and saying the case "passed"
+            # would name a verdict the run never returned.
+            miss_kind = (
+                "undetected: the case lost its station before the check this fault declares "
+                "could fail, so it returned no verdict on this fault"
+            )
         elif not caught and expected is not None and expected.status == "skip":
             # A skip is not a pass: the case never judged this fault at all. Calling that
             # "the case passed" sent a reader looking for assertions that do not depend on the

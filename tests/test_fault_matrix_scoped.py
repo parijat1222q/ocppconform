@@ -31,3 +31,29 @@ class SelectionTest(unittest.TestCase):
             any("shared case helper" in note for note in notes),
             f"a helper change must say the dispatch is the verdict; notes were {notes}",
         )
+
+class CaughtTest(unittest.TestCase):
+    """What the matrix counts as the fault being caught, and what it refuses to count."""
+
+    def test_a_station_lost_case_that_failed_the_declared_check_counts(self):
+        from ocppconform.cli import _fault_caught
+
+        self.assertTrue(
+            _fault_caught("station_lost", ["SetVariablesResponse.attributeStatus is Rejected for the "
+                                           "security profile 3 slot"], "SetVariablesResponse.attributeStatus is Rejected")
+        )
+
+    def test_a_station_lost_case_that_did_not_fail_the_declared_check_does_not_count(self):
+        from ocppconform.cli import _fault_caught
+
+        self.assertFalse(_fault_caught("station_lost", ["some other check"], "the declared check"))
+
+    def test_a_pass_never_counts(self):
+        from ocppconform.cli import _fault_caught
+
+        self.assertFalse(_fault_caught("pass", [], "the declared check"))
+
+    def test_a_skip_never_counts(self):
+        from ocppconform.cli import _fault_caught
+
+        self.assertFalse(_fault_caught("skip", ["the declared check"], "the declared check"))
