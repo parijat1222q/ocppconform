@@ -92,6 +92,17 @@ station sent, and a pre-cert report over such a run is INCONCLUSIVE.
   already reads its premise, and the I block observes the display in process and skips with an
   accurate reason on a device.
 
+## A trap when measuring the instrument class
+
+An origin rule that judges an exception by the frame it came from cannot see a mock. Patching
+`cases16.schema_checks.check_payloads` itself with `mock.patch(..., side_effect=...)` makes the
+exception come out of `unittest.mock`'s frame, so the instrument module is not on the stack at all
+and the run stays exactly as it was - twelve cases, twelve errors, and a measurement that says the
+change did nothing. Patch something *inside* the checker instead (`cases16.schema_checks._validate`,
+`cases21._schema_checks._violations`), so the real checker's own frame is on the stack the way it
+is in a run. The first 1.6 measurement was wasted on this, and it is the same class as every other
+false number here: an instrument that did not bite.
+
 ## The static lower bound
 
 A separate static scan for unguarded indexing into a call result flagged 77 of 423 2.0.1 cases and

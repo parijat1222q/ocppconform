@@ -345,17 +345,21 @@ class NoHandlerFilesACaseWithoutAskingTest(unittest.TestCase):
                         # A handler that raises is not swallowing: it turns the exception into a
                         # named condition the outer handler reports.
                         continue
-                    files_error = any(
+                    # Both statuses: "error" is our code failing, and "fail" is a finding about
+                    # the device. A generic handler that files a case as "fail" turns our own
+                    # code failing into a false finding, which is the same defect wearing a
+                    # different word.
+                    files_a_verdict = any(
                         isinstance(statement, ast.Assign)
                         and any(
                             isinstance(target, ast.Name) and target.id == "status"
                             for target in statement.targets
                         )
                         and isinstance(statement.value, ast.Constant)
-                        and statement.value.value == "error"
+                        and statement.value.value in ("error", "fail")
                         for statement in handler.body
                     )
-                    if not files_error:
+                    if not files_a_verdict:
                         continue
                     asks = any(
                         isinstance(call, ast.Call)
@@ -368,6 +372,6 @@ class NoHandlerFilesACaseWithoutAskingTest(unittest.TestCase):
                         offenders.append(f"{path.relative_to(SRC)}:{handler.lineno}")
         self.assertEqual(
             [], offenders,
-            "a handler that files a case as an error must ask instrument_of whether our own "
-            "instrument raised",
+            "a handler that files a case as an error or a failure must ask instrument_of whether "
+            "our own instrument raised, or narrow its catch to the exception it expects",
         )
