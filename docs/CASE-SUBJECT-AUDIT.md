@@ -29,11 +29,14 @@ names.
 - `TC_059_CS` (1.6) verified a stored profile by reading the station's own list where its document
   case asks the station with `GetCompositeSchedule`. The verdict was probably right and the evidence
   was weaker than the case's own method. Fixed.
-- `TC_I_112_CS` (2.1) wears the id of a document case about changing a transaction tariff while
+- `TC_I_112_CS` (2.1) wore the id of a document case about changing a transaction tariff while
   asserting that `ClearTariffs` is refused. The document has two Clear Tariffs cases, `TC_I_110_CS`
-  and `TC_I_111_CS`, and neither is a not-supported variant. Open: either the case is an additional
-  check of ours and has to be labelled as one wherever its verdict is read, or it belongs under
-  another id.
+  and `TC_I_111_CS`, and neither is a not-supported variant, so the behaviour the case asserted was
+  never an OCA requirement. Fixed: it now sends `ChangeTransactionTariff` for the running
+  transaction and asserts the refusal the document asks for, and the reference station refuses that
+  message with `NotSupported` when it does no local cost calculation. The clear-without-support
+  behaviour it used to assert is not tested anywhere now, deliberately: it was ours, not the
+  document's, and it would need a label of our own wherever its verdict is read.
 - Twelve 2.1 suspects are legitimate: the document's section lists the messages of the full
   scenario and the case asserts a refusal or an absence, so those messages are exactly the ones that
   must not appear.
@@ -41,7 +44,12 @@ names.
 ## The limits of this audit, stated with the numbers
 
 - **23 of the 577 measured 2.1 cases have a document section that names no message at all.** No
-  audit of this kind can check them, and they are not evidence of a defect either way.
+  audit of this kind can check them, and they are not evidence of a defect either way: all 23 pass,
+  and all 23 do put messages on the wire (four to seven each), so the case is not idle - the
+  document section simply gives the audit nothing to compare against. They are `A_01`, `B_01`,
+  `B_57`, `C_25`, `C_32`, `C_36`, `C_46`, `E_01`, `E_03`, `E_04`, `E_06`, `E_07`, `E_08`, `E_09`,
+  `E_10`, `E_12`, `E_13`, `E_114`, `E_115`, `G_03`, `G_05`, `G_07` and `M_100`. Reading them
+  against their document cases is manual work and is not claimed here.
 - **Frames are per case.** A state established before the case - the reusable `Booted` - is outside
   the case's own window, so a case that legitimately inherits it looks like one that never touched
   its subject. That is why the list is read by hand and nothing is auto-fixed.
