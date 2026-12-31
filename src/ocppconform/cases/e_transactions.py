@@ -378,7 +378,7 @@ def _check_ended(ctx, *, trigger: str, stopped_reason: str | tuple[str, ...] | N
 @_e(
     "TC_E_03_CS", "Table 99", "Local start transaction - Cable plugin first - Success",
     "Cable first: authorization then energy transfer start the session.",
-    "C02.FR.01, C06.FR.02, E01.FR.16, E02.FR.01, E02.FR.05, E02.FR.06, E02.FR.07, E02.FR.13, E02.FR.15, E02.FR.16, E02.FR.17",
+    "E02.FR.01, E02.FR.05, E02.FR.06, E02.FR.07, E02.FR.13, E02.FR.15, E02.FR.16, E02.FR.17, E01.FR.16, C01.FR.02, C02.FR.01, C06.FR.02",
     ("the cable is plugged before the idToken is presented", "the transaction starts and reaches chargingState Charging"),
     _fault("TC_E_03_CS", "cable_first_no_start", "Never starts the session when the cable was plugged first.",
            "the transaction reaches chargingState Charging"),

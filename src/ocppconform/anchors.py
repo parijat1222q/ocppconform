@@ -48,6 +48,30 @@ def table() -> dict:
     return json.loads(PATH.read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=1)
+def inventory() -> dict[str, str]:
+    """case id -> the Requirement(s) line the 2023-06-30 Edition 3 prints.
+
+    The case metadata was written from that edition, which this repository does not hold;
+    ``part6_inventory.json`` is the transcription it was written from. It is the third voice
+    in a disagreement: a case that differs from the edition a run is testing against, but
+    matches this row, is an edition difference and not a mistake in the case.
+    """
+    path = PATH.with_name("part6_inventory.json")
+    if not path.exists():
+        return {}
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    return {row["id"]: row.get("requirements") or "" for row in rows}
+
+
+def matches_inventory(case_id: str, declared: str | None) -> bool:
+    """Whether a case's declaration is exactly the 2023-06-30 row it was written from."""
+    row = inventory().get(case_id)
+    if row is None:
+        return False
+    return _as_set(row) == _as_set(declared)
+
+
 def editions(protocol: str) -> dict:
     """The editions the table carries for a protocol, keyed by edition number as text."""
     document = table()["documents"].get(protocol)

@@ -1055,5 +1055,17 @@ def _anchor_lines(
                 bits.append(
                     "the case declares " + ", ".join(extra) + ", which the document does not name"
                 )
-            lines.append(("Requirements disagreement", "; ".join(bits)))
+            held = (anchors.editions(protocol).get(str(edition)) or {}).get("title") or f"Edition {edition}"
+            if anchors.matches_inventory(case.id, case.requirements):
+                # The case matches the 2023-06-30 row it was written from, so the difference is
+                # between editions, not a mistake in the case. Say which is which.
+                lines.append(
+                    (
+                        "Requirements differ by edition",
+                        f"the 2023-06-30 row reads \"{case.requirements}\"; the held {held} row reads "
+                        f"\"{', '.join(named)}\"",
+                    )
+                )
+            else:
+                lines.append(("Requirements disagreement", "; ".join(bits)))
     return lines

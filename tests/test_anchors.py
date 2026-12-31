@@ -76,28 +76,45 @@ class AnchorTableTest(unittest.TestCase):
         self.assertEqual([], [c for c in cases if anchors.table_disagreement("2.0.1", 4, c.id, c.part6)],
                          "Edition 4 prints no table numbers, so no case can disagree about one")
 
-    def test_no_case_declares_a_requirement_its_document_row_does_not_name(self) -> None:
-        """Cases whose declared Requirement(s) differ from the document's own row.
+    def test_a_case_with_no_2023_06_30_row_declares_the_held_editions_row(self) -> None:
+        """An Edition-4-only case has one authority: the held Edition 4 row.
 
-        Both numbers are defects waiting to be fixed, not targets: the document is the
-        authority and a case that declares something else is wrong. A ratchet because the
-        fix is a sweep, and a sweep that silently grows is how 140 of them accumulated.
+        The 230 cases of the 2023-06-30 list keep the row they were written from
+        (tests/test_case_requirements.py holds them to it), and their difference from the
+        held Edition 3 reprint is edition drift, which the run's report states rather than
+        fixes. The other cases were added by Edition 4, so the held Edition 4 row is the only
+        document that can speak for them, and a declaration that disagrees with it is wrong.
         """
-        known = {("2.0.1", 4): 0, ("2.1", 2): 0}
-        for (protocol, edition), allowed in known.items():
-            cases = all_cases() if protocol == "2.0.1" else all_cases21()
-            with self.subTest(protocol=protocol):
-                disagreeing = [
-                    case.id
-                    for case in cases
-                    if anchors.requirement_disagreement(protocol, edition, case.id, case.requirements)
-                ]
-                self.assertLessEqual(
-                    len(disagreeing),
-                    allowed,
-                    f"{protocol}: {len(disagreeing)} cases disagree with the document, was {allowed}: "
-                    f"{disagreeing[:10]}",
-                )
+        from tests.test_case_requirements import DERIVED_FROM_TABLE_OF
+
+        inventory = anchors.inventory()
+        wrong = [
+            case.id
+            for case in all_cases()
+            if case.id not in inventory
+            and case.id not in DERIVED_FROM_TABLE_OF
+            and anchors.requirement_disagreement("2.0.1", 4, case.id, case.requirements)
+        ]
+        self.assertEqual([], wrong, "these Edition-4-only cases do not declare their own row")
+
+    def test_the_2_1_cases_declare_exactly_their_own_document_row(self) -> None:
+        """The 2.1 metadata has no earlier edition to differ from: its rows are the authority."""
+        wrong = [
+            case.id
+            for case in all_cases21()
+            if anchors.requirement_disagreement("2.1", 2, case.id, case.requirements)
+        ]
+        self.assertEqual([], wrong, "these 2.1 cases do not declare their own document row")
+
+    def test_every_2023_06_30_case_still_matches_the_row_it_was_written_from(self) -> None:
+        """The inventory cases are held to their own row here too, so a sweep cannot drift them."""
+        inventory = anchors.inventory()
+        wrong = [
+            case.id
+            for case in all_cases()
+            if case.id in inventory and not anchors.matches_inventory(case.id, case.requirements)
+        ]
+        self.assertEqual([], wrong, "these cases no longer match the 2023-06-30 row they were written from")
 
 
 if __name__ == "__main__":

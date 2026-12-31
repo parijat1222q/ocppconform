@@ -337,7 +337,7 @@ async def tc_c_56_cs(ctx: CaseContext) -> None:
 
 @_auth_case(
     "TC_C_04_CS", "Table 58", "Local Stop Transaction - Different idToken",
-    "A different valid idToken does not stop someone else's transaction.", "C01.FR.02, C01.FR.03",
+    "A different valid idToken does not stop someone else's transaction.", "N/a",
     ("the different idToken is authorized", "the running transaction is not stopped by it"),
     FaultSpec(
         name="stop_on_any_token",
@@ -1688,7 +1688,7 @@ async def tc_c_15_cs(ctx: CaseContext) -> None:
 
 @_auth_case(
     "TC_C_16_CS", "Table 68", "Authorization through authorization cache - StopTxOnInvalidId = true",
-    "With StopTxOnInvalidId true an invalid token ends the transaction.", "C12.FR.02, C12.FR.04, C15.FR.04",
+    "With StopTxOnInvalidId true an invalid token ends the transaction.", "C12.FR.02, C12.FR.04",
     ("the station queued the events its offline transaction produced",
      "the queued batch carries the Started event and the transfer start",
      "the queued events are marked offline", "the transaction is deauthorized"),
@@ -1707,7 +1707,7 @@ async def tc_c_16_cs(ctx: CaseContext) -> None:
 
 @_auth_case(
     "TC_C_17_CS", "Table 69", "Authorization through authorization cache - StopTxOnInvalidId = false",
-    "Without StopTxOnInvalidId the energy flow stops but the transaction stays open.", "C12.FR.02, C12.FR.04, C15.FR.06",
+    "Without StopTxOnInvalidId the energy flow stops but the transaction stays open.", "C12.FR.02, C12.FR.04",
     ("the station queued the events its offline transaction produced",
      "the queued batch carries the Started event and the transfer start",
      "the queued events are marked offline", "the transaction is suspended instead of ended"),
@@ -1865,7 +1865,9 @@ async def tc_c_14_cs(ctx: CaseContext) -> None:
     "Local start transaction - Authorization first - Cable plugin timeout",
     "A transaction that started on the driver's token ends when the cable is not plugged in within the "
     "connection timeout, and the event says why.",
-    "C01.FR.26",
+    # Table 101 is TC_E_05_CS's table, and this case is a second implementation of it, so it
+    # cites that table's row rather than its own line in the list.
+    "E03.FR.01, E03.FR.05, E03.FR.06, E03.FR.12, C01.FR.02, C02.FR.01, C06.FR.02",
     (
         "the transaction starts on the token",
         "the station reports EVConnectTimeout",
