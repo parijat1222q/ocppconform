@@ -24,25 +24,10 @@ CASES21 = ROOT / "src" / "ocppconform" / "cases21"
 
 #: Every direct ``ctx.csms.call(`` in cases21 still to convert, and the ones that must stay.
 #: Set at 90 (i_tariff 39, c_settlement 19, s_battery 12, q_external_control 7, q_bpt 7,
-#: n_diagnostics 6); i_tariff is converted apart from the two below, so 53 remain.
+#: n_diagnostics 6). i_tariff is converted apart from the two below and c_settlement is
+#: converted whole, so 34 remain: s_battery 12, q_external_control 7, q_bpt 7, n_diagnostics 6,
+#: and the two i_tariff cases that assert on the raised CALLERROR.
 ALLOWED: dict[tuple[str, str, str], int] = {
-    ("c_settlement.py", "_fixed_fee_tariff", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "_paid_session", "RequestStopTransaction"): 1,
-    ("c_settlement.py", "tc_c_111_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_c_114_cs_21", "RequestStopTransaction"): 1,
-    ("c_settlement.py", "tc_c_121_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_c_122_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_c_123_cs_21", "RequestStartTransaction"): 1,
-    ("c_settlement.py", "tc_c_123_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_c_124_cs_21", "RequestStartTransaction"): 1,
-    ("c_settlement.py", "tc_c_124_cs_21", "RequestStopTransaction"): 1,
-    ("c_settlement.py", "tc_c_124_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_e_101_cs_21", "CostUpdated"): 2,
-    ("c_settlement.py", "tc_e_103_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_e_108_cs_21", "SetDefaultTariff"): 1,
-    ("c_settlement.py", "tc_f_100_cs_21", "GetVariables"): 1,
-    ("c_settlement.py", "tc_f_100_cs_21", "TriggerMessage"): 2,
-    ("c_settlement.py", "tc_o_101_cs_21", "SetDisplayMessage"): 1,
     # These two stay: the case's own assertion is that the station REFUSES with a CALLERROR
     # ("the tariff is refused with a call error"), so the raise is the outcome under test and
     # ctx.send would replace it with a payload the case cannot assert the absence of.
@@ -122,4 +107,4 @@ class DirectCsmsCallRatchetTest(unittest.TestCase):
     def test_the_allowlist_is_the_whole_number(self) -> None:
         # The count is the point of the ratchet: it can only go down, and it goes down in the same
         # commit as the conversions that lower it.
-        self.assertEqual(53, sum(ALLOWED.values()))
+        self.assertEqual(34, sum(ALLOWED.values()))
