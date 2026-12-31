@@ -1013,7 +1013,11 @@ class SuiteRunner:
                             # station stopped existing, and a run that carries on marking cases
                             # skipped ends green over a station that was not there.
                             self.station_lost = True
-                            result = CaseResult(case=case, status="not_run", duration_s=0.0,
+                            # This is the case the station was lost during: it was measured, and
+                            # the station vanished while it ran. That is an error about the run,
+                            # not a case nobody reached - the cases after it are the ones that
+                            # were never run.
+                            result = CaseResult(case=case, status="error", duration_s=0.0,
                                                 checks=[], error=self._station_lost_reason())
                             results.append(result)
                             if on_case:

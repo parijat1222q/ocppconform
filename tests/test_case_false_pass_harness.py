@@ -253,9 +253,16 @@ class ExternalStationDiesTest(unittest.TestCase):
         self.assertTrue(result.station_lost, f"the run records that the station went away: {statuses}")
         unrun = [case for case in result.cases if "did not come back" in (case.error or "")]
         self.assertTrue(unrun, f"the cases the station was not there for say so: {statuses}")
-        self.assertTrue(
-            all(case.status == "error" for case in unrun),
-            f"a case the station was not there for is an error, not a skip: {[(c.case.id, c.status) for c in unrun]}",
+        # Two outcomes, and they are different facts. The case the station vanished during was
+        # measured, so it is an error; the cases after it were never reached, so they are not_run.
+        # Neither is a skip and neither is a pass.
+        lost_during = [case for case in unrun if case.status == "error"]
+        never_reached = [case for case in unrun if case.status == "not_run"]
+        self.assertTrue(lost_during, f"the case the station vanished during is an error: {statuses}")
+        self.assertTrue(never_reached, f"the cases after it were never run: {statuses}")
+        self.assertEqual(
+            len(unrun), len(lost_during) + len(never_reached),
+            f"no case the station was not there for is a skip or a pass: {statuses}",
         )
 
 
