@@ -32,7 +32,9 @@ ALLOWED: dict[tuple[str, str, str], int] = {
     # ("the tariff is refused with a call error"), so the raise is the outcome under test and
     # ctx.send would replace it with a payload the case cannot assert the absence of.
     ("i_tariff.py", "tc_i_103_cs_21", "SetDefaultTariff"): 1,
-    ("i_tariff.py", "tc_i_112_cs_21", "ClearTariffs"): 1,
+    # TC_I_112_CS asserts the station REFUSES a transaction tariff change with a CALLERROR, so the
+    # raise is the outcome under test here too.
+    ("i_tariff.py", "tc_i_112_cs_21", "ChangeTransactionTariff"): 1,
 }
 
 

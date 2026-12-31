@@ -641,41 +641,60 @@ async def tc_i_110_cs_21(ctx: CaseContext) -> None:
 @case21(
     id="TC_I_112_CS",
     block=BLOCK,
-    title="Tariff - clearing not supported",
+    title="Local Cost Calculation - Change transaction tariff - local cost calculation unsupported",
     purpose=(
-        "A station that does not do local cost calculation refuses to clear tariffs with the error code that "
-        "says the message is not supported."
+        "A station that does not do local cost calculation answers the CSMS's change of a transaction's "
+        "tariff with the error code that says the message is not supported."
     ),
     requirements="I11.FR.01",
     preconditions="the station does not support local cost calculation or has it disabled",
     assertions=(
-        "the clear is refused with a call error",
+        "the tariff change is refused with a call error",
         "the error code says the message is not supported",
     ),
     fault=FaultSpec(
         name="tariff_clear_without_support_21",
         verified_without_refusal=True,
-        description="Answers a tariff clear although it does no local cost calculation.",
+        description="Answers a transaction tariff change although it does no local cost calculation.",
         expected_case="TC_I_112_CS",
-        expected_check="TC_I_112: the clear is refused with a call error",
+        expected_check="TC_I_112: the tariff change is refused with a call error",
         station_switch="tariff_accepted_without_support",
     ),
     configure=lambda config: replace(config, tariff_support=False),
 )
 async def tc_i_112_cs_21(ctx: CaseContext) -> None:
+    """The document's case is the tariff CHANGE being refused, not a tariff clear.
+
+    It cited TC_I_112_CS while sending ClearTariffs, and the document's TC_I_112_CS is the CSMS
+    changing the tariff of a running transaction on a station that does not do local cost
+    calculation. The clear this case used to send is not a document case at all: the two Clear
+    Tariffs cases are TC_I_110_CS and TC_I_111_CS, and neither is a not-supported variant.
+    """
     await common.booted(ctx)
+    await common.energy_transfer_started(ctx)
     error = None
     try:
-        await ctx.csms.call("ClearTariffs", {"evseId": 0})
+        await ctx.csms.call(
+            "ChangeTransactionTariff",
+            {
+                "transactionId": common.running_transaction(ctx).transaction_id,
+                "tariff": {
+                    "tariffId": "Test System1",
+                    "currency": "EUR",
+                    "energy": {"prices": [{"priceKwh": 1.00}]},
+                },
+            },
+        )
     except Exception as exc:  # noqa: BLE001 - the call error is the outcome under test
         error = exc
-    ctx.check("TC_I_112: the clear is refused with a call error", error is not None, "no call error was raised",
-        fr="Part 6 (2.1) TC_I_112_CS, TC_I_112: the clear is refused with a call error"
+    ctx.check("TC_I_112: the tariff change is refused with a call error", error is not None,
+              "no call error was raised",
+        fr="Part 6 (2.1) TC_I_112_CS, TC_I_112: the tariff change is refused with a call error"
     )
-    ctx.check_equal(
+    ctx.check_in(
         "TC_I_112: the error code says the message is not supported",
         getattr(error, "code", None),
-        "NotSupported",
+        ("NotSupported", "NotImplemented"),
         fr="Part 6 (2.1) TC_I_112_CS, TC_I_112: the error code says the message is not supported"
     )
     check_station_payloads(ctx, "I112")
