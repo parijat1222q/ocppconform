@@ -340,7 +340,7 @@ def _case_rows(suite: dict) -> list[dict]:
             "status": case.get("status"),
             "checks": f"{(total_checks or 0) - failed}/{total_checks}" if total_checks else "n/a",
             "duration_ms": round((case.get("duration_s") or 0) * 1000),
-            "part5_flag": case.get("part5") or "not in Part 5",
+            "part5_flag": _part5_flag(case) or "not in Part 5",
             "document_anchor": case.get("part6") or "no anchor recorded",
             "skip_reason": case.get("error") or "",
             "fault": case.get("fault") or "",
@@ -366,7 +366,7 @@ def _defects(suite: dict) -> dict:
                     "and this suite does not carry it; the id above is the requirement the "
                     "case is written against"
                 ),
-                "case_anchor": case.get("part6") or "no anchor recorded",
+                "case_anchor": failure.get("part6") or case.get("part6") or "no anchor recorded",
                 "page": "unknown: the per-edition anchor table that maps a case to its page "
                         "is not built yet",
                 "document_asks": (failure.get("assertion") or "; ".join(case.get("assertions") or []))[:500],
@@ -396,8 +396,17 @@ def _requirement_id(case: dict, citation: str) -> str:
     return "unknown: neither the check nor the case names a requirement"
 
 
+def _part5_flag(case: dict) -> str:
+    """The Part 5 obligation flag, which the run records as M, C or a per-profile dict."""
+    part5 = case.get("part5")
+    if isinstance(part5, dict):
+        requirement = str(part5.get("requirement") or "").strip().upper()
+        return requirement[:1] if requirement else ""
+    return str(part5 or "").strip().upper()[:1]
+
+
 def _severity(case: dict) -> str:
-    flag = (case.get("part5") or "").strip().upper()[:1]
+    flag = _part5_flag(case)
     if flag == "M":
         return "blocks_certification"
     if flag == "C":
