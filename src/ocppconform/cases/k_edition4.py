@@ -1846,6 +1846,35 @@ async def run_k_37_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2025-12-03) TC_K_37_CS, step 5 tool validation: TransactionEventRequest triggerReason must be "
         "RemoteStart and transactionInfo.remoteStartId must be present",
     )
+    # Steps 8 to 10: the profile the remote start carried is one the station holds, and the table
+    # asks it to prove that by reporting it when the CSMS asks for it by id.
+    asked = await ctx.send(
+        "GetChargingProfiles", {"requestId": 137, "chargingProfile": {"chargingProfileId": [131]}}
+    )
+    ctx.check_equal(
+        "the get for the remote start profile is accepted",
+        asked.get("status"),
+        "Accepted",
+        fr="Part 6 (2025-12-03) TC_K_37_CS, step 9 tool validation: GetChargingProfilesResponse status Accepted",
+    )
+    await ctx.settle(0.5)
+    reported = _reports(ctx)
+    ctx.check(
+        "the station reports the profile the remote start carried",
+        bool(reported),
+        "no ReportChargingProfiles was sent",
+        fr="Part 6 (2025-12-03) TC_K_37_CS, step 10: the station sends a ReportChargingProfilesRequest for the "
+        "profile it was given at step 1",
+    )
+    if reported:
+        ids = [profile.get("id") for report in reported for profile in report.get("chargingProfile") or []]
+        ctx.check(
+            "the report carries the remote start profile",
+            ids == [131],
+            f"ids={ids}",
+            fr="Part 6 (2025-12-03) TC_K_37_CS, step 10 tool validation: the ReportChargingProfilesRequest carries "
+            "the ChargingProfile set at step 1",
+        )
 
 
 @case(
@@ -1857,7 +1886,13 @@ async def run_k_37_cs(ctx: CaseContext) -> None:
             "as a remote start.",
     requirements="E01.FR.02, F01.FR.10, F01.FR.13, K05.FR.03",
     preconditions="the EV is connected and no transaction runs",
-    assertions=("the remote start is accepted", "a transaction starts", "the started event says RemoteStart"),
+    assertions=(
+        "the remote start is accepted",
+        "a transaction starts",
+        "the started event says RemoteStart",
+        "the station reports the profile the remote start carried",
+        "the report carries the remote start profile",
+    ),
     fault=FaultSpec(
         name="remote_start_with_profile_ignored",
         description="Accepts the remote start and never starts the transaction.",
@@ -2606,6 +2641,18 @@ async def run_k_24_cs(ctx: CaseContext) -> None:
 # The three cases below gained the table's report path, so each needs a fault that breaks that
 # path and nothing else: the station answers the get and sends no report. One switch, three
 # cases, each naming the check that must catch it.
+for _remote_start_fault in (
+    FaultSpec(
+        name="remote_start_profile_not_stored",
+        description="Starts the transaction from the remote start and never holds the profile it carried.",
+        expected_case="TC_K_37_CS",
+        expected_check="the station reports the profile the remote start carried",
+        station_switch="remote_start_profile_not_stored",
+        protocol="2.0.1",
+    ),
+):
+    register(_remote_start_fault)
+
 for _reconnect_fault in (
     FaultSpec(
         name="reconnect_never_happens",

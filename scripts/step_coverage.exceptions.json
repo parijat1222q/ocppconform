@@ -1,11 +1,4 @@
 {
-  "TC_K_37_CS": {
-    "missing": [
-      9,
-      10
-    ],
-    "reason": "the body starts the transaction and never runs the get-and-report of the profile it was given"
-  },
   "_blind_spots": {
     "TC_K_34_CS": "its station steps 2, 3 and 6 are all cited; the defect is the value inside step 6, which a step count cannot see",
     "TC_K_56_CS": "step 2's actor is the Test System, so the rule excludes it by construction; the body's reconnect wait is still unasserted",
