@@ -69,19 +69,36 @@ async def run_e_46_cs(ctx: CaseContext) -> None:
     # Branch 1: TxStopPoint contains Authorized, so the session end ends the transaction.
     await ctx.cp.ev_session_stop()
     event = _last_tx(ctx)
-    ctx.check_equal("E46: the TransactionEventRequest ends the transaction", event.get("eventType"), "Ended")
-    ctx.check_equal("E46: the event names StopAuthorized", event.get("triggerReason"), "StopAuthorized")
+    ctx.check_equal(
+        "E46: the TransactionEventRequest ends the transaction",
+        event.get("eventType"),
+        "Ended",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1: with a TxStopPoint that ends the transaction, the event the EV session end produces has eventType Ended (E15.FR.04)",
+    )
+    ctx.check_equal(
+        "E46: the event names StopAuthorized",
+        event.get("triggerReason"),
+        "StopAuthorized",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1: triggerReason is StopAuthorized, the EV having stopped the authorization",
+    )
     ctx.check_equal(
         "E46: the stopped reason is StoppedByEV",
         (event.get("transactionInfo") or {}).get("stoppedReason"),
         "StoppedByEV",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1: transactionInfo.stoppedReason is StoppedByEV (E15.FR.05)",
     )
     ctx.check_equal(
         "E46: the charging state is EVConnected",
         (event.get("transactionInfo") or {}).get("chargingState"),
         "EVConnected",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1: transactionInfo.chargingState is EVConnected, the EV still being plugged in",
     )
-    ctx.check("E46: the station holds no transaction afterwards", ctx.cp.transaction is None, "the transaction is still open")
+    ctx.check(
+        "E46: the station holds no transaction afterwards",
+        ctx.cp.transaction is None,
+        "the transaction is still open",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1: eventType Ended ends the transaction, and the station has none left to report",
+    )
 
     # Branch 2: no stop point that ends a transaction, so the session end only reports.
     await ctx.cp.unplug()
@@ -91,6 +108,7 @@ async def run_e_46_cs(ctx: CaseContext) -> None:
         "setup: TxStopPoint no longer names a point that ends a transaction",
         (applied[0] if applied else {}).get("attributeStatus"),
         "Accepted",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1, second bullet: the tool validation branches on whether TxStopPoint contains Authorized, PowerPathClosed or EnergyTransfer, so the case sets it to ParkingBayOccupancy to reach the other branch",
     )
     await common.ev_connected_pre_session(ctx)
     await ctx.cp.present_contract_certificate(_pem("contract-cert-valid"))
@@ -98,18 +116,31 @@ async def run_e_46_cs(ctx: CaseContext) -> None:
     before = len(ctx.cp_calls("TransactionEvent"))
     await ctx.cp.ev_session_stop()
     event = _last_tx(ctx)
-    ctx.check_equal("E46: the TransactionEventRequest only updates the transaction", event.get("eventType"), "Updated")
-    ctx.check_equal("E46: the update names StopAuthorized", event.get("triggerReason"), "StopAuthorized")
+    ctx.check_equal(
+        "E46: the TransactionEventRequest only updates the transaction",
+        event.get("eventType"),
+        "Updated",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1, second bullet: with no such TxStopPoint the session end produces eventType Updated",
+    )
+    ctx.check_equal(
+        "E46: the update names StopAuthorized",
+        event.get("triggerReason"),
+        "StopAuthorized",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1, second bullet: triggerReason is StopAuthorized",
+    )
     ctx.check_equal(
         "E46: the update reports the charging state EVConnected",
         (event.get("transactionInfo") or {}).get("chargingState"),
         "EVConnected",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1, second bullet: transactionInfo.chargingState is EVConnected",
     )
     ctx.check(
         "E46: the transaction stays open when no configured stop point ends it",
         ctx.cp.transaction is not None,
         f"transaction={ctx.cp.transaction.to_dict() if ctx.cp.transaction else None} "
         f"events={[e.get('eventType') for e in common.tx_events(ctx, before)]}",
+        fr="Part 6 (2025-12-03) TC_E_46_CS, step 1, second bullet: the event is Updated, not Ended, "
+        "so the transaction the station holds is still open",
     )
 
 
