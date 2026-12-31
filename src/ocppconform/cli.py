@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import OCPP_VERSION, __version__
 from . import ci as ci_mod
+from . import precert as precert_mod
 from . import config as config_mod
 from . import manufacturer as manufacturer_mod
 from .ports import RunInProgress, one_run_at_a_time
@@ -956,6 +957,16 @@ async def _cmd_report(args: argparse.Namespace) -> int:
     return 0 if not failures else 1
 
 
+async def _cmd_precert(args: argparse.Namespace) -> int:
+    """The pre-certification readiness report: ten sections, a verdict no better than the evidence."""
+    report = precert_mod.build(args.run, fault_matrix=args.fault_matrix)
+    paths = precert_mod.write(report, args.out)
+    print(f"precert: {paths['markdown']}")
+    print(f"precert: {paths['json']}")
+    print(f"verdict: {report['S1']['verdict']} - {report['S1']['verdict_reason']}")
+    return 0
+
+
 async def _cmd_compare(args: argparse.Namespace) -> int:
     comparison = ci_mod.compare_documents(
         ci_mod.load_document(args.baseline), ci_mod.load_document(args.current)
@@ -1654,6 +1665,17 @@ def build_parser() -> argparse.ArgumentParser:
     declare_parser.add_argument("--out", default=None, metavar="DIR",
                                 help="where to write the declaration (default: the report directory)")
 
+    precert_parser = sub.add_parser(
+        "precert",
+        help="write the pre-certification readiness report: ten sections, verdict, defects, gaps",
+    )
+    precert_parser.add_argument("--run", required=True, metavar="DIR",
+                                help="a run's report directory (reads its suite.json)")
+    precert_parser.add_argument("--out", required=True, metavar="DIR",
+                                help="where to write precert.md and precert.json")
+    precert_parser.add_argument("--fault-matrix", default=None, metavar="PATH",
+                                help="the fault-matrix.json from a matrix dispatch, to fill S7")
+
     verify_parser = sub.add_parser(
         "verify", help="check a signed run record: that the report is the one the run wrote, unedited"
     )
@@ -1853,6 +1875,7 @@ def main(argv: list[str] | None = None) -> int:
         "ci": _cmd_ci,
         "compare": _cmd_compare,
         "report": _cmd_report,
+        "precert": _cmd_precert,
         "verify": _cmd_verify,
         "declare": _cmd_declare,
         "list": _cmd_list,

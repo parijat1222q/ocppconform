@@ -344,17 +344,26 @@ def _v2x_profile(
     ),
     requirements="K01.FR.101, K01.FR.102, K01.FR.103",
     preconditions="the station offers V2X and runs a transaction",
+    notes=(
+        "Limitation, recorded here so it travels with the case: Table 873 fixes stackLevel 0 at "
+        "setpoint -6 * <limit multiplier> and stackLevel 1 at -7 * <limit multiplier>, and the "
+        "multiplier is one value for the run, so the two setpoints can never disagree about which "
+        "rule is in force. 'The higher stack level wins' and 'the lowest setpoint of all profiles "
+        "wins' both produce -7, so this case proves neither. The stack-precedence rule is proven "
+        "by TC_K_40_CS and TC_K_41_CS, whose tables put the higher stack level at the less "
+        "restrictive value. Do not read this case's green as evidence that precedence is verified."
+    ),
     assertions=(
         "the station announces the V2X charging needs",
         "both V2X profiles are accepted",
-        "the composite schedule reports the higher stack level setpoint while it is valid",
+        "the composite schedule reports the stackLevel 1 profile's setpoint while it is valid",
         "the composite schedule falls back once the offline period passed maxOfflineDuration",
     ),
     fault=FaultSpec(
         name="v2x_setpoint_not_reported_21",
         description="Reports a limit where a V2X schedule asks for a setpoint.",
         expected_case="TC_Q_128_CS",
-        expected_check="Q128: the composite schedule reports the higher stack level setpoint while it is valid",
+        expected_check="Q128: the composite schedule reports the stackLevel 1 profile's setpoint while it is valid",
         station_switch="v2x_setpoint_not_reported",
     ),
     configure=lambda config: replace(config, v2x_session=True),
@@ -432,7 +441,7 @@ async def tc_q_128_cs_21(ctx: CaseContext) -> None:
     # Round 1: offline for less than maxOfflineDuration, so the higher stack level still applies.
     await offline_for(0.4)
     await check_after_offline(
-        "Q128: the composite schedule reports the higher stack level setpoint while it is valid",
+        "Q128: the composite schedule reports the stackLevel 1 profile's setpoint while it is valid",
         -7.0,
         "Part 6 TC_Q_128_CS, step 14 tool validation (status Accepted, chargingRateUnit, "
         "startPeriod 0, setpoint -7 * <limit multiplier>)",

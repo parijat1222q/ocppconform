@@ -1,0 +1,126 @@
+"""The readiness report: ten sections always, and a verdict no better than the evidence."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from ocppconform import precert
+
+SECTIONS = ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10")
+
+
+def _suite(**overrides) -> dict:
+    suite = {
+        "suite": {"name": "ocppconform", "version": "9.9.9", "ocpp_version": "2.1",
+                  "part6_document": "OCPP 2.1 Part 6, Edition 2", "part6_edition": "4"},
+        "run": {"started_at": "2026-12-31T00:00:00Z", "finished_at": "2026-12-31T00:01:00Z",
+                "duration_s": 60.0, "mode": "simulated", "python": "3.11", "platform": "Linux",
+                "case_timeout_s": 60, "concurrency": 1},
+        "verdict": "pass",
+        "summary": {"total": 1, "ran": 1, "passed": 1, "failed": 0, "errors": 0, "skipped": 0,
+                    "checks": 4, "checks_failed": 0},
+        "profiles": {"profiles": [{"name": "Core", "total": 1, "run": 1, "passed": 1,
+                                   "failed": 0, "errors": 0, "skipped": 0}]},
+        "cases": [{"id": "TC_A_01_CS", "block": "A", "title": "t", "status": "pass",
+                   "checks": 4, "failed_checks": 0, "duration_s": 0.5, "part5": "M",
+                   "part6": "Part 6 Ed 4 TC_A_01_CS", "notes": ""}],
+        "performance": {"parameters": [], "caveat": "", "measured_on": "this machine"},
+        "not_run": [],
+    }
+    suite.update(overrides)
+    return suite
+
+
+def _build(suite: dict) -> dict:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "suite.json"
+        path.write_text(json.dumps(suite), encoding="utf-8")
+        return precert.build(Path(tmp))
+
+
+class PrecertReport(unittest.TestCase):
+    def test_all_ten_sections_are_always_present(self):
+        report = _build(_suite(summary={"total": 0, "ran": 0, "passed": 0, "failed": 0,
+                                        "errors": 0, "skipped": 0, "checks": 0, "checks_failed": 0},
+                               cases=[], profiles={"profiles": []}))
+        for section in SECTIONS:
+            self.assertIn(section, report)
+
+    def test_a_green_run_without_continuity_evidence_is_not_pass(self):
+        report = _build(_suite())
+        self.assertEqual(report["S1"]["verdict"], "INCONCLUSIVE")
+        self.assertIn("continuity", report["S1"]["verdict_reason"])
+        states = {gate["state"] for gate in report["S1"]["continuity_gates"]}
+        self.assertEqual(states, {"unknown"})
+
+    def test_a_green_run_with_all_three_gates_held_is_pass(self):
+        run = dict(_suite()["run"])
+        run.update({"firmware_version_at_first_boot": "1.4.2",
+                    "firmware_version_at_last_boot": "1.4.2",
+                    "single_continuous_run": True, "interruptions": 0,
+                    "config_snapshot_start_sha256": "a" * 64,
+                    "config_snapshot_end_sha256": "a" * 64})
+        report = _build(_suite(run=run))
+        self.assertEqual(report["S1"]["verdict"], "PASS")
+
+    def test_a_firmware_change_mid_run_voids_the_run(self):
+        run = dict(_suite()["run"])
+        run.update({"firmware_version_at_first_boot": "1.4.2",
+                    "firmware_version_at_last_boot": "1.5.0",
+                    "single_continuous_run": True, "interruptions": 0,
+                    "config_snapshot_start_sha256": "a" * 64,
+                    "config_snapshot_end_sha256": "a" * 64})
+        report = _build(_suite(run=run))
+        self.assertEqual(report["S1"]["verdict"], "INCONCLUSIVE")
+        failed = [gate for gate in report["S1"]["continuity_gates"] if gate["state"] == "failed"]
+        self.assertEqual(len(failed), 1)
+        self.assertIn("firmware", failed[0]["gate"])
+
+    def test_a_failed_case_is_fail_and_each_failed_check_is_a_defect(self):
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "failed": 1})
+        suite["cases"] = [{
+            "id": "TC_B_01_CS", "block": "B", "title": "t", "status": "fail", "checks": 3,
+            "failed_checks": 2, "duration_s": 1.0, "part5": "M", "part6": "Part 6 Ed 4 TC_B_01_CS",
+            "requirements": "B01.FR.01, B01.FR.02",
+            "assertions": ["a1", "a2"],
+            "failures": [
+                {"check": "c1", "detail": "observed 1", "fr": "Part 6 TC_B_01_CS, step 2 (B01.FR.01)"},
+                {"check": "c2", "detail": "observed 2", "fr": "Part 6 TC_B_01_CS, step 4"},
+            ],
+        }]
+        report = _build(suite)
+        self.assertEqual(report["S1"]["verdict"], "FAIL")
+        defects = report["S5"]["defects"]
+        self.assertEqual(len(defects), 2)
+        self.assertEqual(defects[0]["requirement_id"], "B01.FR.01")
+        self.assertIn("case-level", defects[1]["requirement_id"])
+        self.assertEqual(defects[0]["severity"], "blocks_certification")
+
+    def test_every_skip_lands_in_one_of_the_six_classes(self):
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "skipped": 2})
+        suite["cases"] = [
+            {"id": "TC_A_01_CS", "block": "A", "status": "skip", "error": "no rig answered the plug",
+             "needs_physical_action": True},
+            {"id": "TC_A_02_CS", "block": "A", "status": "skip", "error": "edition assertion missing"},
+        ]
+        report = _build(suite)
+        classes = report["S6"]["classes"]
+        placed = [case["case"] for entries in classes.values() for case in entries]
+        self.assertIn("TC_A_01_CS", placed)
+        self.assertIn("TC_A_02_CS", placed)
+        self.assertIn("edition_debt", [name for name, entries in classes.items() if entries])
+
+    def test_markdown_carries_the_lab_caveat_and_every_section_heading(self):
+        text = precert.render_markdown(_build(_suite()))
+        for number in range(1, 11):
+            self.assertIn(f"## S{number}.", text)
+        self.assertIn("No OCA laboratory ran this", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

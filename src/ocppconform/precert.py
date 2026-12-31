@@ -1,0 +1,767 @@
+"""The pre-certification readiness report: ten sections, always all ten.
+
+This module implements /downloads/PRECERT-REPORT-SPEC-4d49fa3f.md. It reads a finished
+run directory and writes a readiness report. It is not a laboratory Test Report and the
+document says so on page one: an OCA laboratory issues that, and the OCA issues the
+certificate from it.
+
+Two rules hold everywhere below:
+
+* every section is present, and a section with nothing in it says why it is empty;
+* the verdict is never better than the evidence. A run that cannot show the three
+  continuity facts the OCA procedure requires (one continuous run, an unchanged firmware
+  version from first to last boot, an unchanged configuration) cannot be called PASS,
+  however green its cases are.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+from pathlib import Path
+
+SPEC = "PRECERT-REPORT-SPEC"
+
+NOT_A_CERTIFICATE = (
+    "No OCA laboratory ran this. There is no OCA signature on it and no certificate "
+    "follows from it. An OCPP certificate is issued by the Open Charge Alliance from a "
+    "Test Report produced and signed by a designated test laboratory; this document is a "
+    "readiness report produced by a test tool, and it can only tell you what that tool "
+    "measured and what it could not."
+)
+
+PERFORMANCE_SENTENCES = (
+    "A laboratory fixes the network conditions and reports what the station does under "
+    "them; these values were measured on the machine and the connection named in S2.",
+    "The OCA includes performance parameters in the Test Report to inform buyers, and they "
+    "are not pass/fail criteria; the only acceptance criterion is that every parameter "
+    "declared in the PICS is measured.",
+    "Only one connection technology is measured and this report names the one that was.",
+)
+
+LAB_GAPS = (
+    ("The laboratory", "Its name, location and OCA designation. Only an OCA-appointed "
+     "laboratory can sign a Test Report, so no tool can produce this line."),
+    ("The test report reference and the test location", "A laboratory assigns these; this "
+     "suite has no laboratory and therefore no reference."),
+    ("A photograph of the device", "Required in the Test Report for a charging station; a "
+     "test tool cannot take it."),
+    ("The physical actions a person performed", "Plugging, card presentation, power "
+     "cycling and bay entry. A rig imitates some of them; the report can only say which "
+     "actions a rig answered."),
+    ("The OCTT configuration as the laboratory imported it", "The laboratory's own tool "
+     "configuration is part of its Test Report. This suite's PICS import is a compatible "
+     "reading of the same workbook, not that artefact."),
+    ("INCONC adjudication", "A laboratory decides what an inconclusive case means. This "
+     "report can only record that something was not measured and why."),
+    ("The OCA log review, the certificate and the Vendor Declaration of Conformance",
+     "The OCA reviews the laboratory's logs and issues the certificate; the declaration of "
+     "conformance is generated and signed by the laboratory's tool."),
+    ("The firmware hash taken during the firmware test case", "The procedure takes the hash "
+     "during that case in the laboratory. This suite hashes the image it was handed, when "
+     "it was handed one, and says so in S2."),
+    ("Product family authority", "A laboratory assesses which products are family members "
+     "and the OCA retains final authority; this suite's declaration is a rehearsal of that "
+     "document."),
+)
+
+
+def _now() -> str:
+    return _dt.datetime.now(_dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(65536), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _load(run_dir: Path) -> dict:
+    suite = run_dir / "suite.json"
+    if not suite.is_file():
+        raise FileNotFoundError(f"no suite.json in {run_dir}")
+    return json.loads(suite.read_text(encoding="utf-8"))
+
+
+def _invocation(run_dir: Path) -> dict:
+    for path in sorted((run_dir / "runs").glob("*/invocation.json")):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+    return {}
+
+
+def _counts(suite: dict) -> dict:
+    summary = suite.get("summary") or {}
+    return {
+        "total": summary.get("total", 0),
+        "run": summary.get("ran", 0),
+        "passed": summary.get("passed", 0),
+        "failed": summary.get("failed", 0),
+        "errors": summary.get("errors", 0),
+        "skipped": summary.get("skipped", 0),
+    }
+
+
+def _continuity(suite: dict) -> list[dict]:
+    """The three gates the OCA procedure asks for, each held, failed or unknown."""
+    run = suite.get("run") or {}
+    firmware = suite.get("firmware") or {}
+
+    first = run.get("firmware_version_at_first_boot")
+    last = run.get("firmware_version_at_last_boot")
+    if first is None or last is None:
+        firmware_gate = {
+            "state": "unknown",
+            "detail": "the run did not record the firmware version at both the first and "
+                      "the last boot; the version at the end alone cannot show that it "
+                      "never changed (2.0.1 Test Procedure v3.2.1 6.1.2)",
+        }
+    elif first == last:
+        firmware_gate = {"state": "held", "detail": f"{first} at first and last boot"}
+    else:
+        firmware_gate = {
+            "state": "failed",
+            "detail": f"{first} at first boot, {last} at last boot: the station changed "
+                      "firmware during the run",
+        }
+
+    continuous = run.get("single_continuous_run")
+    interruptions = run.get("interruptions")
+    if continuous is None:
+        continuous_gate = {
+            "state": "unknown",
+            "detail": "the run did not record whether it ran start to finish in one "
+                      "process without a resumed or repeated case",
+        }
+    elif continuous:
+        continuous_gate = {
+            "state": "held",
+            "detail": f"one continuous run, {interruptions if interruptions is not None else 'unknown'} interruptions",
+        }
+    else:
+        continuous_gate = {
+            "state": "failed",
+            "detail": f"the run was not continuous ({interruptions if interruptions is not None else 'unknown'} interruptions)",
+        }
+
+    start_hash = run.get("config_snapshot_start_sha256")
+    end_hash = run.get("config_snapshot_end_sha256")
+    if not start_hash or not end_hash:
+        config_gate = {
+            "state": "unknown",
+            "detail": "no device-model snapshot was taken at the start and the end of the "
+                      "run, so this report cannot show that the configuration was unchanged",
+        }
+    elif start_hash == end_hash:
+        config_gate = {"state": "held", "detail": f"configuration hash {start_hash[:16]} unchanged"}
+    else:
+        config_gate = {
+            "state": "failed",
+            "detail": f"configuration changed during the run: {start_hash[:16]} -> {end_hash[:16]}",
+        }
+
+    return [
+        {"gate": "firmware version identical at first and last boot", **firmware_gate},
+        {"gate": "one continuous run, no interruptions", **continuous_gate},
+        {"gate": "configuration unchanged from start to end", **config_gate},
+    ]
+
+
+def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
+    states = {gate["state"] for gate in gates}
+    if counts["total"] == 0 or (counts["run"] == 0 and counts["skipped"] == counts["total"]):
+        return "NOT RUN", "no case ran"
+    if counts["failed"] or counts["errors"]:
+        return "FAIL", f"{counts['failed']} case(s) failed and {counts['errors']} errored"
+    if "failed" in states:
+        named = "; ".join(g["gate"] for g in gates if g["state"] == "failed")
+        return "INCONCLUSIVE", f"the run was green but broke a continuity requirement: {named}"
+    if counts["skipped"]:
+        return "INCONCLUSIVE", f"{counts['skipped']} selected case(s) were not measured"
+    if "unknown" in states:
+        return "INCONCLUSIVE", "the run cannot show all three continuity facts the OCA procedure requires"
+    return "PASS", "every selected case ran and passed, and all three continuity gates held"
+
+
+def _manifest(suite: dict, run_dir: Path) -> dict:
+    run = suite.get("run") or {}
+    suite_meta = suite.get("suite") or {}
+    firmware = suite.get("firmware") or {}
+    declaration = suite.get("declaration") or {}
+    profiles = suite.get("profiles") or {}
+    invocation = _invocation(run_dir)
+    station = run.get("station") or {}
+
+    def unknown(reason: str) -> dict:
+        return {"value": "unknown", "reason": reason}
+
+    tool = {
+        "name": suite_meta.get("name", "unknown"),
+        "version": suite_meta.get("version", "unknown"),
+        "commit": run.get("tool_commit") or unknown(
+            "the run did not record the suite's git commit; only the product-family "
+            "declaration carries one today"),
+        "wheel_sha256": run.get("wheel_sha256") or unknown("no wheel hash was recorded for this run"),
+        "python": run.get("python", "unknown"),
+        "platform": run.get("platform", "unknown"),
+    }
+    documents = {
+        "protocol": suite_meta.get("ocpp_version", "unknown"),
+        "part6_document": suite_meta.get("part6_document", "unknown"),
+        "part6_edition": suite_meta.get("part6_edition") or unknown(
+            "the edition is carried inside part6_document, not as its own field"),
+        "part6_errata": run.get("part6_errata") or unknown("the run did not record an errata version"),
+        "part5_profiles_edition": profiles.get("document", "unknown"),
+        "schemas_version": run.get("schemas_version") or unknown(
+            "the bundled schema set is implied by the protocol, and is not versioned in the run"),
+        "pics_name": declaration.get("path") or unknown("no PICS workbook was given to this run"),
+        "pics_sha256": declaration.get("sha256") or unknown("no PICS workbook was given to this run"),
+        "pics_selected": declaration.get("selected", "unknown"),
+        "pics_not_selected": declaration.get("not_selected", "unknown"),
+    }
+    station_block = {
+        "make": station.get("vendor_name") or unknown(
+            "the run did not keep the BootNotification frames' station identity as manifest fields"),
+        "model": station.get("model") or unknown("same: not recorded as a manifest field"),
+        "serial": station.get("serial_number") or unknown("same: not recorded as a manifest field"),
+        "firmware_version_at_first_boot": run.get("firmware_version_at_first_boot") or unknown(
+            "not recorded separately from the last boot"),
+        "firmware_version_at_last_boot": run.get("firmware_version_at_last_boot")
+        or firmware.get("reported_version_after_install") or unknown("the station reported no version"),
+        "firmware_image_sha256": (firmware.get("image") or {}).get("sha256") or unknown(
+            "no firmware image was given to this run"),
+        "connection_mode": run.get("mode", "unknown"),
+        "action_api": run.get("target", "unknown"),
+        "security_profile_used": run.get("security_profile") or unknown(
+            "the run did not record which security profile the connection used"),
+        "connectors": station.get("connectors") or unknown(
+            "not derived from StatusNotification frames for this run"),
+    }
+    time_block = {
+        "started_at": run.get("started_at", "unknown"),
+        "finished_at": run.get("finished_at", "unknown"),
+        "duration_s": run.get("duration_s", "unknown"),
+        "single_continuous_run": run.get("single_continuous_run", "unknown"),
+        "config_snapshot_start_sha256": run.get("config_snapshot_start_sha256", "unknown"),
+        "config_snapshot_end_sha256": run.get("config_snapshot_end_sha256", "unknown"),
+        "interruptions": run.get("interruptions", "unknown"),
+    }
+    parameters = {
+        "case_timeout_s": run.get("case_timeout_s", "unknown"),
+        "concurrency": run.get("concurrency", "unknown"),
+        "shuffle_seed": run.get("shuffle_seed", "unknown"),
+        "case_packs": run.get("case_packs", []),
+        "faults_enabled": run.get("faults", []),
+        "skipped_by_declaration": len(suite.get("not_run") or []),
+        "argv": invocation.get("argv") or unknown("the run directory holds no invocation.json argv"),
+    }
+    signature: dict = {}
+    sig_path = run_dir / "suite.sig.json"
+    if sig_path.is_file():
+        try:
+            sig = json.loads(sig_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            sig = {}
+        key = sig.get("key") or {}
+        signature = {
+            "algorithm": key.get("algorithm", "unknown"),
+            "public_key": key.get("public_key", "unknown"),
+            "fingerprint": key.get("fingerprint", "unknown"),
+            "files": sig.get("files", {}),
+            "proves": sig.get("proves", ""),
+            "does_not_prove": sig.get("does_not_prove", ""),
+        }
+    else:
+        signature = {
+            "algorithm": unknown("the run was not signed"),
+            "public_key": unknown("the run was not signed"),
+            "fingerprint": unknown("the run was not signed"),
+            "files": {},
+            "proves": "",
+            "does_not_prove": "",
+        }
+    return {
+        "tool": tool,
+        "documents": documents,
+        "station": station_block,
+        "time": time_block,
+        "parameters": parameters,
+        "integrity": {**signature, "verify_command": "ocppconform verify <dir>"},
+    }
+
+
+def _profiles(suite: dict) -> dict:
+    block = suite.get("profiles") or {}
+    profiles = block.get("profiles") or []
+    if not profiles:
+        return {"rows": [], "empty": "the run recorded no Part 5 profile rows"}
+    rows = []
+    for profile in profiles:
+        selected = profile.get("selected", profile.get("total", 0))
+        failed = profile.get("failed", 0)
+        errors = profile.get("errors", 0)
+        skipped = profile.get("skipped", 0)
+        if failed or errors:
+            cell = "Fail"
+        elif skipped or not profile.get("passed", 0):
+            cell = "Not Tested"
+        else:
+            cell = "Pass"
+        rows.append({
+            "profile": profile.get("name") or profile.get("id") or "unknown",
+            "selected": selected,
+            "run": profile.get("run", profile.get("total", 0)),
+            "passed": profile.get("passed", 0),
+            "failed": failed,
+            "errors": errors,
+            "skipped": skipped,
+            "cell": cell,
+            "left_out_by_declaration": profile.get("left_out", 0),
+        })
+    return {"rows": rows, "empty": None}
+
+
+def _case_rows(suite: dict) -> list[dict]:
+    rows = []
+    for case in suite.get("cases") or []:
+        checks = case.get("checks")
+        failed = case.get("failed_checks") or 0
+        total_checks = checks if isinstance(checks, int) else None
+        rows.append({
+            "case": case.get("id"),
+            "block": case.get("block"),
+            "title": case.get("title"),
+            "status": case.get("status"),
+            "checks": f"{(total_checks or 0) - failed}/{total_checks}" if total_checks else "n/a",
+            "duration_ms": round((case.get("duration_s") or 0) * 1000),
+            "part5_flag": case.get("part5") or "not in Part 5",
+            "document_anchor": case.get("part6") or "no anchor recorded",
+            "skip_reason": case.get("error") or "",
+            "fault": case.get("fault") or "",
+            "note": case.get("notes") or "",
+        })
+    return rows
+
+
+def _defects(suite: dict) -> dict:
+    defects = []
+    for case in suite.get("cases") or []:
+        for failure in case.get("failures") or []:
+            check = failure.get("check") or failure.get("label") or "unknown check"
+            citation = failure.get("fr") or ""
+            requirement_id = _requirement_id(case, citation)
+            defects.append({
+                "defect_id": f"D-{len(defects) + 1:03d}",
+                "case": case.get("id"),
+                "check": check,
+                "requirement_id": requirement_id,
+                "requirement_text": (
+                    "not quoted: the requirement text is the OCA's copyrighted specification "
+                    "and this suite does not carry it; the id above is the requirement the "
+                    "case is written against"
+                ),
+                "case_anchor": case.get("part6") or "no anchor recorded",
+                "page": "unknown: the per-edition anchor table that maps a case to its page "
+                        "is not built yet",
+                "document_asks": (failure.get("assertion") or "; ".join(case.get("assertions") or []))[:500],
+                "observed": failure.get("detail") or failure.get("message") or "",
+                "expected": "; ".join(case.get("assertions") or []),
+                "last_cp_message": failure.get("last_charge_point_message") or "unknown",
+                "trace": f"{case.get('id')}: frames in suite.json",
+                "area": _area(case.get("block")),
+                "severity": _severity(case),
+                "status": "new",
+                "first_seen": "unknown: no baseline was given to this report",
+                "citation": citation,
+            })
+    return {"defects": defects}
+
+
+def _requirement_id(case: dict, citation: str) -> str:
+    """The requirement a failed check is written against, or an explicit case-level note."""
+    import re
+
+    match = re.search(r"\b([A-Z]\d{2}\.FR\.\d{1,3})\b", citation)
+    if match:
+        return match.group(1)
+    named = case.get("requirements") or ""
+    if named:
+        return f"{named.split(',')[0].strip()} (case-level: the check cites a Part 6 step, not a requirement id)"
+    return "unknown: neither the check nor the case names a requirement"
+
+
+def _severity(case: dict) -> str:
+    flag = (case.get("part5") or "").strip().upper()[:1]
+    if flag == "M":
+        return "blocks_certification"
+    if flag == "C":
+        return "risk"
+    return "risk (the case is not in a Part 5 profile; the rule applied is that any untested obligation is at least a risk)"
+
+
+def _area(block: str | None) -> str:
+    try:
+        from .manufacturer import BLOCK_ADVICE
+    except Exception:  # noqa: BLE001
+        return "unknown"
+    return BLOCK_ADVICE.get(block or "", "unknown")
+
+
+def _not_tested(suite: dict) -> dict:
+    classes: dict[str, list[dict]] = {
+        "physical_action_unavailable": [],
+        "edition_debt": [],
+        "excluded_by_pics": [],
+        "timeout": [],
+        "station_lost": [],
+        "harness_error": [],
+    }
+    not_run = {(entry.get("case") if isinstance(entry, dict) else entry) for entry in suite.get("not_run") or []}
+    for case in suite.get("cases") or []:
+        if case.get("status") != "skip":
+            continue
+        reason = (case.get("error") or case.get("notes") or "").lower()
+        case_id = case.get("id")
+        if case_id in not_run:
+            bucket = "excluded_by_pics"
+        elif "timeout" in reason or "timed out" in reason:
+            bucket = "timeout"
+        elif "lost" in reason or "did not come back" in reason:
+            bucket = "station_lost"
+        elif "edition" in reason:
+            bucket = "edition_debt"
+        elif case.get("needs_physical_action"):
+            bucket = "physical_action_unavailable"
+        else:
+            bucket = "harness_error"
+        classes[bucket].append({"case": case_id, "reason": case.get("error") or "no reason recorded"})
+    total = sum(len(v) for v in classes.values())
+    counts = _counts(suite)
+    selected = counts["total"] - len(not_run)
+    return {
+        "header": f"{total} of {selected} selected cases were not measured. A case that did not run is untested, not passed.",
+        "classes": classes,
+    }
+
+
+def _fault_matrix(run_dir: Path, given: Path | None) -> dict:
+    candidates = []
+    if given is not None:
+        candidates.append(given)
+    candidates += [run_dir / "fault-matrix.json", run_dir.parent / "fault-matrix.json"]
+    for path in candidates:
+        if path.is_file():
+            try:
+                matrix = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            rows = matrix.get("faults") or matrix.get("rows") or []
+            caught = [row for row in rows if row.get("caught")]
+            return {
+                "source": str(path),
+                "rows": rows,
+                "summary": f"{len(caught)} of {len(rows)} faults were caught by the case that owns them",
+                "empty": None if rows else "the fault matrix file holds no fault rows",
+            }
+    return {
+        "source": None,
+        "rows": [],
+        "summary": "no fault matrix",
+        "empty": "this run did not carry a fault-matrix file: the matrix is a separate dispatch, "
+                 "and without it this report cannot show that the suite was able to fail on the "
+                 "day it produced this run",
+    }
+
+
+def _performance(suite: dict) -> dict:
+    block = suite.get("performance") or {}
+    parameters = block.get("parameters") or []
+    rows = []
+    for parameter in parameters:
+        rows.append({
+            "parameter": parameter.get("name") or parameter.get("parameter"),
+            "samples": parameter.get("samples", parameter.get("count", 0)),
+            "median_ms": parameter.get("median_ms"),
+            "p95_ms": parameter.get("p95_ms"),
+            "max_ms": parameter.get("max_ms"),
+            "declared_in_pics": "unknown: the PICS performance sheet was not read",
+            "measured_vs_declared": "unknown: nothing was declared to compare against",
+        })
+    return {
+        "rows": rows,
+        "caveat": block.get("caveat", ""),
+        "measured_on": block.get("measured_on", "unknown"),
+        "sentences": list(PERFORMANCE_SENTENCES),
+        "empty": None if rows else "the run measured no performance parameter",
+    }
+
+
+def _reproduction(run_dir: Path, manifest: dict) -> dict:
+    artifacts = []
+    for name in ("suite.json", "suite.md", "suite.html", "junit.xml", "suite.sig.json", "fault-matrix.json"):
+        path = run_dir / name
+        if path.is_file():
+            artifacts.append({"name": name, "sha256": _sha256(path), "bytes": path.stat().st_size})
+    return {
+        "argv": manifest["parameters"]["argv"],
+        "artifacts": artifacts,
+        "verify_command": "ocppconform verify <dir>",
+        "verify_means": "a failure means the files changed after signing, or the key that signed "
+                        "them is not the key you hold",
+        "compare_command": "ocppconform compare baseline.json current.json",
+    }
+
+
+def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dict:
+    """Build the ten-section readiness report from a finished run directory."""
+    run_dir = Path(run_dir)
+    suite = _load(run_dir)
+    counts = _counts(suite)
+    gates = _continuity(suite)
+    verdict, why = _verdict(suite, counts, gates)
+    manifest = _manifest(suite, run_dir)
+    summary = suite.get("summary") or {}
+    report = {
+        "spec": SPEC,
+        "generated_at": _now(),
+        "run_dir": str(run_dir),
+        "S1": {
+            "verdict": verdict,
+            "verdict_reason": why,
+            "counts": counts,
+            "assertions": {
+                "held": (summary.get("checks", 0) or 0) - (summary.get("checks_failed", 0) or 0),
+                "total": summary.get("checks", 0) or 0,
+            },
+            "red_by_obligation": suite.get("by_obligation") or {},
+            "documents_tested_against": manifest["documents"]["part6_document"],
+            "not_a_certificate": NOT_A_CERTIFICATE,
+            "continuity_gates": gates,
+            "why_not_certifiable": [f"{name}: {reason}" for name, reason in LAB_GAPS],
+        },
+        "S2": manifest,
+        "S3": _profiles(suite),
+        "S4": {"cases": _case_rows(suite)},
+        "S5": _defects(suite),
+        "S6": _not_tested(suite),
+        "S7": _fault_matrix(run_dir, Path(fault_matrix) if fault_matrix else None),
+        "S8": _performance(suite),
+        "S9": {"gaps": [{"item": name, "why_the_suite_cannot": reason} for name, reason in LAB_GAPS]},
+        "S10": _reproduction(run_dir, manifest),
+    }
+    return report
+
+
+def _cell(value) -> str:
+    if isinstance(value, dict):
+        return str(value.get("value") if value.get("value") is not None else value)
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(item) for item in value) if value else "none"
+    return str(value)
+
+
+def render_markdown(report: dict) -> str:
+    s1 = report["S1"]
+    s2 = report["S2"]
+    lines: list[str] = []
+    add = lines.append
+    add("# Pre-certification readiness report")
+    add("")
+    add(f"Generated {report['generated_at']} from `{report['run_dir']}`.")
+    add("")
+    add("## S1. Verdict and scope")
+    add("")
+    add(f"**Verdict: {s1['verdict']}** - {s1['verdict_reason']}.")
+    add("")
+    add("| Count | Value |")
+    add("| --- | --- |")
+    for key, value in s1["counts"].items():
+        add(f"| {key} | {value} |")
+    add(f"| assertions held | {s1['assertions']['held']}/{s1['assertions']['total']} |")
+    add("")
+    add(f"Tested against: {s1['documents_tested_against']}")
+    add("")
+    add("**Continuity gates** (a PASS needs all three held):")
+    add("")
+    add("| Gate | State | Evidence |")
+    add("| --- | --- | --- |")
+    for gate in s1["continuity_gates"]:
+        add(f"| {gate['gate']} | {gate['state'].upper()} | {gate['detail']} |")
+    add("")
+    add("**Red by obligation**")
+    add("")
+    obligations = s1["red_by_obligation"]
+    if obligations:
+        add("| Bucket | failed | errors | skipped | left out |")
+        add("| --- | --- | --- | --- | --- |")
+        for name in ("mandatory", "conditional", "not_in_part5"):
+            bucket = obligations.get(name) or {}
+            if not bucket:
+                continue
+            add(f"| {name} | {bucket.get('failed', 0)} | {bucket.get('errors', 0)} | "
+                f"{bucket.get('skipped', 0)} | {bucket.get('left_out', 0)} |")
+    else:
+        add("Nothing: the run recorded no Part 5 obligation buckets.")
+    add("")
+    add(f"**Not a certificate.** {s1['not_a_certificate']}")
+    add("")
+    add("Why a laboratory is still needed, one line each:")
+    add("")
+    for line in s1["why_not_certifiable"]:
+        add(f"- {line}")
+    add("")
+    add("## S2. Run manifest")
+    add("")
+    for block in ("tool", "documents", "station", "time", "parameters", "integrity"):
+        add(f"**{block.capitalize()}**")
+        add("")
+        add("| Field | Value |")
+        add("| --- | --- |")
+        for key, value in s2[block].items():
+            if isinstance(value, dict) and "value" in value:
+                add(f"| {key} | {_cell(value)} ({value.get('reason', '')}) |")
+            else:
+                add(f"| {key} | {_cell(value)} |")
+        add("")
+    add("## S3. Result by certification profile")
+    add("")
+    if report["S3"]["empty"]:
+        add(f"Nothing: {report['S3']['empty']}.")
+    else:
+        add("| Profile | Selected | Run | Passed | Failed | Errors | Skipped | Cell | Left out by declaration |")
+        add("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+        for row in report["S3"]["rows"]:
+            add(f"| {row['profile']} | {row['selected']} | {row['run']} | {row['passed']} | "
+                f"{row['failed']} | {row['errors']} | {row['skipped']} | {row['cell']} | "
+                f"{row['left_out_by_declaration']} |")
+    add("")
+    add("## S4. Case table")
+    add("")
+    cases = report["S4"]["cases"]
+    if not cases:
+        add("Nothing: the run recorded no case.")
+    else:
+        add("| Case | Block | Status | Checks | ms | Part 5 | Document anchor |")
+        add("| --- | --- | --- | --- | --- | --- | --- |")
+        for row in cases:
+            add(f"| {row['case']} | {row['block']} | {row['status']} | {row['checks']} | "
+                f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} |")
+        noted = [row for row in cases if row.get("note")]
+        if noted:
+            add("")
+            add("**Limitations the cases record themselves.** A green case below that carries a "
+                "limitation is not evidence for the rule it names.")
+            add("")
+            for row in noted:
+                add(f"- {row['case']}: {row['note']}")
+    add("")
+    add("## S5. Defects")
+    add("")
+    defects = report["S5"]["defects"]
+    if not defects:
+        add("Nothing: no check failed in this run.")
+    else:
+        for defect in defects:
+            add(f"### {defect['defect_id']} - {defect['case']} - {defect['severity']} - status: {defect['status']}")
+            add("")
+            add(f"- check: {defect['check']}")
+            add(f"- requirement: {defect['requirement_id']}")
+            add(f"- requirement text: {defect['requirement_text']}")
+            add(f"- case anchor: {defect['case_anchor']}")
+            add(f"- page: {defect['page']}")
+            add(f"- what the document asks: {defect['document_asks']}")
+            add(f"- observed: {defect['observed']}")
+            add(f"- expected: {defect['expected']}")
+            add(f"- last charge point message: {_cell(defect['last_cp_message'])}")
+            add(f"- trace: {defect['trace']}")
+            add(f"- area: {defect['area']}")
+            add(f"- first seen: {defect['first_seen']}")
+            add(f"- citation the check carries: {defect['citation']}")
+            add("")
+    add("## S6. Not tested")
+    add("")
+    add(report["S6"]["header"])
+    add("")
+    any_class = False
+    for name, entries in report["S6"]["classes"].items():
+        if not entries:
+            continue
+        any_class = True
+        add(f"**{name}** ({len(entries)})")
+        add("")
+        for entry in entries:
+            add(f"- {entry['case']}: {entry['reason']}")
+        add("")
+    if not any_class:
+        add("Nothing: every selected case was measured.")
+        add("")
+    add("## S7. Fault matrix")
+    add("")
+    matrix = report["S7"]
+    add(matrix["summary"] + (f" (from `{matrix['source']}`)" if matrix.get("source") else "") + ".")
+    if matrix["empty"]:
+        add("")
+        add(f"Nothing: {matrix['empty']}.")
+    elif matrix["rows"]:
+        add("")
+        add("| Fault | Expected case | Expected check | Caught |")
+        add("| --- | --- | --- | --- |")
+        for row in matrix["rows"]:
+            add(f"| {row.get('fault')} | {row.get('expected_case')} | {row.get('expected_check')} | "
+                f"{'yes' if row.get('caught') else 'NO'} |")
+    add("")
+    add("## S8. Performance parameters")
+    add("")
+    performance = report["S8"]
+    if performance["empty"]:
+        add(f"Nothing: {performance['empty']}.")
+    else:
+        add("| Parameter | Samples | Median ms | p95 ms | Max ms | Declared in PICS | Measured vs declared |")
+        add("| --- | --- | --- | --- | --- | --- | --- |")
+        for row in performance["rows"]:
+            add(f"| {row['parameter']} | {row['samples']} | {row['median_ms']} | {row['p95_ms']} | "
+                f"{row['max_ms']} | {row['declared_in_pics']} | {row['measured_vs_declared']} |")
+    add("")
+    add(f"Measured on: {performance['measured_on']}.")
+    add("")
+    for sentence in performance["sentences"]:
+        add(f"- {sentence}")
+    add("")
+    add("## S9. What a laboratory adds")
+    add("")
+    for gap in report["S9"]["gaps"]:
+        add(f"- **{gap['item']}** - {gap['why_the_suite_cannot']}")
+    add("")
+    add("## S10. Reproduction")
+    add("")
+    add(f"- command: `{_cell(report['S10']['argv'])}`")
+    add("")
+    if report["S10"]["artifacts"]:
+        add("| Artifact | SHA-256 | Bytes |")
+        add("| --- | --- | --- |")
+        for artifact in report["S10"]["artifacts"]:
+            add(f"| {artifact['name']} | {artifact['sha256']} | {artifact['bytes']} |")
+        add("")
+    else:
+        add("Nothing: the run directory holds no artifact this report can hash.")
+        add("")
+    add(f"- verify: `{report['S10']['verify_command']}` - {report['S10']['verify_means']}")
+    add(f"- compare against a baseline: `{report['S10']['compare_command']}`")
+    add("")
+    return "\n".join(lines)
+
+
+def write(report: dict, out_dir: str | Path) -> dict[str, Path]:
+    """Write precert.json and precert.md; return their paths."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    json_path = out / "precert.json"
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    md_path = out / "precert.md"
+    md_path.write_text(render_markdown(report), encoding="utf-8")
+    return {"json": json_path, "markdown": md_path}
