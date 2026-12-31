@@ -1250,6 +1250,16 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
     if args.only_case:
         prefixes = tuple(args.only_case)
         names = [name for name in names if CATALOGUE[name].expected_case.startswith(prefixes)]
+        if not names:
+            # A selector that matches nothing is not a result. Reporting "0/0 injected faults were
+            # caught" reads like a pass, and a gate that cannot fail is worse than no gate.
+            print(
+                "fault-matrix: no fault matches --only-case "
+                + ", ".join(repr(p) for p in prefixes)
+                + " (case ids start with TC_, so a bare block letter matches nothing)",
+                file=sys.stderr,
+            )
+            return 2
 
     async def guarded(name: str):
         async with semaphore:

@@ -64,6 +64,20 @@ class EveryCaseOwnsAFaultTest(unittest.TestCase):
             with self.subTest(protocol=protocol):
                 self.assertEqual({}, shared, f"{protocol}: one fault name shared by several cases: {shared}")
 
+    def test_a_selector_that_matches_nothing_exits_non_zero(self):
+        """A vacuous run must not read as a pass: 0/0 caught is not a result."""
+        import contextlib
+        import io
+
+        from ocppconform import cli
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["fault-matrix", "--protocol", "2.1", "--only-case", "K", "--out", "/tmp/never"])
+        self.assertNotEqual(code, 0)
+        self.assertIn("no fault matches", err.getvalue())
+        self.assertNotIn("0/0", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

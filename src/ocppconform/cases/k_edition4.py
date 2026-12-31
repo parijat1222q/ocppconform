@@ -645,7 +645,7 @@ async def run_k_40_cs(ctx: CaseContext) -> None:
     assertions=(
         "each profile is accepted",
         "the composite request is accepted",
-        "the composite takes the lowest limit that applies at each step",
+        "the composite follows the highest stack level at each step",
     ),
     fault=FaultSpec(
         name="stack_precedence_ignored",
@@ -1883,7 +1883,7 @@ async def run_k_41_cs(ctx: CaseContext) -> None:
     requirements="K08.FR.02, K08.FR.04",
     preconditions="a transaction runs, a max profile and a TxDefaultProfile are installed",
     assertions=(
-        "the lower of the max and TxDefault limits wins",
+        "the composite follows the stack of profiles and the max profile cap",
         "the transaction profile caps them both",
     ),
     fault=FaultSpec(

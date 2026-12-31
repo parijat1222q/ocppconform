@@ -308,20 +308,20 @@ async def tc_k_39_cs_21(ctx: CaseContext) -> None:
     id="TC_K_40_CS",
     block=BLOCK,
     title="Get Composite Schedule - Stacking ChargingProfiles",
-    purpose="Two profiles with different stack levels stack: at every step the lower limit wins, "
-            "whichever profile it comes from.",
+    purpose="Two profiles with different stack levels stack: while the higher stack level is in "
+            "force its schedule decides the limit, and the lower one applies only underneath it.",
     requirements="K08.FR.02, K08.FR.06",
     preconditions="a stackLevel 0 and a stackLevel 1 TxDefaultProfile are installed on the EVSE",
     assertions=(
         "each profile is accepted",
         "the composite request is accepted",
-        "the composite takes the lowest limit that applies at each step",
+        "the composite follows the highest stack level at each step",
     ),
     fault=FaultSpec(
         name="composite_ignores_stacking_21",
         description="Returns only the highest stack level instead of the lower of the two limits.",
         expected_case="TC_K_40_CS",
-        expected_check="the composite takes the lowest limit that applies at each step",
+        expected_check="the composite follows the highest stack level at each step",
         station_switch="composite_ignores_stacking",
     ),
 )
@@ -769,14 +769,14 @@ async def tc_k_09_cs_21(ctx: CaseContext) -> None:
     requirements="K08.FR.02, K08.FR.04",
     preconditions="a transaction runs, a max profile and a TxDefaultProfile are installed",
     assertions=(
-        "the lower of the max and TxDefault limits wins",
-        "the transaction profile caps them both",
+        "the composite follows the stack of profiles and the max profile cap",
+        "the transaction profile overrules the default one",
     ),
     fault=FaultSpec(
         name="composite_uses_highest_limit_21",
         description="Combines the purposes but keeps the highest limit instead of the lowest.",
         expected_case="TC_K_41_CS",
-        expected_check="the lower of the max and TxDefault limits wins",
+        expected_check="the composite follows the stack of profiles and the max profile cap",
         station_switch="composite_uses_highest_limit",
     ),
 )
