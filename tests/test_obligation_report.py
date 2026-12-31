@@ -126,8 +126,7 @@ class RedByObligationTest(unittest.TestCase):
         counts = result.obligations()
         self.assertEqual(0, counts["mandatory"]["red"])
         self.assertEqual(1, counts["mandatory"]["skipped"])
-        # Both cases are mandatory, and neither has a verdict: the sentence counts both.
-        self.assertIn("2 mandatory case(s) did not run", report.red_by_obligation(result))
+        self.assertIn("1 mandatory case(s) did not run", report.red_by_obligation(result))
 
     def test_a_mandatory_case_left_out_by_the_declaration_is_counted(self) -> None:
         result = suite(case_result(CONDITIONAL_CASE, "pass"))
@@ -155,7 +154,8 @@ class RedByObligationTest(unittest.TestCase):
             + mandatory["skipped"] + mandatory["station_lost"] + mandatory["not_run"]
             + mandatory["left_out"],
         )
-        self.assertIn("1 mandatory case(s) did not run", report.red_by_obligation(result))
+        # Both cases are mandatory and neither has a verdict: the sentence counts both.
+        self.assertIn("2 mandatory case(s) did not run", report.red_by_obligation(result))
 
     def test_a_green_run_says_zero_on_every_bucket(self) -> None:
         result = suite(case_result(MANDATORY_CASE, "pass"))
