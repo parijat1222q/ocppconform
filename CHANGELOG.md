@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - unreleased
 
 ### Exit statuses answer one question
+
+A major version because a documented exit code changed: a pipeline that read 4 for a failed
+restore now sees 2. Nothing about what the suite measures changed with it.
 
 0 the run completed and every case passed, 1 it completed and at least one case failed, 2 the run
 cannot say what the device did (the station was lost, an instrument of the suite failed, a restore
