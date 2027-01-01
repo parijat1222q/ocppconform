@@ -1,10 +1,16 @@
-"""A check whose condition is a literal True must carry its evidence.
+"""A check whose condition is a literal must carry its evidence.
 
 Six checks in the 2.1 A block sat after a successful parse with the condition `True` and no detail
 at all, so the report showed a fact whose support was a try/except three lines above. The decision
 then was that the condition may stay literal - the branch has already decided the fact - but the
 detail must show what was observed. This test is that decision, enforced: a literal-True check with
 no detail fails, and a future one cannot be written.
+
+A literal `False` is the same rule from the other side. It is how a case records a failure the
+branch has already established - the except that caught a refused connection, the `if not calls`
+that found nothing on the wire - and it is legitimate for exactly that reason. What it may not be
+is bare: a check that fails with no detail tells a reader nothing about what was seen, and a
+manufacturer cannot act on it.
 """
 
 import ast
@@ -23,7 +29,7 @@ def _calls(tree):
 
 
 class LiteralTrueChecksTest(unittest.TestCase):
-    def test_every_literal_true_check_shows_what_it_saw(self) -> None:
+    def test_every_literal_condition_shows_what_it_saw(self) -> None:
         offenders = []
         for path in sorted(SRC.rglob("*.py")):
             if "cases" not in str(path):
@@ -36,7 +42,7 @@ class LiteralTrueChecksTest(unittest.TestCase):
                 if len(call.args) < 2:
                     continue
                 condition = call.args[1]
-                if not (isinstance(condition, ast.Constant) and condition.value is True):
+                if not (isinstance(condition, ast.Constant) and condition.value in (True, False)):
                     continue
                 detail = call.args[2] if len(call.args) >= 3 else None
                 if detail is None or (isinstance(detail, ast.Constant) and not str(detail.value).strip()):
