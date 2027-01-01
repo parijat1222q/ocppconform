@@ -1,0 +1,12 @@
+{
+ "about": "The printings of each document this suite's data rests on, with the page count and case count that identify the printing, and whether a copy is held. A printing is identified by its date and its size, never by its title line alone: the 2.0.1 Part 6 has three printings and two of them are called Edition 3 in different places.",
+ "documents": [
+  {"protocol": "2.0.1", "part": "Part 6", "edition": "3", "printing": "2023-06-30", "pages": 493, "cases": 230, "held": true, "held_as": "ocppconform-packs/source/ocpp-2.0.1/ocpp201-part6.pdf", "note": "the printing the run filters on for edition 3, and the one this suite's inventory was read from"},
+  {"protocol": "2.0.1", "part": "Part 6", "edition": "3", "printing": "2024-05-06", "pages": 871, "cases": 421, "held": false, "note": "titled 'Edition 3 FINAL, 2024-05-06'; the anchor table's edition 3 entry was read from this printing, which is not held"},
+  {"protocol": "2.0.1", "part": "Part 6", "edition": "4", "printing": "2025-12-03", "pages": 914, "cases": 424, "held": false, "note": "the anchor table's edition 4 entry was read from this printing, which is not held"},
+  {"protocol": "2.0.1", "part": "Part 5", "edition": "3", "printing": "2023-06-30", "pages": 39, "cases": 76, "held": true, "held_as": "ocppconform-packs/source/ocpp-2.0.1/ocpp201-part5.pdf", "note": "the option list's 76 ids were read from this printing; 246 case ids in its section 4"},
+  {"protocol": "2.0.1", "part": "Part 5", "edition": "4", "printing": "2025-12-03", "pages": null, "cases": 439, "held": false, "note": "the profile matrix's 476 rows over 439 ids are consistent with this printing, which is not held; its page count is unknown to us"},
+  {"protocol": "2.1", "part": "Part 6", "edition": "2", "printing": "2025-12-03", "pages": 1383, "cases": 907, "held": true, "note": "the 2.1 case list this suite registers against"},
+  {"protocol": "2.1", "part": "Part 5", "edition": "2", "printing": "2025-12-03", "pages": null, "cases": 96, "held": true, "note": "the 2.1 option list's 96 ids were read from this printing"}
+ ]
+}

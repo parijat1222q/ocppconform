@@ -12224,15 +12224,22 @@
     "3": {
      "cases": 671,
      "date": "2023-06-30",
+     "held": false,
+     "held_note": "the 2023-06-30 printing of the same edition is held and is what a run filters on; this printing is not held",
      "locator": "table",
      "pages": 871,
+     "printing": "2024-05-06",
+     "published": "2023-06-30",
      "title": "Edition 3 FINAL, 2024-05-06"
     },
     "4": {
      "cases": 675,
      "date": "2025-12-03",
+     "held": false,
      "locator": "page",
      "pages": 914,
+     "printing": "2025-12-03",
+     "published": "2025-12-03",
      "title": "Edition 4, 2025-12-03"
     }
    }
@@ -21474,8 +21481,11 @@
     "2": {
      "cases": 907,
      "date": "2025-12-03",
+     "held": true,
      "locator": "page",
      "pages": 1383,
+     "printing": "2025-12-03",
+     "published": "2025-12-03",
      "title": "Edition 2, 2025-12-03"
     }
    }

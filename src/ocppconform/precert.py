@@ -619,6 +619,38 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
 
 
 #: The Part 5 optional-feature ids and the cases that exercise each. Ids only; see the file itself.
+_SOURCES = Path(__file__).with_name("document_sources.json")
+
+
+def _document_sources(protocol: str, edition, part5_printing: str | None) -> list[dict]:
+    """Every printing of every document this report rests on, with whether a copy is held.
+
+    A document named without its printing is a claim the reader cannot check: the 2.0.1 Part 6 has
+    three printings and two of them are called Edition 3 somewhere in this repository. Each row names
+    the printing by date and page count, and says HELD or NOT HELD, so a reader knows at a glance
+    which of the numbers below rest on a document this suite actually has.
+    """
+    try:
+        entries = json.loads(_SOURCES.read_text(encoding="utf-8")).get("documents") or []
+    except (OSError, ValueError):
+        return []
+    wanted = []
+    for entry in entries:
+        if str(entry.get("protocol")) != str(protocol):
+            continue
+        if str(entry.get("part")) == "Part 6":
+            # The Part 6 printing the run reports against, and the one the run filters on when it is
+            # a different printing of the same edition. A printing of another edition is not named by
+            # this report and is not listed.
+            if entry.get("held") or str(entry.get("edition")) == str(edition):
+                wanted.append(entry)
+        elif str(entry.get("part")) == "Part 5":
+            # Both Part 5 printings are named by the report: the option list's and the profile
+            # matrix's, held or not.
+            wanted.append(entry)
+    return wanted
+
+
 _OPTIONS = Path(__file__).with_name("part5_options.json")
 _OPTIONS_201 = Path(__file__).with_name("part5_options_201.json")
 _OPTION_CACHE: dict = {}
@@ -1767,8 +1799,21 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
     # S3's two halves are built before S1 because S1 has to say so when they rest on different
     # editions of Part 5: a reader who skims must not think the whole report is one edition.
     option_rows = _option_rows(suite)
-    mixed_basis = _mixed_basis(manifest, option_rows)
-    option_rows["mixed_basis"] = mixed_basis
+    part5_printing = _EDITION_DATE.search(str(option_rows.get("source") or ""))
+    sources = _document_sources(
+        str((suite.get("suite") or {}).get("ocpp_version") or ""),
+        (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition"),
+        part5_printing.group(1) if part5_printing else None,
+    )
+    run_printing = _EDITION_DATE.search(str(manifest["documents"].get("part6_document") or ""))
+    anchor_unheld = any(
+        entry["part"] == "Part 6"
+        and run_printing
+        and str(entry.get("printing")) == run_printing.group(1)
+        and not entry.get("held")
+        for entry in sources
+    )
+    s5["anchor_unheld"] = anchor_unheld
     summary = suite.get("summary") or {}
     report = {
         "spec": SPEC,
@@ -1785,7 +1830,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
             "red_by_obligation": suite.get("by_obligation") or {},
             "red_cases": _red_cases(suite),
             "documents_tested_against": _documents_tested_against(manifest),
-            "mixed_basis": mixed_basis,
+            "sources": sources,
             "not_a_certificate": NOT_A_CERTIFICATE,
             "mode": mode,
             "next_step": _next_step(verdict, mode, len(s5["defects"])),
@@ -1851,9 +1896,28 @@ def render_markdown(report: dict) -> str:
     add("")
     add(f"Tested against: {s1['documents_tested_against']}")
     add("")
-    if s1.get("mixed_basis"):
-        add(f"**Mixed basis.** {s1['mixed_basis']}")
+    sources = s1.get("sources") or []
+    if sources:
+        add("**The documents this report rests on**, by printing, with whether a copy is held:")
         add("")
+        add("| Document | Printing | Pages | Cases | Held |")
+        add("| --- | --- | --- | --- | --- |")
+        for entry in sources:
+            pages = entry.get("pages") if entry.get("pages") is not None else "unknown"
+            add(
+                f"| OCPP {entry['protocol']} {entry['part']} | {entry['printing']} | {pages} | "
+                f"{entry['cases']} | {'HELD' if entry.get('held') else 'NOT HELD'} |"
+            )
+        add("")
+        missing = [entry for entry in sources if not entry.get("held")]
+        if missing:
+            add(
+                "Where a row says NOT HELD, the numbers this report takes from that printing are "
+                "unverified: the case ids and page anchors were read when the printing was in hand "
+                "and this suite cannot re-check them. Nothing is dropped for that, and nothing taken "
+                "from an unheld printing is presented as verified."
+            )
+            add("")
     add("**Continuity gates** (a PASS needs all three held):")
     add("")
     add("| Gate | State | Evidence |")
@@ -1984,9 +2048,7 @@ def render_markdown(report: dict) -> str:
                 "editions of Part 5 do not carry the same ids, and a reader checking an id needs to "
                 "know which one this report read."
             )
-        if options.get("mixed_basis"):
-            add("")
-            add(f"**Mixed basis.** {options['mixed_basis']}")
+
     add("")
     add("## S4. Case table")
     add("")
@@ -2036,6 +2098,13 @@ def render_markdown(report: dict) -> str:
             "case is written against, which is what a reader looks up."
         )
         add("")
+        if report["S5"].get("anchor_unheld"):
+            add(
+                "Every record below carries a page and a requirement id taken from a printing of the "
+                "document this suite does not hold (see the sources block on page one). They are "
+                "reported as they were read, and they are not verified against the document."
+            )
+            add("")
         add(
             "These are in the document's own order: a case with a mandatory Part 5 obligation first, "
             "then a case whose obligation is conditional, then by block and case id. That is the "

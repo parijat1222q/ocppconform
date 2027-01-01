@@ -57,7 +57,7 @@ point of the document is that a reader can tell what was and was not measured.
 | `not_a_certificate` | string, fixed text | One paragraph, in the same words in JSON, Markdown and HTML, stating: no OCA laboratory ran this, no OCA signature, no certificate follows, the certificate is issued by OCA from a laboratory Test Report. |
 | `why_not_certifiable` | list of strings | The S9 gap list, repeated here as one line each, so a reader who reads only page 1 still sees them |
 | `next_step` | string | one or two sentences saying what to do with this result, printed directly under the verdict: fix the defects in S5 and re-run, and what a self-test means for that next step |
-| `mixed_basis` | string or null | one sentence when the Part 5 edition behind S3's profile rows differs from the edition its option list was read from, saying which section rests on which and that a run under a mixed basis is not a clean read of either. Null when both name the same date, or when either name carries no date to compare |
+| `sources` | list | every document this report rests on, by printing: protocol, part, printing date, page count, case count, and whether a copy is held. A printing is named by its date and size because two printings of the 2.0.1 Part 6 are both called Edition 3 somewhere; a row that says NOT HELD carries the sentence that the numbers taken from it are unverified |
 
 The verdict word is deliberately not "certified" or "conformant". `INCONCLUSIVE` exists because
 the OCA procedure has three outcomes, not two: a case is PASS, FAIL or INCONC (2.0.1 Test

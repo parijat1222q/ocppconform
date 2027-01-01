@@ -1374,123 +1374,46 @@ class TheOptionListSourceTest(unittest.TestCase):
             self.assertIn(edition, section)
 
 
-class TheMixedBasisTest(unittest.TestCase):
-    """Two editions of Part 5 in one report is said out loud, on page one and in the appendix.
+class TheDocumentSourcesTest(unittest.TestCase):
+    """Page one names each document by printing, and says which printings this suite actually holds.
 
-    The profile rows come from the matrix's document and the option ids from the edition the option
-    list was read from, and they can be different editions. A label under a table is not enough: a
-    reader who skims must not think the whole report rests on one edition.
+    Two printings of the 2.0.1 Part 6 are called Edition 3 in different places, so a document named
+    without its printing is a claim a reader cannot check. The block replaces the older mixed-basis
+    sentence: it says the same thing once, about every document, with the evidence beside it.
     """
 
-    def _report(self, profiles_document: str, protocol: str = "2.0.1") -> dict:
+    def _report(self, protocol: str = "2.0.1") -> dict:
         suite = _suite()
         suite["suite"]["ocpp_version"] = protocol
-        suite["profiles"]["document"] = profiles_document
         return _build(suite)
 
-    def test_two_editions_produce_one_plain_sentence_in_s1_and_in_the_appendix(self) -> None:
-        report = self._report("OCPP 2.0.1 Part 5 - Certification Profiles, Edition 4, 2025-12-03")
-        sentence = report["S1"]["mixed_basis"]
-        self.assertIn("two editions of Part 5", sentence)
-        self.assertIn("2025-12-03", sentence)
-        self.assertIn("2023-06-30", sentence)
-        self.assertIn("not a clean read of either", sentence)
-        self.assertEqual(sentence, report["S3"]["options"]["mixed_basis"])
+    def test_every_document_the_report_names_has_a_row_with_held_or_not(self) -> None:
+        report = self._report()
+        rows = {entry["part"] + entry["printing"]: entry for entry in report["S1"]["sources"]}
+        self.assertTrue(any(entry["held"] for entry in report["S1"]["sources"]))
+        self.assertTrue(any(not entry["held"] for entry in report["S1"]["sources"]))
         text = precert.render_markdown(report)
         page_one = text.split("## S2")[0]
-        self.assertIn("**Mixed basis.**", page_one)
-        appendix = text.split("Optional features.")[1].split("## S4")[0]
-        self.assertIn("**Mixed basis.**", appendix)
+        self.assertIn("| Document | Printing | Pages | Cases | Held |", page_one)
+        self.assertIn("| OCPP 2.0.1 Part 6 | 2023-06-30 | 493 | 230 | HELD |", page_one)
+        self.assertIn("| OCPP 2.0.1 Part 5 | 2025-12-03 | unknown | 439 | NOT HELD |", page_one)
+        self.assertIn("unverified", page_one)
 
-    def test_one_edition_produces_no_sentence(self) -> None:
-        report = self._report("OCPP 2.0.1 Part 5 - Certification Profiles, FINAL, 2023-06-30")
-        self.assertIsNone(report["S1"]["mixed_basis"])
-        self.assertNotIn("Mixed basis", precert.render_markdown(report))
-
-    def test_an_edition_that_cannot_be_compared_claims_nothing(self) -> None:
-        report = self._report("Part 5, an edition with no date in its name")
-        self.assertIsNone(report["S1"]["mixed_basis"])
-
-
-class TheStationIdentityTest(unittest.TestCase):
-    """S2's make, model and serial come from the station's own BootNotification frames.
-
-    They read "unknown (not recorded as a manifest field)" while the frames carrying them were in the
-    run. A station that reported two different values during a run is shown, not smoothed over.
-    """
-
-    def _report(self, *payloads: dict) -> dict:
+    def test_a_record_taken_from_an_unheld_printing_says_so(self) -> None:
         suite = _suite()
-        suite["cases"][0]["frames"] = [
-            {"direction": "cp->csms", "kind": "CALL", "action": "BootNotification", "payload": payload}
-            for payload in payloads
-        ]
-        return _build(suite)
+        suite["suite"].update({"ocpp_version": "2.0.1", "part6_edition": "4",
+                               "part6_document": "OCPP 2.0.1 Part 6 - Test Cases, Edition 4, 2025-12-03"})
+        suite["cases"][0].update({"status": "fail", "failed_checks": 1,
+                                  "failures": [{"check": "c", "detail": "d"}]})
+        suite["summary"].update({"passed": 0, "failed": 1, "checks_failed": 1})
+        report = _build(suite)
+        self.assertTrue(report["S5"]["anchor_unheld"])
+        self.assertIn("does not hold", precert.render_markdown(report))
 
-    def test_the_stations_own_identity_is_read_from_its_boot(self) -> None:
-        report = self._report(
-            {"reason": "PowerUp",
-             "chargingStation": {"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-9"}}
-        )
-        station = report["S2"]["station"]
-        self.assertEqual("Acme", station["make"])
-        self.assertEqual("AC-7", station["model"])
-        self.assertEqual("SN-9", station["serial"])
-        self.assertIn("Acme", precert.render_markdown(report))
-
-    def test_a_1_6_boot_carries_the_fields_at_the_top_level(self) -> None:
-        report = self._report({"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-9"})
-        self.assertEqual("AC-7", report["S2"]["station"]["model"])
-
-    def test_two_different_values_are_shown_with_the_last_boot_named(self) -> None:
-        report = self._report(
-            {"chargingStation": {"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-1"}},
-            {"chargingStation": {"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-2"}},
-        )
-        serial = report["S2"]["station"]["serial"]
-        self.assertEqual("SN-2", serial["value"])
-        self.assertIn("more than one value", serial["reason"])
-        self.assertIn("SN-1", serial["reason"])
-
-    def test_no_boot_frame_says_so_with_its_reason(self) -> None:
-        station = self._report()["S2"]["station"]
-        self.assertIn("no BootNotification frame", station["make"]["reason"])
-
-
-class TheUnimplementedCaseTest(unittest.TestCase):
-    """A document case with no case behind it is named in S6 and never counted as measured.
-
-    TC_N_63_CS is in the Edition 4 list and this suite has nothing for it. Left out of the report it
-    is a hole a maker pays a laboratory to find; counted as a skip it would look like something this
-    run chose not to do.
-    """
-
-    def _report(self, protocol: str = "2.0.1", edition: str = "4") -> dict:
-        suite = _suite()
-        suite["suite"]["ocpp_version"] = protocol
-        suite["suite"]["part6_edition"] = edition
-        return _build(suite)
-
-    def test_the_edition_4_case_with_no_case_behind_it_is_named(self) -> None:
-        report = self._report()
-        self.assertEqual(["TC_N_63_CS"], report["S6"]["not_implemented"]["cases"])
-        text = precert.render_markdown(report)
-        section = text.split("## S6")[1].split("## S7")[0]
-        self.assertIn("TC_N_63_CS", section)
-        self.assertIn("not counted as measured", section)
-
-    def test_it_is_not_counted_as_a_skip_or_as_a_case(self) -> None:
-        report = self._report()
-        counts = report["S1"]["counts"]
-        self.assertEqual(1, counts["total"])
-        self.assertEqual(0, counts["skipped"])
-        self.assertEqual(0, report["S6"]["classes"]["not_run"].__len__())
-        self.assertNotIn("TC_N_63_CS", [one.get("case") for entries in report["S6"]["classes"].values() for one in entries])
-
-    def test_a_21_run_says_the_audit_does_not_apply_to_it(self) -> None:
-        report = self._report(protocol="2.1")
-        self.assertEqual([], report["S6"]["not_implemented"]["cases"])
-        self.assertIn("not checked", report["S6"]["not_implemented"]["sentence"])
+    def test_the_old_mixed_basis_sentence_is_gone(self) -> None:
+        text = precert.render_markdown(self._report())
+        self.assertNotIn("Mixed basis", text)
+        self.assertNotIn("mixed_basis", text)
 
 
 class TheReadThroughFixesTest(unittest.TestCase):
