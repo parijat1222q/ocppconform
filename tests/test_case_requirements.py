@@ -67,6 +67,27 @@ def ids(text: str) -> list[str]:
     return [x.replace("_", ".") for x in re.findall(r"[A-Z]\d{2}[._]FR[._]\d+", text or "")]
 
 
+def wrong_citations(cases: dict, inventory: dict) -> list[tuple]:
+    """The cases whose requirement field is not what their own table names.
+
+    One place, so the planted tests below exercise the rule the gate runs rather than a copy of
+    it. `inventory` holds the Part 6 (2023-06-30) rows; a case that names Edition 4 instead is
+    not in it, and is held by test_anchors against the Edition 4 row it does name.
+    """
+    wrong: list[tuple] = []
+    for case_id, entry in inventory.items():
+        case = cases[case_id]
+        table = ids(entry["requirements"])
+        if table:
+            if set(ids(case.requirements)) != set(table):
+                wrong.append((case_id, case.requirements, entry["requirements"]))
+        elif (case.requirements or "").strip() != entry["requirements"].strip():
+            # A table that names no id at all ("N/a", or prose): the field carries what the
+            # table says, because that is the only statement the document makes about it.
+            wrong.append((case_id, case.requirements, entry["requirements"]))
+    return wrong
+
+
 class RequirementCitationsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -78,17 +99,7 @@ class RequirementCitationsTest(unittest.TestCase):
         cls.cases = {case.id: case for case in all_cases()}
 
     def test_every_case_cites_exactly_the_requirements_its_table_names(self) -> None:
-        wrong = []
-        for case_id, entry in self.inventory.items():
-            case = self.cases[case_id]
-            table = ids(entry["requirements"])
-            if table:
-                if set(ids(case.requirements)) != set(table):
-                    wrong.append((case_id, case.requirements, entry["requirements"]))
-            elif (case.requirements or "").strip() != entry["requirements"].strip():
-                # A table that names no id at all ("N/a", or prose): the field carries what the
-                # table says, because that is the only statement the document makes about it.
-                wrong.append((case_id, case.requirements, entry["requirements"]))
+        wrong = wrong_citations(self.cases, self.inventory)
         self.assertEqual([], wrong, "these cases do not cite their own table's requirements")
 
     def test_every_cited_requirement_is_defined_in_part2(self) -> None:
@@ -147,6 +158,51 @@ class RequirementCitationsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _Case:
+    def __init__(self, requirements: str) -> None:
+        self.requirements = requirements
+
+
+class TheCitationGateBitesTest(unittest.TestCase):
+    """Both directions, planted. A gate that cannot fail proves nothing about the tree it passes.
+
+    TC_K_38_CS is the case that found this: Part 6 (2023-06-30) Table 189 names F01.FR.12 alone,
+    Edition 4 names F01.FR.12 and F01.FR.13, and the case is anchored to the 2023-06-30 row. It
+    was briefly changed to cite both, on the Edition 4 text, and CI refused it - which is the gate
+    doing its job, not a disagreement between gates. The third test holds the anchor that makes
+    the first two mean what they say.
+    """
+
+    def test_a_case_citing_an_id_its_table_does_not_name_is_refused(self) -> None:
+        cases = {"TC_X_01_CS": _Case("F01.FR.12, F01.FR.13")}
+        inventory = {"TC_X_01_CS": {"requirements": "F01.FR.12"}}
+        self.assertEqual(
+            [("TC_X_01_CS", "F01.FR.12, F01.FR.13", "F01.FR.12")],
+            wrong_citations(cases, inventory),
+            "a case citing a requirement its anchored table does not name was not refused",
+        )
+
+    def test_a_case_omitting_an_id_its_table_names_is_refused(self) -> None:
+        cases = {"TC_X_01_CS": _Case("F01.FR.12")}
+        inventory = {"TC_X_01_CS": {"requirements": "F01.FR.12,F01.FR.13"}}
+        self.assertEqual(
+            [("TC_X_01_CS", "F01.FR.12", "F01.FR.12,F01.FR.13")],
+            wrong_citations(cases, inventory),
+            "a case omitting a requirement its anchored table names was not refused",
+        )
+
+    def test_the_gate_reads_the_edition_the_case_is_anchored_to(self) -> None:
+        inventory = {
+            entry["id"]: entry
+            for entry in json.loads((DATA / "part6_inventory.json").read_text(encoding="utf-8"))
+        }
+        case = {c.id: c for c in all_cases()}["TC_K_38_CS"]
+        self.assertIn("2023-06-30", case.part6 or "")
+        self.assertEqual(["F01.FR.12"], ids(inventory["TC_K_38_CS"]["requirements"]))
+        # Edition 4 (2025-12-03) names F01.FR.13 as well. That difference belongs with the Edition
+        # 4 migration, which is where a case citing it will have to say so.
 
 
 class StationPrerequisiteTest(unittest.TestCase):
