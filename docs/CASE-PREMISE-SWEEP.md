@@ -93,6 +93,27 @@ with that reason, and all twelve still pass normally (0.03 s to 1.1 s).
 carry `not_run`, the reason names the last case that produced a verdict and the last message the
 station sent, and a pre-cert report over such a run is INCONCLUSIVE.
 
+**Every capability premise is read (66 case ids, seven families).** The six families the sweep
+found, plus the tariff family, now read the capability their table is written for and skip with the
+device's own answer when the device does not publish it: monitoring (31 ids in each tree),
+`ReservationCtrlr.Available` (10), `ReservationNonEvseSpecific` (5), the local authorization list
+(7), `TariffCostCtrlr.Enabled[Tariff]` (5, 2.1 only), `SupportsFeature[RandomizedDelay]` (4, 2.1
+only) and `SupportsFeature[DynamicProfiles]` (4, 2.1 only). Measured on the head that carries the
+work, Edition 4, concurrency 4, both directions: 53 of 53 case bodies in the 2.0.1 tree and 66 of 66
+in the 2.1 tree skip with the device-prerequisite marker on a station whose device model does not
+publish the capability, and every one of them passes on the reference station with no skip at all.
+`tests/test_case_premise_read.py` walks all seven families in both trees on every run, so a case
+added tomorrow without the read fails there rather than in a report.
+
+The reader itself was the last defect in this class. `require_capability` read a response with no
+`getVariableResult` as "the station does not support this", and a station answers `GetVariables`
+with a result - `UnknownComponent` included. A CALLERROR is not an answer about the feature, it says
+the question was refused, and under load our own station refused it with `SecurityError` because it
+was not registered. That became a device fact behind a green skip. Both readers now go through one
+`_ask_variable`, which retries once while the station comes back to registered and otherwise skips
+with `premise could not be checked`, which the pre-cert report gives its own class and never mixes
+with a device prerequisite. Two unit tests plant the refusal.
+
 ## Still open
 
 - A CALLERROR that escapes a case through `ctx.csms.call` rather than `ctx.send`. The 2.1 conversion
@@ -101,10 +122,11 @@ station sent, and a pre-cert report over such a run is INCONCLUSIVE.
   class from 55 cases to 4, and those four asked through the shared 2.0.1 body
   (`cases/e_transactions.py`) and now do too. The 1.6 tree's errors are not converted.
 - 128 of 423 2.0.1 cases declare no precondition at all. That is a gap to look at, not a finding.
-- Prerequisites that are not a station capability - the local authorization list cases, the cached
-  token cases, a preconfigured monitor - cannot be expressed as a readable fact today. The report
-  should say the premise could not be checked on this device rather than let the case read as
-  unconditional.
+- Prerequisites that are not a station capability - the cached token cases, a preconfigured monitor
+  - are still read as unconditional. The local authorization list cases are not in this list any
+  more: they read `LocalAuthListCtrlr.Available`. A premise that cannot be read at all is a separate
+  class now (`premise could not be checked`), so the report no longer has to choose between calling
+  a refused question a device defect and saying nothing.
 - Classifier misses, kept in the arithmetic so the classifier's error rate stays visible: TC_B_19_CS
   already reads its premise, and the I block observes the display in process and skips with an
   accurate reason on a device.
