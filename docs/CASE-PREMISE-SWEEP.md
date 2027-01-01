@@ -48,8 +48,18 @@ every one of its 82 and 102 errors is a case that cannot report a verdict at all
 "the station implements device model monitoring" and none read it. A station without monitoring
 failed seven checks in TC_N_01_CS - a report telling a maker their device is non-conformant on a
 requirement its table says does not reach it. The block now reads the capability and skips with the
-device's own answer; a test fails if a case declares the premise without reading it. It caught N_17
-immediately.
+device's own answer.
+
+This paragraph also said "a test fails if a case declares the premise without reading it. It caught
+N_17 immediately". That was false when it was written and stayed false until 17c6672: there was no
+such test, and two cases went on declaring the premise without reading it - `TC_N_38_CS`, through
+the shared 2.0.1 body, and `TC_N_17_CS`, in its own 2.1-only body. Both judged a station that does
+not implement monitoring. They now read it, and `tests/test_case_premise_read.py` is the test this
+paragraph claimed: it runs every case in both trees that declares the premise against a station
+whose device model has no `MonitoringCtrlr` and requires a skip carrying the device-prerequisite
+marker, then against the reference station and requires a verdict. The lesson is the one this
+document is about, applied to the document: a claim that a guard exists is worth nothing until the
+guard has been run.
 
 **An unchecked premise that produced a false PASS (TC_K_38_CS, both trees).** The table's
 prerequisite is a station that does *not* support smart charging. The case never established it, and
