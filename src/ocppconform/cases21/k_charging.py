@@ -3195,9 +3195,12 @@ async def tc_k_135_cs_21(ctx: CaseContext) -> None:
             "chargingProfile": {
                 "id": 1351,
                 "stackLevel": 0,
-                "chargingProfilePurpose": "TxProfile",
+                # Errata 2026-11 6.2.43 (pages 592-595) moved K_132 to K_135 from TxProfile to
+                # TxDefaultProfile: a TxProfile cannot be applied without an active transaction, so the
+                # document asks for the purpose that applies either way. TxDefaultProfile takes no
+                # transactionId, so this request carries none.
+                "chargingProfilePurpose": "TxDefaultProfile",
                 "chargingProfileKind": "Relative",
-                "transactionId": common.running_transaction(ctx).transaction_id,
                 "chargingSchedule": [{
                     "id": 1351,
                     "chargingRateUnit": "A",

@@ -781,7 +781,9 @@ register(
         "A kiosk-paid session on a station that does not calculate cost itself: it reports the limit the CSMS set "
         "and leaves the cost to the CSMS."
     ),
-    requirements="C24.FR.03, C24.FR.04",
+    # Errata 2026-11 6.2.22 (page 214): the requirement reference was corrected from C24.FR.03 to
+    # E16.FR.03 and C24.FR.03 was removed from this case. C24.FR.04 stands.
+    requirements="E16.FR.03, C24.FR.04",
     preconditions="no integrated payment terminal, TariffCostCtrlr.Enabled[Cost] false",
     assertions=(
         "the session starts with a direct payment token",

@@ -1,0 +1,56 @@
+"""OCPP 2.1 Errata 2026-11: the cases it moves, and the printing each one now cites.
+
+The errata is the sharpest evidence we have that a 2.1 case needs its own body: it is
+2.1-only by construction, so anything it changes cannot have been satisfied by copying a
+2.0.1 case. Each test here fails without the fix it covers.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from ocppconform import runner21
+
+
+def case_by_id(case_id: str):
+    return next(case for case in runner21.register_all() if case.id == case_id)
+
+
+def sent_frames(result, action: str):
+    """The frames the test system sent to the station for this action."""
+    return [
+        frame
+        for frame in result.frames
+        if frame.direction != "cp->csms" and frame.kind == "CALL" and frame.action == action
+    ]
+
+
+class Errata2026Test(unittest.IsolatedAsyncioTestCase):
+    async def test_k135_asks_for_a_txdefault_profile_without_a_transaction_id(self) -> None:
+        """Errata 2026-11 6.2.43 (pages 592-595): TxProfile to TxDefaultProfile.
+
+        A TxProfile cannot be applied without an active transaction, so the document asks for
+        the purpose that applies either way, and a TxDefaultProfile carries no transactionId.
+        """
+        case = case_by_id("TC_K_135_CS")
+        result = await runner21.SuiteRunner21(case_timeout=90).run_case(case)
+        self.assertEqual(
+            "pass", result.status, [check.name for check in result.checks if not check.ok]
+        )
+        profiles = sent_frames(result, "SetChargingProfile")
+        self.assertTrue(profiles, "the case never sent a SetChargingProfile")
+        for frame in profiles:
+            profile = (frame.payload or {}).get("chargingProfile") or {}
+            self.assertEqual("TxDefaultProfile", profile.get("chargingProfilePurpose"))
+            self.assertNotIn("transactionId", profile)
+
+    def test_c124_cites_the_corrected_requirement(self) -> None:
+        """Errata 2026-11 6.2.22 (page 214): C24.FR.03 corrected to E16.FR.03 and removed."""
+        case = case_by_id("TC_C_124_CS")
+        self.assertNotIn("C24.FR.03", case.requirements)
+        self.assertIn("E16.FR.03", case.requirements)
+        self.assertIn("C24.FR.04", case.requirements)
+
+
+if __name__ == "__main__":
+    unittest.main()
