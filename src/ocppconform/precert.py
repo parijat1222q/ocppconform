@@ -21,6 +21,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from . import anchors
 from .runner import status_meaning
 
 SPEC = "PRECERT-REPORT-SPEC"
@@ -443,7 +444,37 @@ def _profiles(suite: dict) -> dict:
     return {"rows": [rows[name] for name in sorted(rows)], "empty": None}
 
 
+def _anchor_text(case: dict, protocol: str, edition) -> str:
+    """Where the edition this run tested prints the case, or a plain statement that it does not.
+
+    The case's own `part6` string was written from the edition its metadata came from. Under
+    another edition that string is a wrong locator: TC_K_38_CS cites Table 189 and the held
+    Edition 3 prints its case at Table 285, page 350, while Edition 4 numbers no tables at all and
+    prints it at page 371. A report that repeats the case's own string sends a firmware engineer to
+    a row that does not say what the report claims. The anchor table knows every edition, so the
+    report prints the tested one, and names the case's own number beside it when they disagree.
+    """
+    if protocol in ("2.0.1", "2.1"):
+        number = None
+        if edition not in (None, ""):
+            try:
+                number = int(edition)
+            except (TypeError, ValueError):
+                number = None
+        described = anchors.describe(protocol, number, case.get("id") or "")
+        if described:
+            cited = anchors.table_disagreement(
+                protocol, number, case.get("id") or "", case.get("part6")
+            )
+            if cited:
+                described += f" (the case cites Table {cited[0]})"
+            return described
+    return case.get("part6") or "no anchor recorded"
+
+
 def _case_rows(suite: dict) -> list[dict]:
+    protocol = str((suite.get("suite") or {}).get("ocpp_version") or "")
+    edition = (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition")
     rows = []
     for case in suite.get("cases") or []:
         checks = case.get("checks")
@@ -457,7 +488,7 @@ def _case_rows(suite: dict) -> list[dict]:
             "checks": f"{(total_checks or 0) - failed}/{total_checks}" if total_checks else "n/a",
             "duration_ms": round((case.get("duration_s") or 0) * 1000),
             "part5_flag": _part5_flag(case) or "not in Part 5",
-            "document_anchor": case.get("part6") or "no anchor recorded",
+            "document_anchor": _anchor_text(case, protocol, edition),
             "skip_reason": case.get("error") or "",
             "fault": case.get("fault") or "",
             "note": case.get("notes") or "",
@@ -482,7 +513,12 @@ def _defects(suite: dict) -> dict:
                     "and this suite does not carry it; the id above is the requirement the "
                     "case is written against"
                 ),
-                "case_anchor": failure.get("part6") or case.get("part6") or "no anchor recorded",
+                "case_anchor": _anchor_text(
+                    dict(case, part6=failure.get("part6") or case.get("part6")),
+                    str((suite.get("suite") or {}).get("ocpp_version") or ""),
+                    (suite.get("suite") or {}).get("part6_edition")
+                    or (suite.get("run") or {}).get("part6_edition"),
+                ),
                 "page": "unknown: the per-edition anchor table that maps a case to its page "
                         "is not built yet",
                 "document_asks": (failure.get("assertion") or "; ".join(case.get("assertions") or []))[:500],

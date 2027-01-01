@@ -260,6 +260,54 @@ class DevicePrerequisiteSkipTest(unittest.TestCase):
         self.assertIn("the station supports SmartChargingCtrlr.Enabled", text)
 
 
+class ThePerEditionAnchorTest(unittest.TestCase):
+    """A case is anchored in the edition the run tested, not in the one its metadata was written for.
+
+    The case's own `part6` string was written from one edition. The two editions do not agree, and
+    the anchor table holds every edition: TC_K_38_CS cites Table 189 while the held Edition 3
+    prints it at Table 285, page 350, and Edition 4 numbers no tables and prints it at page 371. A
+    report that repeats the case's own string sends a firmware engineer to a row that does not say
+    what the report claims. A case the tested edition does not carry at all says so.
+    """
+
+    def _suite(self, edition: str, case_id: str, part6: str) -> dict:
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = "2.0.1"
+        suite["suite"]["part6_document"] = "OCPP 2.0.1 Part 6"
+        suite["suite"]["part6_edition"] = edition
+        suite["summary"].update({"total": 1, "ran": 1, "passed": 1})
+        suite["cases"] = [
+            {"id": case_id, "block": case_id[3], "title": "t", "status": "pass", "checks": 1,
+             "failed_checks": 0, "duration_s": 0.1, "part5": "M", "part6": part6, "notes": ""}
+        ]
+        return suite
+
+    def _anchor(self, suite: dict) -> str:
+        return _build(suite)["S4"]["cases"][0]["document_anchor"]
+
+    def test_a_case_whose_cited_table_is_the_one_the_document_prints(self) -> None:
+        # TC_A_01_CS cites Table 1 and the held Edition 3 prints Table 1: no second number to give.
+        anchor = self._anchor(self._suite("3", "TC_A_01_CS", "Part 6 (2023-06-30) Table 1, TC_A_01_CS"))
+        self.assertEqual("Edition 3 FINAL, 2024-05-06, Table 1, page 4", anchor)
+        self.assertNotIn("the case cites", anchor)
+
+    def test_a_case_whose_cited_table_differs_names_both_numbers(self) -> None:
+        anchor = self._anchor(self._suite("3", "TC_K_38_CS", "Part 6 (2023-06-30) Table 189, TC_K_38_CS"))
+        self.assertIn("Table 285, page 350", anchor)
+        self.assertIn("the case cites Table 189", anchor)
+
+    def test_an_edition_that_numbers_no_tables_prints_no_table_number(self) -> None:
+        anchor = self._anchor(self._suite("4", "TC_K_38_CS", "Part 6 (2023-06-30) Table 189, TC_K_38_CS"))
+        self.assertEqual("Edition 4, 2025-12-03, page 371", anchor)
+        self.assertNotIn("Table", anchor, "an Edition 4 run printed a table number the edition does not print")
+
+    def test_a_case_the_tested_edition_does_not_carry_says_so(self) -> None:
+        # TC_B_08_CS is in the 2023-06-30 list; Edition 4 gives its table number to a CSMS case.
+        anchor = self._anchor(self._suite("4", "TC_B_08_CS", "Part 6 (2023-06-30) Table 8, TC_B_08_CS"))
+        self.assertTrue(anchor.startswith("not in this document:"), anchor)
+        self.assertIn("not in the 2025-12-03 list", anchor)
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 
