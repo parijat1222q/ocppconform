@@ -56,6 +56,7 @@ point of the document is that a reader can tell what was and was not measured.
 | `documents_tested_against` | string | Protocol, Part 6 edition and date, errata version, Part 5 profile edition, each on one line; an unknown keeps its reason in the line |
 | `not_a_certificate` | string, fixed text | One paragraph, in the same words in JSON, Markdown and HTML, stating: no OCA laboratory ran this, no OCA signature, no certificate follows, the certificate is issued by OCA from a laboratory Test Report. |
 | `why_not_certifiable` | list of strings | The S9 gap list, repeated here as one line each, so a reader who reads only page 1 still sees them |
+| `next_step` | string | one or two sentences saying what to do with this result, printed directly under the verdict: fix the defects in S5 and re-run, and what a self-test means for that next step |
 | `mixed_basis` | string or null | one sentence when the Part 5 edition behind S3's profile rows differs from the edition its option list was read from, saying which section rests on which and that a run under a mixed basis is not a clean read of either. Null when both name the same date, or when either name carries no date to compare |
 
 The verdict word is deliberately not "certified" or "conformant". `INCONCLUSIVE` exists because
@@ -220,6 +221,7 @@ defects, because a firmware engineer fixes three things.
 | `last_cp_message` | object: `{action, unique_id, ts}` | `failures[].last_charge_point_message` carries the action only; the frame has the rest |
 | `trace` | pointer | `cases[].frames`, filtered to the case |
 | `area` | string | `manufacturer.py` `BLOCK_ADVICE[block]`, already written as guidance rather than diagnosis |
+| `ordinal` | `D1`, `D2` ... | the position in the section, so a maker can say "D3" to a colleague. One record per failing check and observed value, carrying `cases` and `case_count`, so the number of records is the number of fixes |
 | `severity` | enum: `blocks_certification` / `risk` / `cosmetic` | new. `blocks_certification` for a mandatory case, `risk` for conditional, and the document says which rule was applied |
 | `obligation` | string | the Part 5 marking the run recorded (`M`, `C`, or not in a Part 5 profile), which is what the section is ordered by |
 | `block` | string | the case's Part 6 block, the second key of that order |

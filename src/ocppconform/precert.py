@@ -262,6 +262,43 @@ def _red_cases(suite: dict, cap: int = 20) -> dict:
     return {"named": red[:cap], "more": max(0, len(red) - cap), "total": len(red)}
 
 
+def _next_step(verdict: str, mode: str, defects: int) -> str:
+    """What to do with this result, in one or two sentences, on page one.
+
+    A verdict with no next step leaves a maker to guess, and the guess a maker makes is the wrong one:
+    that a red sandbox run is a finding about the station, or that a green one is a certificate.
+    """
+    if verdict == "FAIL":
+        lead = (
+            f"Fix the {defects} defect(s) in S5 and run the same command again; each one names the "
+            "check, what the station did and what the document asks for."
+        )
+    elif verdict == "PASS":
+        lead = "Nothing failed in this run, so there is nothing to fix from it."
+    elif verdict == "NOT RUN":
+        lead = (
+            "No case ran, so this says nothing about the station yet: get the run to start against "
+            "the device, then read S5."
+        )
+    else:
+        lead = (
+            "This run does not settle the question. S6 says what was not measured and why; repeat "
+            "the run before reading anything else as a result."
+        )
+    if str(mode).startswith("simulated"):
+        return (
+            lead
+            + " This was a self-test against the suite's own reference station, so it is not a "
+            "finding about your charging station: when it is green here, run it in external mode "
+            "against the station, and only then book a laboratory."
+        )
+    return (
+        lead
+        + " When the run is green against the station, book an OCA-designated laboratory: only a "
+        "laboratory can issue the Test Report a certificate rests on."
+    )
+
+
 def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | None = None) -> tuple[str, str]:
     states = {gate["state"] for gate in gates}
     if counts["total"] == 0 or (counts["run"] == 0 and counts["skipped"] == counts["total"]):
@@ -540,7 +577,7 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
     parameters = {
         "case_timeout_s": run.get("case_timeout_s", "unknown"),
         "concurrency": run.get("concurrency", "unknown"),
-        "shuffle_seed": run.get("shuffle_seed", "unknown"),
+        "shuffle_seed": "not set" if run.get("shuffle_seed") is None else run.get("shuffle_seed"),
         "case_packs": run.get("case_packs", []),
         "faults_enabled": run.get("faults", []),
         "skipped_by_declaration": len(suite.get("not_run") or []),
@@ -558,18 +595,18 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
             "algorithm": key.get("algorithm", "unknown"),
             "public_key": key.get("public_key", "unknown"),
             "fingerprint": key.get("fingerprint", "unknown"),
-            "files": sig.get("files", {}),
-            "proves": sig.get("proves", ""),
-            "does_not_prove": sig.get("does_not_prove", ""),
+            "files": sig.get("files") or "none",
+            "proves": sig.get("proves") or "not stated",
+            "does_not_prove": sig.get("does_not_prove") or "not stated",
         }
     else:
         signature = {
             "algorithm": unknown("the run was not signed"),
             "public_key": unknown("the run was not signed"),
             "fingerprint": unknown("the run was not signed"),
-            "files": {},
-            "proves": "",
-            "does_not_prove": "",
+            "files": "none",
+            "proves": "not stated",
+            "does_not_prove": "not stated",
         }
     return {
         "tool": tool,
@@ -638,7 +675,7 @@ def _option_rows(suite: dict) -> dict:
         # A skip is not a failure and it is not a test either: the case ran and did not judge the
         # device on that option. Only a case that judged and lost makes an option failed.
         if not ran:
-            tested = "not tested: none of its cases ran"
+            tested = "not in this run: none of its cases were carried"
         elif any(one == "fail" for one in ran):
             bad = sorted({str(one) for one in ran if one != "pass"})
             tested = f"failed: its cases ended {', '.join(bad)}"
@@ -650,8 +687,17 @@ def _option_rows(suite: dict) -> dict:
             tested = "tested"
         rows.append({"option": option, "cases": len(cases), "column_cases": column_cases,
                      "tested": tested, "vendor": _vendor_column(None)})
+    edition_cases = None
+    if protocol.startswith("2.0.1"):
+        try:
+            from . import caselist
+
+            edition = (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition") or 3
+            edition_cases = len(caselist.documented(int(edition)))
+        except Exception:  # a list that cannot be read leaves the line out rather than guessing
+            edition_cases = None
     return {"rows": rows, "empty": None, "source": held.get("source") or "",
-            "split": from_column is not None}
+            "split": from_column is not None, "edition_cases": edition_cases}
 
 
 def _vendor_column(declared) -> str:
@@ -745,7 +791,16 @@ def _profiles(suite: dict) -> dict:
             row["cell"] = "Pass"
     if not rows:
         return {"rows": [], "empty": "the run recorded no case with a Part 5 profile row"}
-    return {"rows": [rows[name] for name in sorted(rows)], "empty": None}
+    kept, unprofiled = [], []
+    for name in sorted(rows):
+        row = rows[name]
+        if str(row.get("profile") or "").strip().lower() in ("", "unknown"):
+            # A case that belongs to no Part 5 profile is not a profile. Printed as a row with a Cell
+            # it reads as something a maker has to certify, so it is named in a sentence instead.
+            unprofiled.extend(row.get("cases") or [])
+            continue
+        kept.append(row)
+    return {"rows": kept, "unprofiled": sorted(set(unprofiled)), "empty": None}
 
 
 def _anchor_text(case: dict, protocol: str, edition) -> str:
@@ -965,7 +1020,83 @@ def _defects(suite: dict, baseline: dict | None = None) -> dict:
             str(one.get("check") or ""),
         )
     )
-    return {"defects": defects}
+    # One defect per failing check and observed value. Two cases that fail the same check the same way
+    # are one thing to fix, and a report that lists them twice makes a maker count fixes that are not
+    # there. The id stays the first case's id, so a baseline keeps tracking it across runs.
+    grouped: dict[tuple, dict] = {}
+    for one in defects:
+        key = (str(one.get("check") or ""), str(one.get("observed") or ""))
+        first = grouped.get(key)
+        if first is not None:
+            first["cases"].append(one.get("case"))
+            first["case_count"] = len(first["cases"])
+            continue
+        one["cases"] = [one.get("case")]
+        one["case_count"] = 1
+        grouped[key] = one
+    merged = list(grouped.values())
+    for index, one in enumerate(merged, start=1):
+        one["ordinal"] = f"D{index}"
+    return {"defects": merged}
+
+
+_CITATION_SENTENCES = {
+    "agrees": "the check cites a requirement the document's row for this case names",
+    "cites_no_requirement": (
+        "the check cites a Part 6 step rather than a requirement id, so the requirement above is the "
+        "one the case is written against, not one the check names"
+    ),
+    "cites_a_requirement_the_document_does_not_name": (
+        "the check cites a requirement the document's row for this case does not name"
+    ),
+    "the_document_names_no_requirement": (
+        "the document's row for this case names no requirement, so there is nothing for a check to cite"
+    ),
+    "no_document_row": "the tested edition has no row for this case in the anchor table",
+}
+
+
+def _citation_sentence(defect: dict) -> str:
+    """The citation facts as a sentence, and nothing at all where there is nothing to say.
+
+    The gate's own words - cites_no_requirement, the check does not cite, an empty citation line -
+    are ours. A maker reading a defect gets the fact in a sentence, and no line is printed when the
+    check carries no citation, because an empty field is a gap he has to interpret.
+    """
+    parts = [_CITATION_SENTENCES.get(defect.get("citation_state"), "the citation could not be read")]
+    unnamed = (defect.get("citation_chain") or {}).get("unnamed_by_check") or []
+    if unnamed:
+        parts.append("the check does not cite: " + ", ".join(unnamed))
+    note = defect.get("citation_note")
+    if note:
+        parts.append(note)
+    return "citation: " + "; ".join(parts)
+
+
+def _annotate_citations(defects: list[dict], document: str) -> None:
+    """Say when a check's own citation is anchored to an older edition than the report's.
+
+    An Edition 4 report printed "Part 6 (2023-06-30) TC_A_01_CS" inside a defect: the check carries
+    the anchor it was written with, and repeating it under another edition presents the old anchor as
+    the new edition's. The page and requirement ids in the record come from the tested edition; the
+    citation is named as what it is and left alone, because a page number invented to match would be
+    worse than an honest mismatch.
+    """
+    own = _EDITION_DATE.search(str(document or ""))
+    for defect in defects:
+        text = str(defect.get("citation") or "").strip()
+        if not text:
+            defect["citation_note"] = None
+            continue
+        cited = _EDITION_DATE.search(text)
+        if own and cited and cited.group(1) != own.group(1):
+            defect["citation_note"] = (
+                f"the check's own citation is anchored to the {cited.group(1)} edition and has not "
+                f"been re-anchored to the {own.group(1)} edition this report tests; the page and "
+                f"requirement ids in this record come from the tested edition: {text}"
+            )
+        else:
+            defect["citation_note"] = text
 
 
 def _requirement_id(case: dict, citation: str) -> str:
@@ -1155,7 +1286,9 @@ def _not_implemented(suite: dict) -> dict:
         "cases": cases,
         "edition": int(edition),
         "sentence": (
-            f"the edition {edition} list asks for {len(cases)} case(s) this suite has no case for: "
+            f"the edition {edition} list asks for {len(cases)} "
+            + ("case" if len(cases) == 1 else "cases")
+            + " this suite has no case for: "
             + ", ".join(cases)
             + ". They are not skips in this run and are not counted as measured anywhere; no run of "
             "this edition can report on them until they are written."
@@ -1625,6 +1758,8 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
     else:
         mode_note = f"This run recorded no mode, so what it tested cannot be stated."
     manifest = _manifest(suite, run_dir)
+    s5 = _defects(suite, read_baseline(baseline))
+    _annotate_citations(s5["defects"], manifest["documents"]["part6_document"])
     # S3's two halves are built before S1 because S1 has to say so when they rest on different
     # editions of Part 5: a reader who skims must not think the whole report is one edition.
     option_rows = _option_rows(suite)
@@ -1649,6 +1784,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
             "mixed_basis": mixed_basis,
             "not_a_certificate": NOT_A_CERTIFICATE,
             "mode": mode,
+            "next_step": _next_step(verdict, mode, len(s5["defects"])),
             "run_kind": run_kind,
             "mode_note": mode_note,
             "continuity_gates": gates,
@@ -1657,7 +1793,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
         "S2": manifest,
         "S3": dict(_profiles(suite), options=option_rows),
         "S4": {"cases": _case_rows(suite)},
-        "S5": _defects(suite, read_baseline(baseline)),
+        "S5": s5,
         "station_lost_sentence": station_lost_sentence,
         "instrument_sentence": instrument_sentence,
         "S6": _not_tested(suite),
@@ -1692,6 +1828,9 @@ def render_markdown(report: dict) -> str:
     add("")
     add(f"**Verdict: {s1['verdict']}** - {s1['verdict_reason']}.")
     add("")
+    if s1.get("next_step"):
+        add(f"**What to do with this result.** {s1['next_step']}")
+        add("")
     if s1.get("mode_note"):
         add(f"**What was tested.** {s1['mode_note']}")
         add("")
@@ -1700,6 +1839,11 @@ def render_markdown(report: dict) -> str:
     for key, value in s1["counts"].items():
         add(f"| {key} | {value} |")
     add(f"| assertions held | {s1['assertions']['held']}/{s1['assertions']['total']} |")
+    add("")
+    add(
+        "An assertion is one check inside one case: the assertions held row counts them, while the "
+        "rows above count cases. S5 names every assertion that did not hold."
+    )
     add("")
     add(f"Tested against: {s1['documents_tested_against']}")
     add("")
@@ -1750,6 +1894,10 @@ def render_markdown(report: dict) -> str:
         add("| Field | Value |")
         add("| --- | --- |")
         for key, value in s2[block].items():
+            if key == "argv":
+                # S10 prints the command line as a command a reader can paste. The comma-joined argv
+                # here was the same fact in a form nobody can run.
+                continue
             if isinstance(value, dict) and "value" in value:
                 add(f"| {key} | {_cell(value)} ({value.get('reason', '')}) |")
             else:
@@ -1768,6 +1916,16 @@ def render_markdown(report: dict) -> str:
                 f"{row['failed']} | {row['errors']} | {row['skipped']} | {row['instrument_failed']} | "
                 f"{row['not_run']} | {row['cell']} | {'-' if left_out is None else left_out} |")
         add("")
+        unprofiled = report["S3"].get("unprofiled") or []
+        if unprofiled:
+            add("")
+            add(
+                "Cases in this run that belong to no Part 5 certification profile, and so are not in "
+                "the table above because they are not something a maker certifies: "
+                + ", ".join(unprofiled)
+                + "."
+            )
+        add("")
         add(
             "Selected and Run both count the cases this run carried for the profile; the columns "
             "after them say what happened to each one, so Selected always equals the sum of "
@@ -1782,6 +1940,15 @@ def render_markdown(report: dict) -> str:
     if options.get("empty"):
         add(f"Nothing: {options['empty']}.")
     else:
+        carried = report["S1"]["counts"].get("total") or 0
+        edition_cases = options.get("edition_cases")
+        if edition_cases:
+            add(
+                f"This run carried {carried} of the {edition_cases} case(s) the tested edition lists, "
+                "so \"not in this run\" below means the case was not part of this run - not that the "
+                "station failed it, and not that the option is unsupported."
+            )
+            add("")
         add("| Option | Cases that exercise it | Tested during certification | Supported according to vendor |")
         add("| --- | --- | --- | --- |")
         for row in options["rows"]:
@@ -1826,11 +1993,20 @@ def render_markdown(report: dict) -> str:
         add("Rows are in the document's order, not the order the run executed them, so a case "
             "the run never reached appears where the document puts it.")
         add("")
-        add("| Case | Block | Status | Checks | ms | Part 5 | Document anchor |")
-        add("| --- | --- | --- | --- | --- | --- | --- |")
+        with_checks = any(str(row.get("checks")) not in ("", "n/a", "None") for row in cases)
+        if with_checks:
+            add("| Case | Block | Status | Checks | ms | Part 5 | Document anchor |")
+            add("| --- | --- | --- | --- | --- | --- | --- |")
+        else:
+            add("| Case | Block | Status | ms | Part 5 | Document anchor |")
+            add("| --- | --- | --- | --- | --- | --- |")
         for row in cases:
-            add(f"| {row['case']} | {row['block']} | {row['status']} | {row['checks']} | "
-                f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} |")
+            if with_checks:
+                add(f"| {row['case']} | {row['block']} | {row['status']} | {row['checks']} | "
+                    f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} |")
+            else:
+                add(f"| {row['case']} | {row['block']} | {row['status']} | "
+                    f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} |")
         noted = [row for row in cases if row.get("note")]
         if noted:
             add("")
@@ -1844,6 +2020,18 @@ def render_markdown(report: dict) -> str:
     add("")
     defects = report["S5"]["defects"]
     if defects:
+        add(
+            "Each record below is one thing to fix: one failing check and what the station did. Where "
+            "two cases failed the same check the same way, they are one record and it names both, "
+            "because the count of records is meant to be the count of fixes."
+        )
+        add("")
+        add(
+            "The requirement text is not quoted anywhere in this report: it is the OCA's copyrighted "
+            "specification and this suite does not carry it. Each record names the requirement id the "
+            "case is written against, which is what a reader looks up."
+        )
+        add("")
         add(
             "These are in the document's own order: a case with a mandatory Part 5 obligation first, "
             "then a case whose obligation is conditional, then by block and case id. That is the "
@@ -1867,17 +2055,21 @@ def render_markdown(report: dict) -> str:
             add("Nothing: no check failed in this run.")
     else:
         for defect in defects:
-            add(f"### {defect['defect_id']} - {defect['case']} - {defect['severity']} - status: {defect['status']}")
+            cases = defect.get("cases") or [defect.get("case")]
+            heading = (
+                f"{defect.get('ordinal') or ''} {defect['defect_id']}".strip()
+            )
+            add(
+                f"### {heading} - {defect['severity']} - status: {defect['status']}"
+            )
             add("")
+            add(f"- case{'s' if len(cases) > 1 else ''}: {', '.join(str(one) for one in cases)}")
             add(f"- check: {defect['check']}")
             add(f"- requirement: {defect['requirement_id']}")
-            add(f"- requirement text: {defect['requirement_text']}")
             add(f"- case anchor: {defect['case_anchor']}")
             add(f"- page: {defect['page']}")
             add(f"- the document's Requirement(s) row for this case: {_row_text(defect['document_requirements'])}")
-            add(f"- citation state: {defect['citation_state']}")
-            if defect["citation_chain"]["unnamed_by_check"]:
-                add(f"- the check does not cite: {', '.join(defect['citation_chain']['unnamed_by_check'])}")
+            add(f"- {_citation_sentence(defect)}")
             add(f"- what the document asks: {defect['document_asks']}")
             add(f"- observed: {defect['observed']}")
             add(f"- expected: {defect['expected']}")
@@ -1888,7 +2080,6 @@ def render_markdown(report: dict) -> str:
                 f"- first seen: {defect['first_seen']}"
                 + ("" if defect.get("first_seen_known") else " (in this run; no baseline carried it)")
             )
-            add(f"- citation the check carries: {defect['citation']}")
             add("")
     if report.get("station_lost_sentence"):
         add(f"**{report['station_lost_sentence']}**")
@@ -1963,14 +2154,14 @@ def render_markdown(report: dict) -> str:
             )
         add("")
     if not any_class:
-        add("Nothing: every selected case was measured.")
+        pass
         add("")
     add("## S7. Fault matrix")
     add("")
     matrix = report["S7"]
     add(f"**What this is.** {matrix['about']}")
     add("")
-    if not (matrix.get("provenance") or {}).get("refused"):
+    if not (matrix.get("provenance") or {}).get("refused") and matrix.get("rows"):
         add(matrix["summary"] + (f" (from `{matrix['source']}`)" if matrix.get("source") else "") + ".")
     provenance = matrix.get("provenance") or {}
     if matrix.get("file"):
@@ -1988,7 +2179,10 @@ def render_markdown(report: dict) -> str:
         add(f"**{provenance['refused']}**")
     if matrix["empty"]:
         add("")
-        add(f"Nothing: {matrix['empty']}.")
+        add(
+            "What this means for the reader: this report cannot show the suite was able to fail on "
+            "the day it produced this run. Why it is missing: " + str(matrix["empty"]).rstrip(".") + "."
+        )
     elif matrix["rows"]:
         add("")
         # The matrix file this suite writes names the two columns `case` and `check`; an older one
@@ -2051,12 +2245,22 @@ def render_markdown(report: dict) -> str:
         add("")
         add(declared["sentence"])
     add("")
-    add(f"Measured on: {performance['measured_on']}.")
+    platform = (report["S2"].get("tool") or {}).get("platform")
+    add(
+        f"Measured on: {performance['measured_on']}"
+        + (f", running on {platform}." if platform and platform != "unknown" else ".")
+    )
     add("")
     for sentence in performance["sentences"]:
         add(f"- {sentence}")
     add("")
     add("## S9. What a laboratory adds")
+    add("")
+    add(
+        "The list itself is on page one, one line per item, under \"Why a laboratory is still "
+        "needed\". What follows is the same list with the reason each item cannot come from a test "
+        "tool."
+    )
     add("")
     for gap in report["S9"]["gaps"]:
         add(f"- **{gap['item']}** - {gap['why_the_suite_cannot']}")

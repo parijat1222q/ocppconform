@@ -1144,6 +1144,7 @@ class TheSpecAndTheReportAgreeTest(unittest.TestCase):
         """
         suite = _suite()
         suite["summary"].update({"passed": 0, "failed": 1, "checks": 4, "checks_failed": 1})
+        suite["cases"][0]["part5"] = {"requirement": "M", "profiles": [{"profile": "Core", "requirement": "M"}]}
         suite["cases"][0].update(
             {
                 "status": "fail",
@@ -1260,7 +1261,7 @@ class TheDefectOrderTest(unittest.TestCase):
                 "part5": obligation,
                 "part6": "",
                 "notes": "",
-                "failures": [{"check": "a check", "detail": "observed"}],
+                "failures": [{"check": f"a check for {case_id}", "detail": f"observed on {case_id}"}],
             }
             for case_id, block, obligation in cases
         ]
@@ -1490,3 +1491,120 @@ class TheUnimplementedCaseTest(unittest.TestCase):
         report = self._report(protocol="2.1")
         self.assertEqual([], report["S6"]["not_implemented"]["cases"])
         self.assertIn("not checked", report["S6"]["not_implemented"]["sentence"])
+
+
+class TheReadThroughFixesTest(unittest.TestCase):
+    """The sixteen things a maker's read of a real failing report turned up, each pinned.
+
+    Every one of them was a place a reader with a failing station was stuck: a verdict with no next
+    step, a number with no meaning, our own words in his document, or one fact printed twice.
+    """
+
+    def _report(self, **overrides) -> dict:
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "failed": 1, "checks": 4, "checks_failed": 1})
+        suite["cases"][0].update(
+            {
+                "status": "fail",
+                "failed_checks": 1,
+                "part5": {"requirement": "M", "profiles": [{"profile": "Core", "requirement": "M"}]},
+                "failures": [
+                    {
+                        "check": "the station answers BootNotification",
+                        "detail": "expected 'Accepted', got 'Rejected'",
+                        "assertion": "the boot is accepted",
+                        "part6": "Part 6 (2023-06-30) TC_A_01_CS",
+                        "fr": "Part 6 (2023-06-30) TC_A_01_CS, the boot is accepted",
+                    }
+                ],
+            }
+        )
+        suite.update(overrides)
+        return _build(suite)
+
+    def test_page_one_says_what_to_do_with_the_result(self) -> None:
+        text = precert.render_markdown(self._report())
+        page_one = text.split("## S2")[0]
+        self.assertIn("**What to do with this result.**", page_one)
+        self.assertIn("defect(s) in S5", page_one)
+        self.assertIn("self-test against the suite's own reference station", page_one)
+
+    def test_one_defect_per_check_and_observed_value(self) -> None:
+        suite = _suite()
+        suite["cases"] = [
+            {"id": "TC_A_01_CS", "block": "A", "title": "t", "status": "fail", "checks": 1,
+             "failed_checks": 1, "duration_s": 0.1, "part5": "M", "notes": "",
+             "failures": [{"check": "same check", "detail": "same observed"}]},
+            {"id": "TC_B_02_CS", "block": "B", "title": "t", "status": "fail", "checks": 1,
+             "failed_checks": 1, "duration_s": 0.1, "part5": "M", "notes": "",
+             "failures": [{"check": "same check", "detail": "same observed"}]},
+        ]
+        suite["summary"].update({"total": 2, "ran": 2, "passed": 0, "failed": 2})
+        report = _build(suite)
+        self.assertEqual(1, len(report["S5"]["defects"]))
+        defect = report["S5"]["defects"][0]
+        self.assertEqual(["TC_A_01_CS", "TC_B_02_CS"], defect["cases"])
+        self.assertEqual("D1", defect["ordinal"])
+        self.assertIn("cases: TC_A_01_CS, TC_B_02_CS", precert.render_markdown(report))
+
+    def test_a_case_in_no_profile_is_named_and_not_a_row(self) -> None:
+        suite = _suite()
+        suite["cases"][0]["part5"] = "M"
+        report = _build(suite)
+        self.assertEqual([], report["S3"]["rows"])
+        self.assertEqual(["TC_A_01_CS"], report["S3"]["unprofiled"])
+        self.assertIn("belong to no Part 5 certification profile", precert.render_markdown(report))
+
+    def test_the_case_table_drops_the_checks_column_when_it_is_n_a_everywhere(self) -> None:
+        suite = _suite()
+        suite["cases"][0]["checks"] = 0
+        text = precert.render_markdown(_build(suite))
+        self.assertNotIn("| Case | Block | Status | Checks |", text)
+
+    def test_no_python_value_reaches_a_readers_table(self) -> None:
+        text = precert.render_markdown(self._report())
+        self.assertNotIn("| None |", text)
+        self.assertNotIn("| {} |", text)
+        self.assertNotIn("shuffle_seed | None", text)
+        self.assertIn("| shuffle_seed | not set |", text)
+
+    def test_the_raw_argv_is_not_in_the_manifest(self) -> None:
+        suite = _suite()
+        suite["run"]["argv"] = ["ocppconform", "run", "--case", "TC_A_01_CS"]
+        text = precert.render_markdown(_build(suite))
+        manifest = text.split("## S2")[1].split("## S3")[0]
+        self.assertNotIn("| argv |", manifest)
+
+    def test_a_citation_from_another_edition_is_named_as_such(self) -> None:
+        suite = _suite()
+        suite["suite"].update({"ocpp_version": "2.0.1", "part6_edition": "4",
+                               "part6_document": "OCPP 2.0.1 Part 6 - Test Cases, Edition 4, 2025-12-03"})
+        suite["cases"][0].update({
+            "status": "fail", "failed_checks": 1,
+            "part5": {"requirement": "M", "profiles": [{"profile": "Core", "requirement": "M"}]},
+            "failures": [{"check": "the station answers BootNotification",
+                          "detail": "expected 'Accepted', got 'Rejected'",
+                          "assertion": "the boot is accepted",
+                          "part6": "Part 6 (2023-06-30) TC_A_01_CS",
+                          "fr": "Part 6 (2023-06-30) TC_A_01_CS, the boot is accepted"}],
+        })
+        suite["summary"].update({"passed": 0, "failed": 1, "checks_failed": 1})
+        report = _build(suite)
+        defect = report["S5"]["defects"][0]
+        self.assertIn("has not been re-anchored", defect["citation_note"])
+        self.assertIn("2023-06-30", precert.render_markdown(report))
+
+    def test_the_licensing_sentence_appears_once_and_no_empty_citation_line(self) -> None:
+        text = precert.render_markdown(self._report())
+        self.assertEqual(1, text.count("the OCA's copyrighted specification"))
+        self.assertNotIn("citation the check carries: \n", text)
+        self.assertNotIn("citation state:", text)
+
+    def test_the_assertion_count_is_explained(self) -> None:
+        self.assertIn("An assertion is one check inside one case", precert.render_markdown(self._report()))
+
+    def test_s7_leads_with_the_consequence(self) -> None:
+        text = precert.render_markdown(self._report())
+        section = text.split("## S7")[1].split("## S8")[0]
+        self.assertIn("cannot show the suite was able to fail", section)
+        self.assertNotIn("no fault matrix.", section)
