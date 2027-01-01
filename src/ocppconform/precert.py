@@ -496,13 +496,81 @@ def _case_rows(suite: dict) -> list[dict]:
     return rows
 
 
+def _page_of(case: dict, protocol: str, edition) -> str:
+    """The page the tested edition prints the case on, or a plain statement that it prints none."""
+    number = None
+    if edition not in (None, ""):
+        try:
+            number = int(edition)
+        except (TypeError, ValueError):
+            number = None
+    entry = anchors.entry(protocol, number, case.get("id") or "") if protocol in ("2.0.1", "2.1") else None
+    if not entry:
+        return "the tested edition prints no row for this case"
+    page = entry.get("page")
+    return f"page {page}" if page is not None else "the row prints no page"
+
+
+def _cited_ids(text: str) -> list[str]:
+    """The requirement ids a citation names, in one spelling, in order."""
+    return sorted({f"{block}.FR.{number}" for block, number in anchors.REQUIREMENT_ID.findall(text or "")})
+
+
+def _citation_chain(case: dict, protocol: str, edition, citation: str) -> dict:
+    """What the check cites, what the tested edition's row for the case names, and whether they meet.
+
+    A defect a manufacturer can act on names a requirement the document actually prints for that
+    case. Three ways it can fail to: the check cites a step instead of an id, it cites an id the
+    document's row for the case does not name, or the case's row names nothing at all. Each is
+    reported as itself, because they need different fixes - a citation to write, a citation to
+    correct, or a document that gives the case no requirement to cite.
+    """
+    cited = _cited_ids(citation)
+    number = None
+    if edition not in (None, ""):
+        try:
+            number = int(edition)
+        except (TypeError, ValueError):
+            number = None
+    row = anchors.requirements(protocol, number, case.get("id") or "") if protocol in ("2.0.1", "2.1") else None
+    named = sorted({anchors.normalise_id(one) for one in row}) if row is not None else None
+    if row is None:
+        state = "no_document_row"
+    elif not named:
+        state = "the_document_names_no_requirement"
+    elif not cited:
+        state = "cites_no_requirement"
+    elif set(cited) - set(named):
+        state = "cites_a_requirement_the_document_does_not_name"
+    else:
+        state = "agrees"
+    return {
+        "cited": cited,
+        "document_row": named,
+        "unnamed_by_check": sorted(set(named or []) - set(cited)),
+        "state": state,
+    }
+
+
 def _defects(suite: dict) -> dict:
+    protocol = str((suite.get("suite") or {}).get("ocpp_version") or "")
+    edition = (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition")
     defects = []
     for case in suite.get("cases") or []:
+        # A failures entry does not always carry the check's citation; the checks list does, and
+        # the name is the join. Without this a check that cites a requirement reads as citing none.
+        # `checks` is a count on a case that recorded no per-check detail, and a list when it did.
+        recorded = case.get("checks")
+        citations = (
+            {one.get("name"): one.get("fr") or "" for one in recorded if isinstance(one, dict)}
+            if isinstance(recorded, list)
+            else {}
+        )
         for failure in case.get("failures") or []:
             check = failure.get("check") or failure.get("label") or "unknown check"
-            citation = failure.get("fr") or ""
+            citation = failure.get("fr") or citations.get(check) or ""
             requirement_id = _requirement_id(case, citation)
+            chain = _citation_chain(case, protocol, edition, citation)
             defects.append({
                 "defect_id": f"D-{len(defects) + 1:03d}",
                 "case": case.get("id"),
@@ -519,8 +587,10 @@ def _defects(suite: dict) -> dict:
                     (suite.get("suite") or {}).get("part6_edition")
                     or (suite.get("run") or {}).get("part6_edition"),
                 ),
-                "page": "unknown: the per-edition anchor table that maps a case to its page "
-                        "is not built yet",
+                "page": _page_of(case, protocol, edition),
+                "citation_chain": chain,
+                "citation_state": chain["state"],
+                "document_requirements": chain["document_row"],
                 "document_asks": (failure.get("assertion") or "; ".join(case.get("assertions") or []))[:500],
                 "observed": failure.get("detail") or failure.get("message") or "",
                 "expected": "; ".join(case.get("assertions") or []),
@@ -546,6 +616,14 @@ def _requirement_id(case: dict, citation: str) -> str:
     if named:
         return f"{named.split(',')[0].strip()} (case-level: the check cites a Part 6 step, not a requirement id)"
     return "unknown: neither the check nor the case names a requirement"
+
+
+def _row_text(row) -> str:
+    if row is None:
+        return "the tested edition has no row for this case"
+    if not row:
+        return "the row names no requirement"
+    return ", ".join(row)
 
 
 def _part5_flag(case: dict) -> str:
@@ -1040,6 +1118,10 @@ def render_markdown(report: dict) -> str:
             add(f"- requirement text: {defect['requirement_text']}")
             add(f"- case anchor: {defect['case_anchor']}")
             add(f"- page: {defect['page']}")
+            add(f"- the document's Requirement(s) row for this case: {_row_text(defect['document_requirements'])}")
+            add(f"- citation state: {defect['citation_state']}")
+            if defect["citation_chain"]["unnamed_by_check"]:
+                add(f"- the check does not cite: {', '.join(defect['citation_chain']['unnamed_by_check'])}")
             add(f"- what the document asks: {defect['document_asks']}")
             add(f"- observed: {defect['observed']}")
             add(f"- expected: {defect['expected']}")

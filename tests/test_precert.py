@@ -308,6 +308,54 @@ class ThePerEditionAnchorTest(unittest.TestCase):
         self.assertIn("not in the 2025-12-03 list", anchor)
 
 
+class TheCitationChainTest(unittest.TestCase):
+    """A defect names a requirement the document prints for that case, or says why it cannot.
+
+    Three ways a defect can fail to: the check cites a step instead of an id, it cites an id the
+    document's row for the case does not name, or the case's row names nothing. They need
+    different fixes, so the report states which one it is rather than one vague "no requirement".
+    """
+
+    def _suite(self, case_id: str, cited: str, edition: str = "4") -> dict:
+        suite = _suite()
+        suite["suite"].update({"ocpp_version": "2.0.1", "part6_document": "OCPP 2.0.1 Part 6",
+                               "part6_edition": edition})
+        suite["summary"].update({"total": 1, "ran": 1, "failed": 1, "passed": 0})
+        suite["cases"] = [{
+            "id": case_id, "block": case_id[3], "title": "t", "status": "fail", "checks": 1,
+            "failed_checks": 1, "duration_s": 0.1, "part5": "M", "notes": "",
+            "part6": "Part 6 (2023-06-30) Table 16, " + case_id,
+            "requirements": "B01.FR.01",
+            "checks": [{"name": "the check", "ok": False, "detail": "saw something else", "fr": cited}],
+            "failures": [{"check": "the check", "detail": "saw something else"}],
+        }]
+        return suite
+
+    def _defect(self, suite: dict) -> dict:
+        return _build(suite)["S5"]["defects"][0]
+
+    def test_a_check_citing_a_requirement_the_document_prints_for_the_case(self) -> None:
+        # TC_B_01_CS's Edition 4 row names B01.FR.01, B01.FR.05 and B01.FR.09.
+        defect = self._defect(self._suite("TC_B_01_CS", "Part 6 (2.0.1) TC_B_01_CS, B01.FR.01: the station provides general information"))
+        self.assertEqual("agrees", defect["citation_state"])
+        self.assertEqual(["B01.FR.01", "B01.FR.05", "B01.FR.09"], defect["document_requirements"])
+        self.assertEqual("page 28", defect["page"])
+        self.assertIn("B01.FR.05", defect["citation_chain"]["unnamed_by_check"])
+
+    def test_a_check_citing_a_requirement_the_row_does_not_name_is_flagged(self) -> None:
+        defect = self._defect(self._suite("TC_B_01_CS", "Part 6 (2.0.1) TC_B_01_CS, C99.FR.07: not this case's requirement"))
+        self.assertEqual("cites_a_requirement_the_document_does_not_name", defect["citation_state"])
+
+    def test_a_check_citing_a_step_and_no_id_says_so(self) -> None:
+        defect = self._defect(self._suite("TC_B_01_CS", "Part 6 (2.0.1) section 2.18 reusable state Booted, step 3"))
+        self.assertEqual("cites_no_requirement", defect["citation_state"])
+
+    def test_a_case_the_tested_edition_does_not_carry_has_no_row_to_cite(self) -> None:
+        defect = self._defect(self._suite("TC_B_08_CS", "Part 6 (2.0.1) TC_B_08_CS, B08.FR.01: something"))
+        self.assertEqual("no_document_row", defect["citation_state"])
+        self.assertIn("prints no row", defect["page"])
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 
