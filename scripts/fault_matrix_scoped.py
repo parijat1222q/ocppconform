@@ -146,7 +146,10 @@ async def _run(names: list[str], protocol: str) -> list[dict]:
         else:
             kind = "undetected: the case did not run at all"
         rows.append({"fault": name, "case": spec.expected_case, "check": spec.expected_check,
-                     "caught": caught, "miss_kind": kind})
+                     "caught": caught, "miss_kind": kind,
+                     # Kept for the same reason the matrix keeps it: a one-off cannot be named
+                     # without the message, and reproducing it costs a matrix run.
+                     "error": expected.error if expected is not None else None})
     return rows
 
 
@@ -177,6 +180,8 @@ def main(argv: list[str]) -> int:
         print(f"{mark:7s} {row['fault']:32s} expected {row['case']}: {row['check']}")
         if row["miss_kind"]:
             print(f"        {row['miss_kind']}")
+            if row.get("error"):
+                print(f"        error={row['error']}")
             _annotate(f"{row['fault']} -> {row['case']}: {row['miss_kind']}")
     print(f"fault matrix (scoped): {len(rows) - len(missed)} of {len(rows)} fault(s) caught")
     return 0 if not missed else 1

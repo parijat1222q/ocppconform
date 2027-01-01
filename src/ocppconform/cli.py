@@ -1386,6 +1386,10 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
                 "caught": caught,
             "miss_kind": None if caught else miss_kind,
                 "expected_case_status": expected.status if expected else None,
+                # The error string is kept because a one-off cannot be named without it: a row
+                # that says "error, no failed checks" and drops the message leaves the next
+                # reader with a case that has to be reproduced to be understood.
+                "expected_case_error": expected.error if expected else None,
                 "failed_checks": failed_checks,
                 "collateral_failures": collateral,
             }
@@ -1396,6 +1400,8 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
         print(f"{mark:7s} {name:28s} expected {spec.expected_case}: {spec.expected_check}")
         if not caught:
             print(f"        status={expected.status if expected else 'missing'} failed={failed_checks}")
+            if expected is not None and expected.error:
+                print(f"        error={expected.error}")
 
     caught_count = sum(1 for row in rows if row["caught"])
     from .declaration import _commit as _suite_commit
