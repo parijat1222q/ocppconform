@@ -3397,6 +3397,12 @@ async def run_n_17_cs_21(ctx: CaseContext) -> None:
     both halves, where the schema has no minimum.
     """
     await common.booted(ctx)
+    # The block's declared prerequisite, read the way the 2.0.1 body reads it: this case has a
+    # 2.1-only body, so it does not inherit that read, and without it a station with no device
+    # model monitoring was judged on requirements that do not reach it.
+    await common.require_capability(
+        ctx, "MonitoringCtrlr", "ActiveMonitoringBase", marker=common.DEVICE_PREREQUISITE
+    )
     high = await ctx.send("SetMonitoringLevel", {"severity": 10})
     ctx.check_equal("N17: severity 10 is rejected as too high", high.get("status"), "Rejected",
         fr="Part 6 (2.1) TC_N_17_CS, severity 10 is rejected as too high"

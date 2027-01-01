@@ -2085,6 +2085,7 @@ async def run_n_61_cs(ctx: CaseContext) -> None:
 )
 async def run_n_38_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_monitoring(ctx)
     response = await ctx.send(
         "SetVariableMonitoring",
         {
