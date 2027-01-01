@@ -1256,7 +1256,60 @@ def reproduction_command(argv) -> str:
     return " ".join(shlex.quote(one) for one in words)
 
 
-def _reproduction(run_dir: Path, manifest: dict) -> dict:
+def _reproduction_inputs(suite: dict) -> list[dict]:
+    """The files the run was given, which are not in the run directory and still belong in S10.
+
+    A reader repeating a run needs the PICS workbook and the firmware image as much as the command
+    line, and neither is written into the run directory: the PICS is read where it lives, and the
+    image's bytes go to the station. A run that carried neither says so for each, rather than
+    leaving a reader to wonder whether the list is short or the run was.
+    """
+    inputs = []
+    declaration = suite.get("declaration") or {}
+    pics_path = declaration.get("path")
+    if pics_path:
+        inputs.append(
+            {
+                "name": Path(str(pics_path)).name,
+                "sha256": declaration.get("sha256") or "unknown: the run recorded no hash for it",
+                "bytes": None,
+                "what": "the PICS workbook the run was scoped by; it is read where it lives and is not "
+                        "copied into the run directory",
+            }
+        )
+    else:
+        inputs.append(
+            {
+                "name": None,
+                "sha256": None,
+                "bytes": None,
+                "what": "nothing: this run recorded no PICS declaration, so no workbook was given to it",
+            }
+        )
+    image = (suite.get("firmware") or {}).get("image") or None
+    if image:
+        inputs.append(
+            {
+                "name": image.get("name") or "unknown: the run recorded no image name",
+                "sha256": image.get("sha256") or "unknown: the run recorded no hash for the image",
+                "bytes": image.get("bytes"),
+                "what": "the firmware image installed during the firmware case; the station was given "
+                        "the bytes, so the run directory holds its name and hash and not the file",
+            }
+        )
+    else:
+        inputs.append(
+            {
+                "name": None,
+                "sha256": None,
+                "bytes": None,
+                "what": "nothing: no firmware image was given to this run",
+            }
+        )
+    return inputs
+
+
+def _reproduction(run_dir: Path, manifest: dict, suite: dict) -> dict:
     artifacts = []
     names = ["suite.json", "suite.md", "suite.html", "junit.xml", "suite.sig.json", "fault-matrix.json"]
     # Every invocation record the run wrote, so the list covers what a reader needs to repeat the
@@ -1270,6 +1323,7 @@ def _reproduction(run_dir: Path, manifest: dict) -> dict:
         "argv": manifest["parameters"]["argv"],
         "command": reproduction_command(manifest["parameters"]["argv"]),
         "artifacts": artifacts,
+        "inputs": _reproduction_inputs(suite),
         "verify_command": "ocppconform verify <dir>",
         "verify_means": "a failure means the files changed after signing, or the key that signed "
                         "them is not the key you hold",
@@ -1393,7 +1447,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
         ),
         "S8": performance,
         "S9": {"gaps": [{"item": name, "why_the_suite_cannot": reason} for name, reason in LAB_GAPS]},
-        "S10": _reproduction(run_dir, manifest),
+        "S10": _reproduction(run_dir, manifest, suite),
     }
     return report
 
@@ -1768,6 +1822,20 @@ def render_markdown(report: dict) -> str:
         add("")
     else:
         add("Nothing: the run directory holds no artifact this report can hash.")
+        add("")
+    inputs = report["S10"].get("inputs") or []
+    named = [one for one in inputs if one.get("name")]
+    if named:
+        add("| Input the run was given | SHA-256 | Bytes | What it is |")
+        add("| --- | --- | --- | --- |")
+        for one in named:
+            size = one["bytes"] if one["bytes"] is not None else "not recorded"
+            add(f"| {one['name']} | {one['sha256']} | {size} | {one['what']} |")
+        add("")
+    for one in inputs:
+        if not one.get("name"):
+            add(f"- {one['what']}")
+    if inputs:
         add("")
     add(f"- verify: `{report['S10']['verify_command']}` - {report['S10']['verify_means']}")
     add(f"- compare against a baseline: `{report['S10']['compare_command']}`")

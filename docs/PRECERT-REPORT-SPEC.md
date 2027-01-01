@@ -321,7 +321,10 @@ cannot produce it.
 - The exact command line, including `--pics`, `--part6-edition`, `--external`, `--actions`,
   `--firmware-image`, `--sign-key`.
 - The artifact list with sha256: `suite.json`, `suite.md`, `suite.html`, `junit.xml`,
-  `suite.sig.json`, `fault-matrix.*`, the PICS file, the firmware image name and hash.
+  `suite.sig.json`, `fault-matrix.*`, and every `runs/<id>/invocation.json`.
+- The inputs the run was given, which are not written into the run directory: the PICS workbook
+  (name and sha256) and the firmware image (name, sha256, size), each with the sentence that says
+  the bytes are not in the run directory, and a line for each one the run did not carry.
 - `ocppconform verify <dir>`, and what a failure of that command means (the files changed after
   signing, or the key does not match).
 - How to re-run against a baseline: `ocppconform compare baseline.json current.json`, so a
@@ -396,7 +399,7 @@ open a specification at.
 | S7 fault matrix | complete today (`fault-matrix.json/.md/.html`) | fold it into the same report with its own manifest |
 | S8 performance | six parameters measured from frames; declared values read from the PICS workbook's performance sheet (or a fixture, which the report names as one) with the comparison and the not-measured list | the connection statement |
 | S9 lab-only | cannot be produced, by design | nothing; this section is the deliverable |
-| S10 reproduction | commands and the Ed25519 signed record exist | artifact hash list assembled in one place |
+| S10 reproduction | commands, the Ed25519 signed record, the artifact hash list, and the inputs the run was given (PICS workbook, firmware image name and hash) with a line for each the run did not carry | nothing further |
 
 Roughly: S4, S6, S7, S8, S10 are assembly of what exists. S2's continuity block, S3's profile
 mapping and S5's citation chain are real work, and S5's anchor table is the item to do first

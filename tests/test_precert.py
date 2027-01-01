@@ -563,6 +563,31 @@ class TheReproductionSectionTest(unittest.TestCase):
         self.assertEqual("unknown: the run directory holds no invocation.json argv", command)
         self.assertNotIn("value", command)
 
+    def test_the_inputs_the_run_was_given_are_named_with_their_hashes(self) -> None:
+        """A reader repeating the run needs the PICS and the image, and neither is in the run directory."""
+        suite = _suite()
+        suite["declaration"] = {"path": "/held/pics.xlsx", "sha256": "a" * 64}
+        suite["firmware"] = {"image": {"name": "station-1.2.3.bin", "sha256": "b" * 64, "bytes": 4096}}
+        report = _build(suite)
+        names = {one["name"] for one in report["S10"]["inputs"] if one.get("name")}
+        self.assertEqual({"pics.xlsx", "station-1.2.3.bin"}, names)
+        text = precert.render_markdown(report)
+        self.assertIn("| pics.xlsx | " + "a" * 64, text)
+        self.assertIn("| station-1.2.3.bin | " + "b" * 64 + " | 4096 |", text)
+
+    def test_a_run_that_was_given_neither_says_so_for_each(self) -> None:
+        report = _build(_suite())
+        text = precert.render_markdown(report)
+        self.assertIn("this run recorded no PICS declaration", text)
+        self.assertIn("no firmware image was given to this run", text)
+        self.assertEqual(2, len(report["S10"]["inputs"]))
+
+    def test_the_inputs_are_not_mixed_into_the_artifact_list(self) -> None:
+        suite = _suite()
+        suite["declaration"] = {"path": "/held/pics.xlsx", "sha256": "a" * 64}
+        report = _build(suite)
+        self.assertNotIn("pics.xlsx", {one["name"] for one in report["S10"]["artifacts"]})
+
     def test_the_artifact_list_covers_the_invocation_record(self) -> None:
         import json as _json
         import pathlib as _pathlib
