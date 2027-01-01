@@ -389,7 +389,7 @@ open a specification at.
 | S2 manifest, documents | `part6_document`, `part6_edition`, PICS name and sha256 | errata version, Part 5 edition, schema set version |
 | S2 manifest, station | firmware image hash, reported firmwareVersion (last boot only) | make, model, serial, first-boot version, security profile, rig capability list |
 | S2 manifest, continuity | start, finish, duration | single-run flag, config snapshots and their hashes, interruption count |
-| S3 profiles | `by_obligation`, `profiles`, `coverage`, `--profile-file` | Part 5 profile rows with a Pass/Not Tested cell; the C-xx optional-feature matrix |
+| S3 profiles | `by_obligation`, `profiles`, `coverage`, `--profile-file`; the optional-feature appendix for both held editions (2.0.1 Part 5 FINAL 2023-06-30: 76 options; 2.1 Part 5 Edition 2: 96), each picked by the protocol under test, with the 2.0.1 mapping carrying the feature column and the ids its conditions name as separate counts | Part 5 profile rows with a Pass/Not Tested cell; the C-xx optional-feature matrix |
 | S4 case table | complete today | per-edition document anchors (the Edition 3 table numbers are wrong under Edition 4) |
 | S5 defects | `failures[]` with check, detail, last CP message; `manufacturer.py` builds requirement/observed/expected/advice | parseable requirement id; quoted requirement text with page; case page per edition; defect ids; severity rule; first-seen from baseline |
 | S6 not tested | skips with reasons; `not_run` from the declaration | the six-class taxonomy and the "N of M not measured" line |

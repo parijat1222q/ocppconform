@@ -512,11 +512,20 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         self.assertIn("unknown", rows["AS-1"]["vendor"])
 
     def test_a_21_option_list_is_not_printed_over_a_201_run(self) -> None:
+        """A 2.0.1 run gets the 2.0.1 list now; what must never happen is the 2.1 ids over it."""
         suite = _suite()
         suite["suite"]["ocpp_version"] = "2.0.1"
         appendix = _build(suite)["S3"]["options"]
+        self.assertTrue(appendix["rows"])
+        self.assertEqual(76, len(appendix["rows"]))
+        self.assertNotIn("SC-10 (2.1)", {row["option"] for row in appendix["rows"]})
+
+    def test_a_protocol_whose_list_is_not_held_says_which_list_it_does_hold(self) -> None:
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = "1.6"
+        appendix = _build(suite)["S3"]["options"]
         self.assertEqual([], appendix["rows"])
-        self.assertIn("this run tested 2.0.1", appendix["empty"])
+        self.assertIn("this run tested 1.6", appendix["empty"])
 
 
 class TheReproductionSectionTest(unittest.TestCase):
@@ -987,3 +996,59 @@ class ThePerformanceComparisonTest(unittest.TestCase):
         self.assertEqual(report["S8"]["declared"]["kind"], "workbook")
         self.assertIn("no sheet whose name contains 'performance'", report["S8"]["declared"]["note"])
         self.assertIn("no sheet whose name contains 'performance'", precert.render_markdown(report))
+
+
+class The201OptionListTest(unittest.TestCase):
+    """S3's option appendix is per document: the 2.0.1 Part 5 list, not the 2.1 one.
+
+    The suite held only the 2.1 Part 5, so a 2.0.1 run printed 2.1 ids or nothing. The 2.0.1 edition
+    also ties most cases to a feature inside the condition text instead of the feature column, so a
+    mapping built from the column alone leaves 52 of its 76 options looking untested - and C-30,
+    which 48 of its cases are conditional on, would read "no case exercises it".
+    """
+
+    def _report(self, protocol: str, cases: tuple = ()):
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = protocol
+        suite["cases"] = [
+            {"id": one, "block": "C", "title": "t", "status": "pass", "checks": 1,
+             "failed_checks": 0, "duration_s": 0.1, "part5": "M", "part6": "", "notes": ""}
+            for one in cases
+        ]
+        return _build(suite)
+
+    def test_a_201_run_gets_the_201_list_and_not_the_21_one(self) -> None:
+        rows = self._report("2.0.1")["S3"]["options"]["rows"]
+        ids = {row["option"] for row in rows}
+        self.assertEqual(76, len(rows))
+        self.assertIn("C-30", ids)
+        self.assertNotIn("SC-10 (2.1)", ids)
+        self.assertNotIn("DER-0", ids)
+
+    def test_a_21_run_keeps_its_own_list_and_no_split(self) -> None:
+        options = self._report("2.1")["S3"]["options"]
+        ids = {row["option"] for row in options["rows"]}
+        self.assertEqual(96, len(options["rows"]))
+        self.assertIn("SC-10 (2.1)", ids)
+        self.assertFalse(options["split"])
+        self.assertIsNone(options["rows"][0]["column_cases"])
+
+    def test_c_30_carries_the_cases_its_conditions_name(self) -> None:
+        options = self._report("2.0.1")["S3"]["options"]
+        row = [one for one in options["rows"] if one["option"] == "C-30"][0]
+        self.assertEqual(48, row["cases"])
+        self.assertEqual(8, row["column_cases"])
+        text = precert.render_markdown(self._report("2.0.1"))
+        self.assertIn("| C-30 | 48 (8 named in the feature column) |", text)
+        self.assertIn("two places in Part 5", text)
+
+    def test_a_201_run_counts_an_option_against_its_own_cases(self) -> None:
+        """The status column has to read the 2.0.1 case ids, not the 2.1 ones."""
+        options = self._report("2.0.1", cases=("TC_C_02_CS",))["S3"]["options"]
+        row = [one for one in options["rows"] if one["option"] == "C-30"][0]
+        self.assertTrue(row["tested"].startswith("partly tested: 1 of 48"))
+
+    def test_a_protocol_with_no_list_still_says_so(self) -> None:
+        options = self._report("3.0")["S3"]["options"]
+        self.assertEqual([], options["rows"])
+        self.assertIn("this run tested 3.0", options["empty"])

@@ -429,7 +429,8 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
 
 #: The Part 5 optional-feature ids and the cases that exercise each. Ids only; see the file itself.
 _OPTIONS = Path(__file__).with_name("part5_options.json")
-_OPTION_CACHE: dict | None = None
+_OPTIONS_201 = Path(__file__).with_name("part5_options_201.json")
+_OPTION_CACHE: dict = {}
 
 
 def _option_rows(suite: dict) -> dict:
@@ -444,7 +445,7 @@ def _option_rows(suite: dict) -> dict:
     The option's own description is the document's text and is not in this repository: the row
     carries the id a reader looks up in Part 5.
     """
-    held = _option_table()
+    held = _option_table(str((suite.get("suite") or {}).get("ocpp_version") or ""))
     protocol = str((suite.get("suite") or {}).get("ocpp_version") or "")
     if held and protocol and str(held.get("protocol") or "") != protocol:
         # The option list is per document. Printing the 2.1 options over a 2.0.1 run would be a
@@ -466,10 +467,15 @@ def _option_rows(suite: dict) -> dict:
             ),
         }
     by_case = {case.get("id"): case.get("status") for case in suite.get("cases") or []}
+    # The 2.0.1 edition ties most cases to a feature inside the condition text rather than in the
+    # feature column, so the two sources are carried separately: the column is the document's own
+    # field, the condition is this suite's reading of its words, and they do not weigh the same.
+    from_column = held.get("from_column") or None
     rows = []
     for option, cases in (held.get("options") or {}).items():
+        column_cases = len((from_column or {}).get(option) or []) if from_column is not None else None
         if not cases:
-            rows.append({"option": option, "cases": 0,
+            rows.append({"option": option, "cases": 0, "column_cases": column_cases,
                          "tested": "no case exercises it", "vendor": _vendor_column(None)})
             continue
         statuses = [by_case.get(one) for one in cases]
@@ -488,9 +494,10 @@ def _option_rows(suite: dict) -> dict:
             tested = f"partly tested: {len(passed)} of {len(cases)} cases passed"
         else:
             tested = "tested"
-        rows.append({"option": option, "cases": len(cases), "tested": tested,
-                     "vendor": _vendor_column(None)})
-    return {"rows": rows, "empty": None, "source": held.get("source") or ""}
+        rows.append({"option": option, "cases": len(cases), "column_cases": column_cases,
+                     "tested": tested, "vendor": _vendor_column(None)})
+    return {"rows": rows, "empty": None, "source": held.get("source") or "",
+            "split": from_column is not None}
 
 
 def _vendor_column(declared) -> str:
@@ -499,14 +506,26 @@ def _vendor_column(declared) -> str:
     return "yes" if declared else "no"
 
 
-def _option_table() -> dict:
+def _option_table(protocol: str = "") -> dict:
+    """The option list held for a protocol, or the 2.1 one when no protocol is asked for.
+
+    The list is per document. Each edition is a separate file because the ids and the cases differ:
+    2.0.1 Part 5 (FINAL, 2023-06-30) lists 76 options for a charging station, 2.1 Part 5 Edition 2
+    lists 96, and printing one edition's ids over a run of the other is a table about the wrong
+    document.
+    """
     global _OPTION_CACHE
-    if _OPTION_CACHE is None:
+    wanted = str(protocol or "")
+    if wanted.startswith("2.0.1"):
+        path, cache_key = _OPTIONS_201, "201"
+    else:
+        path, cache_key = _OPTIONS, "21"
+    if cache_key not in _OPTION_CACHE:
         try:
-            _OPTION_CACHE = json.loads(_OPTIONS.read_text(encoding="utf-8"))
+            _OPTION_CACHE[cache_key] = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            _OPTION_CACHE = {}
-    return _OPTION_CACHE
+            _OPTION_CACHE[cache_key] = {}
+    return _OPTION_CACHE[cache_key]
 
 
 def _profiles(suite: dict) -> dict:
@@ -1483,8 +1502,23 @@ def render_markdown(report: dict) -> str:
         add("| Option | Cases that exercise it | Tested during certification | Supported according to vendor |")
         add("| --- | --- | --- | --- |")
         for row in options["rows"]:
-            add(f"| {row['option']} | {row['cases']} | {row['tested']} | {row['vendor']} |")
+            count = str(row["cases"])
+            column_cases = row.get("column_cases")
+            if column_cases is not None and column_cases != row["cases"]:
+                if column_cases:
+                    count = f"{row['cases']} ({column_cases} named in the feature column)"
+                else:
+                    count = f"{row['cases']} (none named in the feature column)"
+            add(f"| {row['option']} | {count} | {row['tested']} | {row['vendor']} |")
         add("")
+        if options.get("split"):
+            add(
+                "Each count is the cases this suite maps to the option from two places in Part 5: "
+                "the table's own feature column, which is the document's field, and the feature ids "
+                "a case's condition names, which is this report's reading of the document's words. "
+                "Where the two differ the row says how many came from the column."
+            )
+            add("")
         add(
             "The option's own description is the document's text and is not in this report: the id "
             "is what a reader looks up in Part 5, and the row says only what this run did."
