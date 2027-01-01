@@ -484,7 +484,13 @@ async def tc_b_03_cs(ctx: CaseContext) -> None:
         "BootNotificationResponse)",
     )
     ctx.check_schema("BootNotificationRequest", boots[1].payload or {}, label="the second BootNotificationRequest validates")
-    await ctx.settle(0.3)
+    # The connector statuses follow the accepted boot, and step 5 counts them: reading the list
+    # after a 0.3 s settle read one of them on a machine that was busy with something else, and
+    # the case reported a station that reported fewer connectors than it has.
+    await ctx.wait_until(
+        lambda: len(ctx.cp_calls("StatusNotification")) >= len(ctx.cp.cfg.connectors),
+        timeout=5.0,
+    )
     ctx.check_equal(
         "the second BootNotificationRequest is accepted",
         ctx.cp.registration_status,

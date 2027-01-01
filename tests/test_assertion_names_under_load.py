@@ -20,9 +20,9 @@ import unittest
 from ocppconform import runner21
 from ocppconform.cases21 import all_cases21
 
-#: The 2.1 cases in the load-sensitive class. TC_E_108_CS and TC_I_116_CS are left out: both
-#: wait on the tariff's minute, so one run of them is longer than every other case here put
-#: together, and their reads are the same shape as the ones covered.
+#: The 2.1 cases in the load-sensitive class. TC_E_108_CS and TC_I_116_CS are the long
+#: collect-window ones: one run of them is longer than every other case here put together,
+#: and a collect window is exactly where a check that silently skips hides, so they are in.
 CASES = (
     "TC_B_02_CS",
     "TC_B_03_CS",
@@ -31,6 +31,8 @@ CASES = (
     "TC_B_27_CS",
     "TC_B_101_CS",
     "TC_B_104_CS",
+    "TC_E_108_CS",
+    "TC_I_116_CS",
     "TC_K_125_CS",
     "TC_R_104_CS",
     "TC_N_105_CS",
