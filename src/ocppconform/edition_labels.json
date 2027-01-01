@@ -1,0 +1,11 @@
+{
+ "about": "Every artefact in this package that claims an edition, and the case list behind that claim. A label that resolves to two different lists is a collision; the ones still open are listed here with the reason, and a new one fails tests/test_edition_labels.py.",
+ "known_collisions": {},
+ "unlabelled": [
+  "part16_inventory.json",
+  "part21_inventory.json",
+  "part6_inventory.json",
+  "portability201.json"
+ ],
+ "unlabelled_note": "These four carry case ids and name no edition at all, which is how one can sit beside another for months and disagree with it: part6_inventory.json (230 charging-station ids) and part6_anchors.json's edition 3 (421) are the pair that matters, and no label check can see it because one side has no label."
+}
