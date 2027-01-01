@@ -21,6 +21,7 @@ from .external import ActionUnavailable, ExternalChargePoint
 from .faults import Faults
 from .instrument import InstrumentFailure, instrument_of
 from .payload_checks import check_payloads
+from .ports import ListenFailed
 from .schema import SchemaStore
 from .trace import FrameRecord
 
@@ -1097,7 +1098,10 @@ class SuiteRunner:
         csms = self.csms_class(
             self.csms_config, host=host, port=port, tls_options=tls_options, faults=self.faults
         )
-        await csms.start()
+        try:
+            await csms.start()
+        except OSError as exc:
+            raise ListenFailed(url, exc) from exc
         started_at = _now()
         started = time.perf_counter()
         try:

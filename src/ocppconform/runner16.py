@@ -20,6 +20,7 @@ from . import tls
 from .cp16 import ChargePoint16Config, ReferenceChargePoint16
 from .csms16 import Csms16Config, MockCSMS16
 from .faults import Faults
+from .ports import ListenFailed
 
 
 async def run_case16(
@@ -227,8 +228,11 @@ async def run_external16(
     station_lost = False
     # One server for the whole sweep: a station that fetches the image for one case is the
     # same station for the next, and the record of what it fetched is on this run.
-    files16 = FileServer(host=files_host).start()
-    await csms.start()
+    try:
+        files16 = FileServer(host=files_host).start()
+        await csms.start()
+    except OSError as exc:
+        raise ListenFailed(url, exc) from exc
     try:
         # The station dials in on its own schedule; the run waits rather than telling it to.
         try:

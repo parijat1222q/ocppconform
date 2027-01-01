@@ -49,11 +49,27 @@ jobs:
           set -o pipefail
           python -m unittest discover -s tests -v 2>&1 | tee /tmp/unittest.log
       - name: Name the tests that failed
-        # Runs only when the step above failed, and turns each failure line into an annotation
-        # on the run, which is readable without downloading the log.
+        # Runs only when the step above failed, and turns each failure into one annotation on the
+        # run, which is readable without downloading the log. The annotation carries the whole
+        # block and not just the header line: run 869 was red on Python 3.13, the header named the
+        # test, and the assertion that failed could not be read from the run at all.
         if: failure()
         run: |
-          grep -E "^(FAIL|ERROR): " /tmp/unittest.log | sed 's/^/::error::/' || true
+          python - <<'ANNOTATE'
+          import pathlib
+
+          lines = pathlib.Path("/tmp/unittest.log").read_text(errors="replace").splitlines()
+          for index, line in enumerate(lines):
+              if not line.startswith(("FAIL: ", "ERROR: ")):
+                  continue
+              block = [line]
+              for following in lines[index + 1:]:
+                  if following.startswith("=" * 20) or following.startswith(("FAIL: ", "ERROR: ")):
+                      break
+                  block.append(following)
+              # Newlines are escaped so a traceback reads inside one annotation.
+              print("::error::" + "%0A".join(part.replace("\r", "") for part in block))
+          ANNOTATE
       # The table in docs/EXTERNAL-COVERAGE.md is generated from the code, so it drifts
       # silently when the code moves - it did, and nothing noticed because nothing ran this.
       # A gate that is only run when someone remembers is not a gate.

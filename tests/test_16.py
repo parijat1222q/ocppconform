@@ -54,14 +54,21 @@ class ScopedRunTest(unittest.TestCase):
         from pathlib import Path as _Path
 
         root = _Path(__file__).resolve().parents[1]
-        out = _Path(tempfile.mkdtemp())
         env = dict(os.environ, PYTHONPATH=str(root / "src"))
-        completed = subprocess.run(
-            [sys.executable, "-m", "ocppconform", "run", "--protocol", "1.6", "--quiet",
-             "--out", str(out), "--case", "TC_019_CS", "--wait", "2",
-             "--external", f"ws://127.0.0.1:{free_port()}/CP001"],
-            cwd=root, env=env, capture_output=True, text=True, timeout=120,
-        )
+        # A port that is probed and released is free only until another process takes it, and a
+        # run that loses that race cannot bind. One retry on a fresh port: the race is about this
+        # machine's other processes and says nothing about the station or the code, and a lost
+        # race has to cost a second rather than a red.
+        for _attempt in (1, 2):
+            out = _Path(tempfile.mkdtemp())
+            completed = subprocess.run(
+                [sys.executable, "-m", "ocppconform", "run", "--protocol", "1.6", "--quiet",
+                 "--out", str(out), "--case", "TC_019_CS", "--wait", "2",
+                 "--external", f"ws://127.0.0.1:{free_port()}/CP001"],
+                cwd=root, env=env, capture_output=True, text=True, timeout=120,
+            )
+            if "could not listen on" not in completed.stderr:
+                break
         self.assertIn("mode: external", completed.stdout, completed.stderr)
         report = json.loads((out / "suite.json").read_text())
         case = report["cases"][0]

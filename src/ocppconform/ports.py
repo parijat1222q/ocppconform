@@ -39,6 +39,25 @@ def free_port() -> int:
 RUN_LOCK = Path(tempfile.gettempdir()) / "ocppconform-run.lock"
 
 
+class ListenFailed(RuntimeError):
+    """The run could not bind the address it was given.
+
+    The address is the caller's choice and the machine's state, not a defect in the suite: a
+    caller that probes a free port and loses the race to another process gets here, and so does
+    one that names an address this machine cannot bind. It is raised with the reason in one line
+    instead of letting the OSError out, because a traceback in a report reads as our bug when the
+    fact is about the machine, and the run has to say that nothing was tested.
+    """
+
+    def __init__(self, url: str, exc: OSError) -> None:
+        self.url = url
+        self.reason = exc.strerror or str(exc)
+        super().__init__(
+            f"could not listen on {url}: {self.reason}. Nothing was tested: another process holds "
+            "that port, or the address is not one this machine can bind"
+        )
+
+
 class RunInProgress(RuntimeError):
     """Another suite run holds the ports this one needs."""
 

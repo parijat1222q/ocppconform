@@ -134,6 +134,38 @@ class RunExitStatusTest(unittest.TestCase):
         document = json.loads((out / "suite.json").read_text(encoding="utf-8"))
         self.assertEqual("fail", document["verdict"], "a red run is a finding about the device")
 
+    def test_a_taken_port_is_a_named_error_and_not_a_traceback(self) -> None:
+        """A run that cannot bind its address never started, and says so in one line.
+
+        The address comes from the caller, and a caller that probes a free port can lose the race
+        to another process between the probe and the run. That is a fact about the machine: the
+        run has to refuse in one line and exit 2, not die with an OSError traceback that reads as
+        a defect in the suite and hides whether anything was tested.
+        """
+        import socket
+
+        out = pathlib.Path(tempfile.mkdtemp()) / "report"
+        held = socket.socket()
+        held.bind(("127.0.0.1", 0))
+        held.listen(1)
+        try:
+            port = held.getsockname()[1]
+            completed = run(
+                "run", "--protocol", "1.6", "--case", "TC_019_CS", "--wait", "1",
+                "--external", f"ws://127.0.0.1:{port}/CP001", "--out", str(out),
+            )
+        finally:
+            held.close()
+        self.assertEqual(
+            2, completed.returncode, completed.stdout[-2000:] + completed.stderr[-2000:]
+        )
+        self.assertIn("could not listen on", completed.stderr)
+        self.assertIn("address already in use", completed.stderr)
+        self.assertNotIn("Traceback", completed.stderr, "a bind failure is not our defect")
+        self.assertFalse(
+            (out / "suite.json").exists(), "a run that never listened wrote a report"
+        )
+
     def test_a_run_that_loses_the_station_exits_two(self) -> None:
         import threading
 

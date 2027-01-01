@@ -20,7 +20,7 @@ from . import ci as ci_mod
 from . import precert as precert_mod
 from . import config as config_mod
 from . import manufacturer as manufacturer_mod
-from .ports import RunInProgress, one_run_at_a_time
+from .ports import ListenFailed, RunInProgress, one_run_at_a_time
 from . import coverage as coverage_mod
 from . import meterkeys, packs
 from . import pics as pics_mod
@@ -2029,6 +2029,11 @@ def main(argv: list[str] | None = None) -> int:
         with one_run_at_a_time(f"{args.command} run"):
             return asyncio.run(handlers[args.command](args))
     except RunInProgress as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except ListenFailed as exc:
+        # The run never started, so nothing here is a statement about the device. The reason is
+        # one line on stderr, not a traceback: a taken port is about this machine.
         print(str(exc), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
