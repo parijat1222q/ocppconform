@@ -17,6 +17,7 @@ Two rules hold everywhere below:
 from __future__ import annotations
 
 import datetime as _dt
+import shlex
 import hashlib
 import json
 from pathlib import Path
@@ -978,14 +979,38 @@ def _performance(suite: dict) -> dict:
     }
 
 
+def reproduction_command(argv) -> str:
+    """The invocation as a line a reader can paste and run.
+
+    The recorded argv starts with the interpreter's own path - the file Python was pointed at, not a
+    command - so printing it produced "/path/to/__main__.py, run, --protocol, 2.0.1": a section
+    called Reproduction whose command cannot be run. The path is replaced by the command it stands
+    for, and every argument is quoted when it needs it.
+    """
+    if not argv:
+        return "unknown: the run recorded no command line"
+    words = [str(one) for one in argv]
+    head = words[0].rsplit("/", 1)[-1]
+    if head in ("__main__.py", "cli.py") or head.startswith("ocppconform"):
+        words = ["ocppconform"] + words[1:]
+    elif len(words) > 2 and words[1] == "-m" and words[2].startswith("ocppconform"):
+        words = ["ocppconform"] + words[3:]
+    return " ".join(shlex.quote(one) for one in words)
+
+
 def _reproduction(run_dir: Path, manifest: dict) -> dict:
     artifacts = []
-    for name in ("suite.json", "suite.md", "suite.html", "junit.xml", "suite.sig.json", "fault-matrix.json"):
+    names = ["suite.json", "suite.md", "suite.html", "junit.xml", "suite.sig.json", "fault-matrix.json"]
+    # Every invocation record the run wrote, so the list covers what a reader needs to repeat the
+    # run and not only its report files. They live under runs/<id>/ and are small.
+    names += [str(one.relative_to(run_dir)) for one in sorted(run_dir.glob("runs/*/invocation.json"))]
+    for name in names:
         path = run_dir / name
         if path.is_file():
             artifacts.append({"name": name, "sha256": _sha256(path), "bytes": path.stat().st_size})
     return {
         "argv": manifest["parameters"]["argv"],
+        "command": reproduction_command(manifest["parameters"]["argv"]),
         "artifacts": artifacts,
         "verify_command": "ocppconform verify <dir>",
         "verify_means": "a failure means the files changed after signing, or the key that signed "
@@ -1407,7 +1432,7 @@ def render_markdown(report: dict) -> str:
     add("")
     add("## S10. Reproduction")
     add("")
-    add(f"- command: `{_cell(report['S10']['argv'])}`")
+    add(f"- command: `{report['S10']['command']}`")
     add("")
     if report["S10"]["artifacts"]:
         add("| Artifact | SHA-256 | Bytes |")

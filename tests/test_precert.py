@@ -519,6 +519,48 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         self.assertIn("this run tested 2.0.1", appendix["empty"])
 
 
+class TheReproductionSectionTest(unittest.TestCase):
+    """S10's command has to be a command, and its artifact list has to cover what the run wrote.
+
+    The recorded argv begins with the file Python was pointed at, so the section printed
+    "/path/to/__main__.py, run, --protocol, 2.0.1" - a Reproduction section a reader cannot reproduce
+    anything from. And the list held the report files only, not the invocation record that says how
+    the run was made.
+    """
+
+    def test_the_interpreter_path_becomes_the_command(self) -> None:
+        self.assertEqual(
+            "ocppconform run --case TC_A_01_CS",
+            precert.reproduction_command(["/workspace/x/src/ocppconform/__main__.py", "run", "--case", "TC_A_01_CS"]),
+        )
+        self.assertEqual(
+            "ocppconform run", precert.reproduction_command(["python", "-m", "ocppconform", "run"])
+        )
+
+    def test_an_argument_with_a_space_is_quoted(self) -> None:
+        command = precert.reproduction_command(["ocppconform", "run", "--out", "/tmp/two words"])
+        self.assertIn("'/tmp/two words'", command)
+
+    def test_a_run_with_no_recorded_command_says_so(self) -> None:
+        self.assertIn("unknown", precert.reproduction_command([]))
+
+    def test_the_artifact_list_covers_the_invocation_record(self) -> None:
+        import json as _json
+        import pathlib as _pathlib
+        import tempfile as _tempfile
+
+        directory = _pathlib.Path(_tempfile.mkdtemp())
+        (directory / "suite.json").write_text(_json.dumps(_suite()), encoding="utf-8")
+        run_dir = directory / "runs" / "20270101T000000Z-1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "invocation.json").write_text(
+            _json.dumps({"argv": ["/x/__main__.py", "run", "--case", "TC_A_01_CS"]}), encoding="utf-8"
+        )
+        artifacts = {one["name"] for one in precert.build(directory)["S10"]["artifacts"]}
+        self.assertIn("runs/20270101T000000Z-1/invocation.json", artifacts)
+        self.assertIn("suite.json", artifacts)
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 
