@@ -85,6 +85,30 @@ def _reservation_updates(ctx: CaseContext) -> list[dict]:
 # ---------------------------------------------------------------------------
 # H01 - ReserveNow for one EVSE
 # ---------------------------------------------------------------------------
+async def _require_reservation(ctx: CaseContext) -> None:
+    """The table's prerequisite: the station implements ReservationCtrlr.Available.
+
+    Every case in this family declares it and none of them read it, so a station without it was
+    judged on requirements that do not reach it. The capability is read from the device model the
+    station publishes, and a station that does not publish it skips with its own answer.
+    """
+    await common.require_capability(
+        ctx, "ReservationCtrlr", "Available", marker=common.DEVICE_PREREQUISITE
+    )
+
+
+async def _require_non_evse_specific(ctx: CaseContext) -> None:
+    """The table's prerequisite: the station implements ReservationCtrlr.NonEvseSpecific.
+
+    Every case in this family declares it and none of them read it, so a station without it was
+    judged on requirements that do not reach it. The capability is read from the device model the
+    station publishes, and a station that does not publish it skips with its own answer.
+    """
+    await common.require_capability(
+        ctx, "ReservationCtrlr", "NonEvseSpecific", marker=common.DEVICE_PREREQUISITE
+    )
+
+
 @_h(
     "TC_H_01_CS",
     "Reserve a specific EVSE - Accepted - Valid idToken",
@@ -107,6 +131,7 @@ def _reservation_updates(ctx: CaseContext) -> list[dict]:
 )
 async def run_h_01_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     await common.reserved(ctx, ctx.cp.cfg.evse_id)
     seen_status = len(ctx.cp_calls("StatusNotification"))
     seen_event = len(ctx.cp_calls("NotifyEvent"))
@@ -201,6 +226,7 @@ async def run_h_02_cs(ctx: CaseContext) -> None:
 )
 async def run_h_03_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     await common.reserved(ctx, ctx.cp.cfg.evse_id)
     response = await ctx.send(
         "ReserveNow",
@@ -238,6 +264,7 @@ async def run_h_03_cs(ctx: CaseContext) -> None:
 )
 async def run_h_04_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     await common.energy_transfer_started(ctx)
     ctx.check("H04: the transaction is running", bool(ctx.cp.transactions), f"transactions={list(ctx.cp.transactions)}",
         fr="Part 6 (2.0.1) TC_H_04_CS, the transaction is running"
@@ -276,6 +303,7 @@ async def run_h_04_cs(ctx: CaseContext) -> None:
 )
 async def run_h_06_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     seen = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send(
         "ChangeAvailability", {"operationalStatus": "Inoperative", "evse": {"id": ctx.cp.cfg.evse_id}}
@@ -332,6 +360,7 @@ async def run_h_06_cs(ctx: CaseContext) -> None:
 )
 async def run_h_07_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     expiry = (datetime.now(timezone.utc) + timedelta(seconds=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
     reservation_id = await common.reserved(ctx, ctx.cp.cfg.evse_id, expiry=expiry)
     seen_status = len(ctx.cp_calls("StatusNotification"))
@@ -422,6 +451,7 @@ async def run_h_13_cs(ctx: CaseContext) -> None:
 )
 async def run_h_17_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     reservation_id = await common.reserved(ctx, ctx.cp.cfg.evse_id)
     seen = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send("CancelReservation", {"reservationId": reservation_id})
@@ -459,6 +489,7 @@ async def run_h_17_cs(ctx: CaseContext) -> None:
 )
 async def run_h_18_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     response = await ctx.send("CancelReservation", {"reservationId": 1})
     ctx.check_equal("H18: CancelReservation for an unknown reservationId is Rejected", response.get("status"), "Rejected",
         fr="Part 6 (2.0.1) TC_H_18_CS, CancelReservation for an unknown reservationId is Rejected"
@@ -561,6 +592,7 @@ def _reserved_connectors(ctx: CaseContext) -> list[tuple[int, int]]:
 )
 async def run_h_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_non_evse_specific(ctx)
     seen = len(ctx.cp_calls("StatusNotification"))
     seen_event = len(ctx.cp_calls("NotifyEvent"))
     response = await _reserve_unspecified(ctx, 10, ctx.cp.cfg.valid_id_token)
@@ -605,6 +637,7 @@ async def run_h_08_cs(ctx: CaseContext) -> None:
 )
 async def run_h_09_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_non_evse_specific(ctx)
     await common.reserved(ctx, 1, ctx.cp.cfg.valid_id_token, reservation_id=11)
     ctx.check(
         "H09: every EVSE is reserved",
@@ -638,6 +671,7 @@ async def run_h_09_cs(ctx: CaseContext) -> None:
 )
 async def run_h_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_non_evse_specific(ctx)
     await common.energy_transfer_started(ctx)
     ctx.check("H10: the transaction is running", bool(ctx.cp.transactions), f"transactions={list(ctx.cp.transactions)}",
         fr="Part 6 (2.0.1) TC_H_10_CS, the transaction is running"
@@ -668,6 +702,7 @@ async def run_h_10_cs(ctx: CaseContext) -> None:
 )
 async def run_h_12_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_non_evse_specific(ctx)
     response = await ctx.send("ChangeAvailability", {"operationalStatus": "Inoperative"})
     ctx.check_equal("H12: ChangeAvailabilityResponse.status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.0.1) TC_H_12_CS, ChangeAvailabilityResponse.status is Accepted"
@@ -706,6 +741,7 @@ async def run_h_12_cs(ctx: CaseContext) -> None:
 )
 async def run_h_14_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_non_evse_specific(ctx)
     evses = sorted({key[0] for key in ctx.cp.cfg.connectors})
     statuses = []
     for index, _evse_id in enumerate(evses):
@@ -743,6 +779,7 @@ async def run_h_14_cs(ctx: CaseContext) -> None:
 )
 async def run_h_19_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     group = "GRP-0001"
     ctx.csms.set_default(
         "Authorize",
@@ -808,6 +845,7 @@ async def run_h_19_cs(ctx: CaseContext) -> None:
 )
 async def run_h_23_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     reservation_id = await common.reserved(ctx, ctx.cp.cfg.evse_id, reservation_id=31)
     seen = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send(
@@ -915,6 +953,7 @@ async def run_h_24_cs(ctx: CaseContext) -> None:
 )
 async def run_h_21_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_reservation(ctx)
     reservation_id = await common.reserved(ctx, ctx.cp.cfg.evse_id, reservation_id=50)
     seen = len(ctx.cp_calls("StatusNotification"))
     response = await ctx.send(

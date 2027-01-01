@@ -104,6 +104,18 @@ def _tokens(ctx: CaseContext) -> set[str]:
 # ---------------------------------------------------------------------------
 # D01 - SendLocalList
 # ---------------------------------------------------------------------------
+async def _require_local_auth_list(ctx: CaseContext) -> None:
+    """The table's prerequisite: the station implements LocalAuthListCtrlr.Available.
+
+    Every case in this family declares it and none of them read it, so a station without it was
+    judged on requirements that do not reach it. The capability is read from the device model the
+    station publishes, and a station that does not publish it skips with its own answer.
+    """
+    await common.require_capability(
+        ctx, "LocalAuthListCtrlr", "Available", marker=common.DEVICE_PREREQUISITE
+    )
+
+
 @_d(
     "TC_D_01_CS",
     "Send Local Authorization List - Full",
@@ -125,6 +137,7 @@ def _tokens(ctx: CaseContext) -> set[str]:
 )
 async def run_d_01_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     lower = seeded - 2
     response = await ctx.send(
@@ -166,6 +179,7 @@ async def run_d_01_cs(ctx: CaseContext) -> None:
 )
 async def run_d_02_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A])
     higher = seeded + 1
     response = await ctx.send(
@@ -213,6 +227,7 @@ async def run_d_02_cs(ctx: CaseContext) -> None:
 )
 async def run_d_03_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     response = await ctx.send(
         "SendLocalList",
@@ -262,6 +277,7 @@ async def run_d_03_cs(ctx: CaseContext) -> None:
 )
 async def run_d_04_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     response = await ctx.send("SendLocalList", {"versionNumber": seeded, "updateType": "Full"})
     ctx.check_equal("D04: the empty Full update is accepted", response.get("status"), "Accepted",
@@ -298,6 +314,7 @@ async def run_d_04_cs(ctx: CaseContext) -> None:
 )
 async def run_d_05_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     seeded = await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     response = await ctx.send("SendLocalList", {"versionNumber": seeded + 1, "updateType": "Differential"})
     ctx.check_equal("D05: the empty differential update is accepted", response.get("status"), "Accepted",
@@ -434,6 +451,7 @@ async def run_d_07_cs(ctx: CaseContext, require_remote_reset: bool = True) -> No
 )
 async def run_d_08_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     await _seed(ctx, 5, [TOKEN_A, TOKEN_B])
     ctx.check_equal(
         "D08: GetLocalListVersion returns the version of the list the station holds", await _version(ctx), 5,
@@ -462,6 +480,7 @@ async def run_d_08_cs(ctx: CaseContext) -> None:
 )
 async def run_d_10_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_local_auth_list(ctx)
     await _seed(ctx, 5, [TOKEN_A])
     await common.configure(ctx, [("LocalAuthListCtrlr", "Enabled", "false")])
     # The station's own local-list table is not readable from the CSMS side, but the setting is:
