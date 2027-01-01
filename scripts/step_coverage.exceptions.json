@@ -6,8 +6,9 @@
   },
   "_scope": {
     "files": [
-      "k_edition4.py"
+      "k_edition4.py",
+      "k_charging_profiles.py"
     ],
-    "note": "the step-level citation standard is in force in this file; every other file cites at requirement level, and expanding it there is its own pass, not a silent exemption"
+    "note": "the step-level citation standard is in force in these files; every other file cites at requirement level, and expanding it there is its own pass, not a silent exemption"
   }
 }

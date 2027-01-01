@@ -24,7 +24,7 @@ DOC = "Part 6 (2023-06-30)"
     title="Remote start transaction with charging profile - Ignore chargingProfile",
     part6=f"{DOC} Table 189, TC_K_38_CS",
     purpose="A remote start that carries a TxProfile is accepted, authorized and reported as a remote start.",
-    requirements="F01.FR.12",
+    requirements="F01.FR.12, F01.FR.13",
     preconditions="State is EVConnectedPreSession; the Charging Station does NOT support Smart Charging",
     assertions=(
         "RequestStartTransactionResponse status is Accepted",
@@ -71,25 +71,25 @@ async def tc_k_38_cs(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal("RequestStartTransactionResponse status is Accepted", response.get("status"), "Accepted",
-        fr="Part 6 (2.0.1) TC_K_38_CS, RequestStartTransactionResponse status is Accepted"
+        fr="Part 6 (2.0.1) TC_K_38_CS step 2, RequestStartTransactionResponse status is Accepted"
     )
     await ctx.settle(0.5)
     ctx.check(
         "an AuthorizeRequest carries the remote idToken",
         any((f.payload or {}).get("idToken", {}).get("idToken") == ctx.cp.cfg.valid_id_token for f in ctx.cp_calls("Authorize")),
         f"AuthorizeRequests={len(ctx.cp_calls('Authorize'))}",
-        fr="Part 6 (2.0.1) TC_K_38_CS, an AuthorizeRequest carries the remote idToken"
+        fr="Part 6 (2.0.1) TC_K_38_CS step 3, an AuthorizeRequest carries the remote idToken"
     )
     events = [f.payload or {} for f in ctx.cp_calls("TransactionEvent")]
     started = [e for e in events if e.get("eventType") == "Started"]
     ctx.check_equal("the Started event has triggerReason RemoteStart", (started[-1] if started else {}).get("triggerReason"), "RemoteStart",
-        fr="Part 6 (2.0.1) TC_K_38_CS, the Started event has triggerReason RemoteStart"
+        fr="Part 6 (2.0.1) TC_K_38_CS step 5, the Started event has triggerReason RemoteStart"
     )
     ctx.check(
         "transactionInfo.remoteStartId is present",
         "remoteStartId" in ((started[-1] if started else {}).get("transactionInfo") or {}),
         f"transactionInfo={(started[-1] if started else {}).get('transactionInfo')}",
-        fr="Part 6 (2.0.1) TC_K_38_CS, transactionInfo.remoteStartId is present"
+        fr="Part 6 (2.0.1) TC_K_38_CS step 5, transactionInfo.remoteStartId is present"
     )
 
 
@@ -117,6 +117,10 @@ async def tc_k_38_cs(ctx: CaseContext) -> None:
 )
 async def tc_k_15_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    # The table's prerequisite is a station that does not support smart charging. Our own station
+    # does, and configure() turns it off; a real device has to be read, or a station that supports
+    # smart charging is judged on a requirement that does not reach it.
+    await common.require_absent_capability(ctx, "SmartChargingCtrlr", "Enabled")
     response = await ctx.send(
         "SetChargingProfile",
         {
@@ -138,7 +142,7 @@ async def tc_k_15_cs(ctx: CaseContext) -> None:
     )
     ctx.check_equal(
         "K15: the call is answered with a CALLERROR NotSupported", response.get("__error__"), "NotSupported",
-        fr="Part 6 (2.0.1) TC_K_15_CS, the call is answered with a CALLERROR NotSupported"
+        fr="Part 6 (2.0.1) TC_K_15_CS step 2, the call is answered with a CALLERROR NotSupported"
     )
 
 
@@ -176,7 +180,7 @@ async def tc_k_52_cs(ctx: CaseContext) -> None:
         },
     )
     ctx.check_equal("K52: the report request is accepted", response.get("status"), "Accepted",
-        fr="Part 6 (2.0.1) TC_K_52_CS, the report request is accepted"
+        fr="Part 6 (2.0.1) TC_K_52_CS step 2, the report request is accepted"
     )
     await ctx.settle(0.6)
     reported = [
@@ -192,5 +196,5 @@ async def tc_k_52_cs(ctx: CaseContext) -> None:
             for profile in reported
         ),
         f"profiles={reported}",
-        fr="Part 6 (2.0.1) TC_K_52_CS, the report carries at least one external-constraint profile"
+        fr="Part 6 (2.0.1) TC_K_52_CS step 3, the report carries at least one external-constraint profile"
     )
