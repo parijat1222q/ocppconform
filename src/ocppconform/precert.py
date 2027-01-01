@@ -324,6 +324,43 @@ def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | N
     return "PASS", "every selected case ran and passed, and all three continuity gates held"
 
 
+def _connectors(suite: dict) -> str:
+    """The connectors the run saw, from the station's own StatusNotification frames.
+
+    A maker reading S2 wants to know which connectors were covered, and the station says which in
+    its own frames. A run with no such frame says so rather than printing an empty list, because an
+    empty list reads as a station with no connectors.
+    """
+    seen: set[tuple] = set()
+    for case in suite.get("cases") or []:
+        for frame in case.get("frames") or []:
+            if frame.get("action") != "StatusNotification":
+                continue
+            payload = frame.get("payload") or {}
+            evse = payload.get("evseId")
+            connector = payload.get("connectorId")
+            if connector is None and evse is None:
+                continue
+            seen.add((evse, connector))
+    if not seen:
+        return "unknown (no StatusNotification frame in this run named a connector)"
+    if all(evse is None for evse, _ in seen):
+        numbers = sorted({int(connector) for _, connector in seen if connector is not None})
+        return f"{', '.join(str(one) for one in numbers)} (connector ids from StatusNotification frames)"
+    pairs = sorted(
+        (
+            int(evse) if evse is not None else 0,
+            int(connector) if connector is not None else 0,
+        )
+        for evse, connector in seen
+    )
+    return (
+        "evse/connector "
+        + ", ".join(f"{evse}/{connector}" for evse, connector in pairs)
+        + " (from StatusNotification frames)"
+    )
+
+
 def _manifest(suite: dict, run_dir: Path) -> dict:
     run = suite.get("run") or {}
     suite_meta = suite.get("suite") or {}
@@ -376,8 +413,7 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "action_api": run.get("target", "unknown"),
         "security_profile_used": run.get("security_profile") or unknown(
             "the run did not record which security profile the connection used"),
-        "connectors": station.get("connectors") or unknown(
-            "not derived from StatusNotification frames for this run"),
+        "connectors": station.get("connectors") or _connectors(suite),
     }
     time_block = {
         "started_at": run.get("started_at", "unknown"),

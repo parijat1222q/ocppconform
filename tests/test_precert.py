@@ -1285,3 +1285,39 @@ class TheDefectOrderTest(unittest.TestCase):
         section = text.split("## S5")[1].split("## S6")[0]
         self.assertIn("in the document's own order", section)
         self.assertIn("not a ranking of severity", section)
+
+
+class TheConnectorListTest(unittest.TestCase):
+    """S2's connector line comes from the station's own StatusNotification frames.
+
+    It read "unknown (not derived from StatusNotification frames for this run)" while the frames
+    that answer it were in the run. A maker reading S2 wants to know which connectors were covered.
+    """
+
+    def _report(self, frames: list[dict]) -> dict:
+        suite = _suite()
+        suite["cases"][0]["frames"] = frames
+        return _build(suite)
+
+    def _frame(self, evse, connector) -> dict:
+        payload = {"connectorStatus": "Available"}
+        if evse is not None:
+            payload["evseId"] = evse
+        if connector is not None:
+            payload["connectorId"] = connector
+        return {"direction": "cp->csms", "kind": "CALL", "action": "StatusNotification", "payload": payload}
+
+    def test_the_connectors_the_station_named_are_listed(self) -> None:
+        report = self._report([self._frame(1, 1), self._frame(1, 2), self._frame(1, 1)])
+        self.assertIn("1/1, 1/2", report["S2"]["station"]["connectors"])
+        self.assertIn("StatusNotification", precert.render_markdown(report))
+
+    def test_connector_ids_without_an_evse_are_listed_as_they_arrived(self) -> None:
+        report = self._report([self._frame(None, 1), self._frame(None, 2)])
+        self.assertEqual("1, 2 (connector ids from StatusNotification frames)",
+                         report["S2"]["station"]["connectors"])
+
+    def test_a_run_with_no_such_frame_says_so_and_prints_no_empty_list(self) -> None:
+        report = self._report([])
+        self.assertIn("unknown", report["S2"]["station"]["connectors"])
+        self.assertIn("no StatusNotification frame", report["S2"]["station"]["connectors"])
