@@ -32,26 +32,53 @@ from ocppconform.case import CaseSkipped
 MARKER = "device prerequisite not met"
 UNCHECKED = "premise could not be checked"
 
-#: (label, premise the cases declare, component to remove, variable to set false instead)
+#: (label, premise the cases declare, component to remove, variable to set false, protocols)
+#:
+#: The tariff and smart-charging feature families exist only in the 2.1 tree: the 2.0.1 tables
+#: that would declare them are not written yet, so there is nothing there to guard.
 FAMILIES = (
-    ("monitoring", "the station implements device model monitoring", "MonitoringCtrlr", None),
+    ("monitoring", "the station implements device model monitoring", "MonitoringCtrlr", None, ("2.0.1", "2.1")),
     (
         "reservation-available",
         "the station implements ReservationCtrlr with ReservationAvailable true",
         "ReservationCtrlr",
         None,
+        ("2.0.1", "2.1"),
     ),
     (
         "reservation-non-evse-specific",
         "ReservationNonEvseSpecific is true",
         None,
         ("ReservationCtrlr", "NonEvseSpecific"),
+        ("2.0.1", "2.1"),
     ),
     (
         "local-authorization-list",
         "the station implements the Local Authorization List",
         "LocalAuthListCtrlr",
         None,
+        ("2.0.1", "2.1"),
+    ),
+    (
+        "tariff-enabled",
+        "TariffCostCtrlr.Enabled[Tariff] is true",
+        "TariffCostCtrlr",
+        None,
+        ("2.1",),
+    ),
+    (
+        "randomized-delay",
+        "SmartChargingCtrlr.SupportsFeature[RandomizedDelay] is true",
+        None,
+        ("SmartChargingCtrlr", "SupportsFeature[RandomizedDelay]"),
+        ("2.1",),
+    ),
+    (
+        "dynamic-profiles",
+        "SmartChargingCtrlr.SupportsFeature[DynamicProfiles] is true",
+        None,
+        ("SmartChargingCtrlr", "SupportsFeature[DynamicProfiles]"),
+        ("2.1",),
     ),
 )
 
@@ -68,7 +95,10 @@ def _station(base, component, variable):
                 ]:
                     del self.device_model._entries[key]
             if variable:
-                self.device_model.set_value(variable[0], variable[1], "false")
+                name, _, instance = variable[1].partition("[")
+                self.device_model.set_value(
+                    variable[0], name, "false", instance.rstrip("]") or None
+                )
 
     return WithoutCapability
 
@@ -86,16 +116,15 @@ def _declaring(registry, premise):
 
 class TheDeclaredPremiseIsReadTest(unittest.TestCase):
     def test_every_case_declaring_a_premise_skips_on_a_station_without_it(self) -> None:
-        for label, premise, component, variable in FAMILIES:
+        for label, premise, component, variable, trees in FAMILIES:
             for protocol, registry, base in (
                 ("2.0.1", all_cases(), runner.SuiteRunner),
                 ("2.1", all_cases21(), runner21.SuiteRunner21),
             ):
-                cases = _declaring(registry, premise)
-                if not cases:
-                    # The 2.1 tree carries no tariff and no smart-charging feature families; a
-                    # family that exists in neither tree is caught by the reference test below.
+                if protocol not in trees:
                     continue
+                cases = _declaring(registry, premise)
+                self.assertTrue(cases, f"no {protocol} case declares the {label} premise any more")
                 runner_class = type(f"Without_{label}", (base,), {"cp_class": _station(base.cp_class, component, variable)})
                 result = _run(runner_class, cases)
                 for case in result.cases:
@@ -109,11 +138,13 @@ class TheDeclaredPremiseIsReadTest(unittest.TestCase):
                         self.assertIn(MARKER, case.error or "", "the skip does not carry the premise marker")
 
     def test_every_case_declaring_a_premise_still_judges_a_station_with_it(self) -> None:
-        for label, premise, _component, _variable in FAMILIES:
+        for label, premise, _component, _variable, trees in FAMILIES:
             for protocol, registry, runner_class in (
                 ("2.0.1", all_cases(), runner.SuiteRunner),
                 ("2.1", all_cases21(), runner21.SuiteRunner21),
             ):
+                if protocol not in trees:
+                    continue
                 cases = _declaring(registry, premise)
                 self.assertTrue(
                     cases, f"no {protocol} case declares the {label} premise any more"

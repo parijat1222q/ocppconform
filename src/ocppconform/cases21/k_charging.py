@@ -88,6 +88,32 @@ def _schedule(profile: dict) -> dict:
     return schedule or {}
 
 
+async def _require_randomized_delay(ctx: CaseContext) -> None:
+    """The table's prerequisite: SmartChargingCtrlr.SupportsFeature[RandomizedDelay] is true.
+
+    The cases in this family declare it and none of them read it, so a station without the
+    feature was judged on requirements that do not reach it. The capability is read from the
+    device model the station publishes, and a station that does not publish it skips with its
+    own answer instead of failing requirements it was never subject to.
+    """
+    await common.require_capability(
+        ctx, "SmartChargingCtrlr", "SupportsFeature", "RandomizedDelay", marker=common.DEVICE_PREREQUISITE
+    )
+
+
+async def _require_dynamic_profiles(ctx: CaseContext) -> None:
+    """The table's prerequisite: SmartChargingCtrlr.SupportsFeature[DynamicProfiles] is true.
+
+    The cases in this family declare it and none of them read it, so a station without the
+    feature was judged on requirements that do not reach it. The capability is read from the
+    device model the station publishes, and a station that does not publish it skips with its
+    own answer instead of failing requirements it was never subject to.
+    """
+    await common.require_capability(
+        ctx, "SmartChargingCtrlr", "SupportsFeature", "DynamicProfiles", marker=common.DEVICE_PREREQUISITE
+    )
+
+
 @case21(
     id="TC_K_04_CS",
     block=BLOCK,
@@ -1468,6 +1494,7 @@ def _delay_profile(profile_id: int, purpose: str, delay: int) -> dict:
 )
 async def tc_k_107_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_randomized_delay(ctx)
     pairs = (
         ("ChargingStationMaxProfile", 1071, 1072, "station maximum"),
         ("PriorityCharging", 1073, 1074, "priority"),
@@ -2258,6 +2285,7 @@ def _reported_profile(ctx: CaseContext, request_id: int) -> dict:
 )
 async def tc_k_121_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_dynamic_profiles(ctx)
     await common.energy_transfer_started(ctx)
     response = await ctx.send(
         "SetChargingProfile",
@@ -2355,6 +2383,7 @@ async def tc_k_121_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_k_122_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_dynamic_profiles(ctx)
 
     def dynamic_profile(profile_id: int, stack_level: int, limit: float, duration: int | None = None) -> dict:
         schedule = {
@@ -2488,6 +2517,7 @@ async def tc_k_122_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_k_112_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_randomized_delay(ctx)
     response = await ctx.send(
         "SetChargingProfile",
         {
@@ -2599,6 +2629,7 @@ async def tc_k_112_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_k_123_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_dynamic_profiles(ctx)
 
     def payload(profile_id: int, **schedule_extra) -> dict:
         schedule = {
@@ -2844,6 +2875,7 @@ async def tc_k_124_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_k_125_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_dynamic_profiles(ctx)
     setpoint_profile = {
         "evseId": 0,
         "chargingProfile": {
@@ -3490,6 +3522,7 @@ async def tc_k_136_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_k_106_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_randomized_delay(ctx)
     default = await ctx.send(
         "SetChargingProfile",
         {
@@ -3668,6 +3701,7 @@ async def tc_k_106_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_k_108_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_randomized_delay(ctx)
     profile = await ctx.send(
         "SetChargingProfile",
         {

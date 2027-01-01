@@ -29,6 +29,19 @@ def _tariff(tariff_id: str, price_kwh: float, valid_from: datetime | None = None
     return tariff
 
 
+async def _require_tariff(ctx: CaseContext) -> None:
+    """The table's prerequisite: TariffCostCtrlr.Enabled[Tariff] is true.
+
+    The cases in this family declare it and none of them read it, so a station without the
+    feature was judged on requirements that do not reach it. The capability is read from the
+    device model the station publishes, and a station that does not publish it skips with its
+    own answer instead of failing requirements it was never subject to.
+    """
+    await common.require_capability(
+        ctx, "TariffCostCtrlr", "Enabled", "Tariff", marker=common.DEVICE_PREREQUISITE
+    )
+
+
 @case21(
     id="TC_I_100_CS",
     block=BLOCK,
@@ -62,6 +75,7 @@ def _tariff(tariff_id: str, price_kwh: float, valid_from: datetime | None = None
 )
 async def tc_i_100_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_tariff(ctx)
     now = datetime.now(timezone.utc)
 
     async def set_tariff(tariff: dict) -> dict:
@@ -255,6 +269,7 @@ async def tc_i_103_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_i_104_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_tariff(ctx)
     answer = await ctx.send(
         "SetDefaultTariff", {"evseId": 0, "tariff": _tariff("Test System1", 1.0)}
     )
@@ -308,6 +323,7 @@ async def tc_i_104_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_i_102_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_tariff(ctx)
     answer = await ctx.send(
         "GetVariables",
         {
@@ -480,6 +496,7 @@ async def tc_i_105_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_i_106_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_tariff(ctx)
 
     async def set_tariff(tariff: dict, evse_id: int = 0) -> dict:
         return await ctx.send("SetDefaultTariff", {"evseId": evse_id, "tariff": tariff})
@@ -591,6 +608,7 @@ async def tc_i_106_cs_21(ctx: CaseContext) -> None:
 )
 async def tc_i_110_cs_21(ctx: CaseContext) -> None:
     await common.booted(ctx)
+    await _require_tariff(ctx)
     # The table gives 1B, 1C and 1D a validFrom one, two and three hours ahead and leaves 1A without
     # one; only 1A carries no validFrom. I07.FR.22 replaces a tariff with no validFrom by another
     # one that also has none, so four tariffs without validFrom could not all be held.
