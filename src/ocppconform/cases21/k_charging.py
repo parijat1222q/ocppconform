@@ -1294,7 +1294,16 @@ async def tc_k_52_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_K_52_CS, tool validation on the GetChargingProfilesResponse (status Accepted)",
     )
-    await ctx.settle(0.3)
+    # The report is its own message, sent after the response. A fixed settle read it before
+    # the frame under load, which is the shape three cases failed on; waiting for the frame
+    # costs nothing when the station is quick.
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("requestId") == 5201
+            for frame in ctx.cp_calls("ReportChargingProfiles")
+        ),
+        timeout=5.0,
+    )
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
     ctx.check(
         "K52: a ReportChargingProfilesRequest was sent",
@@ -1541,7 +1550,16 @@ async def tc_k_109_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_K_109_CS, step 2 tool validation (status must be Accepted)",
     )
-    await ctx.settle(0.3)
+    # The report is its own message, sent after the response. A fixed settle read it before
+    # the frame under load, which is the shape three cases failed on; waiting for the frame
+    # costs nothing when the station is quick.
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("requestId") == 10901
+            for frame in ctx.cp_calls("ReportChargingProfiles")
+        ),
+        timeout=5.0,
+    )
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
     ctx.check(
         "K109: a ReportChargingProfilesRequest was sent",
@@ -1884,7 +1902,16 @@ async def tc_k_103_cs_21(ctx: CaseContext) -> None:
             "Accepted",
             fr="Part 6 TC_K_103_CS, GetChargingProfiles tool validation (status must be Accepted)",
         )
-        await ctx.settle(0.3)
+        # The report is its own message, sent after the response. A fixed settle read it before
+        # the frame under load, which is the shape three cases failed on; waiting for the frame
+        # costs nothing when the station is quick.
+        await ctx.wait_until(
+            lambda: any(
+                (frame.payload or {}).get("requestId") == 10301
+                for frame in ctx.cp_calls("ReportChargingProfiles")
+            ),
+            timeout=5.0,
+        )
         reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
     starts = [
         _schedule(item).get("startSchedule")
@@ -3223,7 +3250,16 @@ async def tc_k_129_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_K_129_CS, step 6 tool validation (GetChargingProfilesResponse status Accepted)",
     )
-    await ctx.settle(0.3)
+    # The report is its own message, sent after the response. A fixed settle read it before
+    # the frame under load, which is the shape three cases failed on; waiting for the frame
+    # costs nothing when the station is quick.
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("requestId") == 12901
+            for frame in ctx.cp_calls("ReportChargingProfiles")
+        ),
+        timeout=5.0,
+    )
     reports = [frame.payload or {} for frame in ctx.cp_calls("ReportChargingProfiles")]
     request_ids = [item.get("requestId") for item in reports]
     evse_ids = [item.get("evseId") for item in reports]
