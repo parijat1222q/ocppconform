@@ -356,6 +356,89 @@ class TheCitationChainTest(unittest.TestCase):
         self.assertIn("prints no row", defect["page"])
 
 
+class TheDefectIdentityTest(unittest.TestCase):
+    """A defect's id is what the defect is, and its first-seen comes from a stored baseline.
+
+    A counter makes D-001 a different defect in the next run, so two reports cannot be compared and
+    "status: new" says nothing. The id is a digest of the case and the failing check, which is what
+    a defect is; the first-seen date comes from a baseline file the report reads and a separate flag
+    writes, never from whatever the last report happened to leave on disk.
+    """
+
+    def _suite(self, *checks: str) -> dict:
+        suite = _suite()
+        suite["suite"].update({"ocpp_version": "2.0.1", "part6_edition": "4"})
+        suite["run"]["started_at"] = "2027-01-01T00:00:00Z"
+        suite["summary"].update({"total": 1, "ran": 1, "failed": 1, "passed": 0})
+        suite["cases"] = [{
+            "id": "TC_B_01_CS", "block": "B", "title": "t", "status": "fail", "checks": len(checks),
+            "failed_checks": len(checks), "duration_s": 0.1, "part5": "M", "notes": "",
+            "part6": "Part 6 (2023-06-30) Table 16, TC_B_01_CS",
+            "checks": [{"name": one, "ok": False, "detail": "no", "fr": "B01.FR.01"} for one in checks],
+            "failures": [{"check": one, "detail": "no"} for one in checks],
+        }]
+        return suite
+
+    def test_the_id_is_the_case_and_the_check_and_nothing_else(self) -> None:
+        from ocppconform import precert as module
+
+        one = module.defect_id("TC_B_01_CS", "the check")
+        self.assertEqual(one, module.defect_id("TC_B_01_CS", "the check"))
+        self.assertNotEqual(one, module.defect_id("TC_B_01_CS", "another check"))
+        self.assertNotEqual(one, module.defect_id("TC_B_02_CS", "the check"))
+        self.assertTrue(one.startswith("D-") and len(one) == 14, one)
+
+    def test_the_id_does_not_depend_on_the_order_the_defects_come_in(self) -> None:
+        first = _build(self._suite("check one", "check two"))["S5"]["defects"]
+        second = _build(self._suite("check two", "check one"))["S5"]["defects"]
+        self.assertEqual(
+            {d["check"]: d["defect_id"] for d in first},
+            {d["check"]: d["defect_id"] for d in second},
+            "the id moved when the run order changed",
+        )
+
+    def test_without_a_baseline_a_defect_is_new_and_says_so(self) -> None:
+        defect = _build(self._suite("the check"))["S5"]["defects"][0]
+        self.assertEqual("new", defect["status"])
+        self.assertEqual("2027-01-01T00:00:00Z", defect["first_seen"])
+        text = precert.render_markdown(_build(self._suite("the check")))
+        self.assertIn("no baseline carried it", text)
+
+    def test_a_baseline_makes_the_same_defect_known_with_its_first_date(self) -> None:
+        import json as _json
+        import pathlib as _pathlib
+        import tempfile as _tempfile
+
+        from ocppconform import precert as module
+
+        defect = _build(self._suite("the check"))["S5"]["defects"][0]
+        with _tempfile.TemporaryDirectory() as tmp:
+            baseline = _pathlib.Path(tmp) / "baseline.json"
+            module.write_baseline(baseline, [defect], generated_at="2027-01-01T00:00:00Z")
+            stored = _json.loads(baseline.read_text(encoding="utf-8"))["defects"]
+            self.assertEqual([defect["defect_id"]], list(stored))
+            later = module.build(_run_dir(self._suite("the check")), baseline=baseline)
+            known = later["S5"]["defects"][0]
+            self.assertEqual("known", known["status"])
+            self.assertEqual("2027-01-01T00:00:00Z", known["first_seen"])
+            # A later run that sees the same defect keeps the earliest date it was recorded with.
+            module.write_baseline(baseline, [dict(known, first_seen="2027-02-02T00:00:00Z")],
+                                  generated_at="2027-02-02T00:00:00Z")
+            again = _json.loads(baseline.read_text(encoding="utf-8"))["defects"]
+            self.assertEqual("2027-01-01T00:00:00Z", again[defect["defect_id"]]["first_seen"])
+
+
+def _run_dir(suite: dict):
+    """A directory holding this suite, for the paths that take a run directory rather than a dict."""
+    import json as _json
+    import pathlib as _pathlib
+    import tempfile as _tempfile
+
+    directory = _tempfile.mkdtemp()
+    _pathlib.Path(directory, "suite.json").write_text(_json.dumps(suite), encoding="utf-8")
+    return directory
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 

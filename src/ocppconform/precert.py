@@ -496,6 +496,48 @@ def _case_rows(suite: dict) -> list[dict]:
     return rows
 
 
+def defect_id(case_id: str, check: str) -> str:
+    """A defect's identity: the case and the check that failed, and nothing else.
+
+    Not a counter: D-001 in one run is a different defect in the next, so two reports cannot be
+    compared and "new" means nothing. The id is a digest of the two facts a defect is, so the same
+    failure carries the same id in every run and a reader can track it across a year of reports. A
+    check that is renamed is a new id and the baseline will show one defect closed and one opened,
+    which is the honest reading of a rename rather than a silent identity change.
+    """
+    digest = hashlib.sha256(f"{case_id}\x00{check}".encode("utf-8")).hexdigest()
+    return f"D-{digest[:12]}"
+
+
+def read_baseline(path) -> dict:
+    """The stored first-seen record, or an empty one. A baseline that will not parse is an error."""
+    if not path:
+        return {}
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    return dict(payload.get("defects") or {})
+
+
+def write_baseline(path, defects: list[dict], *, generated_at: str) -> None:
+    """Record every defect this run saw, keeping the earliest first_seen for each id."""
+    path = Path(path)
+    known = read_baseline(path) if path.exists() else {}
+    for defect in defects:
+        entry = known.get(defect["defect_id"]) or {}
+        known[defect["defect_id"]] = {
+            "case": defect["case"],
+            "check": defect["check"],
+            "first_seen": entry.get("first_seen") or defect["first_seen"],
+            "last_seen": generated_at,
+            "requirement": defect["requirement_id"],
+        }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"about": "Defects this suite has seen, by id, with the first run that saw each.",
+                    "defects": dict(sorted(known.items()))}, indent=1) + "\n",
+        encoding="utf-8",
+    )
+
+
 def _page_of(case: dict, protocol: str, edition) -> str:
     """The page the tested edition prints the case on, or a plain statement that it prints none."""
     number = None
@@ -552,7 +594,9 @@ def _citation_chain(case: dict, protocol: str, edition, citation: str) -> dict:
     }
 
 
-def _defects(suite: dict) -> dict:
+def _defects(suite: dict, baseline: dict | None = None) -> dict:
+    baseline = baseline or {}
+    seen_at = str((suite.get("run") or {}).get("started_at") or "")
     protocol = str((suite.get("suite") or {}).get("ocpp_version") or "")
     edition = (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition")
     defects = []
@@ -571,8 +615,9 @@ def _defects(suite: dict) -> dict:
             citation = failure.get("fr") or citations.get(check) or ""
             requirement_id = _requirement_id(case, citation)
             chain = _citation_chain(case, protocol, edition, citation)
+            known = baseline.get(defect_id(str(case.get("id")), check)) or {}
             defects.append({
-                "defect_id": f"D-{len(defects) + 1:03d}",
+                "defect_id": defect_id(str(case.get("id")), check),
                 "case": case.get("id"),
                 "check": check,
                 "requirement_id": requirement_id,
@@ -598,8 +643,9 @@ def _defects(suite: dict) -> dict:
                 "trace": f"{case.get('id')}: frames in suite.json",
                 "area": _area(case.get("block")),
                 "severity": _severity(case),
-                "status": "new",
-                "first_seen": "unknown: no baseline was given to this report",
+                "status": "known" if known else "new",
+                "first_seen": known.get("first_seen") or seen_at or "unknown: the run recorded no start time",
+                "first_seen_known": bool(known.get("first_seen")),
                 "citation": citation,
             })
     return {"defects": defects}
@@ -856,7 +902,7 @@ def _reproduction(run_dir: Path, manifest: dict) -> dict:
     }
 
 
-def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dict:
+def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseline=None) -> dict:
     """Build the ten-section readiness report from a finished run directory."""
     run_dir = Path(run_dir)
     suite = _load(run_dir)
@@ -960,7 +1006,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None) -> dic
         "S2": manifest,
         "S3": _profiles(suite),
         "S4": {"cases": _case_rows(suite)},
-        "S5": _defects(suite),
+        "S5": _defects(suite, read_baseline(baseline)),
         "station_lost_sentence": station_lost_sentence,
         "instrument_sentence": instrument_sentence,
         "S6": _not_tested(suite),
@@ -1128,7 +1174,10 @@ def render_markdown(report: dict) -> str:
             add(f"- last charge point message: {_cell(defect['last_cp_message'])}")
             add(f"- trace: {defect['trace']}")
             add(f"- area: {defect['area']}")
-            add(f"- first seen: {defect['first_seen']}")
+            add(
+                f"- first seen: {defect['first_seen']}"
+                + ("" if defect.get("first_seen_known") else " (in this run; no baseline carried it)")
+            )
             add(f"- citation the check carries: {defect['citation']}")
             add("")
     if report.get("station_lost_sentence"):

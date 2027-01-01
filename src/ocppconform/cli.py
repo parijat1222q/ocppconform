@@ -1027,8 +1027,15 @@ def _precert_exit(report) -> int:
 
 async def _cmd_precert(args: argparse.Namespace) -> int:
     """The pre-certification readiness report: ten sections, a verdict no better than the evidence."""
-    report = precert_mod.build(args.run, fault_matrix=args.fault_matrix)
+    report = precert_mod.build(
+        args.run, fault_matrix=args.fault_matrix, baseline=getattr(args, "baseline", None)
+    )
     paths = precert_mod.write(report, args.out)
+    if getattr(args, "update_baseline", None):
+        precert_mod.write_baseline(
+            args.update_baseline, report["S5"]["defects"], generated_at=report["generated_at"]
+        )
+        print(f"baseline: {args.update_baseline}")
     print(f"precert: {paths['markdown']}")
     print(f"precert: {paths['json']}")
     print(f"verdict: {report['S1']['verdict']} - {report['S1']['verdict_reason']}")
@@ -1800,6 +1807,14 @@ def build_parser() -> argparse.ArgumentParser:
                                 help="a run's report directory (reads its suite.json)")
     precert_parser.add_argument("--out", required=True, metavar="DIR",
                                 help="where to write precert.md and precert.json")
+    precert_parser.add_argument(
+        "--baseline", default=None,
+        help="a stored defect baseline: an id it carries is reported as known with its first_seen",
+    )
+    precert_parser.add_argument(
+        "--update-baseline", default=None, metavar="PATH",
+        help="record every defect this run saw in PATH, keeping each id's earliest first_seen",
+    )
     precert_parser.add_argument("--fault-matrix", default=None, metavar="PATH",
                                 help="the fault-matrix.json from a matrix dispatch, to fill S7")
 
