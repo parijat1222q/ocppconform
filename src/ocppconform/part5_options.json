@@ -1,0 +1,629 @@
+{
+ "about": "The Part 5 optional-feature option ids and the cases that exercise each one. Ids and case ids only: the option's own description is the document's text and does not live here. A report prints the id and what the run did with its cases, and a reader looks the id up in Part 5.",
+ "protocol": "2.1",
+ "source": "Part 5 Edition 2, Table 2 (2025-12-03)",
+ "options": {
+  "AS-1": [
+   "TC_A_07_CS"
+  ],
+  "AS-2": [
+   "TC_M_09_CS",
+   "TC_M_30_CS",
+   "TC_M_31_CS"
+  ],
+  "AS-3": [
+   "TC_A_112_CS",
+   "TC_A_11_CS",
+   "TC_A_12_CS",
+   "TC_A_14_CS",
+   "TC_A_15_CS",
+   "TC_A_23_CS"
+  ],
+  "AS-4.1": [
+   "TC_A_19_CS",
+   "TC_A_20_CS",
+   "TC_A_21_CS",
+   "TC_A_22_CS",
+   "TC_B_110_CS",
+   "TC_B_111_CS",
+   "TC_B_112_CS",
+   "TC_B_113_CS"
+  ],
+  "AS-4.2": [],
+  "BPT-1": [
+   "TC_Q_117_CS",
+   "TC_Q_118_CS",
+   "TC_Q_119_CS",
+   "TC_Q_120_CS"
+  ],
+  "BPT-2": [
+   "TC_Q_122_CS",
+   "TC_Q_123_CS"
+  ],
+  "C-06.1/C-06.2": [
+   "TC_E_24_CS",
+   "TC_E_25_CS",
+   "TC_E_26_CS",
+   "TC_E_27_CS"
+  ],
+  "C-07": [
+   "TC_C_47_CS",
+   "TC_C_48_CS"
+  ],
+  "C-08": [
+   "TC_C_49_CS"
+  ],
+  "C-09.1": [
+   "TC_E_09_CS"
+  ],
+  "C-09.2": [
+   "TC_E_10_CS",
+   "TC_E_13_CS"
+  ],
+  "C-09.3": [
+   "TC_E_11_CS"
+  ],
+  "C-09.4": [
+   "TC_E_01_CS"
+  ],
+  "C-09.5": [
+   "TC_E_02_CS"
+  ],
+  "C-09.6": [
+   "TC_E_12_CS"
+  ],
+  "C-10.1": [
+   "TC_E_14_CS",
+   "TC_E_20_CS",
+   "TC_E_54_CS"
+  ],
+  "C-10.2": [
+   "TC_E_15_CS",
+   "TC_E_21_CS"
+  ],
+  "C-10.3": [
+   "TC_E_07_CS",
+   "TC_E_35_CS",
+   "TC_E_37_CS"
+  ],
+  "C-10.4": [
+   "TC_E_08_CS",
+   "TC_E_22_CS"
+  ],
+  "C-10.5": [
+   "TC_E_19_CS"
+  ],
+  "C-12.1/C-12.2": [
+   "TC_E_24_CS",
+   "TC_E_25_CS",
+   "TC_E_26_CS",
+   "TC_E_27_CS"
+  ],
+  "C-13": [
+   "TC_B_25_CS",
+   "TC_B_26_CS",
+   "TC_B_27_CS",
+   "TC_B_28_CS",
+   "TC_B_29_CS"
+  ],
+  "C-14": [
+   "TC_N_27_CS",
+   "TC_N_28_CS",
+   "TC_N_29_CS",
+   "TC_N_30_CS",
+   "TC_N_31_CS",
+   "TC_N_32_CS",
+   "TC_N_33_CS",
+   "TC_N_62_CS",
+   "TC_N_63_CS"
+  ],
+  "C-20": [
+   "TC_L_16_CS"
+  ],
+  "C-21": [
+   "TC_E_41_CS",
+   "TC_E_42_CS",
+   "TC_E_50_CS",
+   "TC_E_51_CS"
+  ],
+  "C-23": [],
+  "C-25": [],
+  "C-26": [],
+  "C-28": [
+   "TC_J_01_CS",
+   "TC_J_06_CS"
+  ],
+  "C-29.1": [
+   "TC_F_11_CS",
+   "TC_F_12_CS"
+  ],
+  "C-29.2": [
+   "TC_F_13_CS",
+   "TC_F_14_CS"
+  ],
+  "C-29.3": [
+   "TC_F_15_CS",
+   "TC_F_16_CS"
+  ],
+  "C-29.4": [
+   "TC_F_17_CS",
+   "TC_F_18_CS",
+   "TC_F_19_CS"
+  ],
+  "C-29.5": [
+   "TC_F_23_CS",
+   "TC_F_24_CS"
+  ],
+  "C-29.6": [
+   "TC_F_26_CS"
+  ],
+  "C-29.7 (2.1)": [
+   "TC_F_100_CS"
+  ],
+  "C-42": [
+   "TC_J_04_CS",
+   "TC_J_11_CS"
+  ],
+  "C-43": [
+   "TC_L_16_CS"
+  ],
+  "C-47": [
+   "TC_B_46_CS",
+   "TC_B_47_CS",
+   "TC_B_49_CS"
+  ],
+  "C-48.1": [
+   "TC_F_02_CS",
+   "TC_F_03_CS"
+  ],
+  "C-48.2": [
+   "TC_F_01_CS",
+   "TC_F_04_CS"
+  ],
+  "C-49": [
+   "TC_C_08_CS",
+   "TC_C_09_CS",
+   "TC_C_10_CS",
+   "TC_C_11_CS",
+   "TC_C_12_CS",
+   "TC_C_13_CS",
+   "TC_C_14_CS",
+   "TC_C_15_CS",
+   "TC_C_16_CS",
+   "TC_C_17_CS",
+   "TC_C_18_CS",
+   "TC_C_57_CS"
+  ],
+  "C-53": [
+   "TC_C_13_CS"
+  ],
+  "C-54": [
+   "TC_C_12_CS"
+  ],
+  "C-56": [
+   "TC_B_14_CS"
+  ],
+  "C-57": [
+   "TC_N_36_CS"
+  ],
+  "C-60": [
+   "TC_L_10_CS",
+   "TC_L_11_CS"
+  ],
+  "C-61": [
+   "TC_A_01_CS",
+   "TC_A_20_CS"
+  ],
+  "C-62 (2.1)": [
+   "TC_B_101_CS",
+   "TC_B_102_CS",
+   "TC_B_103_CS",
+   "TC_B_104_CS"
+  ],
+  "C-63 (2.1)": [
+   "TC_E_100_CS",
+   "TC_E_101_CS",
+   "TC_E_102_CS",
+   "TC_E_103_CS",
+   "TC_E_104_CS",
+   "TC_E_105_CS",
+   "TC_E_106_CS",
+   "TC_E_107_CS",
+   "TC_E_108_CS"
+  ],
+  "C-64 (2.1)": [
+   "TC_E_112_CS",
+   "TC_E_113_CS",
+   "TC_E_114_CS",
+   "TC_E_115_CS",
+   "TC_E_116_CS"
+  ],
+  "C-65 (2.1)": [
+   "TC_N_100_CS"
+  ],
+  "DER-0": [
+   "TC_R_100_CS",
+   "TC_R_102_CS",
+   "TC_R_103_CS",
+   "TC_R_104_CS",
+   "TC_R_105_CS",
+   "TC_R_106_CS",
+   "TC_R_108_CS"
+  ],
+  "DM-0": [
+   "TC_B_14_CS",
+   "TC_N_01_CS",
+   "TC_N_02_CS",
+   "TC_N_03_CS",
+   "TC_N_04_CS",
+   "TC_N_05_CS",
+   "TC_N_06_CS",
+   "TC_N_07_CS",
+   "TC_N_08_CS",
+   "TC_N_09_CS",
+   "TC_N_104_CS",
+   "TC_N_105_CS",
+   "TC_N_106_CS",
+   "TC_N_108_CS",
+   "TC_N_109_CS",
+   "TC_N_10_CS",
+   "TC_N_11_CS",
+   "TC_N_12_CS",
+   "TC_N_13_CS",
+   "TC_N_15_CS",
+   "TC_N_16_CS",
+   "TC_N_17_CS",
+   "TC_N_18_CS",
+   "TC_N_19_CS",
+   "TC_N_20_CS",
+   "TC_N_21_CS",
+   "TC_N_24_CS",
+   "TC_N_37_CS",
+   "TC_N_38_CS",
+   "TC_N_39_CS",
+   "TC_N_40_CS",
+   "TC_N_41_CS",
+   "TC_N_43_CS",
+   "TC_N_44_CS",
+   "TC_N_45_CS",
+   "TC_N_47_CS",
+   "TC_N_48_CS",
+   "TC_N_51_CS",
+   "TC_N_52_CS",
+   "TC_N_53_CS",
+   "TC_N_56_CS",
+   "TC_N_61_CS"
+  ],
+  "DM-3": [
+   "TC_N_22_CS",
+   "TC_N_23_CS"
+  ],
+  "ISO-1.1": [
+   "TC_C_50_CS",
+   "TC_C_51_CS",
+   "TC_C_52_CS",
+   "TC_C_53_CS",
+   "TC_C_54_CS",
+   "TC_C_55_CS",
+   "TC_E_46_CS",
+   "TC_K_53_CS",
+   "TC_K_54_CS",
+   "TC_K_56_CS",
+   "TC_K_57_CS",
+   "TC_K_58_CS",
+   "TC_M_26_CS",
+   "TC_M_27_CS",
+   "TC_M_28_CS",
+   "TC_M_29_CS"
+  ],
+  "ISO-1.2": [
+   "TC_K_113_CS",
+   "TC_K_114_CS",
+   "TC_K_115_CS",
+   "TC_K_116_CS",
+   "TC_M_100_CS",
+   "TC_Q_100_CS",
+   "TC_Q_101_CS",
+   "TC_Q_102_CS",
+   "TC_Q_103_CS",
+   "TC_Q_104_CS",
+   "TC_Q_107_CS",
+   "TC_Q_130_CS"
+  ],
+  "ISO-4": [
+   "TC_N_62_CS",
+   "TC_N_63_CS"
+  ],
+  "ISO-5": [
+   "TC_C_52_CS",
+   "TC_C_53_CS",
+   "TC_C_54_CS",
+   "TC_C_55_CS"
+  ],
+  "ISO-6 (2.1)": [
+   "TC_K_113_CS",
+   "TC_K_114_CS",
+   "TC_K_116_CS",
+   "TC_K_57_CS",
+   "TC_K_58_CS"
+  ],
+  "LA-0": [
+   "TC_D_01_CS",
+   "TC_D_02_CS",
+   "TC_D_03_CS",
+   "TC_D_04_CS",
+   "TC_D_05_CS",
+   "TC_D_06_CS",
+   "TC_D_07_CS",
+   "TC_D_08_CS",
+   "TC_D_10_CS"
+  ],
+  "LA-1": [
+   "TC_D_08_CS",
+   "TC_D_10_CS"
+  ],
+  "LA-3": [
+   "TC_C_31_CS"
+  ],
+  "P-0": [
+   "TC_C_103_CS",
+   "TC_C_104_CS",
+   "TC_C_105_CS",
+   "TC_C_106_CS",
+   "TC_C_107_CS",
+   "TC_C_108_CS",
+   "TC_C_109_CS",
+   "TC_C_110_CS",
+   "TC_C_111_CS",
+   "TC_C_112_CS",
+   "TC_C_113_CS",
+   "TC_C_114_CS",
+   "TC_C_115_CS",
+   "TC_C_116_CS",
+   "TC_C_119_CS",
+   "TC_C_120_CS",
+   "TC_C_121_CS",
+   "TC_C_122_CS",
+   "TC_C_123_CS",
+   "TC_C_124_CS",
+   "TC_C_127_CS",
+   "TC_C_128_CS",
+   "TC_C_129_CS",
+   "TC_C_130_CS",
+   "TC_I_118_CS",
+   "TC_I_120_CS",
+   "TC_I_121_CS"
+  ],
+  "P-1": [
+   "TC_I_119_CS"
+  ],
+  "P-2.1": [
+   "TC_C_103_CS",
+   "TC_C_104_CS"
+  ],
+  "P-2.2": [
+   "TC_C_105_CS",
+   "TC_C_106_CS",
+   "TC_C_107_CS",
+   "TC_C_108_CS",
+   "TC_C_109_CS",
+   "TC_C_110_CS",
+   "TC_C_111_CS",
+   "TC_C_112_CS",
+   "TC_C_113_CS"
+  ],
+  "P-2.3": [
+   "TC_C_123_CS",
+   "TC_C_124_CS"
+  ],
+  "P-2.4": [
+   "TC_C_127_CS",
+   "TC_C_128_CS",
+   "TC_C_129_CS",
+   "TC_C_130_CS"
+  ],
+  "R-0": [
+   "TC_H_01_CS",
+   "TC_H_02_CS",
+   "TC_H_03_CS",
+   "TC_H_04_CS",
+   "TC_H_06_CS",
+   "TC_H_07_CS",
+   "TC_H_08_CS",
+   "TC_H_09_CS",
+   "TC_H_10_CS",
+   "TC_H_12_CS",
+   "TC_H_13_CS",
+   "TC_H_14_CS",
+   "TC_H_17_CS",
+   "TC_H_18_CS",
+   "TC_H_19_CS",
+   "TC_H_21_CS",
+   "TC_H_22_CS",
+   "TC_H_23_CS"
+  ],
+  "R-1": [
+   "TC_H_15_CS",
+   "TC_H_16_CS"
+  ],
+  "R-2": [
+   "TC_H_08_CS",
+   "TC_H_09_CS",
+   "TC_H_10_CS",
+   "TC_H_12_CS",
+   "TC_H_13_CS",
+   "TC_H_14_CS",
+   "TC_H_24_CS"
+  ],
+  "R-3": [
+   "TC_H_22_CS"
+  ],
+  "SC-1": [
+   "TC_K_01_CS",
+   "TC_K_02_CS",
+   "TC_K_03_CS",
+   "TC_K_04_CS",
+   "TC_K_100_CS",
+   "TC_K_105_CS",
+   "TC_K_10_CS",
+   "TC_K_11_CS",
+   "TC_K_12_CS",
+   "TC_K_13_CS",
+   "TC_K_14_CS",
+   "TC_K_15_CS",
+   "TC_K_16_CS",
+   "TC_K_19_CS",
+   "TC_K_21_CS",
+   "TC_K_22_CS",
+   "TC_K_23_CS",
+   "TC_K_28_CS",
+   "TC_K_60_CS"
+  ],
+  "SC-10 (2.1)": [
+   "TC_K_109_CS",
+   "TC_K_110_CS",
+   "TC_K_120_CS",
+   "TC_K_124_CS",
+   "TC_K_125_CS",
+   "TC_K_131_CS",
+   "TC_K_52_CS",
+   "TC_Q_109_CS",
+   "TC_Q_110_CS",
+   "TC_Q_111_CS",
+   "TC_Q_112_CS",
+   "TC_Q_113_CS",
+   "TC_Q_114_CS",
+   "TC_Q_115_CS",
+   "TC_Q_116_CS",
+   "TC_Q_128_CS"
+  ],
+  "SC-1a": [
+   "TC_K_29_CS",
+   "TC_K_30_CS",
+   "TC_K_31_CS",
+   "TC_K_32_CS",
+   "TC_K_33_CS",
+   "TC_K_34_CS",
+   "TC_K_35_CS",
+   "TC_K_36_CS"
+  ],
+  "SC-1b": [
+   "TC_K_05_CS",
+   "TC_K_06_CS",
+   "TC_K_07_CS",
+   "TC_K_08_CS",
+   "TC_K_09_CS",
+   "TC_K_24_CS"
+  ],
+  "SC-1c": [
+   "TC_K_112_CS",
+   "TC_K_39_CS",
+   "TC_K_40_CS",
+   "TC_K_41_CS",
+   "TC_K_42_CS",
+   "TC_K_47_CS"
+  ],
+  "SC-1d": [
+   "TC_K_37_CS",
+   "TC_K_38_CS"
+  ],
+  "SC-2.1": [
+   "TC_K_12_CS",
+   "TC_K_42_CS"
+  ],
+  "SC-2.2": [
+   "TC_K_12_CS",
+   "TC_K_42_CS"
+  ],
+  "SC-3 (2.1)": [
+   "TC_K_102_CS",
+   "TC_K_134_CS"
+  ],
+  "SC-4": [
+   "TC_K_10_CS"
+  ],
+  "SC-5 (2.1)": [
+   "TC_K_132_CS"
+  ],
+  "SC-5.1 (2.1)": [
+   "TC_K_103_CS"
+  ],
+  "SC-5.2 (2.1)": [
+   "TC_K_136_CS"
+  ],
+  "SC-6 (2.1)": [
+   "TC_K_104_CS",
+   "TC_K_118_CS",
+   "TC_K_119_CS",
+   "TC_K_129_CS",
+   "TC_K_130_CS"
+  ],
+  "SC-7 (2.1)": [
+   "TC_K_106_CS",
+   "TC_K_107_CS",
+   "TC_K_108_CS",
+   "TC_K_112_CS",
+   "TC_K_133_CS"
+  ],
+  "SC-8 (2.1)": [
+   "TC_K_121_CS",
+   "TC_K_122_CS",
+   "TC_K_123_CS"
+  ],
+  "SC-9 (2.1)": [
+   "TC_K_101_CS",
+   "TC_K_135_CS",
+   "TC_Q_126_CS",
+   "TC_Q_127_CS"
+  ],
+  "SC-9.1 (2.1)": [
+   "TC_Q_125_CS"
+  ],
+  "UI-0": [
+   "TC_O_01_CS",
+   "TC_O_02_CS",
+   "TC_O_03_CS",
+   "TC_O_04_CS",
+   "TC_O_05_CS",
+   "TC_O_06_CS",
+   "TC_O_07_CS",
+   "TC_O_08_CS",
+   "TC_O_09_CS",
+   "TC_O_100_CS",
+   "TC_O_10_CS",
+   "TC_O_11_CS",
+   "TC_O_12_CS",
+   "TC_O_13_CS",
+   "TC_O_14_CS",
+   "TC_O_17_CS",
+   "TC_O_18_CS",
+   "TC_O_19_CS",
+   "TC_O_20_CS",
+   "TC_O_22_CS",
+   "TC_O_24_CS",
+   "TC_O_27_CS",
+   "TC_O_28_CS",
+   "TC_O_30_CS",
+   "TC_O_32_CS",
+   "TC_O_33_CS",
+   "TC_O_34_CS",
+   "TC_O_35_CS",
+   "TC_O_36_CS",
+   "TC_O_37_CS",
+   "TC_O_38_CS",
+   "TC_O_39_CS"
+  ],
+  "UI-1.1/1.2/1.3": [
+   "TC_O_08_CS",
+   "TC_O_22_CS",
+   "TC_O_24_CS"
+  ],
+  "UI-2.1..2.4": [
+   "TC_O_19_CS"
+  ],
+  "UI-3 (2.1)": [
+   "TC_O_100_CS",
+   "TC_O_101_CS"
+  ]
+ }
+}

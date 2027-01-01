@@ -473,6 +473,52 @@ class TheContinuityBlockTest(unittest.TestCase):
         self.assertEqual(0, time_block["interruptions"])
 
 
+class TheOptionalFeatureAppendixTest(unittest.TestCase):
+    """S3's second half: every Part 5 option id, and what the run did with the cases that exercise it.
+
+    A certificate lists each option twice - tested during certification, and supported according to
+    the vendor. The first is measurable from the run; the second comes from a PICS declaration the
+    run may not carry, and says so rather than guessing. The option list is per document, so a 2.1
+    list must not be printed over a 2.0.1 run.
+    """
+
+    def _rows(self, protocol: str, statuses: dict) -> dict:
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = protocol
+        suite["cases"] = [
+            {"id": case_id, "block": "A", "title": "t", "status": status, "checks": 1,
+             "failed_checks": 0, "duration_s": 0.1, "part5": "M", "notes": ""}
+            for case_id, status in statuses.items()
+        ]
+        return {row["option"]: row for row in _build(suite)["S3"]["options"]["rows"]}
+
+    def test_an_option_whose_cases_all_passed_is_tested(self) -> None:
+        # AS-1 maps to TC_A_07_CS in the held option list.
+        rows = self._rows("2.1", {"TC_A_07_CS": "pass"})
+        self.assertEqual("tested", rows["AS-1"]["tested"])
+
+    def test_an_option_whose_case_failed_is_not_reported_as_tested(self) -> None:
+        rows = self._rows("2.1", {"TC_A_07_CS": "fail"})
+        self.assertIn("failed", rows["AS-1"]["tested"])
+
+    def test_an_option_whose_cases_were_skipped_is_not_tested_and_not_failed(self) -> None:
+        rows = self._rows("2.1", {"TC_A_07_CS": "skip"})
+        tested = rows["AS-1"]["tested"]
+        self.assertIn("not tested", tested)
+        self.assertNotIn("failed", tested)  # a skip is neither a pass nor a failure
+
+    def test_the_vendor_column_is_unknown_without_a_declaration(self) -> None:
+        rows = self._rows("2.1", {"TC_A_07_CS": "pass"})
+        self.assertIn("unknown", rows["AS-1"]["vendor"])
+
+    def test_a_21_option_list_is_not_printed_over_a_201_run(self) -> None:
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = "2.0.1"
+        appendix = _build(suite)["S3"]["options"]
+        self.assertEqual([], appendix["rows"])
+        self.assertIn("this run tested 2.0.1", appendix["empty"])
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 

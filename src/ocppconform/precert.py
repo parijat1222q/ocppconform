@@ -388,6 +388,88 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
     }
 
 
+#: The Part 5 optional-feature ids and the cases that exercise each. Ids only; see the file itself.
+_OPTIONS = Path(__file__).with_name("part5_options.json")
+_OPTION_CACHE: dict | None = None
+
+
+def _option_rows(suite: dict) -> dict:
+    """S3's optional-feature appendix: every Part 5 option id, and what the run did with its cases.
+
+    The certificate lists each option twice, once as tested during certification and once as
+    supported according to the vendor. The first is measurable from the run: an option is tested
+    when every case that exercises it ran and passed, failed when one failed, and not tested when
+    none of them ran. The second comes from the maker's PICS declaration, which a run may not carry;
+    without one the column says so rather than guessing.
+
+    The option's own description is the document's text and is not in this repository: the row
+    carries the id a reader looks up in Part 5.
+    """
+    held = _option_table()
+    protocol = str((suite.get("suite") or {}).get("ocpp_version") or "")
+    if held and protocol and str(held.get("protocol") or "") != protocol:
+        # The option list is per document. Printing the 2.1 options over a 2.0.1 run would be a
+        # table about a different document than the one the run tested.
+        return {
+            "rows": [],
+            "empty": (
+                f"the optional-feature list this suite holds is for {held.get('protocol')}, and this "
+                f"run tested {protocol}, so this report cannot say which options the run exercised"
+            ),
+        }
+    if not held:
+        return {
+            "rows": [],
+            "empty": (
+                f"no optional-feature list is held for protocol "
+                f"{str((suite.get('suite') or {}).get('ocpp_version') or 'unknown')}, so this report "
+                "cannot say which options the run exercised"
+            ),
+        }
+    by_case = {case.get("id"): case.get("status") for case in suite.get("cases") or []}
+    rows = []
+    for option, cases in (held.get("options") or {}).items():
+        if not cases:
+            rows.append({"option": option, "cases": 0,
+                         "tested": "no case exercises it", "vendor": _vendor_column(None)})
+            continue
+        statuses = [by_case.get(one) for one in cases]
+        ran = [one for one in statuses if one is not None]
+        passed = [one for one in ran if one == "pass"]
+        # A skip is not a failure and it is not a test either: the case ran and did not judge the
+        # device on that option. Only a case that judged and lost makes an option failed.
+        if not ran:
+            tested = "not tested: none of its cases ran"
+        elif any(one == "fail" for one in ran):
+            bad = sorted({str(one) for one in ran if one != "pass"})
+            tested = f"failed: its cases ended {', '.join(bad)}"
+        elif not passed:
+            tested = "not tested: its cases were skipped"
+        elif len(passed) < len(cases):
+            tested = f"partly tested: {len(passed)} of {len(cases)} cases passed"
+        else:
+            tested = "tested"
+        rows.append({"option": option, "cases": len(cases), "tested": tested,
+                     "vendor": _vendor_column(None)})
+    return {"rows": rows, "empty": None, "source": held.get("source") or ""}
+
+
+def _vendor_column(declared) -> str:
+    if declared is None:
+        return "unknown: this run carried no PICS declaration to read it from"
+    return "yes" if declared else "no"
+
+
+def _option_table() -> dict:
+    global _OPTION_CACHE
+    if _OPTION_CACHE is None:
+        try:
+            _OPTION_CACHE = json.loads(_OPTIONS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _OPTION_CACHE = {}
+    return _OPTION_CACHE
+
+
 def _profiles(suite: dict) -> dict:
     """S3: one row per certification profile, counted from the cases this run carries.
 
@@ -1014,7 +1096,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
             "why_not_certifiable": [f"{name}: {reason}" for name, reason in LAB_GAPS],
         },
         "S2": manifest,
-        "S3": _profiles(suite),
+        "S3": dict(_profiles(suite), options=_option_rows(suite)),
         "S4": {"cases": _case_rows(suite)},
         "S5": _defects(suite, read_baseline(baseline)),
         "station_lost_sentence": station_lost_sentence,
@@ -1123,6 +1205,22 @@ def render_markdown(report: dict) -> str:
             "Passed, Failed, Errors, Skipped, Instrument failed and Not run. A case that was "
             "never measured is untested, not passed, and a declaration's left-outs are listed by "
             "id in S6."
+        )
+    options = report["S3"].get("options") or {"rows": [], "empty": "no optional-feature list is held"}
+    add("")
+    add("**Optional features.** Every Part 5 option id this suite maps to cases, and what this run did with them. The certificate lists each option twice; the second column is measurable from the run, the third is the maker's own declaration and is unknown when the run carried none.")
+    add("")
+    if options.get("empty"):
+        add(f"Nothing: {options['empty']}.")
+    else:
+        add("| Option | Cases that exercise it | Tested during certification | Supported according to vendor |")
+        add("| --- | --- | --- | --- |")
+        for row in options["rows"]:
+            add(f"| {row['option']} | {row['cases']} | {row['tested']} | {row['vendor']} |")
+        add("")
+        add(
+            "The option's own description is the document's text and is not in this report: the id "
+            "is what a reader looks up in Part 5, and the row says only what this run did."
         )
     add("")
     add("## S4. Case table")
