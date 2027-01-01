@@ -48,7 +48,7 @@ point of the document is that a reader can tell what was and was not measured.
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `verdict` | enum: `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT RUN` | `PASS` only when all of: zero fail, zero error, zero skip among the cases the declaration selects, fault matrix green, firmware version identical at first and last boot, run continuous (S2). Any fail or error is `FAIL`. Any skip or unmeasured selected case, or a station lost mid-run, is `INCONCLUSIVE`. All cases skipped is `NOT RUN`. |
+| `verdict` | enum: `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT RUN` | `PASS` only when all of: zero fail, zero error, zero skip among the cases the declaration selects, fault matrix green, firmware version identical at first and last boot, run continuous (S2), and every performance parameter the PICS declares measured (S8). Any fail or error is `FAIL`. Any skip or unmeasured selected case, a station lost mid-run, or a declared performance parameter the run did not measure is `INCONCLUSIVE`, and the reason names the parameter. All cases skipped is `NOT RUN`. |
 | `counts` | object | `total`, `run`, `passed`, `failed`, `errors`, `skipped` |
 | `assertions` | object | `held`, `total` |
 | `red_by_obligation` | object | mandatory / conditional / not-in-Part-5, each with failed, errors, skipped, left_out |
@@ -60,6 +60,13 @@ The verdict word is deliberately not "certified" or "conformant". `INCONCLUSIVE`
 the OCA procedure has three outcomes, not two: a case is PASS, FAIL or INCONC (2.0.1 Test
 Procedure v3.2.1 §7.5, step 5; 1.6 v2.4.1 the same). The suite's `skip` maps to INCONC and must
 be shown under that name, with the suite's own reason text kept beside it.
+
+A performance parameter the PICS declares and the run did not measure is `INCONCLUSIVE` for the same
+reason a skipped case is: it was selected and not measured. Measuring every declared parameter is the
+acceptance criterion the procedure states for the performance section, so a report that printed PASS
+while S8 said a declared parameter went unmeasured would contradict itself on the page a buyer reads
+first. The reason line names the parameter, and the verdict does not move for a measurement that came
+in above a declared value: that is a different fact, and it is not a failed case.
 
 ## S2. Run manifest
 

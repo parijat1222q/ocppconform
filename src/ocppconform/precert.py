@@ -64,7 +64,8 @@ PERFORMANCE_NO_DECLARATION = (
 )
 
 PERFORMANCE_NOT_MEASURED = (
-    "not measured: the PICS declares this parameter and this run recorded no sample for it"
+    "declared and not measured: the PICS declares this parameter and this run recorded no sample "
+    "for it"
 )
 
 LAB_GAPS = (
@@ -246,7 +247,7 @@ def _continuity(suite: dict) -> list[dict]:
     ]
 
 
-def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
+def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | None = None) -> tuple[str, str]:
     states = {gate["state"] for gate in gates}
     if counts["total"] == 0 or (counts["run"] == 0 and counts["skipped"] == counts["total"]):
         return "NOT RUN", "no case ran"
@@ -289,6 +290,20 @@ def _verdict(suite: dict, counts: dict, gates: list[dict]) -> tuple[str, str]:
         )
     if counts["skipped"]:
         return "INCONCLUSIVE", f"{counts['skipped']} selected case(s) were not measured"
+    declared_not_measured = ((performance or {}).get("declared") or {}).get("not_measured") or []
+    if declared_not_measured:
+        # Measuring every parameter the PICS declares is the one acceptance criterion the procedure
+        # states for the performance section, so a parameter the run never measured is an unmeasured
+        # selected thing - INCONCLUSIVE, and the reason names it rather than leaving the reader to
+        # find S8 and work out why a green run is not a PASS.
+        listed = ", ".join(declared_not_measured)
+        count = len(declared_not_measured)
+        return (
+            "INCONCLUSIVE",
+            f"{count} performance parameter(s) declared in the PICS were not measured ({listed}), "
+            "and measuring every declared parameter is the acceptance criterion the procedure "
+            "states for the performance section",
+        )
     if "unknown" in states:
         return "INCONCLUSIVE", "the run cannot show all three continuity facts the OCA procedure requires"
     return "PASS", "every selected case ran and passed, and all three continuity gates held"
@@ -1036,8 +1051,7 @@ def _compare(measured_ms, declared) -> str:
             "nothing to compare a millisecond value against"
         )
     where = "within" if float(measured_ms) <= limit else "over"
-    return f"{where}: measured max {measured_ms} ms against declared {limit:g} ms"
-
+    return f"measured and {where} the declared value: max {measured_ms} ms against declared {limit:g} ms"
 
 def _performance_source(suite: dict, pics) -> str | None:
     """Which file S8 reads declared values from: the one named here, or the run's own workbook.
@@ -1250,7 +1264,10 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
     suite = _load(run_dir)
     counts = _counts(suite)
     gates = _continuity(suite)
-    verdict, why = _verdict(suite, counts, gates)
+    # S8 is built before the verdict because one fact in it is part of the verdict: a parameter the
+    # PICS declares and the run never measured.
+    performance = _performance(suite, _declared_performance(_performance_source(suite, pics)))
+    verdict, why = _verdict(suite, counts, gates, performance)
     # The sentence a client reads when the station went away mid-run: which case, and what it cost.
     lost = [case for case in suite.get("cases") or [] if case.get("status") == "station_lost"]
     station_lost_sentence = ""
@@ -1355,7 +1372,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
         "S7": _fault_matrix(
             run_dir, Path(fault_matrix) if fault_matrix else None, (suite.get("run") or {}).get("tool_commit")
         ),
-        "S8": _performance(suite, _declared_performance(_performance_source(suite, pics))),
+        "S8": performance,
         "S9": {"gaps": [{"item": name, "why_the_suite_cannot": reason} for name, reason in LAB_GAPS]},
         "S10": _reproduction(run_dir, manifest),
     }

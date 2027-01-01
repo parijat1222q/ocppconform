@@ -846,7 +846,7 @@ class ThePerformanceComparisonTest(unittest.TestCase):
         row = report["S8"]["rows"][0]
         self.assertEqual(row["declared_in_pics"], "2 s")
         self.assertIn("within", row["measured_vs_declared"])
-        self.assertIn("measured max 900.0 ms against declared 2000 ms", row["measured_vs_declared"])
+        self.assertIn("max 900.0 ms against declared 2000 ms", row["measured_vs_declared"])
         self.assertEqual(report["S8"]["declared"]["kind"], "fixture")
         text = precert.render_markdown(report)
         self.assertIn("Fixture-backed", text)
@@ -857,7 +857,7 @@ class ThePerformanceComparisonTest(unittest.TestCase):
         report = self._build(suite, pics=self._fixture({"Boot time": "2 s"}))
         self.assertIn("over", report["S8"]["rows"][0]["measured_vs_declared"])
         self.assertNotIn("within", report["S8"]["rows"][0]["measured_vs_declared"])
-        self.assertIn("over: measured max 2500.0 ms against declared 2000 ms",
+        self.assertIn("measured and over the declared value: max 2500.0 ms against declared 2000 ms",
                       precert.render_markdown(report))
 
     def test_a_declared_parameter_the_run_never_measured_is_named(self) -> None:
@@ -887,6 +887,55 @@ class ThePerformanceComparisonTest(unittest.TestCase):
         text = precert.render_markdown(self._build(suite))
         self.assertNotIn("None", text)
         self.assertIn("| Response time Authorize | 0 | not measured | not measured | not measured |", text)
+
+    def test_the_three_states_read_as_three_different_facts(self) -> None:
+        """Within, over and declared-and-not-measured are three facts and get three sentences.
+
+        One shared sentence with a prefix swapped would let a reader skim the column and see one
+        thing; the third state is not a measurement at all.
+        """
+        suite = self._suite_with_measurements(
+            self._measured("Boot time", 900.0),
+            self._measured("OCPP response time", 5000.0),
+            self._measured("Response time Authorize", 0, samples=0),
+        )
+        report = self._build(
+            suite,
+            pics=self._fixture({"Boot time": "2 s", "OCPP response time": "2 s", "Response time Authorize": "100 ms"}),
+        )
+        rows = {row["parameter"]: row["measured_vs_declared"] for row in report["S8"]["rows"]}
+        self.assertIn("measured and within the declared value", rows["Boot time"])
+        self.assertIn("measured and over the declared value", rows["OCPP response time"])
+        self.assertIn("declared and not measured", rows["Response time Authorize"])
+        self.assertEqual(3, len({rows["Boot time"], rows["OCPP response time"], rows["Response time Authorize"]}))
+
+    def test_an_unmeasured_declared_parameter_makes_the_verdict_inconclusive_and_names_it(self) -> None:
+        """The report said PASS while its own S8 said the acceptance criterion was not met.
+
+        Measuring every parameter the PICS declares is the one acceptance criterion the procedure
+        states for that section, so an unmeasured one is a selected thing not measured.
+        """
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0), self._measured("Response time Authorize", 0, samples=0))
+        report = self._build(suite, pics=self._fixture({"Response time Authorize": "100 ms"}))
+        self.assertEqual("INCONCLUSIVE", report["S1"]["verdict"])
+        self.assertIn("Response time Authorize", report["S1"]["verdict_reason"])
+        self.assertIn("not measured", report["S1"]["verdict_reason"])
+        self.assertIn("Response time Authorize", precert.render_markdown(report).split("## S1")[1].split("## S2")[0])
+
+    def test_a_measurement_over_the_declared_value_does_not_move_the_verdict(self) -> None:
+        """Over a declared value is not a failed case, so it must not turn a green run red."""
+        suite = self._suite_with_measurements(self._measured("Boot time", 9000.0))
+        report = self._build(suite, pics=self._fixture({"Boot time": "2 s"}))
+        self.assertIn("measured and over the declared value", report["S8"]["rows"][0]["measured_vs_declared"])
+        self.assertEqual([], report["S8"]["declared"]["not_measured"])
+        self.assertNotIn("performance parameter", report["S1"]["verdict_reason"])
+
+    def test_a_failure_still_beats_an_unmeasured_declared_parameter(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Response time Authorize", 0, samples=0))
+        suite["summary"]["passed"] = 0
+        suite["summary"]["failed"] = 1
+        report = self._build(suite, pics=self._fixture({"Response time Authorize": "100 ms"}))
+        self.assertEqual("FAIL", report["S1"]["verdict"])
 
     def test_a_word_where_a_quantity_belongs_is_not_turned_into_a_number(self) -> None:
         suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
