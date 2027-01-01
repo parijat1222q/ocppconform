@@ -263,7 +263,15 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the periodic monitor with a stream is accepted"
     )
     monitor_id = result.get("id")
-    await ctx.settle(0.4)
+    # The station opens the stream after it accepts the monitor; wait for the request that names
+    # this monitor instead of sleeping 0.4 s and reading an empty list on a loaded run.
+    await ctx.wait_until(
+        lambda: any(
+            ((payload.get("constantStreamData") or {}).get("variableMonitoringId")) == monitor_id
+            for payload in ctx.payloads("OpenPeriodicEventStream")
+        ),
+        timeout=10.0,
+    )
     opened = ctx.payloads("OpenPeriodicEventStream")
     ctx.check(
         "TC_N_108: the stream is opened for the monitor",
@@ -280,7 +288,10 @@ async def tc_n_108_cs_21(ctx: CaseContext) -> None:
         f"result={cleared_result}",
         fr="Part 6 (2.1) TC_N_108_CS, TC_N_108: the station accepts the request that clears the monitor"
     )
-    await ctx.settle(0.4)
+    await ctx.wait_until(
+        lambda: any(payload.get("id") == monitor_id for payload in ctx.payloads("ClosePeriodicEventStream")),
+        timeout=10.0,
+    )
     closed = ctx.payloads("ClosePeriodicEventStream")
     ctx.check(
         "TC_N_108: the stream is closed when the monitor is cleared",

@@ -279,7 +279,15 @@ async def tc_r_104_cs_21(ctx: CaseContext) -> None:
     ctx.check_equal("R104: GetDERControlResponse status is Accepted", response.get("status"), "Accepted",
         fr="Part 6 (2.1) TC_R_104_CS, GetDERControlResponse status is Accepted"
     )
-    await ctx.settle(0.4)
+    # The report follows the accepted request; wait for the one that carries this requestId,
+    # the way R100 above does, instead of sleeping on it.
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("requestId") == 10401
+            for frame in ctx.cp_calls("ReportDERControl")
+        ),
+        timeout=10.0,
+    )
     entries = [
         entry
         for frame in ctx.cp_calls("ReportDERControl")
@@ -327,7 +335,13 @@ async def tc_r_104_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_R_104_CS, step 18 tool validation (GetDERControlResponse status must be Accepted)",
     )
-    await ctx.settle(0.4)
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("requestId") == 10402
+            for frame in ctx.cp_calls("ReportDERControl")
+        ),
+        timeout=10.0,
+    )
     scheduled_entries = {
         entry.get("id"): entry
         for frame in ctx.cp_calls("ReportDERControl")

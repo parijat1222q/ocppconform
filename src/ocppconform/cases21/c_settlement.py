@@ -1849,7 +1849,19 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
     transaction = ctx.cp.transaction
     if transaction is None:
         raise CaseAborted("no running transaction to limit")
-    await ctx.collect(["TransactionEvent"], 2.5)
+    # The running-cost report is the station's own periodic message; a 2.5 s window read the list
+    # before the first one had arrived whenever the run was busy. Collect in slices until the
+    # report with no transactionLimit is in, with a bound generous against the interval.
+    waited = 0.0
+    while waited < 15.0:
+        await ctx.collect(["TransactionEvent"], 1.0)
+        waited += 1.0
+        if any(
+            payload.get("triggerReason") == "RunningCost"
+            and "transactionLimit" not in (payload.get("transactionInfo") or {})
+            for payload in ctx.payloads("TransactionEvent")
+        ):
+            break
     running = [
         payload
         for payload in ctx.payloads("TransactionEvent")
@@ -1865,7 +1877,14 @@ async def tc_e_108_cs_21(ctx: CaseContext) -> None:
         "transactionLimit, costDetails currency EUR and typeOfCost NormalCost)",
     )
     ctx.cp.set_transaction_limit(0.10)
-    await ctx.settle(0.6)
+    # The station reports the limit on its next TransactionEvent; wait for that event.
+    await ctx.wait_until(
+        lambda: any(
+            payload.get("triggerReason") == "LimitSet"
+            for payload in ctx.payloads("TransactionEvent")
+        ),
+        timeout=10.0,
+    )
     limits = [
         payload for payload in ctx.payloads("TransactionEvent") if payload.get("triggerReason") == "LimitSet"
     ]

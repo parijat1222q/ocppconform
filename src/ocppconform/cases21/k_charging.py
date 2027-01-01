@@ -2896,7 +2896,16 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_K_125_CS, the GetChargingProfiles query for the station's dynamic profiles is answered",
     )
-    await ctx.settle(0.4)
+    # The report follows the accepted request, and under the full suite at concurrency 8 a 0.4 s
+    # settle read the list before the station had written the report into it. Wait for the report
+    # that carries this query's requestId instead.
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("requestId") == 12501
+            for frame in ctx.cp_calls("ReportChargingProfiles")
+        ),
+        timeout=10.0,
+    )
     profiles = {
         profile.get("id"): profile
         for frame in ctx.cp_calls("ReportChargingProfiles")

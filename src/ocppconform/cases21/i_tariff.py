@@ -1626,7 +1626,11 @@ async def tc_i_116_cs_21(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_I_116_CS, ChangeTransactionTariff tool validation (status Accepted)",
     )
-    await ctx.settle(0.4)
+    # The TariffChanged event follows the accepted change; wait for it instead of for 0.4 s of it.
+    await ctx.wait_until(
+        lambda: any(event.get("triggerReason") == "TariffChanged" for event in common.tx_events(ctx)),
+        timeout=10.0,
+    )
     changes = [event for event in common.tx_events(ctx) if event.get("triggerReason") == "TariffChanged"]
     ctx.check_equal(
         "TC_I_116: the transaction reports the new tariff",

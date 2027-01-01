@@ -311,7 +311,7 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         "variable.name are the ones the monitor was set with)",
     )
     monitor_id = result.get("id")
-    await ctx.settle(0.5)
+    await _wait_stream_opened(ctx, monitor_id)
     opened = ctx.payloads("OpenPeriodicEventStream")
     stream = ((opened[-1] if opened else {}).get("constantStreamData") or {})
     ctx.check(
@@ -323,7 +323,7 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_N_106_CS, step 3 tool validation (constantStreamData.id not omitted, "
         "variableMonitoringId is the id from step 2, params.interval 2 and params.values 30)",
     )
-    await ctx.settle(2.6)
+    await _wait_stream_data(ctx)
     streams = ctx.cp_calls("NotifyPeriodicEventStream")
     ctx.check(
         "N105: the stream carries the values while it is open",
@@ -372,7 +372,17 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
     without_stream.pop("periodicEventStream")
     without_stream["id"] = monitor_id
     await ctx.send("SetVariableMonitoring", {"setMonitoringData": [without_stream]})
-    await ctx.settle(2.6)
+    # The close and the return to ordinary periodic events both follow this request; wait for them
+    # rather than for 2.6 s of them.
+    await ctx.wait_until(
+        lambda: bool(ctx.payloads("ClosePeriodicEventStream"))
+        and any(
+            data.get("trigger") == "Periodic" and data.get("variableMonitoringId") == monitor_id
+            for event in ctx.payloads("NotifyEvent")
+            for data in (event.get("eventData") or [])
+        ),
+        timeout=12.0,
+    )
     periodic_after = [
         event
         for event in ctx.payloads("NotifyEvent")
@@ -386,6 +396,37 @@ async def tc_n_105_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 (2.1) TC_N_105_CS, the monitor goes back to periodic events when the stream is omitted"
     )
     check_station_payloads(ctx, "tc_n_105_cs_21")
+
+
+async def _wait_stream_opened(ctx: CaseContext, monitor_id, timeout: float = 10.0) -> None:
+    """Wait for the OpenPeriodicEventStream the station owes for this monitor.
+
+    The station answers SetVariableMonitoring first and opens the stream after it. A fixed sleep
+    between the two is a race, and the full suite at concurrency 8 is where it loses.
+    """
+    await ctx.wait_until(
+        lambda: any(
+            ((frame.payload or {}).get("constantStreamData") or {}).get("variableMonitoringId")
+            == monitor_id
+            for frame in ctx.cp_calls("OpenPeriodicEventStream")
+        ),
+        timeout=timeout,
+    )
+
+
+async def _wait_stream_data(ctx: CaseContext, timeout: float = 10.0) -> None:
+    """Wait for a stream message that carries values.
+
+    These cases run the monitor at a two-second interval, so the first message lands a couple of
+    seconds after the open. Waiting for it beats a 2.6 s sleep that reads an empty stream when the
+    run is busy.
+    """
+    await ctx.wait_until(
+        lambda: any(
+            (frame.payload or {}).get("data") for frame in ctx.cp_calls("NotifyPeriodicEventStream")
+        ),
+        timeout=timeout,
+    )
 
 
 def _stream_monitor(ctx: CaseContext, value: float, *, interval: int, values: int) -> dict:
@@ -467,7 +508,7 @@ async def tc_n_106_cs_21(ctx: CaseContext) -> None:
         "component.evse.id and variable.name are the ones the monitor was set with)",
     )
     monitor_id = result.get("id")
-    await ctx.settle(0.5)
+    await _wait_stream_opened(ctx, monitor_id)
     opened = ctx.payloads("OpenPeriodicEventStream")
     stream = ((opened[-1] if opened else {}).get("constantStreamData") or {})
     ctx.check(
@@ -479,7 +520,16 @@ async def tc_n_106_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_N_106_CS, step 3 tool validation (constantStreamData.id not omitted, "
         "variableMonitoringId is the id from step 2, params.interval 2 and params.values 30)",
     )
-    await ctx.settle(2.6)
+    # The monitor's interval is 2 s; wait for the periodic event that names it instead of for
+    # 2.6 s of the interval.
+    await ctx.wait_until(
+        lambda: any(
+            data.get("trigger") == "Periodic" and data.get("variableMonitoringId") == monitor_id
+            for event in ctx.payloads("NotifyEvent")
+            for data in (event.get("eventData") or [])
+        ),
+        timeout=12.0,
+    )
     periodic = [
         data
         for event in ctx.payloads("NotifyEvent")
@@ -557,7 +607,11 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
             ]
         },
     )
-    await ctx.settle(0.5)
+    # The station opens the stream after it accepts the monitor; wait for the request itself.
+    await ctx.wait_until(
+        lambda: bool(ctx.cp_calls("OpenPeriodicEventStream")),
+        timeout=10.0,
+    )
     opened = ctx.cp_calls("OpenPeriodicEventStream")
     stream_data = ((opened[0].payload or {}).get("constantStreamData") or {}) if opened else {}
     ctx.check(
@@ -572,7 +626,12 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
     if not opened:
         return
     stream_id = ((opened[0].payload or {}).get("constantStreamData") or {}).get("id")
-    await ctx.settle(11.0)
+    # The document's interval is 10 s, so the first stream message is due a few seconds out; wait
+    # for it with a bound well above one interval rather than sleeping 11 s and hoping.
+    await ctx.wait_until(
+        lambda: bool(ctx.cp_calls("NotifyPeriodicEventStream")),
+        timeout=25.0,
+    )
     first = ctx.cp_calls("NotifyPeriodicEventStream")
     ctx.check(
         "TC_N_109: the station sends the stream values at the interval the monitor asked for",
@@ -589,7 +648,10 @@ async def tc_n_109_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 TC_N_109_CS, AdjustPeriodicEventStream tool validation (status must be Accepted)",
     )
     before = len(ctx.cp_calls("NotifyPeriodicEventStream"))
-    await ctx.settle(16.0)
+    await ctx.wait_until(
+        lambda: len(ctx.cp_calls("NotifyPeriodicEventStream")) > before,
+        timeout=30.0,
+    )
     after = len(ctx.cp_calls("NotifyPeriodicEventStream"))
     ctx.check(
         "TC_N_109: the stream keeps being sent after the adjustment",

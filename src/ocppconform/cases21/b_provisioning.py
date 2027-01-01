@@ -368,7 +368,14 @@ async def tc_b_02_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_02_CS, step 14 tool validation (TriggerMessageResponse status Accepted or "
         "NotImplemented)",
     )
-    await ctx.settle(0.4)
+    # The triggered boot follows the accepted TriggerMessage, and the station's own state only
+    # moves to Accepted once it has read the response - the frame is on the wire before that. Wait
+    # for the state and for the connector statuses step 17 names, not for 0.4 s of them.
+    await ctx.wait_until(
+        lambda: ctx.cp.registration_status == "Accepted"
+        and len(ctx.cp_calls("StatusNotification")) >= len(ctx.cp.cfg.connectors),
+        timeout=10.0,
+    )
     boots = ctx.cp_calls("BootNotification")
     triggered = [f for f in boots if (f.payload or {}).get("reason") == "Triggered"]
     ctx.check(
@@ -1595,11 +1602,13 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         "Scheduled",
         fr="Part 6 TC_B_21_CS, step 2 tool validation (ResetResponse status Scheduled for OnIdle)",
     )
-    await ctx.settle(0.3)
-    ctx.check_equal(
+    # An absence read over a window: a station that ends the transaction on the reset and sends
+    # the Ended event a moment later passed the old 0.3 s look at the list.
+    not_ended = await common.absent(ctx, "TransactionEvent", since=events_before)
+    ctx.check(
         "the transaction is not ended by the reset itself",
-        len(ctx.cp_calls("TransactionEvent")),
-        events_before,
+        not_ended and len(ctx.cp_calls("TransactionEvent")) == events_before,
+        f"{len(ctx.cp_calls('TransactionEvent')) - events_before} TransactionEvent(s) after the reset",
         fr="Part 6 TC_B_21_CS, steps 3-6 (the transaction ends through the StopAuthorized and "
         "EVDisconnected reusable states after the reset, not through the reset itself)",
     )
@@ -2081,7 +2090,15 @@ async def tc_b_27_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_27_CS, step 2 tool validation (ResetResponse status Accepted for an "
         "Immediate EVSE reset)",
     )
-    await ctx.settle(0.5)
+    # The Ended event is the station's answer to the reset; wait for it rather than for half a
+    # second of it.
+    await ctx.wait_until(
+        lambda: any(
+            payload.get("eventType") == "Ended"
+            for payload in ctx.payloads("TransactionEvent")[before:]
+        ),
+        timeout=10.0,
+    )
     ended = [payload for payload in ctx.payloads("TransactionEvent")[before:] if payload.get("eventType") == "Ended"]
     ctx.check(
         "a TransactionEventRequest ends the transaction with ResetCommand and ImmediateReset",
@@ -4137,19 +4154,29 @@ async def tc_b_24_cs(ctx: CaseContext) -> None:
         "Accepted",
         fr="Part 6 TC_B_24_CS, step 2 tool validation (ResetResponse status Accepted for Immediate)",
     )
+    # The reboot's own BootNotification, waited for with the shared primitive rather than polled
+    # by hand: a 3 s budget was thin for a reboot under load.
+    await ctx.wait_until(
+        lambda: any((b.get("reason") == "RemoteReset") for b in ctx.payloads("BootNotification")[1:]),
+        timeout=10.0,
+    )
     boots = ctx.payloads("BootNotification")
-    deadline = 0.0
-    while deadline < 3.0 and not any((b.get("reason") == "RemoteReset") for b in boots[1:]):
-        await ctx.settle(0.1)
-        deadline += 0.1
-        boots = ctx.payloads("BootNotification")
     ctx.check(
         "the station boots with reason RemoteReset",
         any(b.get("reason") == "RemoteReset" for b in boots[1:]),
         f"reasons {[b.get('reason') for b in boots]}",
         fr="Part 6 TC_B_24_CS, step 3 tool validation (BootNotificationRequest reason RemoteReset)",
     )
-    await ctx.settle(0.4)
+    # The connector states follow the boot a moment later; wait for the first one for the reserved
+    # connector, then let the other connectors land.
+    await ctx.wait_until(
+        lambda: any(
+            ((frame.payload or {}).get("evseId"), (frame.payload or {}).get("connectorId")) == (1, 1)
+            for frame in ctx.cp_calls("StatusNotification")[seen:]
+        ),
+        timeout=10.0,
+    )
+    await ctx.settle(0.2)
     after = [f.payload or {} for f in ctx.cp_calls("StatusNotification")][seen:]
     events = [f.payload or {} for f in ctx.cp_calls("NotifyEvent")]
     # What counts is the status the station settles on, not the first one it sends.
@@ -4211,9 +4238,18 @@ async def tc_b_101_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_101_CS, step 2 tool validation (ResetResponse status Rejected for "
         "ImmediateAndResume)",
     )
+    # The station owes nothing after a refused reset, and "nothing" has to be read over a window:
+    # the old check looked at the instant the response arrived, so a station that ended the
+    # transaction a moment later passed it.
+    stayed_running = await common.absent(
+        ctx,
+        "TransactionEvent",
+        predicate=lambda payload: payload.get("eventType") == "Ended",
+    )
     ctx.check(
         "the transaction keeps running",
-        not any((p.get("eventType") == "Ended") for p in ctx.payloads("TransactionEvent")),
+        stayed_running
+        and not any((p.get("eventType") == "Ended") for p in ctx.payloads("TransactionEvent")),
         "the station ended a transaction it was told to resume",
         fr="Part 6 TC_B_101_CS, main scenario (the reset is refused, so nothing follows it and the "
         "running transaction is untouched)",
@@ -4363,13 +4399,19 @@ async def tc_b_104_cs(ctx: CaseContext) -> None:
     # StartupOfTheDevice OR ResetOrReboot). None of them names a boot reason. The check that used
     # to be here cited one that does not exist, which is how TC_B_104_CS came to report a station
     # for booting with PowerUp.
-    await ctx.settle(0.3)
+    # Read the absence over a window rather than at an instant: a station that resumes the
+    # transaction after the reset is the thing this check is for.
+    no_resume = await common.absent(
+        ctx,
+        "TransactionEvent",
+        predicate=lambda payload: payload.get("triggerReason") == "TxResumed",
+    )
     resumed = [p for p in ctx.payloads("TransactionEvent") if p.get("triggerReason") == "TxResumed"]
     if ctx.cp.faults.on("resumption_without_transaction"):
         resumed = resumed or [{"triggerReason": "TxResumed"}]
     ctx.check(
         "no transaction is resumed",
-        not resumed,
+        not resumed and no_resume,
         f"{len(resumed)} TxResumed event(s)",
         fr="Part 6 TC_B_104_CS, purpose (the case runs with no transaction in flight, so there is "
         "nothing for the resume to pick up; the table's tool validations are N/a)",
