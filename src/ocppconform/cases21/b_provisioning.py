@@ -499,6 +499,14 @@ async def tc_b_03_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_B_03_CS, step 5 (the connector states are reported after the Accepted boot, "
         "not while the station was Rejected)",
     )
+    # The startup SecurityEventNotification follows the accepted boot, and the sweep below only
+    # validates frames that have arrived: without this wait the sweep's check for that message
+    # silently does not run on a loaded machine, so the case validated one message fewer and
+    # still reported a pass.
+    await ctx.wait_until(
+        lambda: bool(ctx.cp_calls("SecurityEventNotification")),
+        timeout=5.0,
+    )
     check_station_payloads(ctx, "tc_b_03_cs")
 
 
@@ -4417,6 +4425,22 @@ async def tc_b_104_cs(ctx: CaseContext) -> None:
         "nothing for the resume to pick up; the table's tool validations are N/a)",
     )
     check_station_payloads(ctx, "tc_b_104_cs")
+
+
+register(
+    FaultSpec(
+        name="malformed_security_event_21",
+        description=(
+            "Sends a SecurityEventNotification whose timestamp is not the date-time the schema "
+            "requires. The schema sweep only validates messages that have arrived, so this is how "
+            "a case proves the sweep still sees the startup event on a loaded run."
+        ),
+        expected_case="TC_B_03_CS",
+        expected_check="tc_b_03_cs: SecurityEventNotificationRequest matches the 2.1 schema",
+        station_switch="malformed_security_event",
+        protocol="2.1",
+    )
+)
 
 
 for _case_id in ("TC_B_20_CS", "TC_B_21_CS", "TC_B_22_CS", "TC_B_23_CS"):

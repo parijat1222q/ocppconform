@@ -1404,6 +1404,11 @@ class ReferenceChargePoint:
             return {}
         if tech_info:
             payload["techInfo"] = tech_info[:255]
+        if self.faults.on("malformed_security_event"):
+            # A SecurityEventNotification that is not the message the document defines. It exists
+            # to prove the schema sweep bites: a case that reads the sweep before this frame lands
+            # validates one message fewer and still reports a pass.
+            payload["timestamp"] = "not-a-date-time"
         self.security_events.append(payload)
         return await self._send("SecurityEventNotification", payload)
 
