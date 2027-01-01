@@ -202,6 +202,13 @@ jobs:
         env:
           OCPPCONFORM_SLOW: "1"
         run: python -m unittest tests.test_21.Cases21Test.test_every_case_passes_and_its_fault_fails_the_check_it_names -v
+      - name: The assertion-name guard, including the long collect-window cases
+        # The every-push job runs the same test without OCPPCONFORM_SLOW, which leaves out
+        # TC_E_108_CS and TC_I_116_CS: one run of that pair is four minutes, and the every-push
+        # job was already at 23m57s of a 25 minute wall with them in.
+        env:
+          OCPPCONFORM_SLOW: "1"
+        run: python -m unittest tests.test_assertion_names_under_load -v
       - name: The 2.1 fault matrix, by block
         # Runs even when the sweep above failed: the matrix is the measurement that says which
         # cases still catch their fault, and a broken declaration elsewhere is no reason to skip it.
