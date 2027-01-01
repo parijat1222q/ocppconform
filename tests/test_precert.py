@@ -439,6 +439,40 @@ def _run_dir(suite: dict):
     return directory
 
 
+class TheContinuityBlockTest(unittest.TestCase):
+    """A continuity fact the run could not take says why, and "None" is not a value in a report.
+
+    A simulated run builds a fresh station per case, so there is no single device whose
+    configuration could be read at both ends. The run records that reason; the report printed the
+    Python literal None for the hash, which a reader takes as a value.
+    """
+
+    def _manifest(self, **run) -> dict:
+        suite = _suite()
+        suite["run"].update(run)
+        return _build(suite)["S2"]["time"]
+
+    def test_a_missing_snapshot_prints_the_runs_own_reason(self) -> None:
+        time_block = self._manifest(
+            config_snapshot_start_sha256=None,
+            config_snapshot_end_sha256=None,
+            config_snapshot_note="a simulated run has no single station to snapshot",
+        )
+        self.assertEqual("unknown", time_block["config_snapshot_start_sha256"]["value"])
+        self.assertIn("no single station to snapshot", time_block["config_snapshot_start_sha256"]["reason"])
+        self.assertNotIn("None", str(time_block["config_snapshot_start_sha256"]))
+
+    def test_a_snapshot_the_run_took_prints_its_hash(self) -> None:
+        time_block = self._manifest(config_snapshot_start_sha256="c" * 64,
+                                    config_snapshot_end_sha256="c" * 64)
+        self.assertEqual("c" * 64, time_block["config_snapshot_start_sha256"])
+
+    def test_the_three_facts_are_printed_as_the_run_recorded_them(self) -> None:
+        time_block = self._manifest(single_continuous_run=True, interruptions=0)
+        self.assertIs(True, time_block["single_continuous_run"])
+        self.assertEqual(0, time_block["interruptions"])
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 

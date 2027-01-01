@@ -330,8 +330,17 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "finished_at": run.get("finished_at", "unknown"),
         "duration_s": run.get("duration_s", "unknown"),
         "single_continuous_run": run.get("single_continuous_run", "unknown"),
-        "config_snapshot_start_sha256": run.get("config_snapshot_start_sha256", "unknown"),
-        "config_snapshot_end_sha256": run.get("config_snapshot_end_sha256", "unknown"),
+        # A run that took no snapshot has no hash, and "None" in a report reads as a value. The
+        # run records why it could not, and that reason is what the report prints.
+        "config_snapshot_start_sha256": run.get("config_snapshot_start_sha256")
+        or unknown(
+            run.get("config_snapshot_note")
+            or "this run took no configuration snapshot at its start"
+        ),
+        "config_snapshot_end_sha256": run.get("config_snapshot_end_sha256")
+        or unknown(
+            run.get("config_snapshot_note") or "this run took no configuration snapshot at its end"
+        ),
         "config_snapshot_unreadable": run.get("config_snapshot_unreadable") or [],
         "interruptions": run.get("interruptions", "unknown"),
     }
