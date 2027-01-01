@@ -1371,3 +1371,41 @@ class TheOptionListSourceTest(unittest.TestCase):
             section = text.split("Optional features.")[1].split("## S4")[0]
             self.assertIn("Option list read from:", section)
             self.assertIn(edition, section)
+
+
+class TheMixedBasisTest(unittest.TestCase):
+    """Two editions of Part 5 in one report is said out loud, on page one and in the appendix.
+
+    The profile rows come from the matrix's document and the option ids from the edition the option
+    list was read from, and they can be different editions. A label under a table is not enough: a
+    reader who skims must not think the whole report rests on one edition.
+    """
+
+    def _report(self, profiles_document: str, protocol: str = "2.0.1") -> dict:
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = protocol
+        suite["profiles"]["document"] = profiles_document
+        return _build(suite)
+
+    def test_two_editions_produce_one_plain_sentence_in_s1_and_in_the_appendix(self) -> None:
+        report = self._report("OCPP 2.0.1 Part 5 - Certification Profiles, Edition 4, 2025-12-03")
+        sentence = report["S1"]["mixed_basis"]
+        self.assertIn("two editions of Part 5", sentence)
+        self.assertIn("2025-12-03", sentence)
+        self.assertIn("2023-06-30", sentence)
+        self.assertIn("not a clean read of either", sentence)
+        self.assertEqual(sentence, report["S3"]["options"]["mixed_basis"])
+        text = precert.render_markdown(report)
+        page_one = text.split("## S2")[0]
+        self.assertIn("**Mixed basis.**", page_one)
+        appendix = text.split("Optional features.")[1].split("## S4")[0]
+        self.assertIn("**Mixed basis.**", appendix)
+
+    def test_one_edition_produces_no_sentence(self) -> None:
+        report = self._report("OCPP 2.0.1 Part 5 - Certification Profiles, FINAL, 2023-06-30")
+        self.assertIsNone(report["S1"]["mixed_basis"])
+        self.assertNotIn("Mixed basis", precert.render_markdown(report))
+
+    def test_an_edition_that_cannot_be_compared_claims_nothing(self) -> None:
+        report = self._report("Part 5, an edition with no date in its name")
+        self.assertIsNone(report["S1"]["mixed_basis"])

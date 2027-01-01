@@ -324,6 +324,32 @@ def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | N
     return "PASS", "every selected case ran and passed, and all three continuity gates held"
 
 
+_EDITION_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+
+
+def _mixed_basis(manifest: dict, options: dict) -> str | None:
+    """One sentence when two sections of the report rest on different editions of Part 5.
+
+    A label under a table is not enough: a reader who skims must not come away thinking the whole
+    report rests on one edition. The dates are the only comparable thing two edition names share, so
+    the sentence is made only when both name one and they differ; a report that cannot tell says
+    nothing rather than claiming a difference it has not measured.
+    """
+    if options.get("empty"):
+        return None
+    documents = manifest.get("documents") or {}
+    profiles = _EDITION_DATE.search(str(documents.get("part5_profiles_edition") or ""))
+    listed = _EDITION_DATE.search(str(options.get("source") or ""))
+    if not profiles or not listed or profiles.group(1) == listed.group(1):
+        return None
+    return (
+        f"This report rests on two editions of Part 5. The profile rows in S3 rest on the "
+        f"{profiles.group(1)} edition, and the option ids in S3's appendix were read from the "
+        f"{listed.group(1)} edition. A run under a mixed basis is not a clean read of either: each "
+        "section is worth what the edition it names is worth."
+    )
+
+
 def _documents_tested_against(manifest: dict) -> str:
     """One line for page one: the protocol, the Part 6 edition, the errata and the Part 5 edition.
 
@@ -1504,6 +1530,11 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
     else:
         mode_note = f"This run recorded no mode, so what it tested cannot be stated."
     manifest = _manifest(suite, run_dir)
+    # S3's two halves are built before S1 because S1 has to say so when they rest on different
+    # editions of Part 5: a reader who skims must not think the whole report is one edition.
+    option_rows = _option_rows(suite)
+    mixed_basis = _mixed_basis(manifest, option_rows)
+    option_rows["mixed_basis"] = mixed_basis
     summary = suite.get("summary") or {}
     report = {
         "spec": SPEC,
@@ -1520,6 +1551,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
             "red_by_obligation": suite.get("by_obligation") or {},
             "red_cases": _red_cases(suite),
             "documents_tested_against": _documents_tested_against(manifest),
+            "mixed_basis": mixed_basis,
             "not_a_certificate": NOT_A_CERTIFICATE,
             "mode": mode,
             "run_kind": run_kind,
@@ -1528,7 +1560,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
             "why_not_certifiable": [f"{name}: {reason}" for name, reason in LAB_GAPS],
         },
         "S2": manifest,
-        "S3": dict(_profiles(suite), options=_option_rows(suite)),
+        "S3": dict(_profiles(suite), options=option_rows),
         "S4": {"cases": _case_rows(suite)},
         "S5": _defects(suite, read_baseline(baseline)),
         "station_lost_sentence": station_lost_sentence,
@@ -1576,6 +1608,9 @@ def render_markdown(report: dict) -> str:
     add("")
     add(f"Tested against: {s1['documents_tested_against']}")
     add("")
+    if s1.get("mixed_basis"):
+        add(f"**Mixed basis.** {s1['mixed_basis']}")
+        add("")
     add("**Continuity gates** (a PASS needs all three held):")
     add("")
     add("| Gate | State | Evidence |")
@@ -1683,6 +1718,9 @@ def render_markdown(report: dict) -> str:
                 "editions of Part 5 do not carry the same ids, and a reader checking an id needs to "
                 "know which one this report read."
             )
+        if options.get("mixed_basis"):
+            add("")
+            add(f"**Mixed basis.** {options['mixed_basis']}")
     add("")
     add("## S4. Case table")
     add("")
