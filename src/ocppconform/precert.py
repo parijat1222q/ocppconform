@@ -377,6 +377,56 @@ def _documents_tested_against(manifest: dict) -> str:
     return "; ".join(parts)
 
 
+def _station_identity(suite: dict) -> dict:
+    """Make, model and serial from the station's own BootNotification frames.
+
+    S2 said these were not recorded as manifest fields while the frames that carry them were in the
+    run. The last boot is the one that answers, because a station that changed its identity mid-run
+    is a fact the report should show rather than smooth over; when two boots disagree the line says
+    so. 1.6 puts the fields at the top level, 2.0.1 and 2.1 nest them under `chargingStation`.
+    """
+    seen: list[dict] = []
+    for case in suite.get("cases") or []:
+        for frame in case.get("frames") or []:
+            if frame.get("action") != "BootNotification":
+                continue
+            payload = frame.get("payload") or {}
+            station = payload.get("chargingStation") or payload
+            identity = {
+                "make": station.get("vendorName"),
+                "model": station.get("model"),
+                "serial": station.get("serialNumber"),
+            }
+            if any(identity.values()):
+                seen.append(identity)
+    if not seen:
+        reason = "no BootNotification frame in this run carried a station identity"
+        return {"make": {"value": "unknown", "reason": reason}, "model": {"value": "unknown", "reason": reason},
+                "serial": {"value": "unknown", "reason": reason}}
+    last = seen[-1]
+    different = {
+        key
+        for key in ("make", "model", "serial")
+        if len({str(one.get(key)) for one in seen}) > 1
+    }
+    out = {}
+    for key in ("make", "model", "serial"):
+        value = last.get(key)
+        if not value:
+            out[key] = {"value": "unknown", "reason": f"the station's BootNotification frames did not carry a {key}"}
+        elif key in different:
+            values = sorted({str(one.get(key)) for one in seen})
+            out[key] = {
+                "value": value,
+                "reason": "the station reported more than one value during this run: "
+                          + ", ".join(values)
+                          + "; this is the last boot's",
+            }
+        else:
+            out[key] = value
+    return out
+
+
 def _connectors(suite: dict) -> str:
     """The connectors the run saw, from the station's own StatusNotification frames.
 
@@ -422,6 +472,7 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
     profiles = suite.get("profiles") or {}
     invocation = _invocation(run_dir)
     station = run.get("station") or {}
+    identity = _station_identity(suite)
 
     def unknown(reason: str) -> dict:
         return {"value": "unknown", "reason": reason}
@@ -452,10 +503,9 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "pics_not_selected": declaration.get("not_selected", "unknown"),
     }
     station_block = {
-        "make": station.get("vendor_name") or unknown(
-            "the run did not keep the BootNotification frames' station identity as manifest fields"),
-        "model": station.get("model") or unknown("same: not recorded as a manifest field"),
-        "serial": station.get("serial_number") or unknown("same: not recorded as a manifest field"),
+        "make": station.get("vendor_name") or identity["make"],
+        "model": station.get("model") or identity["model"],
+        "serial": station.get("serial_number") or identity["serial"],
         "firmware_version_at_first_boot": run.get("firmware_version_at_first_boot") or unknown(
             "not recorded separately from the last boot"),
         "firmware_version_at_last_boot": run.get("firmware_version_at_last_boot")

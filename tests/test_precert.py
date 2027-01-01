@@ -1409,3 +1409,48 @@ class TheMixedBasisTest(unittest.TestCase):
     def test_an_edition_that_cannot_be_compared_claims_nothing(self) -> None:
         report = self._report("Part 5, an edition with no date in its name")
         self.assertIsNone(report["S1"]["mixed_basis"])
+
+
+class TheStationIdentityTest(unittest.TestCase):
+    """S2's make, model and serial come from the station's own BootNotification frames.
+
+    They read "unknown (not recorded as a manifest field)" while the frames carrying them were in the
+    run. A station that reported two different values during a run is shown, not smoothed over.
+    """
+
+    def _report(self, *payloads: dict) -> dict:
+        suite = _suite()
+        suite["cases"][0]["frames"] = [
+            {"direction": "cp->csms", "kind": "CALL", "action": "BootNotification", "payload": payload}
+            for payload in payloads
+        ]
+        return _build(suite)
+
+    def test_the_stations_own_identity_is_read_from_its_boot(self) -> None:
+        report = self._report(
+            {"reason": "PowerUp",
+             "chargingStation": {"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-9"}}
+        )
+        station = report["S2"]["station"]
+        self.assertEqual("Acme", station["make"])
+        self.assertEqual("AC-7", station["model"])
+        self.assertEqual("SN-9", station["serial"])
+        self.assertIn("Acme", precert.render_markdown(report))
+
+    def test_a_1_6_boot_carries_the_fields_at_the_top_level(self) -> None:
+        report = self._report({"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-9"})
+        self.assertEqual("AC-7", report["S2"]["station"]["model"])
+
+    def test_two_different_values_are_shown_with_the_last_boot_named(self) -> None:
+        report = self._report(
+            {"chargingStation": {"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-1"}},
+            {"chargingStation": {"vendorName": "Acme", "model": "AC-7", "serialNumber": "SN-2"}},
+        )
+        serial = report["S2"]["station"]["serial"]
+        self.assertEqual("SN-2", serial["value"])
+        self.assertIn("more than one value", serial["reason"])
+        self.assertIn("SN-1", serial["reason"])
+
+    def test_no_boot_frame_says_so_with_its_reason(self) -> None:
+        station = self._report()["S2"]["station"]
+        self.assertIn("no BootNotification frame", station["make"]["reason"])
