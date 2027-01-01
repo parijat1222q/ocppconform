@@ -220,13 +220,20 @@ defects, because a firmware engineer fixes three things.
 | `trace` | pointer | `cases[].frames`, filtered to the case |
 | `area` | string | `manufacturer.py` `BLOCK_ADVICE[block]`, already written as guidance rather than diagnosis |
 | `severity` | enum: `blocks_certification` / `risk` / `cosmetic` | new. `blocks_certification` for a mandatory case, `risk` for conditional, and the document says which rule was applied |
+| `obligation` | string | the Part 5 marking the run recorded (`M`, `C`, or not in a Part 5 profile), which is what the section is ordered by |
+| `block` | string | the case's Part 6 block, the second key of that order |
 | `status` | enum: `new` / `known` / `accepted` | new, from `ocppconform compare` against a baseline |
 | `first_seen` | `{run_id, date, suite_version}` | new, from the baseline comparison the `ci --baseline` path already computes |
 
-The rule for `requirement_text` is that it is quoted from the specification, never paraphrased.
-Where the requirement is not publicly available, the record says `reconstructed` and does not
+The rule for `requirement_text` is that it is quoted from the specification, never paraphrased. Where the requirement is not publicly available, the record says `reconstructed` and does not
 quote: `docs/MEASURED.md` already sets that policy for checks whose requirement text the suite
 cannot lawfully carry.
+
+**Order.** The records are in the document's own order: a case with a mandatory Part 5 obligation
+first, then a case whose obligation is conditional, then by block and case id. The section says so in
+its own words. It is not a severity ranking, and the report does not tell a maker which defect to fix
+first: that is a claim about their device and their certification path, and the document does not
+make it.
 
 ## S6. Not tested
 

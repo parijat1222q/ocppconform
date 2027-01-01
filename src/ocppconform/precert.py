@@ -808,11 +808,24 @@ def _defects(suite: dict, baseline: dict | None = None) -> dict:
                 "trace": f"{case.get('id')}: frames in suite.json",
                 "area": _area(case.get("block")),
                 "severity": _severity(case),
+                "obligation": _part5_flag(case) or "not in Part 5",
+                "block": case.get("block") or "",
                 "status": "known" if known else "new",
                 "first_seen": known.get("first_seen") or seen_at or "unknown: the run recorded no start time",
                 "first_seen_known": bool(known.get("first_seen")),
                 "citation": citation,
             })
+    # The document's own order, not ours: a mandatory case first, then a case whose Part 5
+    # obligation is conditional, then by block and case id. Ordering by an invented severity would
+    # be a claim about someone's device and their certification path, which this report does not make.
+    defects.sort(
+        key=lambda one: (
+            0 if one.get("obligation") == "M" else 1,
+            str(one.get("block") or ""),
+            str(one.get("case") or ""),
+            str(one.get("check") or ""),
+        )
+    )
     return {"defects": defects}
 
 
@@ -1627,6 +1640,14 @@ def render_markdown(report: dict) -> str:
     add("## S5. Defects")
     add("")
     defects = report["S5"]["defects"]
+    if defects:
+        add(
+            "These are in the document's own order: a case with a mandatory Part 5 obligation first, "
+            "then a case whose obligation is conditional, then by block and case id. That is the "
+            "document's marking and not a ranking of severity - this report does not tell a maker "
+            "which defect to fix first."
+        )
+        add("")
     if not defects:
         counts = report["S1"]["counts"]
         measured = counts.get("total", 0) - counts.get("skipped", 0) - counts.get("not_run", 0) - counts.get("instrument_failed", 0)

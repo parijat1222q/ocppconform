@@ -1236,3 +1236,52 @@ class TheRedCasesOnPageOneTest(unittest.TestCase):
         self.assertEqual(5, red["more"])
         self.assertEqual(25, red["total"])
         self.assertIn("and 5 more", precert.render_markdown(report).split("## S2")[0])
+
+
+class TheDefectOrderTest(unittest.TestCase):
+    """S5 is in the document's own order, and says so instead of implying a severity ranking.
+
+    A maker's first question is what to fix first, and answering it would be a claim about their
+    device and their certification path. So the order is the document's marking: mandatory Part 5
+    cases before conditional ones, then block, then case id, with a sentence that says which.
+    """
+
+    def _report(self, cases: list[tuple]) -> dict:
+        suite = _suite()
+        suite["cases"] = [
+            {
+                "id": case_id,
+                "block": block,
+                "title": "t",
+                "status": "fail",
+                "checks": 1,
+                "failed_checks": 1,
+                "duration_s": 0.1,
+                "part5": obligation,
+                "part6": "",
+                "notes": "",
+                "failures": [{"check": "a check", "detail": "observed"}],
+            }
+            for case_id, block, obligation in cases
+        ]
+        suite["summary"].update({"total": len(cases), "ran": len(cases), "passed": 0,
+                                 "failed": len(cases), "checks": len(cases),
+                                 "checks_failed": len(cases)})
+        return _build(suite)
+
+    def test_a_mandatory_case_comes_before_a_conditional_one(self) -> None:
+        report = self._report([("TC_E_01_CS", "E", "C"), ("TC_A_05_CS", "A", "M")])
+        self.assertEqual(["TC_A_05_CS", "TC_E_01_CS"],
+                         [one["case"] for one in report["S5"]["defects"]])
+
+    def test_within_one_obligation_the_block_and_then_the_case_id_order_it(self) -> None:
+        report = self._report([("TC_E_02_CS", "E", "M"), ("TC_B_09_CS", "B", "M"), ("TC_B_02_CS", "B", "M")])
+        self.assertEqual(["TC_B_02_CS", "TC_B_09_CS", "TC_E_02_CS"],
+                         [one["case"] for one in report["S5"]["defects"]])
+
+    def test_the_section_says_the_order_is_the_documents_and_not_a_ranking(self) -> None:
+        report = self._report([("TC_A_05_CS", "A", "M")])
+        text = precert.render_markdown(report)
+        section = text.split("## S5")[1].split("## S6")[0]
+        self.assertIn("in the document's own order", section)
+        self.assertIn("not a ranking of severity", section)
