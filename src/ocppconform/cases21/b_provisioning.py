@@ -1699,15 +1699,22 @@ async def tc_b_22_cs(ctx: CaseContext) -> None:
     )
     # Step 7 names the NotifyEvent as well as the StatusNotification: the connector's change has
     # to be reported as an AvailabilityState delta, not only as a status message.
+    def _occupied_deltas() -> list[dict]:
+        return [
+            event
+            for event in _notify_events(ctx)[events_before:]
+            if (event.get("component") or {}).get("name") == "Connector"
+            and (event.get("variable") or {}).get("name") == "AvailabilityState"
+            and event.get("actualValue") == "Occupied"
+            and event.get("trigger") == "Delta"
+        ]
+
+    # The frame carrying the change arrives a moment after the station is told to make it. A fixed
+    # settle read it before the frame under load: the full suite at concurrency 8 found no NotifyEvent
+    # delta at all in a case that passes alone.
+    await ctx.wait_until(lambda: bool(_occupied_deltas()), timeout=5.0)
     after_reset = _notify_events(ctx)[events_before:]
-    occupied_deltas = [
-        event
-        for event in after_reset
-        if (event.get("component") or {}).get("name") == "Connector"
-        and (event.get("variable") or {}).get("name") == "AvailabilityState"
-        and event.get("actualValue") == "Occupied"
-        and event.get("trigger") == "Delta"
-    ]
+    occupied_deltas = _occupied_deltas()
     ctx.check(
         "the Occupied change is reported as a NotifyEvent delta",
         bool(occupied_deltas),
