@@ -11,7 +11,7 @@ transport, message layer and schema validator.
 ## 1. Install it (about a minute)
 
 ```bash
-pip install https://github.com/parijat1222q/ocppconform/releases/download/v2.0.0/ocppconform-2.0.0-py3-none-any.whl
+pip install https://github.com/parijat1222q/ocppconform/releases/download/v2.0.1/ocppconform-2.0.1-py3-none-any.whl
 ocppconform --version
 ```
 

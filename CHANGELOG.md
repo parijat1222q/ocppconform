@@ -1,6 +1,16 @@
 # Changelog
 
-## 2.0.0 - unreleased
+## 2.0.1 - 2027-01-01
+
+A patch release because cases could fail on a loaded machine, and in three places pass when they
+should have failed. Nothing was loosened: no case was removed, no assertion was relaxed, and no
+check lost its citation.
+
+Nineteen cases now wait for the message they are about instead of a fixed pause, and the three
+false passes are fixed. The full notes, the measurements and what they do not cover are in
+`docs/releases/v2.0.1.md`.
+
+## 2.0.0 - 2027-01-01
 
 ### Exit statuses answer one question
 
