@@ -324,6 +324,33 @@ def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | N
     return "PASS", "every selected case ran and passed, and all three continuity gates held"
 
 
+def _documents_tested_against(manifest: dict) -> str:
+    """One line for page one: the protocol, the Part 6 edition, the errata and the Part 5 edition.
+
+    The field carried the Part 6 document alone, while the spec asks for all four and a maker needs
+    the errata version most of all: it is what changes the case list between two runs of the same
+    edition. An unknown says so with its reason instead of being dropped from the line.
+    """
+    documents = manifest.get("documents") or {}
+
+    def said(key: str) -> str:
+        value = documents.get(key)
+        if value is None:
+            return "unknown"
+        if isinstance(value, dict):
+            reason = value.get("reason")
+            return f"unknown ({reason})" if reason else "unknown"
+        return str(value)
+
+    parts = [
+        f"protocol {said('protocol')}",
+        f"Part 6: {said('part6_document')}",
+        f"errata: {said('part6_errata')}",
+        f"Part 5 profiles: {said('part5_profiles_edition')}",
+    ]
+    return "; ".join(parts)
+
+
 def _connectors(suite: dict) -> str:
     """The connectors the run saw, from the station's own StatusNotification frames.
 
@@ -1492,7 +1519,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
             },
             "red_by_obligation": suite.get("by_obligation") or {},
             "red_cases": _red_cases(suite),
-            "documents_tested_against": manifest["documents"]["part6_document"],
+            "documents_tested_against": _documents_tested_against(manifest),
             "not_a_certificate": NOT_A_CERTIFICATE,
             "mode": mode,
             "run_kind": run_kind,
@@ -1649,6 +1676,13 @@ def render_markdown(report: dict) -> str:
             "The option's own description is the document's text and is not in this report: the id "
             "is what a reader looks up in Part 5, and the row says only what this run did."
         )
+        if options.get("source"):
+            add("")
+            add(
+                f"Option list read from: {options['source']}. The edition is named here because two "
+                "editions of Part 5 do not carry the same ids, and a reader checking an id needs to "
+                "know which one this report read."
+            )
     add("")
     add("## S4. Case table")
     add("")

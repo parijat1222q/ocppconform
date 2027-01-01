@@ -1321,3 +1321,53 @@ class TheConnectorListTest(unittest.TestCase):
         report = self._report([])
         self.assertIn("unknown", report["S2"]["station"]["connectors"])
         self.assertIn("no StatusNotification frame", report["S2"]["station"]["connectors"])
+
+
+class TheDocumentsOnPageOneTest(unittest.TestCase):
+    """S1's "tested against" line named the Part 6 document and nothing else.
+
+    The spec asks for the protocol, the Part 6 edition and date, the errata version and the Part 5
+    profile edition. The errata matters most: it is what changes the case list between two runs of
+    the same edition, and a maker reading page one had no way to see which one was in force.
+    """
+
+    def _report(self, **documents) -> dict:
+        suite = _suite()
+        suite["suite"].update(documents.pop("suite", {}))
+        suite.update(documents.pop("run", {}))
+        return _build(suite)
+
+    def test_the_line_names_all_four_documents(self) -> None:
+        line = self._report()["S1"]["documents_tested_against"]
+        self.assertIn("protocol 2.1", line)
+        self.assertIn("Part 6: OCPP 2.1 Part 6, Edition 2", line)
+        self.assertIn("errata:", line)
+        self.assertIn("Part 5 profiles:", line)
+
+    def test_an_unknown_keeps_its_reason_in_the_line(self) -> None:
+        line = self._report()["S1"]["documents_tested_against"]
+        self.assertIn("errata: unknown (the run did not record an errata version)", line)
+
+    def test_the_erratum_is_named_when_the_run_recorded_one(self) -> None:
+        suite = _suite()
+        suite["run"]["part6_errata"] = "2026-11"
+        line = _build(suite)["S1"]["documents_tested_against"]
+        self.assertIn("errata: 2026-11", line)
+        self.assertNotIn("errata: unknown", line)
+
+
+class TheOptionListSourceTest(unittest.TestCase):
+    """The appendix names the edition of Part 5 it read its ids from.
+
+    Two editions of Part 5 do not carry the same ids, and the report already names the Part 5
+    profile edition elsewhere. A reader checking an id has to know which document the row came from.
+    """
+
+    def test_the_edition_is_named_under_the_table(self) -> None:
+        for protocol, edition in (("2.0.1", "2023-06-30"), ("2.1", "2025-12-03")):
+            suite = _suite()
+            suite["suite"]["ocpp_version"] = protocol
+            text = precert.render_markdown(_build(suite))
+            section = text.split("Optional features.")[1].split("## S4")[0]
+            self.assertIn("Option list read from:", section)
+            self.assertIn(edition, section)

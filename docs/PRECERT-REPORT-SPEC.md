@@ -53,7 +53,7 @@ point of the document is that a reader can tell what was and was not measured.
 | `assertions` | object | `held`, `total` |
 | `red_by_obligation` | object | mandatory / conditional / not-in-Part-5, each with failed, errors, skipped, left_out |
 | `red_cases` | object | `named` (the first 20 case ids that did not pass), `more`, `total`. A maker reads page one and needs to know which cases are red, not only how many, and the rest are pointed at S5 |
-| `documents_tested_against` | string | Protocol, Part 6 edition and date, errata version, Part 5 profile edition |
+| `documents_tested_against` | string | Protocol, Part 6 edition and date, errata version, Part 5 profile edition, each on one line; an unknown keeps its reason in the line |
 | `not_a_certificate` | string, fixed text | One paragraph, in the same words in JSON, Markdown and HTML, stating: no OCA laboratory ran this, no OCA signature, no certificate follows, the certificate is issued by OCA from a laboratory Test Report. |
 | `why_not_certifiable` | list of strings | The S9 gap list, repeated here as one line each, so a reader who reads only page 1 still sees them |
 
