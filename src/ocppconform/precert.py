@@ -555,6 +555,7 @@ def _not_tested(suite: dict) -> dict:
     classes: dict[str, list[dict]] = {
         "physical_action_unavailable": [],
         "device_prerequisite_not_met": [],
+        "premise_unchecked": [],
         "edition_debt": [],
         "excluded_by_pics": [],
         "timeout": [],
@@ -600,6 +601,10 @@ def _not_tested(suite: dict) -> dict:
         case_id = case.get("id")
         if case_id in not_run:
             bucket = "excluded_by_pics"
+        elif reason.startswith("premise could not be checked"):
+            # The question the case's prerequisite rests on was refused, so nothing about the
+            # device was measured. It is our run that failed, not the station.
+            bucket = "premise_unchecked"
         elif reason.startswith("device prerequisite not met"):
             # The table is written for a station this one is not. That is a fact about the device
             # and belongs in the report as one, not as a harness error and not as a pass.
@@ -1048,6 +1053,12 @@ def render_markdown(report: dict) -> str:
                 "These cases measured nothing because an instrument of the suite failed, not "
                 "because the device did anything. Nothing here is a finding about the device; the "
                 "run has to be repeated after the instrument is fixed."
+            )
+        if name == "premise_unchecked":
+            add(
+                "These cases asked the device for the capability their table is written for and the "
+                "device refused the question, so nothing about the device was measured. The run has "
+                "to be repeated; this is not a finding about the device."
             )
         if name == "device_prerequisite_not_met":
             add(

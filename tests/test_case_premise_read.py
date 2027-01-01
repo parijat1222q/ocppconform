@@ -1,17 +1,20 @@
 """A case must read the premise its table declares.
 
-`docs/CASE-PREMISE-SWEEP.md` says a test fails when a case declares a device premise without
-reading it. There was no such test, and two N-block cases declared "the station implements
-device model monitoring" without reading it: `TC_N_38_CS` through the shared 2.0.1 body, and
-`TC_N_17_CS` in its own 2.1-only body. A station with no monitoring was judged on requirements
-that do not reach it, which is a false pass with a report behind it.
+`docs/CASE-PREMISE-SWEEP.md` says a case that declares a device premise must read it, and a
+station that does not implement the feature is a station the table does not reach: the case
+skips with the device's own answer instead of judging it. Four families declare such a premise
+and, before this sweep, every one of them judged a station it was not written for.
 
 The check is a run, not a source scan. A source scan here is easy to fool - the 2.1 cases are
 thin wrappers over the 2.0.1 bodies, and `inspect.getsource` on a decorated case returns its
-decorator block - so this runs every case that declares the premise against a station whose
-device model has no `MonitoringCtrlr` at all and requires each one to skip with the
-device-prerequisite marker, then runs the same cases against the reference station and
-requires none of them to skip. A case added tomorrow without the read fails here.
+decorator block - so this runs every case that declares a premise against a station that does
+not have the capability and requires each one to skip with the device-prerequisite marker, then
+runs the same cases against the reference station and requires none of them to skip. A case
+added tomorrow without the read fails here.
+
+The last class covers the other way a premise goes unread: the station *refuses* the question.
+A CALLERROR is not an answer about the feature, and reporting it as "the device does not support
+this" would turn a problem in the run into a fact about the device and hide it behind a skip.
 """
 
 from __future__ import annotations
@@ -21,31 +24,53 @@ import unittest
 
 from ocppconform import runner
 from ocppconform import runner21
+from ocppconform.cases import _common as common
 from ocppconform.cases import all_cases
 from ocppconform.cases21 import all_cases21
+from ocppconform.case import CaseSkipped
 
-PREMISE = "the station implements device model monitoring"
 MARKER = "device prerequisite not met"
+UNCHECKED = "premise could not be checked"
+
+#: (label, premise the cases declare, component to remove, variable to set false instead)
+FAMILIES = (
+    ("monitoring", "the station implements device model monitoring", "MonitoringCtrlr", None),
+    (
+        "reservation-available",
+        "the station implements ReservationCtrlr with ReservationAvailable true",
+        "ReservationCtrlr",
+        None,
+    ),
+    (
+        "reservation-non-evse-specific",
+        "ReservationNonEvseSpecific is true",
+        None,
+        ("ReservationCtrlr", "NonEvseSpecific"),
+    ),
+    (
+        "local-authorization-list",
+        "the station implements the Local Authorization List",
+        "LocalAuthListCtrlr",
+        None,
+    ),
+)
 
 
-def _without_monitoring(base):
-    """A station of the same class, with every MonitoringCtrlr variable removed."""
+def _station(base, component, variable):
+    """A station of the same class, without the capability the family is written for."""
 
-    class NoMonitoringStation(base):
+    class WithoutCapability(base):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            for key in [key for key in self.device_model._entries if key.component.name == "MonitoringCtrlr"]:
-                del self.device_model._entries[key]
+            if component:
+                for key in [
+                    key for key in self.device_model._entries if key.component.name == component
+                ]:
+                    del self.device_model._entries[key]
+            if variable:
+                self.device_model.set_value(variable[0], variable[1], "false")
 
-    return NoMonitoringStation
-
-
-class _Without201(runner.SuiteRunner):
-    cp_class = _without_monitoring(runner.SuiteRunner.cp_class)
-
-
-class _Without21(runner21.SuiteRunner21):
-    cp_class = _without_monitoring(runner21.SuiteRunner21.cp_class)
+    return WithoutCapability
 
 
 def _run(runner_class, cases):
@@ -55,45 +80,97 @@ def _run(runner_class, cases):
     return asyncio.run(main())
 
 
-def _declaring(registry):
-    return [case for case in registry if case.preconditions.strip() == PREMISE]
+def _declaring(registry, premise):
+    return [case for case in registry if case.preconditions.strip() == premise]
 
 
 class TheDeclaredPremiseIsReadTest(unittest.TestCase):
-    def test_every_case_declaring_the_premise_skips_on_a_station_without_it(self) -> None:
-        for protocol, cases, runner_class in (
-            ("2.0.1", _declaring(all_cases()), _Without201),
-            ("2.1", _declaring(all_cases21()), _Without21),
-        ):
-            self.assertTrue(cases, f"no {protocol} case declares the premise any more")
-            result = _run(runner_class, cases)
-            for case in result.cases:
-                with self.subTest(protocol=protocol, case=case.case.id):
-                    self.assertEqual(
-                        "skip",
-                        case.status,
-                        f"{protocol} {case.case.id} judged a station that does not implement device "
-                        f"model monitoring: {case.status} {case.error or ''}",
-                    )
-                    self.assertIn(MARKER, case.error or "", "the skip does not carry the premise marker")
-                    self.assertIn(
-                        "MonitoringCtrlr", case.error or "", "the skip does not name the variable"
-                    )
+    def test_every_case_declaring_a_premise_skips_on_a_station_without_it(self) -> None:
+        for label, premise, component, variable in FAMILIES:
+            for protocol, registry, base in (
+                ("2.0.1", all_cases(), runner.SuiteRunner),
+                ("2.1", all_cases21(), runner21.SuiteRunner21),
+            ):
+                cases = _declaring(registry, premise)
+                if not cases:
+                    # The 2.1 tree carries no tariff and no smart-charging feature families; a
+                    # family that exists in neither tree is caught by the reference test below.
+                    continue
+                runner_class = type(f"Without_{label}", (base,), {"cp_class": _station(base.cp_class, component, variable)})
+                result = _run(runner_class, cases)
+                for case in result.cases:
+                    with self.subTest(family=label, protocol=protocol, case=case.case.id):
+                        self.assertEqual(
+                            "skip",
+                            case.status,
+                            f"{protocol} {case.case.id} judged a station that does not have the "
+                            f"capability its table declares: {case.status} {case.error or ''}",
+                        )
+                        self.assertIn(MARKER, case.error or "", "the skip does not carry the premise marker")
 
-    def test_every_case_declaring_the_premise_still_judges_a_station_with_it(self) -> None:
-        for protocol, cases, runner_class in (
-            ("2.0.1", _declaring(all_cases()), runner.SuiteRunner),
-            ("2.1", _declaring(all_cases21()), runner21.SuiteRunner21),
-        ):
-            result = _run(runner_class, cases)
-            for case in result.cases:
-                with self.subTest(protocol=protocol, case=case.case.id):
-                    self.assertNotEqual(
-                        "skip",
-                        case.status,
-                        "the premise guard turned a case on a station that has the capability into a "
-                        f"skip: {case.error or ''}",
-                    )
+    def test_every_case_declaring_a_premise_still_judges_a_station_with_it(self) -> None:
+        for label, premise, _component, _variable in FAMILIES:
+            for protocol, registry, runner_class in (
+                ("2.0.1", all_cases(), runner.SuiteRunner),
+                ("2.1", all_cases21(), runner21.SuiteRunner21),
+            ):
+                cases = _declaring(registry, premise)
+                self.assertTrue(
+                    cases, f"no {protocol} case declares the {label} premise any more"
+                )
+                result = _run(runner_class, cases)
+                for case in result.cases:
+                    with self.subTest(family=label, protocol=protocol, case=case.case.id):
+                        self.assertNotEqual(
+                            "skip",
+                            case.status,
+                            "the premise guard turned a case on a station that has the capability "
+                            f"into a skip: {case.error or ''}",
+                        )
+
+
+class _RefusingStation:
+    """A context whose station refuses GetVariables, the way an unregistered one does."""
+
+    def __init__(self, *, refusals=99):
+        self.sent = 0
+        self.refusals = refusals
+        self.cp = type("CP", (), {"registration_status": "Accepted"})()
+
+    async def send(self, action, payload, *, timeout=5.0):
+        self.sent += 1
+        if self.sent > self.refusals:
+            return {
+                "getVariableResult": [
+                    {"attributeStatus": "Accepted", "attributeValue": "true"}
+                ]
+            }
+        return {"__error__": "SecurityError", "__description__": "Charging station is not registered"}
+
+    async def wait_until(self, done, timeout=5.0, interval=0.05):
+        return done()
+
+
+class APremiseThatCannotBeReadTest(unittest.TestCase):
+    def test_a_refused_question_is_not_reported_as_a_missing_capability(self) -> None:
+        ctx = _RefusingStation()
+        with self.assertRaises(CaseSkipped) as caught:
+            asyncio.run(
+                common.require_capability(
+                    ctx, "ReservationCtrlr", "Available", marker=common.DEVICE_PREREQUISITE
+                )
+            )
+        reason = str(caught.exception)
+        self.assertIn(UNCHECKED, reason)
+        self.assertNotIn(MARKER, reason, "a refused question was reported as a missing capability")
+        self.assertIn("SecurityError", reason)
+        self.assertEqual(2, ctx.sent, "the read was not retried once before giving up")
+
+    def test_a_retry_that_is_answered_reads_the_capability(self) -> None:
+        ctx = _RefusingStation(refusals=1)
+        value = asyncio.run(common.require_capability(ctx, "ReservationCtrlr", "Available"))
+        self.assertEqual("true", value)
+        self.assertEqual(2, ctx.sent, "the refused read was not retried")
 
 
 if __name__ == "__main__":

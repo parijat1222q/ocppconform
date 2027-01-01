@@ -974,6 +974,40 @@ def _same_value(current: object, wanted: str) -> bool:
     return str(current).strip().lower() == str(wanted).strip().lower()
 
 
+async def _ask_variable(
+    ctx: CaseContext, component: str, variable: str, instance: str | None
+) -> tuple[dict, str]:
+    """Ask the station one variable and return its result entry and the name it is known by.
+
+    A station answers GetVariables with a result - UnknownComponent and UnknownVariable are
+    answers, and Part 2 makes UnknownComponent the answer for a component the station does not
+    implement. A CALLERROR is therefore not an answer about the feature: it says the question was
+    refused, and reading a refusal as "no such feature" turns a run-state problem into a fact
+    about the device and hides it behind a skip. The read is retried once while the station comes
+    back to registered, and if it is still refused the case says the premise could not be checked
+    rather than claiming the device lacks the feature.
+    """
+    entry: dict = {"component": {"name": component}, "variable": {"name": variable}}
+    if instance:
+        entry["variable"]["instance"] = instance
+    entry["attributeType"] = "Actual"
+    name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
+    response = await ctx.send("GetVariables", {"getVariableData": [entry]})
+    if "__error__" in response:
+        await ctx.wait_until(
+            lambda: ctx.cp.registration_status == "Accepted", timeout=BOOT_ANSWER_BUDGET
+        )
+        response = await ctx.send("GetVariables", {"getVariableData": [entry]})
+    if "__error__" in response:
+        raise CaseSkipped(
+            f"{PREMISE_UNCHECKED}: GetVariables for {name} answered CALLERROR "
+            f"{response.get('__error__')}: {response.get('__description__')}, so the premise this "
+            "case is written for could not be read on this run"
+        )
+    results = response.get("getVariableResult") or []
+    return (results[0] if results else {}), name
+
+
 async def require_capability(
     ctx: CaseContext,
     component: str,
@@ -989,16 +1023,9 @@ async def require_capability(
     answer is what the skip carries, so a reader can tell "does not support dynamic profiles" from
     "supports it and got it wrong".
     """
-    entry: dict = {"component": {"name": component}, "variable": {"name": variable}}
-    if instance:
-        entry["variable"]["instance"] = instance
-    entry["attributeType"] = "Actual"
-    response = await ctx.send("GetVariables", {"getVariableData": [entry]})
-    results = response.get("getVariableResult") or []
-    result = results[0] if results else {}
+    result, name = await _ask_variable(ctx, component, variable, instance)
     value = result.get("attributeValue")
     status = result.get("attributeStatus")
-    name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
     if status != "Accepted" or str(value).strip().lower() in ("", "false", "none", "null"):
         reason = f"the station does not support {name}: attributeStatus={status}, value={value!r}"
         if marker:
@@ -1013,6 +1040,11 @@ async def require_capability(
 #: about the device, not a suite defect and not a missing rig, and the report has to say which.
 DEVICE_PREREQUISITE = "device prerequisite not met"
 
+#: Prefix a skip carries when the premise could not be read at all: the station refused the
+#: question instead of answering it. That is a fact about the run, never about the device, and the
+#: report keeps it apart from a device that does not implement the feature.
+PREMISE_UNCHECKED = "premise could not be checked"
+
 
 async def require_absent_capability(
     ctx: CaseContext, component: str, variable: str, instance: str | None = None
@@ -1025,16 +1057,9 @@ async def require_absent_capability(
     a station that supports smart charging is a station the case does not reach, and running it
     there would report a pass about a scenario the station was never in.
     """
-    entry: dict = {"component": {"name": component}, "variable": {"name": variable}}
-    if instance:
-        entry["variable"]["instance"] = instance
-    entry["attributeType"] = "Actual"
-    response = await ctx.send("GetVariables", {"getVariableData": [entry]})
-    results = response.get("getVariableResult") or []
-    result = results[0] if results else {}
+    result, name = await _ask_variable(ctx, component, variable, instance)
     value = result.get("attributeValue")
     status = result.get("attributeStatus")
-    name = f"{component}.{variable}" + (f"[{instance}]" if instance else "")
     if status == "Accepted" and str(value).strip().lower() in ("true", "1", "yes"):
         raise CaseSkipped(
             f"{DEVICE_PREREQUISITE}: the station supports {name} (attributeStatus={status}, "
