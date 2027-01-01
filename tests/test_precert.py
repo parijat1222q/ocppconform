@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -1077,3 +1078,161 @@ class The201OptionListTest(unittest.TestCase):
         options = self._report("3.0")["S3"]["options"]
         self.assertEqual([], options["rows"])
         self.assertIn("this run tested 3.0", options["empty"])
+
+
+class TheSpecAndTheReportAgreeTest(unittest.TestCase):
+    """The spec and the report drift apart, and nothing caught it.
+
+    Three times tonight the document promised something the code did not do - S10's command line, S7's
+    field names, S5's sentence about a declaration. Each was found by reading, not by a gate. This is
+    the gate: the sections the spec names are the sections the report carries, in JSON and in the
+    Markdown, and every field name the spec's tables give for a section exists in that section's JSON.
+    """
+
+    SPEC = Path(__file__).resolve().parents[1] / "docs" / "PRECERT-REPORT-SPEC.md"
+
+    def _spec_sections(self) -> dict:
+        sections: dict[str, list[str]] = {}
+        current = None
+        for line in self.SPEC.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^## (S\d+)[.\s]", line)
+            if match:
+                current = match.group(1)
+                sections[current] = []
+                continue
+            if line.startswith("## "):
+                current = None
+                continue
+            if current:
+                sections[current].append(line)
+        return sections
+
+    def _spec_fields(self, lines: list[str]) -> set[str]:
+        """The field names the section's tables name: the first cell of a table row, in backticks."""
+        found = set()
+        for line in lines:
+            match = re.match(r"^\|\s*`([a-z][a-z0-9_]*)`", line.strip())
+            if match:
+                found.add(match.group(1))
+        return found
+
+    def _json_keys(self, node, acc: set[str] | None = None) -> set[str]:
+        acc = set() if acc is None else acc
+        if isinstance(node, dict):
+            for key, value in node.items():
+                acc.add(key)
+                self._json_keys(value, acc)
+        elif isinstance(node, list):
+            for value in node:
+                self._json_keys(value, acc)
+        return acc
+
+    def test_the_spec_names_the_sections_the_report_carries(self) -> None:
+        spec = set(self._spec_sections())
+        self.assertEqual({f"S{n}" for n in range(1, 11)}, spec, "the spec's own section list")
+        report = self._full_report()
+        carried = {key for key in report if re.fullmatch(r"S\d+", key)}
+        self.assertEqual(spec, carried, "spec sections against the report's JSON sections")
+        headings = set(re.findall(r"^## (S\d+)\.", precert.render_markdown(report), re.M))
+        self.assertEqual(spec, headings, "spec sections against the report's Markdown headings")
+
+    def _full_report(self) -> dict:
+        """A report with every section's rows filled: a failed check, a fault matrix, measurements.
+
+        A minimal run leaves S5, S7 and S8 empty, and an empty section cannot show whether the field
+        the spec names is carried - the gate would then pass on nothing.
+        """
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "failed": 1, "checks": 4, "checks_failed": 1})
+        suite["cases"][0].update(
+            {
+                "status": "fail",
+                "failed_checks": 1,
+                "failures": [
+                    {
+                        "check": "the station answers BootNotification",
+                        "detail": "no answer within 30 s",
+                        "expected": "a BootNotificationResponse",
+                        "observed": "nothing",
+                        "last_cp_message": "BootNotificationRequest",
+                        "requirement_id": "B01.FR.01",
+                        "requirement_text": "the station shall answer",
+                        "part6": "Part 6 Ed 4 TC_A_01_CS",
+                    }
+                ],
+            }
+        )
+        suite["performance"] = {
+            "parameters": [
+                {"name": "Boot time", "definition": "d", "samples": 3, "median_ms": 1.0,
+                 "p95_ms": 2.0, "max_ms": 3.0}
+            ],
+            "caveat": "c",
+            "measured_on": "this machine",
+        }
+        suite["run"]["tool_commit"] = "a" * 40
+        directory = Path(tempfile.mkdtemp())
+        (directory / "suite.json").write_text(json.dumps(suite), encoding="utf-8")
+        matrix = directory / "fault-matrix.json"
+        matrix.write_text(
+            json.dumps(
+                {
+                    "commit": "a" * 40,
+                    "run_id": "7",
+                    "faults": [
+                        {"fault": "status_before_boot", "case": "TC_A_01_CS",
+                         "check": "the first message is a BootNotificationRequest", "caught": False,
+                         "miss_kind": "undetected: the case passed"}
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        return precert.build(directory, fault_matrix=matrix)
+
+    def test_every_field_the_spec_names_exists_in_that_sections_json(self) -> None:
+        report = self._full_report()
+        missing = {}
+        for section, lines in self._spec_sections().items():
+            keys = self._json_keys(report.get(section) or {})
+            absent = sorted(field for field in self._spec_fields(lines) if field not in keys)
+            if absent:
+                missing[section] = absent
+        self.assertEqual({}, missing, "fields the spec names that the report's section does not carry")
+
+
+class TheRedCasesOnPageOneTest(unittest.TestCase):
+    """S1 names the cases that did not pass, so a maker does not page through 580 rows to find them."""
+
+    def _report(self, *statuses: str) -> dict:
+        suite = _suite()
+        suite["cases"] = [
+            {"id": f"TC_A_{index:02d}_CS", "block": "A", "title": "t", "status": status,
+             "checks": 1, "failed_checks": 0, "duration_s": 0.1, "part5": "M", "part6": "", "notes": ""}
+            for index, status in enumerate(statuses, start=1)
+        ]
+        suite["summary"].update(
+            {"total": len(statuses), "ran": len(statuses), "passed": statuses.count("pass"),
+             "failed": statuses.count("fail"), "errors": 0, "skipped": 0}
+        )
+        return _build(suite)
+
+    def test_a_failed_case_is_named_on_page_one(self) -> None:
+        report = self._report("pass", "fail", "pass")
+        self.assertEqual(["TC_A_02_CS"], report["S1"]["red_cases"]["named"])
+        text = precert.render_markdown(report)
+        page_one = text.split("## S2")[0]
+        self.assertIn("**Which cases:** TC_A_02_CS.", page_one)
+
+    def test_a_green_run_names_nothing_and_prints_no_line(self) -> None:
+        report = self._report("pass", "pass")
+        self.assertEqual(0, report["S1"]["red_cases"]["total"])
+        self.assertNotIn("**Which cases:**", precert.render_markdown(report))
+
+    def test_the_list_is_capped_and_says_how_many_more(self) -> None:
+        report = self._report(*(["fail"] * 25))
+        red = report["S1"]["red_cases"]
+        self.assertEqual(20, len(red["named"]))
+        self.assertEqual(5, red["more"])
+        self.assertEqual(25, red["total"])
+        self.assertIn("and 5 more", precert.render_markdown(report).split("## S2")[0])

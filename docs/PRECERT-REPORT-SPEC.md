@@ -52,6 +52,7 @@ point of the document is that a reader can tell what was and was not measured.
 | `counts` | object | `total`, `run`, `passed`, `failed`, `errors`, `skipped` |
 | `assertions` | object | `held`, `total` |
 | `red_by_obligation` | object | mandatory / conditional / not-in-Part-5, each with failed, errors, skipped, left_out |
+| `red_cases` | object | `named` (the first 20 case ids that did not pass), `more`, `total`. A maker reads page one and needs to know which cases are red, not only how many, and the rest are pointed at S5 |
 | `documents_tested_against` | string | Protocol, Part 6 edition and date, errata version, Part 5 profile edition |
 | `not_a_certificate` | string, fixed text | One paragraph, in the same words in JSON, Markdown and HTML, stating: no OCA laboratory ran this, no OCA signature, no certificate follows, the certificate is issued by OCA from a laboratory Test Report. |
 | `why_not_certifiable` | list of strings | The S9 gap list, repeated here as one line each, so a reader who reads only page 1 still sees them |
@@ -259,10 +260,10 @@ fault, and the matrix runs each one and requires the owning case to go red on th
 | Field | Source today |
 | --- | --- |
 | `fault`, `description` | `fault-matrix.json` |
-| `expected_case`, `expected_check` | `FaultSpec.expected_case`, `.expected_check` |
-| `caught` | yes/no |
-| `run_ref` | the case's frames in the matrix run |
-| summary | "N of N faults were caught by the case that owns them" |
+| `case`, `check` | the matrix's own fields; `expected_case` and `expected_check` are accepted too, because both spellings exist in matrices written before the fields were named, and a table that reads only one printed None in both columns |
+| `caught`, `miss_kind` | yes/no, and the matrix's own reason when a fault was missed |
+| `provenance` | the matrix's `commit` and `run_id`, beside the file's own `file.name`, `file.sha256` and `file.bytes`; a matrix from another commit is refused and not counted |
+| `summary` | "N of N faults were caught by the case that owns them", or the refusal when there is no matrix to count |
 
 Today this is a separate artifact (`fault-matrix.json`, `.md`, `.html`). It belongs in the same
 report as an appendix with its own manifest block, because the reader of a green report needs to

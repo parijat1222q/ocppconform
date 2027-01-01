@@ -247,6 +247,21 @@ def _continuity(suite: dict) -> list[dict]:
     ]
 
 
+def _red_cases(suite: dict, cap: int = 20) -> dict:
+    """The cases that did not pass, named on page one.
+
+    A maker reads S1 first, and a count tells them how many are red but not which. The names belong
+    there, capped, with the rest pointed at S5: a report that makes a reader page through 580 case
+    rows to find out what failed has not told them anything yet.
+    """
+    red = [
+        str(case.get("id"))
+        for case in suite.get("cases") or []
+        if case.get("status") in ("fail", "error", "station_lost", "instrument_failed")
+    ]
+    return {"named": red[:cap], "more": max(0, len(red) - cap), "total": len(red)}
+
+
 def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | None = None) -> tuple[str, str]:
     states = {gate["state"] for gate in gates}
     if counts["total"] == 0 or (counts["run"] == 0 and counts["skipped"] == counts["total"]):
@@ -1427,6 +1442,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
                 "total": summary.get("checks", 0) or 0,
             },
             "red_by_obligation": suite.get("by_obligation") or {},
+            "red_cases": _red_cases(suite),
             "documents_tested_against": manifest["documents"]["part6_document"],
             "not_a_certificate": NOT_A_CERTIFICATE,
             "mode": mode,
@@ -1491,6 +1507,13 @@ def render_markdown(report: dict) -> str:
     for gate in s1["continuity_gates"]:
         add(f"| {gate['gate']} | {gate['state'].upper()} | {gate['detail']} |")
     add("")
+    red = s1.get("red_cases") or {}
+    if red.get("total"):
+        listed = ", ".join(red["named"])
+        if red["more"]:
+            listed += f", and {red['more']} more"
+        add(f"**Which cases:** {listed}. Every one is in S5 with its check, requirement and citation.")
+        add("")
     add("**Red by obligation**")
     add("")
     obligations = s1["red_by_obligation"]
