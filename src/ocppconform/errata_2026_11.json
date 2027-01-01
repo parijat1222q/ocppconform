@@ -1,0 +1,16 @@
+{
+ "printing": "OCPP 2.1 Edition 2 Errata 2026-11 (169 pages)",
+ "source": "https://openchargealliance.org/downloads/",
+ "note": "Corrections the errata makes to the printed 2.1 Part 6 rows. part6_anchors.json stays a faithful locator for what the document printed; this file is applied on top of it, and every entry names the errata section and page it comes from. An entry here without a section and page is a bug: the correction has to be traceable to the errata, not to our convenience.",
+ "cases": {
+  "TC_C_124_CS": {
+   "section": "6.2.22",
+   "page": 214,
+   "requirements": [
+    "E16.FR.03",
+    "C24.FR.04"
+   ],
+   "note": "the requirement reference was corrected from C24.FR.03 to E16.FR.03, and C24.FR.03 was removed from the case; C24.FR.04 stands"
+  }
+ }
+}

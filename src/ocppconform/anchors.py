@@ -28,6 +28,42 @@ from pathlib import Path
 
 PATH = Path(__file__).with_name("part6_anchors.json")
 
+#: The errata corrections, applied on top of the printed rows.
+ERRATA_PATH = Path(__file__).with_name("errata_2026_11.json")
+
+
+@lru_cache(maxsize=1)
+def errata_table() -> dict:
+    """The errata corrections, by protocol, then case id.
+
+    ``part6_anchors.json`` records what the printed document says. Where an errata moved a
+    row, the printed value is what a reader of that printing would find, so it stays; the
+    correction lives here with the section and page it comes from, and the 2.1 rows are
+    read through it. A correction with no page is not a correction we can defend.
+    """
+    try:
+        loaded = json.loads(ERRATA_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    return {str(loaded.get("protocol", "2.1")): loaded}
+
+
+def errata_for(protocol: str, case_id: str) -> dict | None:
+    """This case's errata correction for this protocol, or None."""
+    table = errata_table().get(str(protocol))
+    if not table:
+        return None
+    entry = (table.get("cases") or {}).get(case_id)
+    if not entry:
+        return None
+    if not entry.get("page") or not entry.get("section"):
+        raise ValueError(
+            f"errata correction for {case_id} names no section and page, so it cannot be "
+            f"traced to the errata printing"
+        )
+    return entry
+
+
 #: The edition each protocol's runs are tested against by default.
 DEFAULT_EDITION = {"2.0.1": 4, "2.1": 2}
 
@@ -121,6 +157,9 @@ def requirements(protocol: str, edition: int | None, case_id: str) -> list[str] 
     row = entry(protocol, edition, case_id)
     if row is None:
         return None
+    correction = errata_for(protocol, case_id)
+    if correction is not None and correction.get("requirements") is not None:
+        return list(correction["requirements"])
     return list(row.get("requirements") or [])
 
 

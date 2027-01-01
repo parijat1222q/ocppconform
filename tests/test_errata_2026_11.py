@@ -51,6 +51,18 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
         self.assertIn("E16.FR.03", case.requirements)
         self.assertIn("C24.FR.04", case.requirements)
 
+    def test_the_corrected_row_is_what_the_2_1_metadata_agrees_with(self) -> None:
+        """The printed row still says C24.FR.03; the errata overlay is what reconciles them."""
+        from ocppconform import anchors
+
+        case = case_by_id("TC_C_124_CS")
+        self.assertIsNone(anchors.requirement_disagreement("2.1", 2, case.id, case.requirements))
+        printed = anchors.entry("2.1", 2, case.id)
+        self.assertIn("C24.FR.03", printed.get("requirements") or [])
+        correction = anchors.errata_for("2.1", case.id)
+        self.assertEqual(214, correction.get("page"))
+        self.assertEqual("6.2.22", correction.get("section"))
+
 
 if __name__ == "__main__":
     unittest.main()
