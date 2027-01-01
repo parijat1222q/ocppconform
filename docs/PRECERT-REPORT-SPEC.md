@@ -270,8 +270,8 @@ the count and spread, never a single number:
 | --- | --- |
 | `parameter` | `performance.parameters[].name` |
 | `samples`, `median_ms`, `p95_ms`, `max_ms` | `performance.parameters[]` |
-| `declared_in_pics` | new, from the PICS performance sheet |
-| `measured_vs_declared` | new |
+| `declared_in_pics` | the workbook's performance sheet, read through the same reader as the run's PICS import; a JSON file is accepted as a fixture and the report says it is one |
+| `measured_vs_declared` | the measured maximum against the declared value, or the reason they cannot be compared; a parameter the PICS declares and the run never measured is listed as such |
 
 Three sentences belong beside the table, and the report must carry them in the same words in
 every format: a laboratory fixes the network and reports what the station does under those
@@ -387,7 +387,7 @@ open a specification at.
 | S5 defects | `failures[]` with check, detail, last CP message; `manufacturer.py` builds requirement/observed/expected/advice | parseable requirement id; quoted requirement text with page; case page per edition; defect ids; severity rule; first-seen from baseline |
 | S6 not tested | skips with reasons; `not_run` from the declaration | the six-class taxonomy and the "N of M not measured" line |
 | S7 fault matrix | complete today (`fault-matrix.json/.md/.html`) | fold it into the same report with its own manifest |
-| S8 performance | six parameters measured from frames | declared-in-PICS values and the comparison; the connection statement |
+| S8 performance | six parameters measured from frames; declared values read from the PICS workbook's performance sheet (or a fixture, which the report names as one) with the comparison and the not-measured list | the connection statement |
 | S9 lab-only | cannot be produced, by design | nothing; this section is the deliverable |
 | S10 reproduction | commands and the Ed25519 signed record exist | artifact hash list assembled in one place |
 

@@ -1028,7 +1028,10 @@ def _precert_exit(report) -> int:
 async def _cmd_precert(args: argparse.Namespace) -> int:
     """The pre-certification readiness report: ten sections, a verdict no better than the evidence."""
     report = precert_mod.build(
-        args.run, fault_matrix=args.fault_matrix, baseline=getattr(args, "baseline", None)
+        args.run,
+        fault_matrix=args.fault_matrix,
+        baseline=getattr(args, "baseline", None),
+        pics=getattr(args, "pics", None),
     )
     paths = precert_mod.write(report, args.out)
     if getattr(args, "update_baseline", None):
@@ -1817,6 +1820,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     precert_parser.add_argument("--fault-matrix", default=None, metavar="PATH",
                                 help="the fault-matrix.json from a matrix dispatch, to fill S7")
+    precert_parser.add_argument(
+        "--pics", default=None, metavar="PATH",
+        help="the PICS workbook (.xlsx) whose performance sheet S8 compares against; a JSON file is "
+             "read as a fixture and the report says it is one",
+    )
 
     verify_parser = sub.add_parser(
         "verify", help="check a signed run record: that the report is the one the run wrote, unedited"

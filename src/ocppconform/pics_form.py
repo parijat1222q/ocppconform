@@ -164,6 +164,66 @@ def declaration(sheets: dict[str, list[list[str]]]) -> dict[str, object]:
     return table
 
 
+def performance(sheets: dict[str, list[list[str]]]) -> dict[str, object]:
+    """The declared performance values from the form's performance sheet.
+
+    The form asks the vendor for a value per performance parameter, and the report has to put that
+    value beside what the run measured. The sheet's name and its column labels are the only things
+    this can key on, so a sheet that is missing, or present with labels this does not recognise,
+    says so instead of returning an empty reading that looks like a vendor who declared nothing.
+    """
+    candidates = [name for name in sheets if "performance" in str(name).strip().lower()]
+    if not candidates:
+        return {
+            "found": False,
+            "sheet": None,
+            "declared": {},
+            "why_not": (
+                "the workbook has no sheet whose name contains 'performance', so it declares no "
+                "performance value to compare against"
+            ),
+        }
+    sheet = candidates[0]
+    rows = sheets[sheet]
+    columns = _find_columns(
+        rows,
+        {
+            "name": ["parameter", "name"],
+            "value": ["declared", "value", "target", "limit", "required"],
+        },
+    )
+    if not columns:
+        return {
+            "found": False,
+            "sheet": sheet,
+            "declared": {},
+            "why_not": (
+                f"the workbook's '{sheet}' sheet has no row that names a parameter column and a "
+                "declared-value column, so no declared value could be read from it"
+            ),
+        }
+    declared: dict[str, str] = {}
+    for row in rows:
+        name = _cell(row, columns["name"])
+        value = _cell(row, columns["value"])
+        if not name or not value:
+            continue
+        if name.strip().lower() in ("parameter", "name"):
+            continue
+        declared[name] = value
+    if not declared:
+        return {
+            "found": False,
+            "sheet": sheet,
+            "declared": {},
+            "why_not": (
+                f"the workbook's '{sheet}' sheet has the columns but no filled-in row, so it "
+                "declares no performance value"
+            ),
+        }
+    return {"found": True, "sheet": sheet, "declared": declared, "why_not": None}
+
+
 def _cell(row: list[str], index: int) -> str:
     return str(row[index]).strip() if index < len(row) else ""
 

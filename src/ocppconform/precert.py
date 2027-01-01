@@ -20,6 +20,7 @@ import datetime as _dt
 import shlex
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from . import anchors
@@ -42,6 +43,28 @@ PERFORMANCE_SENTENCES = (
     "are not pass/fail criteria; the only acceptance criterion is that every parameter "
     "declared in the PICS is measured.",
     "Only one connection technology is measured and this report names the one that was.",
+)
+
+PERFORMANCE_DECLARED_NOTE = (
+    "A declared value is what the vendor wrote in its PICS, not a limit OCA imposes: a measurement "
+    "above a declared value is not a failed case. The one acceptance criterion the procedure states "
+    "for this section is that every parameter declared in the PICS is measured, and the table above "
+    "is where a reader can check that."
+)
+
+PERFORMANCE_FIXTURE_NOTE = (
+    "Fixture-backed: the declared values in this table were read from a test fixture, not from a "
+    "vendor's PICS workbook. They show that the comparison works and they are not any product's "
+    "declaration."
+)
+
+PERFORMANCE_NO_DECLARATION = (
+    "no PICS workbook was given to this report and the run carried none, so there is nothing "
+    "declared to compare against"
+)
+
+PERFORMANCE_NOT_MEASURED = (
+    "not measured: the PICS declares this parameter and this run recorded no sample for it"
 )
 
 LAB_GAPS = (
@@ -962,26 +985,217 @@ def _fault_matrix(run_dir: Path, given: Path | None, run_commit: str | None = No
     }
 
 
-def _performance(suite: dict) -> dict:
+def _statistic(value) -> str:
+    """A measured statistic, or the words that say the run recorded none of it.
+
+    A parameter with no sample has no median, and printing a Python None in that column put a word
+    from the tool's own language where a number belongs, in a table a buyer reads.
+    """
+    return "not measured" if value is None else str(value)
+
+
+def _parameter_key(name) -> str:
+    """Two spellings of one parameter name, reduced to what they have in common.
+
+    The run's names come from this suite's own measurement code and the PICS sheet's come from a
+    form, so 'Boot time', 'Boot Time' and 'boot-time' are one parameter. Nothing else is folded:
+    a name that differs by a word is a different parameter, and calling it the same one would put
+    a declared value beside a measurement it does not belong to.
+    """
+    return re.sub(r"[^a-z0-9]+", "", str(name).lower())
+
+
+def _declared_ms(value) -> float | None:
+    """A declared value as milliseconds, or None when it is not a quantity in time.
+
+    A PICS cell can hold '30 s', '500 ms', '30' or a word. Only the first three are comparable to a
+    measurement in milliseconds; a word is reported as declared and not compared, because turning
+    it into a number would be inventing one.
+    """
+    text = str(value).strip().lower()
+    match = re.fullmatch(r"([0-9]+(?:[.,][0-9]+)?)\s*(ms|msec|s|sec|secs|second|seconds|m|min|mins|minute|minutes)?", text)
+    if not match:
+        return None
+    number = float(match.group(1).replace(",", "."))
+    unit = match.group(2) or "ms"
+    if unit in ("s", "sec", "secs", "second", "seconds"):
+        return number * 1000.0
+    if unit in ("m", "min", "mins", "minute", "minutes"):
+        return number * 60000.0
+    return number
+
+
+def _compare(measured_ms, declared) -> str:
+    """What the measured value came to beside the declared one, and in which direction."""
+    if measured_ms is None:
+        return "no measurement to compare"
+    limit = _declared_ms(declared)
+    if limit is None:
+        return (
+            f"declared as {str(declared).strip()!r}, which is not a quantity in time, so there is "
+            "nothing to compare a millisecond value against"
+        )
+    where = "within" if float(measured_ms) <= limit else "over"
+    return f"{where}: measured max {measured_ms} ms against declared {limit:g} ms"
+
+
+def _performance_source(suite: dict, pics) -> str | None:
+    """Which file S8 reads declared values from: the one named here, or the run's own workbook.
+
+    A run that imported a PICS workbook recorded its path, so the report can compare against the
+    same file the run was scoped by. A capability declaration in TOML is not a workbook and holds
+    no performance sheet, so it is not used as one.
+    """
+    if pics:
+        return str(pics)
+    recorded = (suite.get("declaration") or {}).get("path")
+    if recorded and Path(str(recorded)).suffix.lower() in (".xlsx", ".xlsm"):
+        return str(recorded)
+    return None
+
+
+def _declared_performance(path) -> dict:
+    """The declared performance values from a PICS workbook, or from a fixture that says so.
+
+    A workbook is read through the same reader the run's own PICS import uses. A JSON file is read
+    as a fixture and the report says it is one: a fixture proves the comparison works, and it must
+    never read as a vendor's declaration.
+    """
+    block = {
+        "kind": "none",
+        "path": None,
+        "name": None,
+        "sha256": None,
+        "sheet": None,
+        "declared": {},
+        "note": None,
+    }
+    if not path:
+        block["note"] = PERFORMANCE_NO_DECLARATION
+        return block
+    target = Path(path)
+    block["path"] = str(target)
+    block["name"] = target.name
+    if not target.is_file():
+        block["note"] = f"{target} does not exist, so no declared value could be read from it"
+        return block
+    block["sha256"] = _sha256(target)
+    if target.suffix.lower() in (".xlsx", ".xlsm"):
+        from . import pics_form
+
+        try:
+            sheets = pics_form.read_workbook(target)
+        except Exception as exc:  # a workbook that will not open is a fact to report, not a crash
+            block["kind"] = "workbook"
+            block["note"] = f"{target.name} could not be read as a workbook: {exc}"
+            return block
+        read = pics_form.performance(sheets)
+        block["kind"] = "workbook"
+        block["sheet"] = read["sheet"]
+        block["declared"] = dict(read["declared"])
+        block["note"] = read["why_not"]
+        return block
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        block["note"] = (
+            f"{target.name} is neither a PICS workbook nor valid JSON, so no declared value could "
+            f"be read from it: {exc}"
+        )
+        return block
+    declared = data.get("parameters") if isinstance(data, dict) else None
+    if not isinstance(declared, dict):
+        declared = data if isinstance(data, dict) else {}
+    cleaned = {
+        str(name): str(value)
+        for name, value in declared.items()
+        if isinstance(name, str) and value is not None and str(value).strip()
+    }
+    block["kind"] = "fixture"
+    block["declared"] = cleaned
+    if not cleaned:
+        block["note"] = f"{target.name} declares no performance parameter"
+    return block
+
+
+def _performance(suite: dict, declaration: dict | None = None) -> dict:
+    """S8: what the run measured, beside what the vendor declared, and what that comparison is not."""
     block = suite.get("performance") or {}
     parameters = block.get("parameters") or []
+    source = declaration or _declared_performance(None)
+    declared = source.get("declared") or {}
+    by_key = {_parameter_key(name): (name, value) for name, value in declared.items()}
     rows = []
+    matched: set[str] = set()
+    declared_not_measured: list[str] = []
     for parameter in parameters:
-        rows.append({
-            "parameter": parameter.get("name") or parameter.get("parameter"),
-            "samples": parameter.get("samples", parameter.get("count", 0)),
-            "median_ms": parameter.get("median_ms"),
-            "p95_ms": parameter.get("p95_ms"),
-            "max_ms": parameter.get("max_ms"),
-            "declared_in_pics": "unknown: the PICS performance sheet was not read",
-            "measured_vs_declared": "unknown: nothing was declared to compare against",
-        })
+        name = parameter.get("name") or parameter.get("parameter")
+        key = _parameter_key(name)
+        entry = by_key.get(key)
+        samples = parameter.get("samples", parameter.get("count", 0)) or 0
+        if entry is not None:
+            matched.add(key)
+            declared_text = entry[1]
+            if samples:
+                comparison = _compare(parameter.get("max_ms"), entry[1])
+            else:
+                # The run has a row for this parameter and no sample in it: the declared value is
+                # still unmet, so it belongs in the list that says the run misses the criterion.
+                comparison = PERFORMANCE_NOT_MEASURED
+                declared_not_measured.append(name)
+        elif declared:
+            declared_text = "not declared in the PICS"
+            comparison = "not declared: nothing to compare against"
+        else:
+            declared_text = "unknown: no PICS performance sheet was read"
+            comparison = "unknown: nothing was declared to compare against"
+        rows.append(
+            {
+                "parameter": name,
+                "samples": samples,
+                "median_ms": parameter.get("median_ms"),
+                "p95_ms": parameter.get("p95_ms"),
+                "max_ms": parameter.get("max_ms"),
+                "declared_in_pics": declared_text,
+                "measured_vs_declared": comparison,
+            }
+        )
+    # A parameter the PICS declares and the run never measured is the one thing in this section
+    # that the procedure turns into an acceptance criterion, so it gets a row of its own instead
+    # of being dropped for having no measurement.
+    for key, (name, value) in by_key.items():
+        if key in matched:
+            continue
+        declared_not_measured.append(name)
+        rows.append(
+            {
+                "parameter": name,
+                "samples": 0,
+                "median_ms": None,
+                "p95_ms": None,
+                "max_ms": None,
+                "declared_in_pics": value,
+                "measured_vs_declared": PERFORMANCE_NOT_MEASURED,
+            }
+        )
     return {
         "rows": rows,
         "caveat": block.get("caveat", ""),
         "measured_on": block.get("measured_on", "unknown"),
         "sentences": list(PERFORMANCE_SENTENCES),
         "empty": None if rows else "the run measured no performance parameter",
+        "declared": {
+            "kind": source.get("kind", "none"),
+            "name": source.get("name"),
+            "path": source.get("path"),
+            "sha256": source.get("sha256"),
+            "sheet": source.get("sheet"),
+            "count": len(declared),
+            "note": source.get("note"),
+            "not_measured": declared_not_measured,
+            "fixture_note": PERFORMANCE_FIXTURE_NOTE if source.get("kind") == "fixture" else None,
+            "sentence": PERFORMANCE_DECLARED_NOTE,
+        },
     }
 
 
@@ -993,6 +1207,11 @@ def reproduction_command(argv) -> str:
     called Reproduction whose command cannot be run. The path is replaced by the command it stands
     for, and every argument is quoted when it needs it.
     """
+    if isinstance(argv, dict):
+        # The manifest records an unrecorded command as {"value": "unknown", "reason": ...}, and a
+        # dict in this position printed its own keys as if they were a command line.
+        reason = str(argv.get("reason") or "the run recorded no command line")
+        return f"unknown: {reason}"
     if not argv:
         return "unknown: the run recorded no command line"
     words = [str(one) for one in argv]
@@ -1025,7 +1244,7 @@ def _reproduction(run_dir: Path, manifest: dict) -> dict:
     }
 
 
-def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseline=None) -> dict:
+def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseline=None, pics=None) -> dict:
     """Build the ten-section readiness report from a finished run directory."""
     run_dir = Path(run_dir)
     suite = _load(run_dir)
@@ -1136,7 +1355,7 @@ def build(run_dir: str | Path, *, fault_matrix: str | Path | None = None, baseli
         "S7": _fault_matrix(
             run_dir, Path(fault_matrix) if fault_matrix else None, (suite.get("run") or {}).get("tool_commit")
         ),
-        "S8": _performance(suite),
+        "S8": _performance(suite, _declared_performance(_performance_source(suite, pics))),
         "S9": {"gaps": [{"item": name, "why_the_suite_cannot": reason} for name, reason in LAB_GAPS]},
         "S10": _reproduction(run_dir, manifest),
     }
@@ -1439,8 +1658,42 @@ def render_markdown(report: dict) -> str:
         add("| Parameter | Samples | Median ms | p95 ms | Max ms | Declared in PICS | Measured vs declared |")
         add("| --- | --- | --- | --- | --- | --- | --- |")
         for row in performance["rows"]:
-            add(f"| {row['parameter']} | {row['samples']} | {row['median_ms']} | {row['p95_ms']} | "
-                f"{row['max_ms']} | {row['declared_in_pics']} | {row['measured_vs_declared']} |")
+            add(f"| {row['parameter']} | {row['samples']} | {_statistic(row['median_ms'])} | "
+                f"{_statistic(row['p95_ms'])} | {_statistic(row['max_ms'])} | "
+                f"{row['declared_in_pics']} | {row['measured_vs_declared']} |")
+    add("")
+    declared = performance["declared"]
+    kind = declared["kind"]
+    if kind == "workbook":
+        add(
+            f"Declared values read from the PICS workbook `{declared['name']}`, sheet "
+            f"'{declared['sheet']}' (sha256 `{declared['sha256']}`, {declared['count']} "
+            "parameter(s))."
+        )
+    elif kind == "fixture":
+        add(
+            f"Declared values read from the fixture `{declared['name']}` (sha256 "
+            f"`{declared['sha256']}`, {declared['count']} parameter(s))."
+        )
+        add("")
+        add(declared["fixture_note"])
+    else:
+        add(f"Declared values: unknown - {declared['note'] or PERFORMANCE_NO_DECLARATION}.")
+    if declared["note"] and kind != "none":
+        add("")
+        note = str(declared["note"])
+        add(note[:1].upper() + note[1:] + ".")
+    if declared["not_measured"]:
+        add("")
+        add(
+            "Declared and not measured: "
+            + ", ".join(declared["not_measured"])
+            + ". That is the one acceptance criterion the procedure states for this section, and "
+            "this run does not meet it."
+        )
+    if kind != "none":
+        add("")
+        add(declared["sentence"])
     add("")
     add(f"Measured on: {performance['measured_on']}.")
     add("")

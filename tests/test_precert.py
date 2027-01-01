@@ -544,6 +544,16 @@ class TheReproductionSectionTest(unittest.TestCase):
     def test_a_run_with_no_recorded_command_says_so(self) -> None:
         self.assertIn("unknown", precert.reproduction_command([]))
 
+    def test_an_unrecorded_command_does_not_print_the_manifests_unknown_object(self) -> None:
+        """The manifest records a missing command as {"value": "unknown", "reason": ...}.
+
+        Passed straight through, S10 printed "value reason" where a command belongs - a reproduction
+        section whose command is the keys of the tool's own unknown marker.
+        """
+        command = precert.reproduction_command({"value": "unknown", "reason": "the run directory holds no invocation.json argv"})
+        self.assertEqual("unknown: the run directory holds no invocation.json argv", command)
+        self.assertNotIn("value", command)
+
     def test_the_artifact_list_covers_the_invocation_record(self) -> None:
         import json as _json
         import pathlib as _pathlib
@@ -728,3 +738,203 @@ class StationLostSentenceTest(unittest.TestCase):
         self.assertNotIn("1 error", report["station_lost_sentence"])
         text = precert.render_markdown(report)
         self.assertIn("stopped responding during TC_T_01_CS", text)
+
+
+def _pics_workbook(path: Path, sheets: dict[str, list[list[str]]]) -> None:
+    """A PICS workbook with the given sheets, built here: no OCA workbook is committed."""
+    import zipfile
+
+    def cell(ref: str, value: str) -> str:
+        text = str(value).replace("&", "&amp;").replace("<", "&lt;")
+        return f'<c r="{ref}" t="inlineStr"><is><t>{text}</t></is></c>'
+
+    def sheet(rows: list[list[str]]) -> str:
+        body = []
+        for row_index, row in enumerate(rows, start=1):
+            cells = "".join(
+                cell(f"{chr(ord('A') + column)}{row_index}", value)
+                for column, value in enumerate(row)
+                if value not in (None, "")
+            )
+            body.append(f'<row r="{row_index}">{cells}</row>')
+        return (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'<sheetData>{"".join(body)}</sheetData></worksheet>'
+        )
+
+    names = list(sheets)
+    workbook = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        "<sheets>"
+        + "".join(
+            f'<sheet name="{name}" sheetId="{index + 1}" r:id="rId{index + 1}"/>'
+            for index, name in enumerate(names)
+        )
+        + "</sheets></workbook>"
+    )
+    relationships = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + "".join(
+            f'<Relationship Id="rId{index + 1}" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+            f'Target="worksheets/sheet{index + 1}.xml"/>'
+            for index in range(len(names))
+        )
+        + "</Relationships>"
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("xl/workbook.xml", workbook)
+        archive.writestr("xl/_rels/workbook.xml.rels", relationships)
+        for index, name in enumerate(names, start=1):
+            archive.writestr(f"xl/worksheets/sheet{index}.xml", sheet(sheets[name]))
+
+
+class ThePerformanceComparisonTest(unittest.TestCase):
+    """S8: the measured parameters beside what the vendor declared, and what that comparison is not.
+
+    Two ways this section lies when it is built carelessly. A declared value that is not compared,
+    or compared in the wrong direction, turns a parameter that came in above its declared value
+    into a quiet "within". And a parameter the PICS declares that the run never measured is the one
+    acceptance criterion the procedure states for this section - dropping it for having no
+    measurement would hide the only failure this table can report.
+    """
+
+    def _suite_with_measurements(self, *parameters: dict) -> dict:
+        suite = _suite()
+        suite["performance"] = {
+            "parameters": list(parameters),
+            "caveat": "measured on this machine",
+            "measured_on": "the machine that ran the suite",
+        }
+        return suite
+
+    def _measured(self, name: str, max_ms: float, samples: int = 12) -> dict:
+        if not samples:
+            return {"name": name, "definition": "measured from this run's frames", "samples": 0,
+                    "median_ms": None, "p95_ms": None, "max_ms": None}
+        return {
+            "name": name,
+            "definition": "measured from this run's frames",
+            "samples": samples,
+            "median_ms": max_ms / 2,
+            "p95_ms": max_ms * 0.9,
+            "max_ms": max_ms,
+        }
+
+    def _build(self, suite: dict, pics=None):
+        import tempfile as _tempfile
+
+        directory = Path(_tempfile.mkdtemp())
+        (directory / "suite.json").write_text(json.dumps(suite), encoding="utf-8")
+        return precert.build(directory, pics=pics)
+
+    def _fixture(self, declared: dict) -> Path:
+        import tempfile as _tempfile
+
+        path = Path(_tempfile.mkdtemp()) / "pics-performance-fixture.json"
+        path.write_text(json.dumps({"parameters": declared}), encoding="utf-8")
+        return path
+
+    def test_a_declared_value_is_compared_and_the_report_says_it_is_a_fixture(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
+        fixture = self._fixture({"Boot time": "2 s"})
+        report = self._build(suite, pics=fixture)
+        row = report["S8"]["rows"][0]
+        self.assertEqual(row["declared_in_pics"], "2 s")
+        self.assertIn("within", row["measured_vs_declared"])
+        self.assertIn("measured max 900.0 ms against declared 2000 ms", row["measured_vs_declared"])
+        self.assertEqual(report["S8"]["declared"]["kind"], "fixture")
+        text = precert.render_markdown(report)
+        self.assertIn("Fixture-backed", text)
+        self.assertIn(fixture.name, text)
+
+    def test_a_measurement_above_the_declared_value_says_over(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Boot time", 2500.0))
+        report = self._build(suite, pics=self._fixture({"Boot time": "2 s"}))
+        self.assertIn("over", report["S8"]["rows"][0]["measured_vs_declared"])
+        self.assertNotIn("within", report["S8"]["rows"][0]["measured_vs_declared"])
+        self.assertIn("over: measured max 2500.0 ms against declared 2000 ms",
+                      precert.render_markdown(report))
+
+    def test_a_declared_parameter_the_run_never_measured_is_named(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
+        report = self._build(suite, pics=self._fixture({"Boot time": "2 s", "Transaction time": "5 s"}))
+        self.assertEqual(report["S8"]["declared"]["not_measured"], ["Transaction time"])
+        text = precert.render_markdown(report)
+        self.assertIn("Declared and not measured: Transaction time", text)
+        self.assertIn("does not meet it", text)
+
+    def test_a_declared_parameter_the_run_has_a_row_for_but_no_sample_is_still_named(self) -> None:
+        """The run carries all six parameters as rows, so a declared one with 0 samples matched a row.
+
+        It then read as "no measurement to compare" and never reached the not-measured list - the
+        one acceptance criterion this section can fail, hidden by the shape of the run's own data.
+        """
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0), self._measured("Response time Authorize", 0, samples=0))
+        report = self._build(suite, pics=self._fixture({"Boot time": "2 s", "Response time Authorize": "100 ms"}))
+        self.assertEqual(report["S8"]["declared"]["not_measured"], ["Response time Authorize"])
+        empty = [row for row in report["S8"]["rows"] if row["parameter"] == "Response time Authorize"][0]
+        self.assertIn("not measured", empty["measured_vs_declared"])
+        text = precert.render_markdown(report)
+        self.assertIn("Declared and not measured: Response time Authorize", text)
+
+    def test_a_column_with_no_measurement_says_so_instead_of_printing_none(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Response time Authorize", 0, samples=0))
+        text = precert.render_markdown(self._build(suite))
+        self.assertNotIn("None", text)
+        self.assertIn("| Response time Authorize | 0 | not measured | not measured | not measured |", text)
+
+    def test_a_word_where_a_quantity_belongs_is_not_turned_into_a_number(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
+        report = self._build(suite, pics=self._fixture({"Boot time": "supported"}))
+        comparison = report["S8"]["rows"][0]["measured_vs_declared"]
+        self.assertIn("not a quantity in time", comparison)
+        self.assertNotIn("within", comparison)
+
+    def test_no_declaration_says_unknown_and_never_claims_a_fixture(self) -> None:
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
+        report = self._build(suite)
+        self.assertEqual(report["S8"]["declared"]["kind"], "none")
+        self.assertIn("unknown", report["S8"]["rows"][0]["declared_in_pics"])
+        text = precert.render_markdown(report)
+        self.assertNotIn("Fixture-backed", text)
+        self.assertIn("Declared values: unknown", text)
+
+    def test_a_pics_workbook_is_read_through_the_forms_own_reader(self) -> None:
+        import tempfile as _tempfile
+
+        path = Path(_tempfile.mkdtemp()) / "pics.xlsx"
+        _pics_workbook(
+            path,
+            {
+                "Performance": [
+                    ["Parameter", "Declared value"],
+                    ["Boot time", "2 s"],
+                    ["Transaction time", "5 s"],
+                ],
+            },
+        )
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
+        report = self._build(suite, pics=path)
+        self.assertEqual(report["S8"]["declared"]["kind"], "workbook")
+        self.assertEqual(report["S8"]["declared"]["sheet"], "Performance")
+        self.assertIn("within", report["S8"]["rows"][0]["measured_vs_declared"])
+        text = precert.render_markdown(report)
+        self.assertIn("PICS workbook", text)
+        self.assertNotIn("Fixture-backed", text)
+        self.assertRegex(report["S8"]["declared"]["sha256"], r"^[0-9a-f]{64}$")
+
+    def test_a_workbook_with_no_performance_sheet_says_so_instead_of_declaring_nothing(self) -> None:
+        import tempfile as _tempfile
+
+        path = Path(_tempfile.mkdtemp()) / "pics.xlsx"
+        _pics_workbook(path, {"Profile selection": [["Certification profile", "Supported"], ["Core", "Yes"]]})
+        suite = self._suite_with_measurements(self._measured("Boot time", 900.0))
+        report = self._build(suite, pics=path)
+        self.assertEqual(report["S8"]["declared"]["kind"], "workbook")
+        self.assertIn("no sheet whose name contains 'performance'", report["S8"]["declared"]["note"])
+        self.assertIn("no sheet whose name contains 'performance'", precert.render_markdown(report))
