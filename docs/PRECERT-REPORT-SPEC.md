@@ -222,17 +222,23 @@ cannot lawfully carry.
 
 ## S6. Not tested
 
-Each case the run did not measure, in one of six classes, because the classes have different
-consequences for the maker:
+Each case the run did not measure, in one of its classes, because the classes have different
+consequences for the maker. Three of them say why a case did not judge the device, and they must
+never collapse into one another: the device does not publish the capability the table is written
+for, the run could not read the premise, or the case needed a rig or an EV that was not there.
 
 | Class | Meaning | Who acts |
 | --- | --- | --- |
 | `physical_action_unavailable` | the case needs a plug, a card, a cold boot or a bay, and no rig answered | the maker, by building a rig |
+| `device_prerequisite_not_met` | the case read its premise and the device's answer is not the one the table is written for, so the requirement does not reach it | nobody, unless the declaration is wrong; the station's answer is recorded |
+| `premise_unchecked` | the premise could not be read at all - the station refused the question rather than answering it | the suite or the run: repeat it. Never a finding about the device |
 | `edition_debt` | the case's assertion for the tested edition is not written, so it is skipped rather than passed | the suite |
 | `excluded_by_pics` | the declaration does not claim the capability | nobody; it is out of scope by the maker's own declaration |
 | `timeout` | the case hit its budget | whoever owns the station or the harness, named |
 | `station_lost` | the station went away and did not come back | the maker |
 | `harness_error` | the suite could not set up the case | the suite |
+| `instrument_failed` | an instrument of the suite failed, so nothing was measured | the suite |
+| `not_run` | the run stopped before reaching the case | whoever stopped it, named by the run |
 
 Header line: "N of M selected cases were not measured. A case that did not run is untested, not
 passed." The suite already refuses to report a pass over a station that died

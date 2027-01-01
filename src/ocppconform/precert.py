@@ -1049,22 +1049,36 @@ def render_markdown(report: dict) -> str:
             action = f" [needs: {entry['bench_action']}]" if entry.get("bench_action") else ""
             add(f"- {entry['case']}{action}: {entry['reason']}")
         if name == "instrument_failed":
+            # A blank line, or the paragraph runs into the last list item and renders as part of it.
+            add("")
             add(
                 "These cases measured nothing because an instrument of the suite failed, not "
                 "because the device did anything. Nothing here is a finding about the device; the "
                 "run has to be repeated after the instrument is fixed."
             )
         if name == "premise_unchecked":
+            # A blank line, or the paragraph runs into the last list item and renders as part of it.
+            add("")
             add(
                 "These cases asked the device for the capability their table is written for and the "
                 "device refused the question, so nothing about the device was measured. The run has "
                 "to be repeated; this is not a finding about the device."
             )
         if name == "device_prerequisite_not_met":
+            # A blank line, or the paragraph runs into the last list item and renders as part of it.
+            add("")
             add(
-                "These cases are written for a station without a capability this device reports. "
-                "They say nothing about whether the device is conformant: the requirement does not "
-                "reach it, and the answer the device gave is recorded above."
+                "These cases are written for a device whose capability differs from this one's, so "
+                "the table's requirement does not reach it. The station's own answer is recorded "
+                "above: nothing here is a finding about the device, and nothing here is a pass."
+            )
+        if name == "physical_action_unavailable":
+            # A blank line, or the paragraph runs into the last list item and renders as part of it.
+            add("")
+            add(
+                "These cases needed a plug, a card, a bay or an EV, and no rig supplied it. The maker "
+                "acts on them by building the bench action named beside each case; the station has "
+                "not been tested on them, so they are neither a pass nor a finding."
             )
         add("")
     if not any_class:

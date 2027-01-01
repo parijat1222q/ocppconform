@@ -260,6 +260,60 @@ class DevicePrerequisiteSkipTest(unittest.TestCase):
         self.assertIn("the station supports SmartChargingCtrlr.Enabled", text)
 
 
+class TheThreePremiseClassesTest(unittest.TestCase):
+    """A case that did not judge the device says which of three things stopped it.
+
+    They have different consequences and a reader acts differently on each: the device does not
+    have the capability the table is written for (the requirement does not reach it), the run could
+    not read the premise (repeat the run), or the case needed a rig or an EV that was not there
+    (build the bench). Collapsing them into one "skipped" state is how a suite reports a device
+    fact, a harness failure and a missing rig as the same thing.
+    """
+
+    def _suite_with_one_of_each(self) -> dict:
+        suite = _suite()
+        suite["summary"].update({"passed": 0, "skipped": 3, "ran": 3, "total": 3})
+        suite["cases"] = [
+            {
+                "id": "TC_K_38_CS", "block": "K", "status": "skip",
+                "error": "device prerequisite not met: the station supports SmartChargingCtrlr.Enabled "
+                         "(attributeStatus=Accepted, value='true'), and this case's prerequisite is a "
+                         "station that does not, so the case is not about this device",
+            },
+            {
+                "id": "TC_H_01_CS", "block": "H", "status": "skip",
+                "error": "premise could not be checked: GetVariables for ReservationCtrlr.Available "
+                         "answered CALLERROR SecurityError: Charging station is not registered, so the "
+                         "premise this case is written for could not be read on this run",
+            },
+            {
+                "id": "TC_E_01_CS", "block": "E", "status": "skip",
+                "needs_physical_action": True,
+                "error": "this case needs the EV to start and stop the transaction, and no rig answered",
+            },
+        ]
+        return suite
+
+    def test_each_premise_lands_in_its_own_class(self) -> None:
+        classes = _build(self._suite_with_one_of_each())["S6"]["classes"]
+        self.assertEqual([c["case"] for c in classes["device_prerequisite_not_met"]], ["TC_K_38_CS"])
+        self.assertEqual([c["case"] for c in classes["premise_unchecked"]], ["TC_H_01_CS"])
+        self.assertEqual([c["case"] for c in classes["physical_action_unavailable"]], ["TC_E_01_CS"])
+        self.assertEqual(classes["harness_error"], [])
+
+    def test_the_report_prints_three_distinct_states(self) -> None:
+        text = precert.render_markdown(_build(self._suite_with_one_of_each()))
+        for heading in ("**device_prerequisite_not_met** (1)", "**premise_unchecked** (1)",
+                        "**physical_action_unavailable** (1)"):
+            self.assertIn(heading, text, heading)
+        # The three sentences a maker acts on, and no two of them say the same thing.
+        self.assertIn("the table's requirement does not reach it", text)
+        self.assertIn("nothing here is a finding about the device, and nothing here is a pass", text)
+        self.assertIn("the device refused the question", text)
+        self.assertIn("The run has to be repeated; this is not a finding about the device.", text)
+        self.assertIn("no rig supplied it", text)
+        self.assertIn("[needs: start and stop energy transfer]", text)
+
 class BenchActionsInStepTest(unittest.TestCase):
     """The package's bench-action table and docs/BENCH.md must say the same thing.
 
