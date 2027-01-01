@@ -785,9 +785,11 @@ others, stated with what was actually done.
   that reads a report or a state a moment after asking for it can reach its assertion before
   the station has finished when many cases run at once. The result is `status=error` with no
   pass or fail, not a wrong verdict; rerunning that case on its own gives its verdict. Three
-  cases of this shape were fixed for 2.0.0 and the class is not closed - a full sweep at
-  higher concurrency is pending - so a run at high concurrency should be read case by case
-  for `error` before it is read as a station result.
+  cases of this shape were fixed for 2.0.0, and the full 2.1 suite then passed 580/580 at
+  `--concurrency 16` as well as twice at 8. The class is not closed: the pattern is known and
+  three instances are gone, but a case that reaches its assertion early can still end in
+  `error`, so a run at high concurrency should be read case by case for `error` before it is
+  read as a station result.
 
 - **The reference charge point is not a product.** It implements the behaviour the
   cases need. Passing against it shows the cases work, not that any real station
