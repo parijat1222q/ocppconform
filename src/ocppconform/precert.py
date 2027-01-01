@@ -936,6 +936,11 @@ def _fault_matrix(run_dir: Path, given: Path | None, run_commit: str | None = No
                 )
             return {
                 "source": str(path),
+                "file": {
+                    "name": path.name,
+                    "sha256": _sha256(path),
+                    "bytes": path.stat().st_size,
+                },
                 "rows": rows,
                 "caught": len(caught),
                 "summary": f"{len(caught)} of {len(rows)} faults were caught by the case that owns them",
@@ -945,6 +950,7 @@ def _fault_matrix(run_dir: Path, given: Path | None, run_commit: str | None = No
             }
     return {
         "source": None,
+        "file": None,
         "rows": [],
         "caught": 0,
         "about": MATRIX_IS_ABOUT_THE_SUITE,
@@ -1389,8 +1395,16 @@ def render_markdown(report: dict) -> str:
     matrix = report["S7"]
     add(f"**What this is.** {matrix['about']}")
     add("")
-    add(matrix["summary"] + (f" (from `{matrix['source']}`)" if matrix.get("source") else "") + ".")
+    if not (matrix.get("provenance") or {}).get("refused"):
+        add(matrix["summary"] + (f" (from `{matrix['source']}`)" if matrix.get("source") else "") + ".")
     provenance = matrix.get("provenance") or {}
+    if matrix.get("file"):
+        add("")
+        add(
+            f"Matrix file: `{matrix['file']['name']}`, sha256 `{matrix['file']['sha256']}`, "
+            f"{matrix['file']['bytes']} bytes."
+        )
+
     if provenance.get("commit") or provenance.get("run_id"):
         add("")
         add(f"Produced at commit {str(provenance.get('commit'))[:12]}, run {provenance.get('run_id')}.")
@@ -1402,11 +1416,19 @@ def render_markdown(report: dict) -> str:
         add(f"Nothing: {matrix['empty']}.")
     elif matrix["rows"]:
         add("")
+        # The matrix file this suite writes names the two columns `case` and `check`; an older one
+        # names them `expected_case` and `expected_check`. Reading one spelling printed None for
+        # every fault in a real matrix, which is a table about nothing.
         add("| Fault | Expected case | Expected check | Caught |")
         add("| --- | --- | --- | --- |")
-        for row in matrix["rows"]:
-            add(f"| {row.get('fault')} | {row.get('expected_case')} | {row.get('expected_check')} | "
-                f"{'yes' if row.get('caught') else 'NO'} |")
+        for row in matrix["rows"][:500]:
+            case = row.get("case") or row.get("expected_case")
+            check = row.get("check") or row.get("expected_check")
+            mark = "yes" if row.get("caught") else f"NO - {row.get('miss_kind') or 'not caught'}"
+            add(f"| {row.get('fault')} | {case} | {check} | {mark} |")
+        if len(matrix["rows"]) > 500:
+            add("")
+            add(f"{len(matrix['rows']) - 500} more fault(s) are in the matrix file and not listed here.")
     add("")
     add("## S8. Performance parameters")
     add("")

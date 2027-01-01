@@ -561,6 +561,62 @@ class TheReproductionSectionTest(unittest.TestCase):
         self.assertIn("suite.json", artifacts)
 
 
+class TheFaultMatrixAppendixTest(unittest.TestCase):
+    """S7's appendix: the matrix's own manifest, its faults, and the ones it missed.
+
+    The table read `expected_case` and `expected_check` while the matrix this suite writes names them
+    `case` and `check`, so a real matrix printed None in both columns - a table about nothing. A
+    matrix from another commit is refused outright, and a refusal is not a measurement: it must not
+    print "0 of 0 faults were caught" as if the suite had been tried.
+    """
+
+    def _report(self, matrix: dict, *, commit: str | None = None):
+        import json as _json
+        import pathlib as _pathlib
+        import tempfile as _tempfile
+
+        directory = _pathlib.Path(_tempfile.mkdtemp())
+        suite = _suite()
+        suite["run"]["tool_commit"] = commit or "a" * 40
+        (directory / "suite.json").write_text(_json.dumps(suite), encoding="utf-8")
+        path = directory / "fault-matrix.json"
+        path.write_text(_json.dumps(matrix), encoding="utf-8")
+        return precert.build(directory, fault_matrix=path)
+
+    def _matrix(self, **over) -> dict:
+        matrix = {
+            "commit": "a" * 40,
+            "run_id": "7",
+            "faults": [
+                {"fault": "status_before_boot", "case": "TC_B_01_CS", "check": "the first message is a BootNotificationRequest", "caught": True, "miss_kind": None},
+                {"fault": "no_boot_at_all", "case": "TC_B_02_CS", "check": "the station boots", "caught": False, "miss_kind": "undetected: the case passed"},
+            ],
+        }
+        matrix.update(over)
+        return matrix
+
+    def test_a_matrix_this_suite_writes_names_its_cases_and_checks(self) -> None:
+        text = precert.render_markdown(self._report(self._matrix()))
+        self.assertIn("| status_before_boot | TC_B_01_CS | the first message is a BootNotificationRequest | yes |", text)
+        self.assertNotIn("| None |", text)
+
+    def test_a_missed_fault_says_why_it_was_missed(self) -> None:
+        text = precert.render_markdown(self._report(self._matrix()))
+        self.assertIn("NO - undetected: the case passed", text)
+
+    def test_the_matrix_files_own_hash_is_in_the_report(self) -> None:
+        report = self._report(self._matrix())
+        self.assertRegex(report["S7"]["file"]["sha256"], r"^[0-9a-f]{64}$")
+        self.assertIn(report["S7"]["file"]["sha256"], precert.render_markdown(report))
+
+    def test_a_matrix_from_another_commit_is_refused_and_not_counted(self) -> None:
+        report = self._report(self._matrix(commit="b" * 40), commit="a" * 40)
+        self.assertIn("not attached", report["S7"]["provenance"]["refused"])
+        text = precert.render_markdown(report)
+        self.assertNotIn("of 2 faults were caught", text)
+        self.assertIn("not attached", text)
+
+
 class TheThreePremiseClassesTest(unittest.TestCase):
     """A case that did not judge the device says which of three things stopped it.
 
