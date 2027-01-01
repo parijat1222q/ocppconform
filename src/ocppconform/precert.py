@@ -1115,6 +1115,51 @@ def _not_tested(suite: dict) -> dict:
         "classes": classes,
         "bench_actions": actions,
         "action_api": action_api,
+        "not_implemented": _not_implemented(suite),
+    }
+
+
+def _not_implemented(suite: dict) -> dict:
+    """The cases the edition asks for that this suite has no case for, named.
+
+    A document case with nothing behind it is not a skip in this run and cannot be counted as one:
+    it would be missing from every run of that edition for as long as nobody writes it. Left out of
+    the report, it is a hole a maker pays a laboratory to find.
+    """
+    meta = suite.get("suite") or {}
+    run = suite.get("run") or {}
+    protocol = str(meta.get("ocpp_version") or "")
+    if not protocol.startswith("2.0.1"):
+        return {
+            "cases": [],
+            "sentence": (
+                f"not checked: this audit reads the 2.0.1 document lists, and this run tested {protocol}"
+            ),
+        }
+    edition = meta.get("part6_edition") or run.get("part6_edition") or 3
+    try:
+        from . import caselist
+
+        result = caselist.edition_audit(int(edition))
+    except Exception as exc:  # a list that cannot be read is a fact to report, not a crash
+        return {"cases": [], "sentence": f"not checked: the case lists could not be read ({exc})"}
+    cases = result["documented_not_registered"]
+    if not cases:
+        return {
+            "cases": [],
+            "sentence": (
+                f"none: the edition {edition} list asks for no case this suite has nothing for"
+            ),
+        }
+    return {
+        "cases": cases,
+        "edition": int(edition),
+        "sentence": (
+            f"the edition {edition} list asks for {len(cases)} case(s) this suite has no case for: "
+            + ", ".join(cases)
+            + ". They are not skips in this run and are not counted as measured anywhere; no run of "
+            "this edition can report on them until they are written."
+        ),
     }
 
 
@@ -1855,6 +1900,10 @@ def render_markdown(report: dict) -> str:
     add("")
     add(report["S6"]["header"])
     add("")
+    not_implemented = report["S6"].get("not_implemented") or {}
+    if not_implemented.get("sentence"):
+        add(f"**Cases the document asks for that this suite has no case for.** {not_implemented['sentence']}")
+        add("")
     if report["S6"].get("bench_actions"):
         add("Bench actions these cases needed, by action:")
         add("")

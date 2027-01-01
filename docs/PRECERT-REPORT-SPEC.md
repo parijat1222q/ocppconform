@@ -255,6 +255,14 @@ for, the run could not read the premise, or the case needed a rig or an EV that 
 | `harness_error` | the suite could not set up the case | the suite |
 | `instrument_failed` | an instrument of the suite failed, so nothing was measured | the suite |
 | `not_run` | the run stopped before reaching the case | whoever stopped it, named by the run |
+| `not_implemented` | object: `cases` (ids the edition asks for that the suite has no case for), `edition`, `sentence`. Not a skip class: it is about the suite against the document, and it is never counted as measured |
+
+**Cases the document asks for that this suite has no case for.** A case in the edition's own list
+with nothing behind it is not a class of skip and is not counted as measured anywhere: it would be
+missing from every run of that edition until someone writes it. S6 names them, by id, in a sentence
+of its own (`not_implemented`), and the run's counts do not include them, because a count that added
+them would claim the suite covers the edition when it does not. On a run of a protocol this audit does
+not cover, the sentence says it was not checked rather than printing an empty list.
 
 Header line: "N of M selected cases were not measured. A case that did not run is untested, not
 passed." The suite already refuses to report a pass over a station that died

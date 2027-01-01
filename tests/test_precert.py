@@ -1454,3 +1454,39 @@ class TheStationIdentityTest(unittest.TestCase):
     def test_no_boot_frame_says_so_with_its_reason(self) -> None:
         station = self._report()["S2"]["station"]
         self.assertIn("no BootNotification frame", station["make"]["reason"])
+
+
+class TheUnimplementedCaseTest(unittest.TestCase):
+    """A document case with no case behind it is named in S6 and never counted as measured.
+
+    TC_N_63_CS is in the Edition 4 list and this suite has nothing for it. Left out of the report it
+    is a hole a maker pays a laboratory to find; counted as a skip it would look like something this
+    run chose not to do.
+    """
+
+    def _report(self, protocol: str = "2.0.1", edition: str = "4") -> dict:
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = protocol
+        suite["suite"]["part6_edition"] = edition
+        return _build(suite)
+
+    def test_the_edition_4_case_with_no_case_behind_it_is_named(self) -> None:
+        report = self._report()
+        self.assertEqual(["TC_N_63_CS"], report["S6"]["not_implemented"]["cases"])
+        text = precert.render_markdown(report)
+        section = text.split("## S6")[1].split("## S7")[0]
+        self.assertIn("TC_N_63_CS", section)
+        self.assertIn("not counted as measured", section)
+
+    def test_it_is_not_counted_as_a_skip_or_as_a_case(self) -> None:
+        report = self._report()
+        counts = report["S1"]["counts"]
+        self.assertEqual(1, counts["total"])
+        self.assertEqual(0, counts["skipped"])
+        self.assertEqual(0, report["S6"]["classes"]["not_run"].__len__())
+        self.assertNotIn("TC_N_63_CS", [one.get("case") for entries in report["S6"]["classes"].values() for one in entries])
+
+    def test_a_21_run_says_the_audit_does_not_apply_to_it(self) -> None:
+        report = self._report(protocol="2.1")
+        self.assertEqual([], report["S6"]["not_implemented"]["cases"])
+        self.assertIn("not checked", report["S6"]["not_implemented"]["sentence"])
