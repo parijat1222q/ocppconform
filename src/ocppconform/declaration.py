@@ -83,20 +83,14 @@ def _digest(path: Path) -> str:
 
 
 def _commit() -> str:
-    """The commit this suite was built from, when it is a checkout, and the truth when it is not."""
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=str(Path(__file__).resolve().parents[2]),
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return "unknown (not built from a git checkout)"
-    if completed.returncode != 0 or not completed.stdout.strip():
-        return "unknown (not built from a git checkout)"
-    return completed.stdout.strip()
+    """The commit this suite was built from, when it is a checkout, and the truth when it is not.
+
+    Delegates to provenance: the run records the same fact for the report, and two implementations
+    could name two commits for one build.
+    """
+    from . import provenance
+
+    return provenance.commit()
 
 
 def build(

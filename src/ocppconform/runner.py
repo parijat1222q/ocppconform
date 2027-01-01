@@ -12,7 +12,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from . import OCPP_VERSION, __version__, meterkeys, part6_editions, tls
+from . import OCPP_VERSION, __version__, meterkeys, part6_editions, provenance, tls
 from .actions import ActionNotSupported
 from .case import Case, CaseAborted, CaseContext, CaseSkipped, Check
 from .cp import ChargePointConfig, ReferenceChargePoint
@@ -49,17 +49,13 @@ PART6_DOCUMENT = "OCPP 2.0.1 Part 6 - Test Cases, Core & Advanced Security, FINA
 
 
 def _tool_commit() -> str | None:
-    """The commit this suite was built from, or None when it is not a checkout."""
-    import subprocess
+    """The commit this suite was built from, or None when it is not a checkout.
 
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=str(Path(__file__).resolve().parents[2]),
-            capture_output=True, text=True, timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return completed.stdout.strip() or None if completed.returncode == 0 else None
+    One implementation, in provenance, so a run and a product-family declaration cannot name
+    different commits for the same build.
+    """
+    found = provenance.commit()
+    return None if found == provenance.NOT_A_CHECKOUT else found
 
 
 #: A case that may run longer than this announces itself before it starts. Two cases in the 2.1
@@ -603,6 +599,9 @@ class SuiteResult:
                 # The commit this suite was built from, when it is a checkout. The report needs it
                 # to refuse a fault matrix produced at a different build.
                 "tool_commit": _tool_commit(),
+                # The wheel this suite was installed from, when the installer recorded which one.
+                # A report that prints a hash the run cannot see is worse than one that says so.
+                **{f"wheel_{key}": value for key, value in provenance.wheel().items()},
                 # The continuity facts a pre-certification report has to show, recorded here
                 # rather than derived later so a report cannot invent them.
                 **{k: v for k, v in self.continuity().items() if k != "station"},

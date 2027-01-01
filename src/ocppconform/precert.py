@@ -288,7 +288,8 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "commit": run.get("tool_commit") or unknown(
             "the run did not record the suite's git commit; only the product-family "
             "declaration carries one today"),
-        "wheel_sha256": run.get("wheel_sha256") or unknown("no wheel hash was recorded for this run"),
+        "wheel_sha256": run.get("wheel_sha256")
+        or unknown(run.get("wheel_source") or "no wheel hash was recorded for this run"),
         "python": run.get("python", "unknown"),
         "platform": run.get("platform", "unknown"),
     }
