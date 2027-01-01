@@ -1591,7 +1591,10 @@ class TheReadThroughFixesTest(unittest.TestCase):
         suite["summary"].update({"passed": 0, "failed": 1, "checks_failed": 1})
         report = _build(suite)
         defect = report["S5"]["defects"][0]
-        self.assertIn("has not been re-anchored", defect["citation_note"])
+        note = defect["citation_note"]
+        self.assertIn("is not the tested edition's anchor", note)
+        self.assertIn("come from the 2025-12-03 edition", note)
+        self.assertIn("is not the locator above", note)
         self.assertIn("2023-06-30", precert.render_markdown(report))
 
     def test_the_licensing_sentence_appears_once_and_no_empty_citation_line(self) -> None:

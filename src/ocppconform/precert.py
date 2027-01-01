@@ -1091,9 +1091,10 @@ def _annotate_citations(defects: list[dict], document: str) -> None:
         cited = _EDITION_DATE.search(text)
         if own and cited and cited.group(1) != own.group(1):
             defect["citation_note"] = (
-                f"the check's own citation is anchored to the {cited.group(1)} edition and has not "
-                f"been re-anchored to the {own.group(1)} edition this report tests; the page and "
-                f"requirement ids in this record come from the tested edition: {text}"
+                f"the check's own citation is anchored to the {cited.group(1)} edition and is not the "
+                f"tested edition's anchor; the page and requirement ids in this record come from the "
+                f"{own.group(1)} edition. Its own anchor, as written, is from the {cited.group(1)} "
+                f"edition and is not the locator above: {text}"
             )
         else:
             defect["citation_note"] = text
@@ -1282,16 +1283,21 @@ def _not_implemented(suite: dict) -> dict:
                 f"none: the edition {edition} list asks for no case this suite has nothing for"
             ),
         }
+    one = len(cases) == 1
     return {
         "cases": cases,
         "edition": int(edition),
         "sentence": (
-            f"the edition {edition} list asks for {len(cases)} "
-            + ("case" if len(cases) == 1 else "cases")
+            f"The edition {edition} list asks for {len(cases)} "
+            + ("case" if one else "cases")
             + " this suite has no case for: "
             + ", ".join(cases)
-            + ". They are not skips in this run and are not counted as measured anywhere; no run of "
-            "this edition can report on them until they are written."
+            + ("." if one else ".")
+            + (" It is not a skip in this run and is not counted as measured anywhere; no run of "
+               "this edition can report on it until it is written."
+               if one else
+               " They are not skips in this run and are not counted as measured anywhere; no run of "
+               "this edition can report on them until they are written.")
         ),
     }
 
@@ -1358,9 +1364,7 @@ def _fault_matrix(run_dir: Path, given: Path | None, run_commit: str | None = No
         "about": MATRIX_IS_ABOUT_THE_SUITE,
         "provenance": {"commit": None, "run_id": None, "refused": None},
         "summary": "no fault matrix",
-        "empty": "this run did not carry a fault-matrix file: the matrix is a separate dispatch, "
-                 "and without it this report cannot show that the suite was able to fail on the "
-                 "day it produced this run",
+        "empty": "this run did not carry a fault-matrix file: the matrix is a separate dispatch",
     }
 
 
