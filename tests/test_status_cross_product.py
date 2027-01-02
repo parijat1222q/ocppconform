@@ -165,3 +165,41 @@ class StatusCrossProductTest(unittest.TestCase):
                 same = ci.compare_documents(document, document)
                 self.assertTrue(same.ok, f"{status}: a run compared with itself is not equal: "
                                          f"{same.regressions or same.fixes}")
+
+
+class OneTableForStatusVerdictAndCode(unittest.TestCase):
+    """The status table is the only place a status's meaning is written down.
+
+    The verdict name and the exit code were kept in the runner, in the report and in three
+    tests, and each new status found a different copy: an instrument-failed run exited 3 in
+    one path and 2 in another, and a run of inconclusive cases read as a pass. This test reads
+    the table and nothing else, so a new status is one row.
+    """
+
+    def test_the_table_says_what_each_status_is(self) -> None:
+        for status, meaning in CASE_STATUSES.items():
+            with self.subTest(status=status):
+                self.assertIsInstance(meaning.verdict, bool, f"{status}: verdict not classified")
+                self.assertIsInstance(meaning.unusable, bool, f"{status}: unusable not classified")
+                # A status that carries no verdict cannot also make the run unusable by itself
+                # unless it is one of the two that do: the flags are independent, but a status
+                # that is unusable must not claim to be a verdict.
+                if meaning.unusable:
+                    self.assertFalse(meaning.verdict, f"{status}: unusable and a verdict at once")
+
+    def test_the_run_reads_the_table(self) -> None:
+        from ocppconform.cli import EXIT_NO_RESULT, EXIT_UNUSABLE, _trust_exit
+
+        for status, meaning in CASE_STATUSES.items():
+            suite = _suite(status)
+            with self.subTest(status=status):
+                if meaning.unusable:
+                    self.assertEqual("untrusted", suite.verdict)
+                    self.assertEqual(EXIT_UNUSABLE, _trust_exit(suite, 1, "none")[0])
+                elif not meaning.verdict:
+                    self.assertEqual("untrusted", suite.verdict)
+                    self.assertEqual(EXIT_NO_RESULT, _trust_exit(suite, 0, "none")[0])
+                elif status == "pass":
+                    self.assertEqual("pass", suite.verdict)
+                else:
+                    self.assertEqual("fail", suite.verdict)

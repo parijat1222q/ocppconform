@@ -182,13 +182,14 @@ def _trust_exit(result, exit_code: int, fail_on: str) -> tuple[int, list[str]]:
     the cases earned.
     """
     untrusted = list(getattr(result, "untrusted_reasons", []))
-    if untrusted:
-        return EXIT_UNUSABLE, untrusted
-    if getattr(result, "verdict", "") == "no-result":
-        # Nothing ran, so nothing passed: a run whose every case skipped kept exit 0 and printed
-        # "green" here, which is the one verdict a conformance run must never print over zero
-        # executed cases. It exits 3, the code the run command already uses for that.
-        return EXIT_NO_RESULT, ["no case ran, so nothing was tested"]
+    # Two kinds of untrusted, and the exit code is the only place the difference is carried: a
+    # run that stopped being evidence (a station that went away, an instrument that failed, a
+    # restore that raised) is 2, a re-run; a run that measured nothing at all is 3. Both are
+    # distinct from 1, which says the charger failed, and from 0, which says it passed.
+    if getattr(result, "unusable", False):
+        return EXIT_UNUSABLE, untrusted or ["the run stopped being evidence about the station"]
+    if getattr(result, "verdict", "") == "untrusted":
+        return EXIT_NO_RESULT, untrusted or ["no case produced a verdict about the device"]
     return (0 if fail_on == "none" else exit_code), []
 
 
@@ -404,10 +405,8 @@ def _exit_for(result) -> int:
     a pass either, and it is not a plain red: the cases after the break were never measured, so
     the run exits 2 rather than 1, which would tell a client the device failed.
     """
-    if result.verdict == "no-result":
-        return EXIT_NO_RESULT
     if result.verdict == "untrusted":
-        return EXIT_UNUSABLE
+        return EXIT_UNUSABLE if getattr(result, "unusable", False) else EXIT_NO_RESULT
     return 0 if result.verdict == "pass" else 1
 
 

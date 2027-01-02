@@ -62,7 +62,7 @@ class TrustAxisTest(unittest.TestCase):
     def test_markdown_refuses_to_print_pass_and_says_why(self) -> None:
         result = _result(station_lost=True)
         markdown = report.render_markdown(result)
-        self.assertIn("FAIL (untrusted)", markdown)
+        self.assertIn("NO RESULT (untrusted)", markdown)
         self.assertNotIn("Verdict: PASS", markdown)
         self.assertIn("This run is not a pass", markdown)
         self.assertIn("station was lost", markdown)
@@ -71,7 +71,8 @@ class TrustAxisTest(unittest.TestCase):
         result = _result(restore_failures=["Reset: the station never answered"])
         html = report.render_html(result)
         self.assertNotIn("PASS -", html)
-        self.assertIn("this run is not a pass", html)
+        self.assertIn("NO RESULT", html)
+        self.assertIn("this run is not evidence about the station", html)
 
     def test_the_exit_code_is_not_zero(self) -> None:
         for result in (_result(station_lost=True), _result(restore_failures=["boom"])):
@@ -101,7 +102,10 @@ class TrustAxisTest(unittest.TestCase):
         # "result: green" over zero executed cases.
         result = _result()
         result.cases = [type(result.cases[0])(case=result.cases[0].case, status="skip", duration_s=0.0)]
-        self.assertEqual(result.verdict, "no-result")
+        # One name for every run that produced no verdict about the device: nothing measured
+        # and a run that stopped being evidence are both untrusted. The exit code is what keeps
+        # them apart, and that is asserted on the next line.
+        self.assertEqual(result.verdict, "untrusted")
         code, reasons = cli._trust_exit(result, 0, "all")
         self.assertEqual(code, cli.EXIT_NO_RESULT)
         self.assertTrue(reasons)
@@ -179,7 +183,7 @@ class TrustAxisTest(unittest.TestCase):
             faults=[],
             case_timeout_s=60.0,
         )
-        self.assertEqual("no-result", suite.verdict)
+        self.assertEqual("untrusted", suite.verdict)
         with self.assertRaises(ValueError):
             CaseResult(case=_passing_case(), status="something_new", duration_s=0.0)
 

@@ -81,13 +81,22 @@ def _now() -> str:
 class StatusMeaning:
     """What one case status means to everything that reads a run.
 
-    ``label`` is what a person sees, ``counter`` is the key it adds to in a block summary, and
-    ``junit`` is the element a pipeline sees for it.
+    One table, because the verdict name and the exit code were written down in the runner, in
+    the report and in three tests, and each new status found a different copy: an
+    instrument-failed run exited 3 in one path and 2 in another, and a run of inconclusive
+    cases read as a pass. Everything that needs to know what a status means reads it here.
+
+    ``label`` is what a person sees, ``counter`` the key it adds to in a block summary,
+    ``junit`` the element a pipeline sees, ``verdict`` whether the case produced a verdict
+    about the device at all, and ``unusable`` whether it makes the run stop being evidence
+    (a station that went away, or our own instrument failing).
     """
 
     label: str
     counter: str
     junit: str
+    verdict: bool = True
+    unusable: bool = False
 
 
 #: Every status a case can end in. One table, because four call sites each carried their own
@@ -102,20 +111,22 @@ CASE_STATUSES: dict[str, StatusMeaning] = {
     # The station went away while this case ran: not our code raising (error), not the device
     # failing a check (fail), and not a case nobody asked for (not_run). A pipeline sees an
     # error, because the case produced no verdict about the device.
-    "station_lost": StatusMeaning("STATION LOST", "station_lost", "error"),
-    "skip": StatusMeaning("SKIP", "skipped", "skipped"),
+    "station_lost": StatusMeaning("STATION LOST", "station_lost", "error", verdict=False, unusable=True),
+    "skip": StatusMeaning("SKIP", "skipped", "skipped", verdict=False),
     # The run stopped before it reached this case: nothing was asked of the device.
-    "not_run": StatusMeaning("NOT RUN", "not_run", "skipped"),
+    "not_run": StatusMeaning("NOT RUN", "not_run", "skipped", verdict=False),
     # One of the suite's own instruments failed while this case ran, so the case measured
     # nothing about the device. A pipeline sees an error - the case produced no verdict - but
     # the run counts it apart from the device's errors, because the fix is ours.
-    "instrument_failed": StatusMeaning("INSTRUMENT FAILED", "instrument_failed", "error"),
+    "instrument_failed": StatusMeaning(
+        "INSTRUMENT FAILED", "instrument_failed", "error", verdict=False, unusable=True
+    ),
     # The station refused a request the case needs and no declaration says whether it should
     # support it. Not a skip (nothing says the feature is absent), not a pass, and not a
     # failure the suite can stand behind. A pipeline sees a non-pass: the case produced no
     # verdict about the device, and rounding it either way is the thing this state exists to
     # prevent.
-    "inconclusive": StatusMeaning("INCONCLUSIVE", "inconclusive", "error"),
+    "inconclusive": StatusMeaning("INCONCLUSIVE", "inconclusive", "error", verdict=False),
 }
 
 
@@ -397,36 +408,49 @@ class SuiteResult:
 
     @property
     def verdict(self) -> str:
-        """pass, fail, no-result, or untrusted.
+        """pass, fail, or untrusted - three names, one meaning each.
 
         A run whose every case skipped has not tested anything: it is not a pass, and the
         reports and the exit code say so rather than printing PASS over zero executed cases.
-        The same refusal covers the two ways a run stops being evidence about the station: a
+        The same name covers the two ways a run stops being evidence about the station: a
         station that was lost mid-run, and a restore step that raised, because every case after
-        it was measured from a state the suite did not put back. Those runs are "untrusted",
-        which no report renders as PASS and no exit status turns into 0.
+        it was measured from a state the suite did not put back. The exit code keeps the two
+        kinds apart (2 unusable, 3 nothing measured); the name does not, because either way the
+        answer to "did my charger pass?" is no.
         """
         summary = self.summary
-        # "ran" counts cases that were not skipped, and an inconclusive case ran without
-        # producing a verdict about the device. A run of nothing but those has tested nothing,
-        # so it is no-result: the same rule as a run of nothing but skips, because an
-        # inconclusive case sits on the no-verdict side of the axis and not with the failures.
-        verdicts = summary["passed"] + summary["failed"] + summary["errors"]
-        if summary["total"] == 0 or summary["ran"] == 0 or verdicts == 0:
-            return "no-result"
-        if (
-            self.station_lost
-            # The flags and the case statuses are two records of the same two facts, and a
-            # report loaded back from JSON carries only the statuses. Reading one and not the
-            # other let a suite whose cases all lost their station read as a pass.
-            or summary["station_lost"]
-            or summary["instrument_failed"]
-            or self.restore_failures
-            or self.instrument_failures
-            or (self.ocmf_key_binding or {}).get("verdict") == "failed"
-        ):
+        if summary["total"] == 0 or summary["ran"] == 0 or not self.produced_a_verdict or self.unusable:
+            # One name for every run that produced no verdict about the device, whatever the
+            # mix: nothing measured at all, or a run that stopped being evidence. The exit
+            # code carries the difference (3 nothing measured, 2 unusable); the name does not,
+            # because a reader asking "did my charger pass?" gets the same answer either way.
             return "untrusted"
         return "pass" if summary["failed"] == 0 and summary["errors"] == 0 else "fail"
+
+    @property
+    def produced_a_verdict(self) -> bool:
+        """Whether any case in this run produced a verdict about the device.
+
+        Read from the status table, not from a list kept here: a status added to the table
+        without being classified would otherwise count as a verdict by default.
+        """
+        return any(CASE_STATUSES[case.status].verdict for case in self.cases if case.status in CASE_STATUSES)
+
+    @property
+    def unusable(self) -> bool:
+        """Whether this run stopped being evidence about the station, rather than measuring nothing.
+
+        The distinction the exit code carries: a station that went away or an instrument that
+        failed is a re-run (2), and a run whose cases all skipped or were inconclusive is a
+        measurement that did not happen (3). Both are untrusted.
+        """
+        if self.station_lost or self.restore_failures or self.instrument_failures:
+            return True
+        if (self.ocmf_key_binding or {}).get("verdict") == "failed":
+            return True
+        return any(
+            CASE_STATUSES[case.status].unusable for case in self.cases if case.status in CASE_STATUSES
+        )
 
     @property
     def untrusted_reasons(self) -> list[str]:

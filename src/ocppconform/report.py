@@ -196,10 +196,8 @@ def render_markdown(result: SuiteResult) -> str:
     lines.append("")
     if summary["total"] == 0:
         verdict = "EMPTY"
-    elif result.verdict == "no-result":
-        verdict = "NO RESULT"
     elif result.verdict == "untrusted":
-        verdict = "FAIL (untrusted)"
+        verdict = "NO RESULT (untrusted)"
     elif summary["failed"] == 0 and summary["errors"] == 0:
         verdict = "PASS"
     else:
@@ -210,10 +208,10 @@ def render_markdown(result: SuiteResult) -> str:
         # declaration says whether it should support it. The count is printed, never folded
         # into the skipped ones or rounded into the pass figure.
         skipped += f", {summary['inconclusive']} inconclusive"
-    if result.verdict == "no-result" and summary["total"]:
+    if result.verdict == "untrusted":
         lines.append(
-            f"**Verdict: {verdict}** - no case ran: all {summary['total']} case(s) skipped, so nothing was "
-            "tested and nothing passed."
+            f"**Verdict: {verdict}** - this run is not evidence about the station, so nothing "
+            "passed and nothing failed. The reasons are below."
         )
     else:
         lines.append(f"**Verdict: {verdict}** - {summary['passed']}/{summary['total'] - summary.get('skipped', 0)} run cases passed{skipped}, "
@@ -565,9 +563,7 @@ def render_html(result: SuiteResult) -> str:
     summary = result.summary
     # A report with no cases has not passed anything; saying PASS over 0/0 is the one
     # verdict a conformance report must never print.
-    if summary["total"] == 0 or result.verdict == "no-result":
-        verdict = "fail"
-    elif result.verdict == "untrusted":
+    if summary["total"] == 0 or result.verdict == "untrusted":
         verdict = "fail"
     elif summary["failed"] == 0 and summary["errors"] == 0:
         verdict = "pass"
@@ -577,13 +573,12 @@ def render_html(result: SuiteResult) -> str:
     skipped_note = f", {summary['skipped']} skipped" if summary.get("skipped") else ""
     if summary["total"] == 0:
         verdict_text = "NO CASES RUN - nothing was tested, so nothing passed."
-    elif result.verdict == "no-result":
-        verdict_text = (
-            f"NO RESULT - no case ran: all {summary['total']} case(s) skipped, so nothing was tested "
-            "and nothing passed."
-        )
     elif result.verdict == "untrusted":
-        verdict_text = "FAIL - this run is not a pass: " + "; ".join(getattr(result, "untrusted_reasons", [])) + "."
+        verdict_text = (
+            "NO RESULT - this run is not evidence about the station: "
+            + "; ".join(getattr(result, "untrusted_reasons", []) or ["no case produced a verdict"])
+            + "."
+        )
     elif verdict == "pass":
         verdict_text = (
             f"PASS - {summary['passed']}/{ran} run cases passed{skipped_note}, "
