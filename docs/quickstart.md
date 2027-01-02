@@ -29,7 +29,7 @@ pip install "ocppconform @ git+https://github.com/parijat1222q/ocppconform@v2.0.
 ## 2. Run one case (a few seconds)
 
 ```bash
-ocppconform run --case TC_A_01_CS --out reports/clean
+ocppconform run --case TC_A_01_CS --concurrency 1 --out reports/clean
 ```
 
 ```
@@ -66,7 +66,7 @@ basic_auth_wrong_username    -> TC_A_01_CS   Connects with an HTTP Basic usernam
 Run the case with that fault injected:
 
 ```bash
-ocppconform run --case TC_A_01_CS --fault basic_auth_wrong_username --out reports/fault
+ocppconform run --case TC_A_01_CS --fault basic_auth_wrong_username --concurrency 1 --out reports/fault
 ```
 
 ```
@@ -144,7 +144,7 @@ over the report files, so a reader can check that the report is the one the run 
 and that nobody has edited it:
 
 ```bash
-ocppconform run --case TC_A_01_CS --out reports/clean --sign-key mykey.hex
+ocppconform run --case TC_A_01_CS --concurrency 1 --out reports/clean --sign-key mykey.hex
 ocppconform verify reports/clean
 ```
 

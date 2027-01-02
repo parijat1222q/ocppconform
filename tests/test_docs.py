@@ -66,9 +66,9 @@ class QuickstartTranscriptTest(unittest.TestCase):
     def test_the_page_shows_the_commands_this_test_runs(self) -> None:
         commands = [command for command, _ in _transcripts()]
         self.assertGreaterEqual(len(commands), 3, commands)
-        self.assertIn("ocppconform run --case TC_A_01_CS --out reports/clean", commands)
+        self.assertIn("ocppconform run --case TC_A_01_CS --concurrency 1 --out reports/clean", commands)
         self.assertIn(
-            "ocppconform run --case TC_A_01_CS --fault basic_auth_wrong_username --out reports/fault",
+            "ocppconform run --case TC_A_01_CS --fault basic_auth_wrong_username --concurrency 1 --out reports/fault",
             commands,
         )
 
@@ -99,6 +99,38 @@ class QuickstartTranscriptTest(unittest.TestCase):
                             printed,
                             self.diagnosis(workdir),
                         )
+
+    def test_the_generated_page_does_not_depend_on_the_machines_concurrency(self) -> None:
+        """The documented command pins --concurrency 1, so a config file cannot change the page.
+
+        The transcript used to record whatever the machine chose - 1 here, 4 on the CI runner -
+        and the page went red for a reason no reader could act on. The pin is in the command, so
+        the same command prints the same line everywhere, and this test proves the pin wins over
+        a configuration file that says otherwise.
+        """
+        command = next(
+            one for one, _ in _transcripts()
+            if one.startswith("ocppconform run --case TC_A_01_CS ")
+        )
+        self.assertIn("--concurrency 1", command)
+        printed = []
+        for configured in (None, 4):
+            workdir = Path(tempfile.mkdtemp())
+            if configured is not None:
+                (workdir / "ocppconform.toml").write_text(
+                    f"[run]\nconcurrency = {configured}\n", encoding="utf-8"
+                )
+            env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+            completed = subprocess.run(
+                [sys.executable, "-m", "ocppconform", *command.split()[1:]],
+                cwd=workdir, env=env, capture_output=True, text=True, timeout=600,
+            )
+            printed.append(
+                # The configuration line names where the settings came from, which is the one thing
+                # that should differ when a config file exists; everything after it must not.
+                re.sub(r"^configuration: .*? \| ", "configuration: <source> | ", normalise(completed.stdout + completed.stderr), flags=re.M)
+            )
+        self.assertEqual(printed[0], printed[1], "the transcript moved with the machine's concurrency")
 
     @staticmethod
     def diagnosis(workdir: Path) -> str:
