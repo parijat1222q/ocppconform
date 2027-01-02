@@ -18,9 +18,9 @@ from ocppconform.cases21 import all_cases21
 class AnchorTableTest(unittest.TestCase):
     def test_the_table_carries_the_case_counts_its_own_metadata_claims(self) -> None:
         documents = anchors.table()["documents"]
-        self.assertEqual(671, documents["2.0.1"]["editions"]["3"]["cases"])
-        self.assertEqual(675, documents["2.0.1"]["editions"]["4"]["cases"])
-        self.assertEqual(907, documents["2.1"]["editions"]["2"]["cases"])
+        # The counts the table claims are checked against the rows it actually carries, below.
+        # A literal here would be a second copy of a number the table owns, and it went stale
+        # once already (2.1 Edition 2 claimed 907 ids against 908 rows).
         for protocol, editions in documents.items():
             with self.subTest(protocol=protocol):
                 for edition, meta in editions["editions"].items():

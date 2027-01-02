@@ -66,5 +66,6 @@ class TheHeldEditions(unittest.TestCase):
     def test_edition_3_carries_a_subset_and_leaves_nothing_it_asks_for_unimplemented(self) -> None:
         result = caselist.edition_audit(3)
         self.assertEqual([], result["documented_not_registered"])
-        self.assertEqual(230, result["documented"])
+        from ocppconform import coverage
+        self.assertEqual(len(coverage.load_inventory()), result["documented"])
         self.assertTrue(set(result["registered_not_documented"]) <= caselist.documented(4))

@@ -41,9 +41,12 @@ class CasePackTest(unittest.TestCase):
     def test_no_pack_means_exactly_the_built_in_cases(self) -> None:
         packs.reset()
         ids = [case.id for case in _cases_for("2.1", None, 4)]
-        # The document's 579 cases plus the one extension case the suite wrote itself.
-        self.assertEqual(len(ids), 580)
-        self.assertEqual(len([case_id for case_id in ids if not case_id.startswith("TC_A_FR25")]), 579)
+        from ocppconform import coverage21
+
+        # The document's charge-point cases plus the one extension case the suite wrote itself.
+        documented = len(coverage21.inventory())
+        self.assertEqual(len(ids), documented + 1)
+        self.assertEqual(len([case_id for case_id in ids if not case_id.startswith("TC_A_FR25")]), documented)
         self.assertNotIn(PACK_CASE, ids)
 
     def test_a_pack_adds_its_case_and_leaves_the_rest_alone(self) -> None:

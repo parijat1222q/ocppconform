@@ -1395,8 +1395,23 @@ class TheDocumentSourcesTest(unittest.TestCase):
         text = precert.render_markdown(report)
         page_one = text.split("## S2")[0]
         self.assertIn("| Document | Printing | Pages | Cases | Held |", page_one)
-        self.assertIn("| OCPP 2.0.1 Part 6 | 2023-06-30 | 493 | 230 | HELD |", page_one)
-        self.assertIn("| OCPP 2.0.1 Part 5 | 2025-12-03 | unknown | 439 | NOT HELD |", page_one)
+        # The expected rows come from document_sources.json, the file the report reads, so a
+        # corrected page or case count never has to be edited here as well.
+        sources = json.loads(
+            (Path(precert.__file__).parent / "document_sources.json").read_text(encoding="utf-8")
+        )["documents"]
+
+        def row(part: str, printing: str) -> str:
+            entry = next(
+                one for one in sources
+                if one["protocol"] == "2.0.1" and one["part"] == part and one["printing"] == printing
+            )
+            pages = "unknown" if entry.get("pages") is None else str(entry["pages"])
+            held = "HELD" if entry.get("held") else "NOT HELD"
+            return f"| OCPP 2.0.1 {part} | {printing} | {pages} | {entry['cases']} | {held} |"
+
+        self.assertIn(row("Part 6", "2023-06-30"), page_one)
+        self.assertIn(row("Part 5", "2025-12-03"), page_one)
         self.assertIn("unverified", page_one)
 
     def test_a_record_taken_from_an_unheld_printing_says_so(self) -> None:

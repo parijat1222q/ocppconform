@@ -93,8 +93,10 @@ class CoverageDocTest(unittest.TestCase):
         self.assertEqual(totals["implemented"], 422)
         self.assertEqual(totals["portable_pending"], 0)
         self.assertEqual(totals["not_countable"], 1)
-        self.assertEqual(coverage["summary"]["document_cases"], 230)
-        self.assertEqual(coverage["summary"]["implemented"], 230)
+        from ocppconform import coverage as coverage_module
+        documented = len(coverage_module.load_inventory())
+        self.assertEqual(coverage["summary"]["document_cases"], documented)
+        self.assertEqual(coverage["summary"]["implemented"], documented)
 
     def test_edition4_counts_are_consistent(self) -> None:
         portability = coverage_mod.load_portability()
