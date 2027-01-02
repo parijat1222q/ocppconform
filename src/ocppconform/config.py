@@ -219,12 +219,14 @@ SETTINGS: tuple[Setting, ...] = (
     Setting(
         "run",
         "part6_edition",
-        3,
-        "Which edition of the OCPP 2.0.1 Part 6 document a 2.0.1 run tests against: 3 "
-        "(FINAL, 2023-06-30) or 4 (2025-12-03). A 3 run executes the 2023-06-30 "
-        "charge-point case list; a 4 run executes the Edition 4 list, which retired "
-        "TC_B_08_CS and added the cases Edition 4 defines. A 1.6 or 2.1 run names its "
-        "own document and ignores this.",
+        4,
+        "Which edition of the OCPP 2.0.1 Part 6 document a 2.0.1 run tests against: 4 "
+        "(2025-12-03, the default) or 3 (FINAL, 2023-06-30). Edition 4 is the default because "
+        "it is the edition a maker is tested against at a laboratory today, we hold the "
+        "printing, and all 675 of its anchors are verified against its real pages. A 3 run "
+        "still works and says which printing it used; it executes the 2023-06-30 charge-point "
+        "case list, where Edition 4 retired TC_B_08_CS and added the cases Edition 4 defines. "
+        "A 1.6 or 2.1 run names its own document and ignores this.",
         "int",
         ("3", "4"),
     ),
