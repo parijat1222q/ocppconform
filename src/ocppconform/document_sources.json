@@ -6,11 +6,12 @@
    "part": "Part 6",
    "edition": "3",
    "printing": "2023-06-30",
-   "pages": 493,
+   "pages": 495,
    "cases": 230,
    "held": true,
    "held_as": "ocppconform-packs/source/ocpp-2.0.1/ocpp201-part6.pdf",
-   "note": "the printing the run filters on for edition 3, and the one this suite's inventory was read from"
+   "note": "the printing the run filters on for edition 3, and the one this suite's inventory was read from; page count and counts measured from the held PDF (pdfinfo 495, 365 distinct case ids, 230 charge-point side)",
+   "ids_all": 365
   },
   {
    "protocol": "2.0.1",
@@ -58,20 +59,23 @@
    "part": "Part 6",
    "edition": "2",
    "printing": "2025-12-03",
-   "pages": 1383,
-   "cases": 907,
+   "pages": 1385,
+   "cases": 579,
    "held": true,
-   "note": "the 2.1 case list this suite registers against"
+   "note": "the 2.1 case list this suite registers against; measured from the held PDF: pdfinfo 1385 pages, 908 distinct case ids, 579 charge-point side",
+   "ids_all": 908,
+   "held_as": "ocppconform-packs/source/extracted/OCPP-2.1_all_files/OCPP-2.1_edition2_part6-testcases.pdf"
   },
   {
    "protocol": "2.1",
    "part": "Part 5",
    "edition": "2",
    "printing": "2025-12-03",
-   "pages": null,
+   "pages": 70,
    "cases": 96,
    "held": true,
-   "note": "the 2.1 option list's 96 ids were read from this printing"
+   "note": "the 2.1 option list's 96 ids were read from this printing",
+   "held_as": "ocppconform-packs/source/extracted/OCPP-2.1_all_files/OCPP-2.1_edition2_part5_certification_profiles.pdf"
   },
   {
    "protocol": "2.1",
@@ -79,21 +83,23 @@
    "edition": "2",
    "printing": "2026-11",
    "pages": 169,
-   "cases": 132,
+   "cases": 100,
    "held": true,
    "held_as": "ocppconform-packs/source/extracted/OCPP-2.1_all_files/OCPP-2.1_edition2_errata_2026-11.pdf",
-   "note": "the errata this suite's 2.1 corrections are read from; 132 case ids, 100 of them charge-point side"
+   "note": "the errata this suite's 2.1 corrections are read from; measured from the held PDF: pdfinfo 169 pages, 132 distinct case ids, 100 charge-point side",
+   "ids_all": 132
   },
   {
    "protocol": "1.6",
    "part": "Test cases",
    "edition": "1",
    "printing": "2026-02",
-   "pages": null,
-   "cases": null,
+   "pages": 181,
+   "cases": 52,
    "held": true,
    "held_as": "ocppconform-packs/source/ocpp-1.6/CompliancyTestTool-TestCaseDocument-2026-02.pdf",
-   "note": "the OCA OCTT test case document the 1.6 case list was read from; page count not recorded yet"
+   "note": "the OCA OCTT test case document the 1.6 case list was read from; measured from the held PDF: pdfinfo 181 pages, 87 distinct case ids, 52 charge-point side",
+   "ids_all": 87
   },
   {
    "protocol": "2.0.1",
