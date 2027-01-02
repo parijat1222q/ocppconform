@@ -3955,6 +3955,7 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
             "cannot show that a configured slot is protected from a write to another one"
         )
     rejected = []
+    wrong_reason = []
     for slot in slots:
         written = await ctx.send(
             "SetVariables",
@@ -3971,12 +3972,26 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
         result = (written.get("setVariableResult") or [{}])[0]
         if result.get("attributeStatus") != "Rejected":
             rejected.append((slot, result.get("attributeStatus")))
+        else:
+            reason = (result.get("attributeStatusInfo") or {}).get("reasonCode")
+            if reason != "PriorityNetworkConf":
+                wrong_reason.append((slot, reason))
     ctx.check(
         "writing a slot in the priority list is rejected",
         not rejected,
         f"accepted {rejected}",
         fr="Part 6 TC_B_108_CS, step 4 tool validation over every slot in the priority list: the "
         "SetVariables on that NetworkConfiguration instance is not Accepted",
+    )
+    # B09.FR.22 does not stop at the status: it names the reasonCode the station answers with, so a
+    # station that rejects for some other reason has not met it. The case asserted only Rejected.
+    ctx.check(
+        "the rejection names PriorityNetworkConf",
+        not wrong_reason,
+        f"reasons={wrong_reason}",
+        fr="Part 2 B09.FR.22: a SetVariables on a NetworkConfiguration instance in "
+        "NetworkConfigurationPriority is answered with attributeStatus Rejected and "
+        "attributeStatusInfo.reasonCode PriorityNetworkConf",
     )
     check_station_payloads(ctx, "tc_b_108_cs")
 

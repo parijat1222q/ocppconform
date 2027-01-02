@@ -6343,10 +6343,14 @@ class ReferenceChargePoint:
                 if component_json.get("instance") in in_use and not self.faults.on(
                     "network_slot_overwrite_accepted"
                 ):
-                    # A slot the station may still reconnect with is not reconfigured
-                    # behind its back.
+                    # A slot the station may still reconnect with is not reconfigured behind its
+                    # back, and B09.FR.22 names the answer: attributeStatus Rejected with
+                    # attributeStatusInfo.reasonCode PriorityNetworkConf. The station answered
+                    # "Rejected" here, which is the status repeated in the reason field, so a case
+                    # that only looked at the status could not tell this apart from a station that
+                    # refuses for an unrelated reason.
                     result["attributeStatus"] = "Rejected"
-                    result["attributeStatusInfo"] = {"reasonCode": "Rejected"}
+                    result["attributeStatusInfo"] = {"reasonCode": "PriorityNetworkConf"}
         for item, result in zip(call.payload.get("setVariableData") or [], results):
             if result.get("attributeStatus") != "Accepted":
                 continue
