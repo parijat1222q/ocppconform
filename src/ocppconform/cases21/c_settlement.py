@@ -501,10 +501,14 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
         "TransactionEventRequest carries transactionInfo.transactionLimit.maxCost 10.00)",
     )
     await ctx.settle(110.0)
+    # The errata of 2026-02, 6.2.20 (page 209), adds the tool validation that the event raising the
+    # limit carries triggerReason LimitSet. Without it a station that raises the limit under any
+    # other reason passed, which is not the message the document describes.
     raised = [
         float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxCost") or 0)
         for payload in ctx.payloads("TransactionEvent")
         if payload.get("eventType") == "Updated"
+        and payload.get("triggerReason") == "LimitSet"
         and (payload.get("transactionInfo") or {}).get("transactionLimit")
     ]
     ctx.check(
@@ -512,14 +516,16 @@ async def tc_c_121_cs_21(ctx: CaseContext) -> None:
         any(abs(value - 15.0) <= 0.01 for value in raised),
         f"raised limits={raised}",
         fr="Part 6 TC_C_121_CS, step 6 tool validation (an Updated TransactionEventRequest with "
-        "transactionInfo.transactionLimit.maxCost 15.00)",
+        "triggerReason LimitSet and transactionInfo.transactionLimit.maxCost 15.00 - the triggerReason "
+        "is the errata of 2026-02, 6.2.20, page 209)",
     )
     ctx.check(
         "TC_C_121: the limit is raised again as the session grows",
         any(abs(value - 20.0) <= 0.01 for value in raised),
         f"raised limits={raised}",
         fr="Part 6 TC_C_121_CS, step 8 tool validation (an Updated TransactionEventRequest with "
-        "transactionInfo.transactionLimit.maxCost 20.00)",
+        "triggerReason LimitSet and transactionInfo.transactionLimit.maxCost 20.00 - the triggerReason "
+        "is the errata of 2026-02, 6.2.20, page 209)",
     )
     check_station_payloads(ctx, "tc_c_121_cs_21")
 
