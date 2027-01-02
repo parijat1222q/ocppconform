@@ -1752,7 +1752,10 @@ async def tc_k_102_cs_21(ctx: CaseContext) -> None:
                     "id": 1,
                     "chargingRateUnit": "A",
                     "chargingSchedulePeriod": [{"startPeriod": 0, "limit": 8.0, "numberPhases": 3}],
-                    "limitAtSoC": {"soc": 60, "limit": 6.0},
+                    # The errata of 2026-02, 6.2.75 (page 1207), fixed this at 99 rather than a
+                    # configured threshold: a real EV's state of charge cannot be steered to an
+                    # arbitrary value, and 99 is reachable on any pack.
+                    "limitAtSoC": {"soc": 99, "limit": 6.0},
                 }],
             },
         },
@@ -1796,7 +1799,7 @@ async def tc_k_102_cs_21(ctx: CaseContext) -> None:
         "A",
         fr="Part 6 TC_K_102_CS, step 4 tool validation (schedule.chargingRateUnit is the configured chargingRateUnit)",
     )
-    ctx.cp.set_ev_soc(60)
+    ctx.cp.set_ev_soc(99)
     limit, _start, _unit = await composite()
     ctx.check_equal(
         "K102: the limit drops to the one the limitAtSoc names once the EV reaches it",
@@ -3425,14 +3428,17 @@ async def tc_k_136_cs_21(ctx: CaseContext) -> None:
         {
             "setVariableData": [
                 {
+                    # 6.2.51 removed the timezone from the preparations: ClockCtrlr.TimeZone is ""
+                    # if the station has it. This entry used to clear TimeOffset instead, which both
+                    # contradicted the errata and wrote the same variable twice.
                     "attributeType": "Actual",
                     "attributeValue": "",
                     "component": {"name": "ClockCtrlr"},
-                    "variable": {"name": "TimeOffset"},
+                    "variable": {"name": "TimeZone"},
                 },
                 {
                     # The document's correction: a two-hour offset belongs in TimeOffset as +02:00,
-                    # and the zone itself is left empty (Errata 2026-11 6.2.49 and 6.2.51, page 596).
+                    # not in TimeZone as "UTC+02:00" (Errata 2026-11 6.2.49 and 6.2.51, page 596).
                     "attributeType": "Actual",
                     "attributeValue": "+02:00",
                     "component": {"name": "ClockCtrlr"},
