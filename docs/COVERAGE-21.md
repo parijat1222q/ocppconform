@@ -4,7 +4,7 @@ Status: blocks A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S are compl
 
 Source: https://openchargealliance.org/downloads/
 
-579 charge-point cases in the document: 577 implemented, 2 excluded, 0 not implemented.
+579 charge-point cases in the document; 577 implemented (registered and runnable), 2 withdrawn by the errata (registered, not implemented), 0 not implemented.
 
 Cases whose own System under test is the CSMS are not in this list: the suite tests the charging station, and a CSMS case would be a claim about software the maker does not ship. TC_Q_150_CS is the one such case in the 2.1 document.
 

@@ -99,6 +99,8 @@ class CoverageDocTest(unittest.TestCase):
         self.assertEqual(coverage["summary"]["implemented"], documented)
 
     def test_edition4_counts_are_consistent(self) -> None:
+        from ocppconform.cases21.withdrawn import exclusions
+
         portability = coverage_mod.load_portability()
         self.assertIsNotNone(portability, "portability201.json is missing")
         summary = portability["summary"]
@@ -250,6 +252,7 @@ class ReconciliationNumbersTest(unittest.TestCase):
             # requirement the document has no case for is not one of the document's rows, so it
             # is counted in its own sentence below rather than added to this cell.
             "21_registry": len([case for case in runner21.register_all() if not case.extension]),
+            "21_withdrawn": len(__import__("ocppconform.cases21.withdrawn", fromlist=["exclusions"]).exclusions()),
         }
         for protocol, key in (("2.0.1", "201"), ("2.1", "21")):
             rows = profiles.matrix(protocol)["rows"]
@@ -273,7 +276,10 @@ class ReconciliationNumbersTest(unittest.TestCase):
         rows = {
             "part6": [d["edition4_part6"], d["21_part6"]],
             "matrix": [d["201_matrix_cs"], d["21_matrix_cs"]],
-            "implements": [d["edition4_registry"], d["21_registry"]],
+            # Implemented and run: a case the errata withdrew is registered but not implemented,
+            # so it is its own row rather than a quiet subtraction from this one.
+            "implements": [d["edition4_registry"], d["21_registry"] - d["21_withdrawn"]],
+            "withdrawn": [0, d["21_withdrawn"]],
             # The document's cases minus the ones the registry carries: 2.0.1 Edition 4
             # is fully covered, 2.1 has TC_C_100_CS and TC_R_101_CS left.
             "missing": [
@@ -285,6 +291,7 @@ class ReconciliationNumbersTest(unittest.TestCase):
             "part6": "Part 6 charge-point cases",
             "matrix": "Distinct charge-point cases in the Part 5 matrix",
             "implements": "Cases this suite implements",
+            "withdrawn": "Withdrawn by Errata 2026-11",
             "missing": "Part 6 cases not implemented",
         }
         for key, expected in rows.items():
@@ -373,3 +380,33 @@ def runner16_all():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EveryCaseCountSaysWhichCountItIs(unittest.TestCase):
+    """A count of cases names its list: document, registered, implemented and run, or withdrawn.
+
+    The suite spent a day fixing single numbers because 579 (the document's list) and 577 (what
+    runs) were written as if they were the same figure. The counts line now says which is which,
+    and no live doc may claim the document's list is what the suite runs.
+    """
+
+    LIVE = ("README.md", "docs/COVERAGE-21.md", "docs/COVERAGE-RECONCILIATION.md",
+            "docs/PROJECT.md", "docs/EVALUATION.md", "docs/COVERAGE-PART5-21.md")
+
+    def test_the_counts_line_names_all_four_states(self) -> None:
+        from ocppconform import coverage16
+
+        line = coverage16.counts_line(
+            {"document": 579, "implemented": 577, "excluded": 2, "not_implemented": 0}
+        )
+        self.assertIn("579 charge-point cases in the document", line)
+        self.assertIn("577 implemented (registered and runnable)", line)
+        self.assertIn("2 withdrawn by the errata", line)
+        self.assertIn("0 not implemented", line)
+
+    def test_no_live_doc_calls_the_document_list_what_the_suite_runs(self) -> None:
+        for relative in self.LIVE:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            for bad in ("579 of 579", "all 579", "579 implemented", "579 2.1 cases"):
+                with self.subTest(doc=relative, claim=bad):
+                    self.assertNotIn(bad, text)

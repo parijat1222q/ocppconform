@@ -46,10 +46,8 @@ def _rows(cases: list[dict], with_block: bool) -> list[str]:
 
 
 def _counts(summary: dict, total: int) -> str:
-    return (
-        f"{total} charge-point cases in the document: {summary['implemented']} implemented, "
-        f"{summary['excluded']} excluded, {summary['not_implemented']} not implemented."
-    )
+    """The document's line, from the one place that writes it, so the two cannot disagree."""
+    return coverage16.counts_line(summary)
 
 
 def _progress(coverage: dict) -> str:
@@ -454,16 +452,32 @@ def render_part5_21(registered: set[str]) -> str:
         row["id"][:-3] if row["id"].endswith("_CS") else row["id"]
         for row in (inventory["rows"] if isinstance(inventory, dict) else inventory)
     ]
+    from ocppconform.cases21.withdrawn import exclusions
+
+    withdrawn = set(exclusions())
     bare = [case_id for case_id in catalogue if case_id not in profiled]
     have = {case_id[:-3] if case_id.endswith("_CS") else case_id for case_id in registered}
-    bare_running = [case_id for case_id in bare if case_id in have]
+    def _withdrawn(case_id: str) -> bool:
+        return case_id in withdrawn or case_id + "_CS" in withdrawn
+
+    # Registered and run are not the same set: a withdrawn case is registered, and it does not run.
+    bare_running = [case_id for case_id in bare if case_id in have and not _withdrawn(case_id)]
+    bare_withdrawn = [case_id for case_id in bare if _withdrawn(case_id)]
     extra.extend(
         [
             "## Cases in Part 6 that no profile requires",
             "",
-            f"The 2.1 catalogue holds {len(catalogue)} charge-point cases. {len(bare)} of them appear in no "
+            f"The 2.1 catalogue holds {len(catalogue)} charge-point cases in the document "
+            f"(the errata withdrew {len([c for c in catalogue if c + '_CS' in withdrawn or c in withdrawn])}, "
+            f"leaving {len([c for c in catalogue if c + '_CS' not in withdrawn and c not in withdrawn])} "
+            f"implemented and run). {len(bare)} of them appear in no "
             f"profile at all, and this suite runs {len(bare_running)} of those"
-            + (": " + ", ".join(bare_running) + "." if bare_running else "."),
+            + (": " + ", ".join(bare_running) + "." if bare_running else ".")
+            + (
+                " The errata withdrew " + ", ".join(bare_withdrawn)
+                + ", which this suite registers and does not run."
+                if bare_withdrawn else ""
+            ),
             "They are worth running, and they do not move a certification profile.",
             "",
         ]

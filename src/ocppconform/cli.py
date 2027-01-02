@@ -1330,10 +1330,42 @@ def _fault_caught(status: str | None, failed_checks: list[str], expected_check: 
     return fault_caught(status, failed_checks, expected_check)
 
 
+def _unselectable_fault_targets(names: list[str], protocol: str) -> dict[str, str]:
+    """Faults whose expected case cannot run in this protocol, and why.
+
+    Two facts make a case un-runnable without making it absent: the errata withdrew it, or the
+    document of this protocol does not carry it. Both leave a fault pointing at a case that will
+    never produce a verdict, and a matrix row for it is noise a reader has to chase.
+    """
+    from .faults import CATALOGUE as _catalogue
+
+    if protocol == "2.1":
+        from .cases21.withdrawn import WITHDRAWN
+        from . import runner21
+
+        runnable = {case.id for case in runner21.register_all()}
+        reasons = {case_id: entry["reason"] for case_id, entry in WITHDRAWN.items()}
+    elif protocol == "1.6":
+        return {}
+    else:
+        runnable = {case.id for case in all_cases()}
+        reasons = {}
+    out: dict[str, str] = {}
+    for name in names:
+        spec = _catalogue[name]
+        target = spec.expected_case
+        if target in reasons:
+            out[name] = reasons[target]
+        elif target not in runnable:
+            out[name] = f"{target} is not in the {protocol} registry"
+    return out
+
+
 async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
     rows = []
     semaphore = asyncio.Semaphore(max(1, args.concurrency))
     names = [name for name in _faults_for(getattr(args, "protocol", "2.0.1")) if name not in set(args.skip_fault)]
+    unselectable: dict[str, str] = {}
     if args.only_case:
         prefixes = tuple(args.only_case)
         names = [name for name in names if CATALOGUE[name].expected_case.startswith(prefixes)]
@@ -1344,6 +1376,22 @@ async def _cmd_fault_matrix(args: argparse.Namespace) -> int:
                 "fault-matrix: no fault matches --only-case "
                 + ", ".join(repr(p) for p in prefixes)
                 + " (case ids start with TC_, so a bare block letter matches nothing)",
+                file=sys.stderr,
+            )
+            return 2
+    # A fault whose target cannot run is not a matrix row: planting it and then reporting
+    # "undetected" says the case passed when it never ran, which reads as a finding about the
+    # case's assertions and is not one. Withdrawn cases and cases the document does not carry are
+    # dropped here, with the reason, so the matrix's own gate can check them.
+    unselectable = _unselectable_fault_targets(names, getattr(args, "protocol", "2.0.1"))
+    if unselectable:
+        for name, reason in sorted(unselectable.items()):
+            print(f"fault-matrix: not selected {name}: {reason}", file=sys.stderr)
+        names = [name for name in names if name not in unselectable]
+        if not names:
+            print(
+                "fault-matrix: every fault selected here targets a case that does not run, so "
+                "there is nothing to plant",
                 file=sys.stderr,
             )
             return 2

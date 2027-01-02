@@ -74,6 +74,21 @@ def build(
     }
 
 
+def counts_line(counts: dict) -> str:
+    """One sentence, three counts, each named for what it counts.
+
+    The document's list is the denominator. A case the errata withdrew is registered and
+    accounted for, but it is not implemented: the document no longer asks anyone to pass it.
+    Every count of cases anywhere in the docs says which of these it is.
+    """
+    return (
+        f"{counts['document']} charge-point cases in the document; "
+        f"{counts['implemented']} implemented (registered and runnable), "
+        f"{counts['excluded']} withdrawn by the errata (registered, not implemented), "
+        f"{counts['not_implemented']} not implemented."
+    )
+
+
 def render_markdown(report: dict) -> str:
     c = report["counts"]
     lines = [
@@ -81,8 +96,7 @@ def render_markdown(report: dict) -> str:
         "",
         f"Source: {report['source']}",
         "",
-        f"{c['document']} charge-point cases in the document: {c['implemented']} implemented, "
-        f"{c['excluded']} excluded, {c['not_implemented']} not implemented.",
+        counts_line(c),
         "",
         "| Case | Title | Status | Reason |",
         "| --- | --- | --- | --- |",

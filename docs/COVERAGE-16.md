@@ -2,7 +2,7 @@
 
 Source: https://openchargealliance.org/wp-content/uploads/2026/03/CompliancyTestTool-TestCaseDocument.pdf
 
-107 charge-point cases in the document: 107 implemented, 0 excluded, 0 not implemented.
+107 charge-point cases in the document; 107 implemented (registered and runnable), 0 withdrawn by the errata (registered, not implemented), 0 not implemented.
 
 | Case | Title | Status | Reason |
 | --- | --- | --- | --- |

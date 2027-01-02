@@ -177,7 +177,9 @@ jobs:
           /tmp/wheel/bin/ocppconform --version
           # The registries the package carries, counted by case id rather than by line:
           # 423 2.0.1 (422 Edition 4 cases plus TC_B_08_CS; the 423rd Edition 4 case needs
-          # a 2.1 field and runs in the 2.1 list), 579 2.1, 107 1.6.
+          # a 2.1 field and runs in the 2.1 list), 579 registered 2.1 lines (577 implemented
+          # plus the 2 the errata withdrew, which stay registered and record the withdrawal),
+          # 107 1.6.
           test "$(/tmp/wheel/bin/ocppconform list --protocol 2.0.1 | grep -cE '^(P6 |EXT )')" -eq 423
           test "$(/tmp/wheel/bin/ocppconform list --protocol 2.1 | grep -c '^P6 ')" -eq 579
           # One case of the suite's own, for a requirement neither Part 6 edition has a case for.

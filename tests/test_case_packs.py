@@ -26,7 +26,7 @@ PACK_CASE = "TC_DEMO_01_CS"
 
 
 def _drop_pack_cases() -> None:
-    """Undo what loading the fixture registered, so the rest of the process sees 579."""
+    """Undo what loading the fixture registered, so the rest of the process sees the 579 registered 2.1 P6 lines again."""
     for registry in (CASES21, CASES):
         for case in [case for case in registry if case.id == PACK_CASE]:
             registry.remove(case)

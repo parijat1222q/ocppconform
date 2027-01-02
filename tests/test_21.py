@@ -128,20 +128,29 @@ class Inventory21Test(unittest.TestCase):
             self.assertIn(case.id, rows, f"{case.id} is not a charge-point case of the 2.1 document")
         documented = [case.id for case in cases if not case.extension]
         report = coverage21.build(documented)
-        self.assertEqual(report["counts"]["implemented"], len(documented))
         self.assertEqual(report["counts"]["document"], len(coverage21.inventory()))
+        # Two of the document's cases are withdrawn by the errata: they are accounted for, and
+        # they are not implemented, so the implemented count is the document's less those two.
+        self.assertEqual(report["counts"]["excluded"], 2)
+        self.assertEqual(report["counts"]["implemented"], len(documented) - 2)
 
     def test_coverage_starts_with_every_case_unimplemented(self) -> None:
         counts = coverage21.build([])["counts"]
         self.assertEqual(counts["document"], len(coverage21.inventory()))
         self.assertEqual(counts["implemented"], 0)
-        self.assertEqual(counts["not_implemented"], len(coverage21.inventory()))
+        self.assertEqual(counts["excluded"], 2)
+        self.assertEqual(counts["not_implemented"], len(coverage21.inventory()) - 2)
 
     def test_coverage_accounts_for_every_case_when_all_are_implemented(self) -> None:
-        counts = coverage21.build([row["id"] for row in coverage21.inventory()])["counts"]
-        self.assertEqual(counts["implemented"], len(coverage21.inventory()))
-        self.assertEqual(counts["accounted"], len(coverage21.inventory()))
+        inventory = coverage21.inventory()
+        counts = coverage21.build([row["id"] for row in inventory])["counts"]
+        # Three numbers, not one: what the document carries, what the suite implements, and what
+        # the errata withdrew. A single total would hide a withdrawn case inside "implemented".
+        self.assertEqual(counts["document"], len(inventory))
+        self.assertEqual(counts["excluded"], 2)
+        self.assertEqual(counts["implemented"], len(inventory) - 2)
         self.assertEqual(counts["not_implemented"], 0)
+        self.assertEqual(counts["accounted"], len(inventory))
 
 
 class SchemaClaimTest(unittest.TestCase):
