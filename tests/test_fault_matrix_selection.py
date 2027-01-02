@@ -60,3 +60,46 @@ class TheMatrixRefusesInsteadOfReportingAnUndetectedRow(unittest.TestCase):
         self.assertIn("withdrawn by errata 2026-11", result.stderr)
         self.assertIn("nothing to plant", result.stderr)
         self.assertNotIn("undetected", result.stdout)
+
+
+class TheScopedPushJobAsksTheSameQuestion(unittest.TestCase):
+    """The push job's selection goes through the same predicate as the full matrix.
+
+    The push job at head 49e38562 chose ev_connect_timeout_stop_skipped_21, whose expected case is
+    TC_C_100_CS, and went red with "undetected: the case passed" for a case the errata withdrew and
+    the runner skips. The predicate that refuses that pairing lived inside the fault-matrix command;
+    this job built its list straight from the catalogue and never asked it.
+    """
+
+    def _script(self):
+        import importlib.util
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "fault_matrix_scoped", root / "scripts" / "fault_matrix_scoped.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_a_withdrawn_fault_is_never_chosen_by_the_push_selection(self) -> None:
+        module = self._script()
+        # A commit that touched the module the withdrawn case is declared in, which is what the
+        # push job saw.
+        module._changed = lambda base: ["src/ocppconform/cases21/c_authorization.py"]
+        chosen, notes, _ = module.select("2.1", "unused", 100000)
+        self.assertTrue(chosen, "the selection found nothing at all")
+        self.assertEqual({}, _unselectable_fault_targets(chosen, "2.1"))
+        self.assertNotIn("ev_connect_timeout_stop_skipped_21", chosen)
+        self.assertTrue(
+            any("not selected ev_connect_timeout_stop_skipped_21" in note for note in notes),
+            notes,
+        )
+
+    def test_the_cap_fills_with_faults_that_can_run(self) -> None:
+        module = self._script()
+        module._changed = lambda base: ["src/ocppconform/cases21/c_authorization.py"]
+        chosen, _, _ = module.select("2.1", "unused", 5)
+        self.assertEqual(5, len(chosen))
+        self.assertEqual({}, _unselectable_fault_targets(chosen, "2.1"))

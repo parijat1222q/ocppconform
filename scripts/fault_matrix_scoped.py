@@ -104,6 +104,15 @@ def select(protocol: str, base: str, cap: int) -> tuple[list[str], list[str], li
     for name in ALWAYS_ON.get(protocol, ()):
         if name in catalogue and name not in chosen:
             chosen.append(name)
+    # A fault whose expected case cannot run here would report "undetected: the case passed" for a
+    # case the run never executed. The full matrix drops those rows through this same predicate;
+    # this job built its list straight from the catalogue and never asked, so a push that touched a
+    # withdrawn case's file planted its fault and went red on a verdict that does not exist.
+    unselectable = cli._unselectable_fault_targets(chosen, protocol)
+    if unselectable:
+        for name, reason in unselectable.items():
+            notes.append(f"not selected {name}: {reason}")
+        chosen = [name for name in chosen if name not in unselectable]
     if not chosen:
         notes.append("no faulted case's source changed and the core is empty for this protocol")
     if len(chosen) > cap:
