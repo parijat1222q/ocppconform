@@ -44,6 +44,32 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("TxDefaultProfile", profile.get("chargingProfilePurpose"))
             self.assertNotIn("transactionId", profile)
 
+    async def test_a20_accepts_a_station_that_rejects_the_profile(self) -> None:
+        """Errata 2026-11 6.2.2 (page 23): a rejected SetNetworkProfile is a permitted outcome.
+
+        The station here answers Rejected, which the document allows and which used to fail the
+        case; the case must pass and must record that it took the rejection path.
+        """
+        from unittest import mock
+
+        from ocppconform.cp21 import ReferenceChargePoint21
+
+        async def reject(self, call):  # noqa: ANN001 - the station's handler signature
+            return {"status": "Rejected", "statusInfo": {"reasonCode": "InvalidValue"}}
+
+        case = case_by_id("TC_A_20_CS")
+        with mock.patch.object(ReferenceChargePoint21, "_on_set_network_profile", reject):
+            result = await runner21.SuiteRunner21(case_timeout=60).run_case(case)
+        self.assertEqual(
+            "pass", result.status, [check.name for check in result.checks if not check.ok]
+        )
+        self.assertIn("the path this run took is recorded", [c.name for c in result.checks])
+        recorded = [c.name for c in result.checks if c.name.startswith("note:")]
+        self.assertTrue(
+            any("rejection path" in name for name in recorded),
+            f"the run did not record which path it took: {recorded}",
+        )
+
     def test_c124_cites_the_corrected_requirement(self) -> None:
         """Errata 2026-11 6.2.22 (page 214): C24.FR.03 corrected to E16.FR.03 and removed."""
         case = case_by_id("TC_C_124_CS")

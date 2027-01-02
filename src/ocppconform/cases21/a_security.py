@@ -1096,7 +1096,8 @@ async def tc_a_19_cs(ctx: CaseContext) -> None:
     requirements="A05.FR.02",
     preconditions="security profile 1, no CSMSRootCertificate installed, second slot on security profile 2",
     assertions=(
-        "SetNetworkProfileResponse.status is Accepted",
+        "SetNetworkProfileResponse.status is Accepted or Rejected",
+        "the path this run took is recorded",
         "SetVariablesResponse.attributeStatus is Rejected for the new priority",
         "the charge point keeps its current connection",
     ),
@@ -1127,22 +1128,43 @@ async def tc_a_20_cs(ctx: CaseContext) -> None:
             },
         },
     )
-    ctx.check_equal(
-        "SetNetworkProfileResponse.status is Accepted",
-        response.get("status"),
-        "Accepted",
+    # Errata 2026-11 6.2.2 (page 23): if the station rejects the SetNetworkProfile then steps 3
+    # and 4 do not run. The document permits either answer, so the case accepts both and records
+    # which one this run took; a station that rejects is conformant and must not be failed for it.
+    profile_status = response.get("status")
+    ctx.check_in(
+        "SetNetworkProfileResponse.status is Accepted or Rejected",
+        profile_status,
+        ["Accepted", "Rejected"],
         fr="Part 6 TC_A_20_CS, step 2 tool validation (SetNetworkProfileResponse status Accepted or "
-        "Rejected; this run's station accepts the profile and refuses the priority)",
+        "Rejected, per Errata 2026-11 6.2.2 page 23)",
     )
-    results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
-    status = results[0].get("attributeStatus") if results else None
-    ctx.check_equal(
-        "SetVariablesResponse.attributeStatus is Rejected for the new priority",
-        status,
-        "Rejected",
-        fr="Part 6 TC_A_20_CS, step 4 tool validation (setVariableResult[0].attributeStatus Rejected "
-        "for a priority that would move the station to a profile it cannot use)",
+    ctx.note(
+        "Errata 2026-11 6.2.2 (page 23): the station answered SetNetworkProfile with "
+        f"{profile_status!r}, so "
+        + (
+            "the priority step ran (the acceptance path)"
+            if profile_status == "Accepted"
+            else "the priority step did not run (the rejection path the document permits)"
+        )
     )
+    ctx.check(
+        "the path this run took is recorded",
+        profile_status in {"Accepted", "Rejected"},
+        f"SetNetworkProfileResponse.status={profile_status!r}",
+        fr="Part 6 TC_A_20_CS with Errata 2026-11 6.2.2 page 23: the document permits two outcomes, "
+        "so which one the run took is part of the case's record",
+    )
+    if profile_status == "Accepted":
+        results = await common.set_variables(ctx, [("OCPPCommCtrlr", "NetworkConfigurationPriority", f"{new_slot},{active_slot}")])
+        status = results[0].get("attributeStatus") if results else None
+        ctx.check_equal(
+            "SetVariablesResponse.attributeStatus is Rejected for the new priority",
+            status,
+            "Rejected",
+            fr="Part 6 TC_A_20_CS, step 4 tool validation (setVariableResult[0].attributeStatus Rejected "
+            "for a priority that would move the station to a profile it cannot use)",
+        )
     await ctx.settle(0.4)
     ctx.check_equal(
         "the charge point keeps its current connection",
