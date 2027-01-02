@@ -1175,3 +1175,43 @@ def check_signed_meter_value(ctx: CaseContext, sampled: dict, label: str, *, fr:
         f"record={record_text} readings={readings} sampled value={wanted!r}",
     )
     return bool(readings) and matches
+
+
+def charging_window(ctx: CaseContext) -> tuple[object, object, str]:
+    """The interval the station reported as charging, from its own chargingState transitions.
+
+    A transaction's own start and end are not its charging time: errata 2026-11 (6.2.29) defines
+    charging time between the moment charging starts and the moment it ends, which is narrower
+    whenever the transaction spends time not charging. The station reports both moments as
+    chargingState, so the window is read from what it reported rather than assumed from the
+    transaction's own boundaries; where it reports no transition the transaction's window is used
+    and the caller is told so.
+    """
+    from datetime import datetime
+
+    def stamp(event: dict):
+        try:
+            return datetime.fromisoformat(str(event.get("timestamp")).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return None
+
+    events = tx_events(ctx)
+    charging = [
+        event for event in events
+        if (event.get("transactionInfo") or {}).get("chargingState") == "Charging"
+    ]
+    stopped = [
+        event for event in events
+        if (event.get("transactionInfo") or {}).get("chargingState") not in (None, "Charging")
+    ]
+    started_events = [event for event in events if event.get("eventType") == "Started"]
+    ended_events = [event for event in events if event.get("eventType") == "Ended"]
+    if charging:
+        begin = stamp(charging[0])
+        after = [event for event in stopped if stamp(event) and begin and stamp(event) > begin]
+        end = stamp(after[0]) if after else (stamp(ended_events[-1]) if ended_events else None)
+        if begin and end:
+            return begin, end, "the station's own charging states"
+    if started_events and ended_events:
+        return stamp(started_events[-1]), stamp(ended_events[-1]), "the transaction's own start and end"
+    return None, None, "no window"

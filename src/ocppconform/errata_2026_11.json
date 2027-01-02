@@ -11,6 +11,16 @@
     "C24.FR.04"
    ],
    "note": "the requirement reference was corrected from C24.FR.03 to E16.FR.03, and C24.FR.03 was removed from the case; C24.FR.04 stands"
+  },
+  "TC_I_118_CS": {
+   "section": "6.2.29",
+   "page": 297,
+   "note": "charging time is defined between the start and the end of charging, not between the transaction's own start and end; the case now measures the charging window the station reports and says in the check detail which window it used"
+  },
+  "TC_I_119_CS": {
+   "section": "6.2.29",
+   "page": 298,
+   "note": "the same charging-time definition applies to the conditioned rate: the first 30 seconds at one rate and the rest at the conditioned rate are counted over the charging window, with the same allowance"
   }
  },
  "document": {

@@ -154,3 +154,48 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheChargingWindow(unittest.TestCase):
+    """Errata 2026-11 (6.2.29): charging time runs between the start and end of charging.
+
+    A transaction that spends time not charging has a wider transaction window than a charging
+    window, and a case that measured the former would pass a station that charges for the wrong
+    part of the session. The window is read from the station's own chargingState transitions,
+    and where it reports none the transaction's own boundaries are used and said so.
+    """
+
+    def _ctx(self, events: list[dict]):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(cp_calls=lambda name: [SimpleNamespace(payload=event) for event in events])
+
+    def test_the_window_is_the_charging_interval_not_the_transaction(self) -> None:
+        from ocppconform.cases._common import charging_window
+
+        events = [
+            {"eventType": "Started", "timestamp": "2027-01-01T10:00:00Z",
+             "transactionInfo": {"chargingState": "EVConnected"}},
+            {"eventType": "Updated", "timestamp": "2027-01-01T10:00:30Z",
+             "transactionInfo": {"chargingState": "Charging"}},
+            {"eventType": "Updated", "timestamp": "2027-01-01T10:01:00Z",
+             "transactionInfo": {"chargingState": "SuspendedEV"}},
+            {"eventType": "Updated", "timestamp": "2027-01-01T10:01:20Z",
+             "transactionInfo": {"chargingState": "Charging"}},
+            {"eventType": "Ended", "timestamp": "2027-01-01T10:03:00Z",
+             "transactionInfo": {"chargingState": "Charging"}},
+        ]
+        start, end, basis = charging_window(self._ctx(events))
+        self.assertEqual(30.0, (end - start).total_seconds())
+        self.assertIn("charging states", basis)
+
+    def test_a_station_that_reports_no_charging_state_falls_back_and_says_so(self) -> None:
+        from ocppconform.cases._common import charging_window
+
+        events = [
+            {"eventType": "Started", "timestamp": "2027-01-01T10:00:00Z", "transactionInfo": {}},
+            {"eventType": "Ended", "timestamp": "2027-01-01T10:02:00Z", "transactionInfo": {}},
+        ]
+        start, end, basis = charging_window(self._ctx(events))
+        self.assertEqual(120.0, (end - start).total_seconds())
+        self.assertIn("transaction", basis)

@@ -1928,21 +1928,22 @@ async def tc_i_118_cs_21(ctx: CaseContext) -> None:
         fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the final report breaks the cost down by period"
     )
     final_usage = final.get("totalUsage") or {}
+    # Errata 2026-11 (6.2.29): charging time runs from the start of charging to its end, not from
+    # the transaction's own start to its end. The window comes from the station's own reported
+    # charging states; where it reports none, the transaction's window is used and the detail says
+    # which one was measured.
+    window_start, window_end, window_basis = common.charging_window(ctx)
     duration = 0.0
-    if ended and started:
-        try:
-            began = datetime.fromisoformat(str(started[-1]["timestamp"]).replace("Z", "+00:00"))
-            over = datetime.fromisoformat(str(ended[-1]["timestamp"]).replace("Z", "+00:00"))
-            duration = (over - began).total_seconds()
-        except (KeyError, ValueError):
-            duration = 0.0
+    if window_start and window_end:
+        duration = (window_end - window_start).total_seconds()
     ctx.check(
         "TC_I_118: the final report carries the usage of the session",
         float(final_usage.get("energy") or 0) > 0
         and abs(int(final_usage.get("chargingTime") or 0) - duration) <= 2
         and int(final_usage.get("idleTime") or 0) == 0,
-        f"totalUsage={final_usage} duration={duration}",
-        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the final report carries the usage of the session"
+        f"totalUsage={final_usage} duration={duration} window={window_basis}",
+        fr="Part 6 (2.1) TC_I_118_CS, TC_I_118: the final report carries the usage of the session, "
+        "charging time measured over the charging window errata 2026-11 (6.2.29) defines"
     )
     check_station_payloads(ctx, "I118")
 
@@ -2061,19 +2062,15 @@ async def tc_i_119_cs_21(ctx: CaseContext) -> None:
     await ctx.settle(0.4)
     ended = [event for event in common.tx_events(ctx) if event.get("eventType") == "Ended"]
     final = (ended[-1].get("costDetails") or {}) if ended else {}
+    window_start, window_end, window_basis = common.charging_window(ctx)
     duration = 0.0
-    if ended and started:
-        try:
-            began = datetime.fromisoformat(str(started[-1]["timestamp"]).replace("Z", "+00:00"))
-            over = datetime.fromisoformat(str(ended[-1]["timestamp"]).replace("Z", "+00:00"))
-            duration = (over - began).total_seconds()
-        except (KeyError, ValueError):
-            duration = 0.0
+    if window_start and window_end:
+        duration = (window_end - window_start).total_seconds()
     expected = 30.0 + max(0.0, duration - 30.0) * 0.1
     ctx.check(
         "TC_I_119: the final report prices each period at its own rate",
         charging_cost(final) is not None and abs(float(charging_cost(final)) - expected) <= 1.5,
-        f"charging-time cost={charging_cost(final)} expected about {expected:.2f}",
+        f"charging-time cost={charging_cost(final)} expected about {expected:.2f} window={window_basis}",
         fr="Part 6 TC_I_119_CS, Ended tool validation (totalCost.chargingTime.exclTax is 30 * the first "
         "rate plus the rest at the conditioned rate, inclTax exclTax * 1.2)",
     )
