@@ -53,9 +53,14 @@ class Cases21Test(unittest.TestCase):
         import asyncio
 
         from ocppconform import runner21
+        from ocppconform.cases21.withdrawn import withdrawn_reason
         from ocppconform.faults import build
 
-        cases = runner21.register_all()
+        # A withdrawn case is registered and never run: the runner answers it with a skip that
+        # carries the errata reason. It has no clean pass and no fault to catch, so a sweep that
+        # included it reported "TC_C_100_CS did not pass clean" - a red for a case the document
+        # removed, which is the same class of mistake as a verdict for a case that never ran.
+        cases = [case for case in runner21.register_all() if withdrawn_reason(case.id) is None]
         self.assertTrue(cases)
 
         async def run() -> list[tuple[str, str, list[str], str]]:
@@ -96,6 +101,23 @@ class Cases21Test(unittest.TestCase):
                 problems.append(
                     f"{case_id}: the declared fault did not fail {expected!r}; failed checks={failed}"
                 )
+        if problems:
+            # A failing job that cannot name the case is worth less than no job. GitHub Actions
+            # surfaces ::error:: lines as annotations and the step summary file as the job page,
+            # so the offender is written where a reader without the log can see it.
+            import os
+
+            summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+            lines_out = ["### Fault declarations that do not hold", ""]
+            for problem in problems:
+                print(f"::error title=2.1 case sweep::{problem}", flush=True)
+                lines_out.append(f"- {problem}")
+            if summary_path:
+                try:
+                    with open(summary_path, "a", encoding="utf-8") as handle:
+                        handle.write(chr(10).join(lines_out) + chr(10))
+                except OSError:
+                    pass
         self.assertEqual([], problems, "fault declarations that do not hold:\n" + "\n".join(problems))
 
 

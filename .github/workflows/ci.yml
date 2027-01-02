@@ -219,7 +219,25 @@ jobs:
       - name: Whole-suite sweep (every 2.1 case clean, then with its fault)
         env:
           OCPPCONFORM_SLOW: "1"
-        run: python -m unittest tests.test_21.Cases21Test.test_every_case_passes_and_its_fault_fails_the_check_it_names -v
+        # The test names each offender in an ::error:: line and in $GITHUB_STEP_SUMMARY, so a red
+        # here reads as the case rather than as "exit code 1". The tee is the backstop for a
+        # failure before that code runs - an import error, a crash - which would otherwise leave
+        # the job red with nothing to read.
+        run: |
+          set -o pipefail
+          python -m unittest tests.test_21.Cases21Test.test_every_case_passes_and_its_fault_fails_the_check_it_names -v 2>&1 | tee /tmp/sweep.log
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### The 2.1 whole-suite sweep failed"
+              echo ''
+              echo '```'
+              tail -n 40 /tmp/sweep.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=2.1 case sweep::the sweep failed; the tail of its log is in the job summary"
+            exit "$status"
+          fi
       - name: The assertion-name guard, including the long collect-window cases
         # The every-push job runs the same test without OCPPCONFORM_SLOW, which leaves out
         # TC_E_108_CS and TC_I_116_CS: one run of that pair is four minutes, and the every-push
