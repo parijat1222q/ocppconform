@@ -3712,7 +3712,15 @@ async def tc_b_111_cs(ctx: CaseContext) -> None:
                     "component": {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)},
                     "variable": {"name": "SecurityProfile"},
                     "attributeValue": "1",
-                }
+                },
+                {
+                    # The errata of 2026-02, 6.2.7 (pages 1006-1112), makes Identity part of the
+                    # SetVariablesRequest on a NetworkConfiguration slot: it is the additional
+                    # item that moved the ItemsPerMessage note from 9 to 10.
+                    "component": {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)},
+                    "variable": {"name": "Identity"},
+                    "attributeValue": ctx.cp.cfg.identity,
+                },
             ]
         },
     )
@@ -3763,7 +3771,16 @@ async def tc_b_113_cs(ctx: CaseContext) -> None:
                     "component": {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)},
                     "variable": {"name": "SecurityProfile"},
                     "attributeValue": "2",
-                }
+                },
+                {
+                    # The errata of 2026-02, 6.2.7 (pages 1006-1112), makes Identity part of the
+                    # SetVariablesRequest on a NetworkConfiguration slot: it is the additional item
+                    # that moved the ItemsPerMessage note from 9 to 10. Last, so the answer this
+                    # case reads stays the one for SecurityProfile.
+                    "component": {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)},
+                    "variable": {"name": "Identity"},
+                    "attributeValue": ctx.cp.cfg.identity,
+                },
             ]
         },
     )
@@ -4044,7 +4061,16 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
                     "component": {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)},
                     "variable": {"name": "OcppCsmsUrl"},
                     "attributeValue": "wss://spare.example.org/CP001",
-                }
+                },
+                {
+                    # The errata of 2026-02, 6.2.7 (pages 1006-1112), makes Identity part of the
+                    # SetVariablesRequest on a NetworkConfiguration slot: it is the additional item
+                    # that moved the ItemsPerMessage note from 9 to 10. Last, so the answer this
+                    # case reads stays the one for OcppCsmsUrl.
+                    "component": {"name": "NetworkConfiguration", "instance": str(RESERVED_SLOT)},
+                    "variable": {"name": "Identity"},
+                    "attributeValue": ctx.cp.cfg.identity,
+                },
             ]
         },
     )
