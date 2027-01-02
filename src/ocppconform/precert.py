@@ -587,8 +587,7 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
             "the bundled schema set is implied by the protocol, and is not versioned in the run"),
         "pics_name": declaration.get("path") or unknown("no PICS workbook was given to this run"),
         "pics_sha256": declaration.get("sha256") or unknown("no PICS workbook was given to this run"),
-        "pics_selected": declaration.get("selected", "unknown"),
-        "pics_not_selected": declaration.get("not_selected", "unknown"),
+        "pics_selected": declaration.get("selected", "unknown"),        "pics_not_selected": declaration.get("not_selected", "unknown"),
         "pics_version": pics_facts.get("version")
         or unknown("the workbook this run carried does not state its own version"),
         "pics_statement_date": pics_facts.get("date")
@@ -1112,6 +1111,25 @@ def _anchor_text(case: dict, protocol: str, edition) -> str:
     return case.get("part6") or "no anchor recorded"
 
 
+def _boundary_text(boundary) -> str:
+    """What a case started from, in the words a reader needs: fresh, restored, or restored badly.
+
+    A boundary nobody can see is the same as no boundary when someone later wonders why a case
+    passed on a station that had been used all morning.
+    """
+    if not isinstance(boundary, dict):
+        return "not recorded"
+    mode = str(boundary.get("mode") or "")
+    failures = boundary.get("restore_failures") or []
+    if mode == "fresh reference station":
+        return "fresh station"
+    if mode == "restored station":
+        if failures:
+            return f"restored, {len(failures)} step(s) did not go back"
+        return "restored station"
+    return mode or "not recorded"
+
+
 def _case_rows(suite: dict) -> list[dict]:
     protocol = str((suite.get("suite") or {}).get("ocpp_version") or "")
     edition = (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition")
@@ -1132,6 +1150,7 @@ def _case_rows(suite: dict) -> list[dict]:
             "skip_reason": case.get("error") or "",
             "fault": case.get("fault") or "",
             "note": case.get("notes") or "",
+            "boundary": _boundary_text(case.get("boundary")),
         })
     return rows
 
@@ -2394,19 +2413,37 @@ def render_markdown(report: dict) -> str:
             "the run never reached appears where the document puts it.")
         add("")
         with_checks = any(str(row.get("checks")) not in ("", "n/a", "None") for row in cases)
+        add(
+            "The last column is what the case started from: a fresh reference station built for it, "
+            "or, in external mode, a station put back between cases. Where a restore step did not "
+            "go back, the case says so rather than inheriting it quietly."
+        )
+        add("")
         if with_checks:
-            add("| Case | Block | Status | Checks | ms | Part 5 | Document anchor |")
-            add("| --- | --- | --- | --- | --- | --- | --- |")
+            add("| Case | Block | Status | Checks | ms | Part 5 | Document anchor | Started from |")
+            add("| --- | --- | --- | --- | --- | --- | --- | --- |")
         else:
-            add("| Case | Block | Status | ms | Part 5 | Document anchor |")
-            add("| --- | --- | --- | --- | --- | --- |")
+            add("| Case | Block | Status | ms | Part 5 | Document anchor | Started from |")
+            add("| --- | --- | --- | --- | --- | --- | --- |")
         for row in cases:
             if with_checks:
                 add(f"| {row['case']} | {row['block']} | {row['status']} | {row['checks']} | "
-                    f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} |")
+                    f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} | "
+                    f"{row.get('boundary') or 'not recorded'} |")
             else:
                 add(f"| {row['case']} | {row['block']} | {row['status']} | "
-                    f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} |")
+                    f"{row['duration_ms']} | {row['part5_flag']} | {row['document_anchor']} | "
+                    f"{row.get('boundary') or 'not recorded'} |")
+        unrestored = [row for row in cases if "did not go back" in str(row.get("boundary") or "")]
+        if unrestored:
+            add("")
+            add(
+                "**A station that did not go back.** The cases below started from a station where a "
+                "restore step failed, so part of what they saw was left by the case before them."
+            )
+            add("")
+            for row in unrestored:
+                add(f"- {row['case']}: {row['boundary']}")
         noted = [row for row in cases if row.get("note")]
         if noted:
             add("")

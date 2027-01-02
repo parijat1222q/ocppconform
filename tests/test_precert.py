@@ -687,6 +687,41 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         self.assertIn("is registered but is not part of the Edition 4 case list", text)
 
 
+class TheCaseTableSaysWhatEachCaseStartedFrom(unittest.TestCase):
+    """S4's last column: fresh station, restored station, or a restore that did not go back."""
+
+    def _row(self, boundary) -> dict:
+        suite = _suite()
+        suite["cases"][0]["boundary"] = boundary
+        return _build(suite)["S4"]["cases"][0]
+
+    def test_a_fresh_station_is_named(self) -> None:
+        row = self._row({"mode": "fresh reference station", "detail": "created for this case"})
+        self.assertEqual("fresh station", row["boundary"])
+
+    def test_a_restored_station_is_named(self) -> None:
+        row = self._row({"mode": "restored station", "restored": True, "restore_failures": []})
+        self.assertEqual("restored station", row["boundary"])
+
+    def test_a_restore_that_did_not_go_back_is_visible_on_the_case(self) -> None:
+        row = self._row({"mode": "restored station", "restored": False,
+                         "restore_failures": ["device model: timed out"]})
+        self.assertIn("1 step(s) did not go back", row["boundary"])
+
+    def test_a_run_that_recorded_no_boundary_says_so_rather_than_nothing(self) -> None:
+        row = self._row(None)
+        self.assertEqual("not recorded", row["boundary"])
+
+    def test_the_report_prints_the_column_and_the_unrestored_cases(self) -> None:
+        suite = _suite()
+        suite["cases"][0]["boundary"] = {"mode": "restored station", "restored": False,
+                                          "restore_failures": ["device model: timed out"]}
+        text = precert.render_markdown(_build(suite))
+        self.assertIn("| Started from |", text)
+        self.assertIn("did not go back", text)
+        self.assertIn("A station that did not go back", text)
+
+
 class TheReproductionSectionTest(unittest.TestCase):
     """S10's command has to be a command, and its artifact list has to cover what the run wrote.
 
