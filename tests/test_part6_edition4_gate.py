@@ -152,20 +152,52 @@ class ListsTest(unittest.TestCase):
 
 
 def _case_function_names() -> set[str]:
-    """The names of case functions whose body reads ctx.part6_edition.
+    """The names of functions whose body branches on the Part 6 edition.
 
-    A branch is the only way a case can assert different text under the two editions, so
-    this is the signal the bucket test reads. It looks at the source rather than at what
-    passes, because a case that passes both editions is exactly the thing in question.
+    A branch is the only way a case can assert different text under the two editions, so this
+    is the signal the bucket test reads. It looks at the source rather than at what passes,
+    because a case that passes both editions is exactly the thing in question.
+
+    Two spellings mean "branches": reading ``ctx.part6_edition``, and asking
+    ``common.edition_at_least``, which is what a 2.1 run needs because it records no
+    ``part6_edition`` at all. And a case that delegates its branch to a helper (the errata retry
+    cases call ``_errata_retry``) branches too: following the call is the difference between
+    measuring the branch and measuring one spelling of it.
     """
     import ast
 
-    names: set[str] = set()
+    bodies: dict[str, ast.AST] = {}
     for path in sorted((ROOT / "src" / "ocppconform" / "cases").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, (ast.AsyncFunctionDef, ast.FunctionDef)) and "part6_edition" in ast.dump(node):
-                names.add(node.name)
+            if isinstance(node, (ast.AsyncFunctionDef, ast.FunctionDef)):
+                bodies[node.name] = node
+
+    def callees(node: ast.AST) -> set[str]:
+        out: set[str] = set()
+        for child in ast.walk(node):
+            if isinstance(child, ast.Call):
+                target = child.func
+                if isinstance(target, ast.Name):
+                    out.add(target.id)
+                elif isinstance(target, ast.Attribute):
+                    out.add(target.attr)
+        return out
+
+    names = {
+        name for name, node in bodies.items()
+        if "part6_edition" in ast.dump(node) or "edition_at_least" in ast.dump(node)
+    }
+    # One level of delegation is enough today; iterate so a helper that calls a helper still counts.
+    changed = True
+    while changed:
+        changed = False
+        for name, node in bodies.items():
+            if name in names:
+                continue
+            if callees(node) & names:
+                names.add(name)
+                changed = True
     return names
 
 
