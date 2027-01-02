@@ -2868,6 +2868,15 @@
  "protocol": "2.0.1",
  "part": "Part 5",
  "printing": "2025-12-03",
- "pages": null,
- "held": false
+ "pages": 54,
+ "held": true,
+ "verification": {
+  "checked_on": "2027-01-02",
+  "document_sha256": "cc6ad34dc23a8498dd1d7f0e871f74ee29bc38d9610aa7a954a7acdde099f39c",
+  "held_copy": "ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_part5_certification_profiles.pdf",
+  "ids_in_document": 439,
+  "ids_in_matrix": 439,
+  "ids_matched": 439,
+  "means": "every case id the held Edition 4 Part 5 prints in its section 4 matrix appears in this file with the same profile flags, and the file carries no id the document does not"
+ }
 }

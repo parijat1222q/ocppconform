@@ -810,6 +810,7 @@ def _option_rows(suite: dict) -> dict:
             "declaration_read": declarations is not None,
             "declaration_state": declarations_state,
             "printing_mismatch": mismatch,
+            "case_rows": _pics_case_rows(suite),
             "sections_not_valid": _pics_facts(suite).get("not_valid") or [],
             "split": from_column is not None, "edition_cases": edition_cases}
 
@@ -911,6 +912,51 @@ def _pics_case_ids(suite: dict) -> set[str] | None:
         ids = {row[0].strip() for row in rows if row and row[0].strip().startswith("TC_")}
         if ids:
             return ids
+    return None
+
+
+def _pics_case_rows(suite: dict) -> dict | None:
+    """How many rows the workbook's case list has, and which ids it repeats.
+
+    The list is per profile, not per case: a case that belongs to two profiles has a row under
+    each. A reader who counts rows and compares them with the edition's case list gets a higher
+    number, and he should learn why from us rather than suspect the count.
+    """
+    declaration = suite.get("declaration") or {}
+    path = declaration.get("path")
+    if not path:
+        return None
+    try:
+        from . import pics_form
+
+        sheets = pics_form.read_workbook(path)
+    except Exception:
+        return None
+    for name, rows in sheets.items():
+        if "testcase" not in name.lower():
+            continue
+        header = next((row for row in rows if row and str(row[0]).strip() == "Testcase"), None)
+        if header is None:
+            continue
+        profile_column = next(
+            (index for index, cell in enumerate(header) if "profile" in str(cell).lower()), 1
+        )
+        ids: list[str] = []
+        profiles: dict[str, list[str]] = {}
+        for row in rows:
+            if not row or not str(row[0]).strip().startswith("TC_"):
+                continue
+            case = str(row[0]).strip()
+            ids.append(case)
+            profile = str(row[profile_column]).strip() if len(row) > profile_column else ""
+            if profile:
+                profiles.setdefault(case, []).append(profile)
+        repeated = {case: ps for case, ps in profiles.items() if ids.count(case) > 1}
+        if not ids:
+            return None
+        named = sorted({p for ps in repeated.values() for p in ps})
+        return {"rows": len(ids), "distinct": len(set(ids)), "repeated": sorted(repeated),
+                "profiles": named}
     return None
 
 
@@ -2257,6 +2303,18 @@ def render_markdown(report: dict) -> str:
                     f"is registered but is not part of the Edition {edition} case list, so the "
                     "workbook is not what is behind its absence there."
                 )
+            add("")
+        rows_info = options.get("case_rows")
+        if rows_info and rows_info["rows"] != rows_info["distinct"]:
+            add(
+                f"The workbook's case list has {rows_info['rows']} rows carrying "
+                f"{rows_info['distinct']} distinct ids: {len(rows_info['repeated'])} ids appear "
+                "twice, because the list has a row per certification profile and a case that "
+                "belongs to two of them ("
+                + ", ".join(rows_info["profiles"])
+                + ") gets a row under each. Counting rows gives a higher number than the case "
+                "list; the distinct ids are what compare with it."
+            )
             add("")
         mismatch = options.get("printing_mismatch")
         if mismatch:
