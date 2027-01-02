@@ -669,7 +669,17 @@ def refusal_verdict(case, exc: "StationRefused", declaration: dict | None, proto
 
     detail = exc.detail
     variables = (declaration or {}).get("variables") or {}
-    declared = variables.get(exc.variable) if exc.variable else None
+    declared = None
+    if exc.variable:
+        # A declaration file keys the variable Component.Variable; the OCA PICS workbook names
+        # only the variable, and answers a grouped variable value by value (C-09.2 is
+        # TxStartPoint 'Authorized'). The narrowest answer the vendor wrote wins: the value
+        # first, then the variable, and nothing is inferred from one to the other.
+        bare = exc.variable.split(".")[-1]
+        if exc.value is not None:
+            declared = variables.get(f"{bare}={exc.value}")
+        if declared is None:
+            declared = variables.get(exc.variable, variables.get(bare))
     if declared is False:
         return (
             "skip",
@@ -685,11 +695,13 @@ def refusal_verdict(case, exc: "StationRefused", declaration: dict | None, proto
     )
     if required:
         return "fail", detail
-    named = f" for {exc.variable}" if exc.variable else ""
+    named = exc.variable or "the request"
+    if exc.value is not None and exc.variable:
+        named = f"{exc.variable} = {exc.value!r}"
     return (
         "inconclusive",
         detail
-        + f" The run carried no PICS declaration saying whether the station should support{named},"
+        + f" The run carried no PICS declaration saying whether the station should support {named},"
         " so this case measured neither a pass nor a failure.",
     )
 

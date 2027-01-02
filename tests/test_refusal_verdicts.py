@@ -78,3 +78,48 @@ class RefusalVerdictTest(unittest.TestCase):
         status, reason = refusal_verdict(_Case("TC_C_14_CS"), refusal(), declaration, "2.0.1")
         self.assertEqual("inconclusive", status)
         self.assertIn("neither a pass nor a failure", reason)
+
+
+class WorkbookVariablesTest(unittest.TestCase):
+    """The OCA PICS declares device-model variables through its optional features.
+
+    The feature text names the variable in parentheses, and a grouped feature answers each
+    value separately, which is the granularity a case needs: C-09.2 is TxStartPoint
+    'Authorized', and a case asking for Authorized is asking about that suboption, not about
+    the variable as a whole.
+    """
+
+    def sheets(self) -> dict[str, list[list[str]]]:
+        return {
+            "Optional features": [
+                ["Id", "Core Features", "Supported / Present", ""],
+                ["C-09", "Supported Transaction Start points (TxStartPoint)",
+                 "(At least one of the suboptions below is required)", ""],
+                ["C-09.1", "Start transaction options - EVConnected", "No", ""],
+                ["C-09.2", "Start transaction options - Authorized", "No", ""],
+                ["C-09.4", "Start transaction options - PowerPathClosed", "Yes", ""],
+                ["C-49", "Support for Authorization Cache (AuthCacheEnabled)", "Yes", ""],
+                ["C-70", "A feature that names no variable", "Yes", ""],
+            ],
+            "Profile selection": [],
+            "Additional questions": [],
+            "Hardware Feature set": [],
+        }
+
+    def test_a_variable_named_by_a_feature_is_declared(self) -> None:
+        from ocppconform import pics_form
+
+        sheets = self.sheets()
+        variables = pics_form.variables(sheets, pics_form.declaration(sheets))
+        self.assertIs(True, variables.get("AuthCacheEnabled"))
+        self.assertIs(False, variables.get("TxStartPoint=Authorized"))
+        self.assertIs(True, variables.get("TxStartPoint=PowerPathClosed"))
+        self.assertIs(True, variables.get("TxStartPoint"))
+
+    def test_a_variable_the_workbook_never_names_is_not_declared(self) -> None:
+        from ocppconform import pics_form
+
+        sheets = self.sheets()
+        variables = pics_form.variables(sheets, pics_form.declaration(sheets))
+        self.assertNotIn("AlignedDataCtrlr", variables)
+        self.assertNotIn("Interval", variables)

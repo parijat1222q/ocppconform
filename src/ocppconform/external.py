@@ -82,10 +82,11 @@ class StationRefused(ActionUnavailable):
     """
 
     def __init__(self, action: str, detail: str, *, variable: str | None = None,
-                 code: str | None = None) -> None:
+                 value: str | None = None, code: str | None = None) -> None:
         self.action = action
         self.detail = detail
         self.variable = variable
+        self.value = value
         self.code = code
         super().__init__(detail)
 
@@ -1488,6 +1489,7 @@ class ExternalChargePoint:
             await self.restore_configuration()
             first_key = next(iter(wanted_refused)) if wanted_refused else None
             variable = f"{first_key[0]}.{first_key[1]}" if first_key else None
+            value = str(wanted_refused[first_key]) if first_key else None
             raise StationRefused(
                 "SetVariables",
                 "the station refused SetVariables for "
@@ -1495,6 +1497,7 @@ class ExternalChargePoint:
                 + ". The station keeps its own configuration, so the case cannot run as written "
                 "here; a laboratory sets these before the run.",
                 variable=variable,
+                value=value,
             )
 
     async def restore_display_messages(self) -> None:

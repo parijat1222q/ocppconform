@@ -1129,6 +1129,7 @@ def _apply_pics_form(cases, path: str, policy: str):
         "form": "OCA PICS",
         "profile": selection.profile,
         "selected_by_form": len(selection.selected),
+        "variables": pics_form.variables(sheets, pics_form.declaration(sheets)),
         "undecided": selection.undecided,
         "disagreements": selection.disagreements,
         "not_in_form": not_in_form,

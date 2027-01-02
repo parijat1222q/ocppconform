@@ -244,6 +244,72 @@ def declaration(sheets: dict[str, list[list[str]]]) -> dict[str, object]:
     return table
 
 
+#: A device-model variable named in an optional feature's text, in parentheses: C-09 is
+#: "Supported Transaction Start points (TxStartPoint)". The workbook declares the variable
+#: the feature governs, not a component.variable pair, so this is the whole of the mapping:
+#: no variable is mapped unless the form's own text names it.
+_VARIABLE = re.compile(r"\(([A-Za-z][A-Za-z0-9]+)\)")
+
+
+def variables(sheets: dict[str, list[list[str]]], table: dict[str, object]) -> dict[str, bool]:
+    """The device-model variables the workbook declares, from its optional features.
+
+    A variable named by two features (MasterPassGroupId is C-07 and C-08, with and without a
+    UI) is supported when either answer is yes. A feature whose answer the form leaves to its
+    suboptions is read after the parent rollup in :func:`declaration`, so a parent answered
+    only by its children is resolved here rather than guessed.
+
+    A variable the workbook never names is absent from this map on purpose: the run records it
+    as inconclusive, not as unsupported, because the form never asked the question.
+    """
+    out: dict[str, bool] = {}
+    parent_variable: dict[str, str] = {}
+    rows = sheets.get("Optional features", [])
+    columns = _find_columns(rows, {"id": ["id"], "name": ["core features", "features"], "answer": ["supported"]})
+    if not columns:
+        return out
+    for row in rows:
+        ident = _cell(row, columns["id"]).strip()
+        if not re.fullmatch(r"[A-Z]{1,3}-\d+", ident):
+            continue
+        match = _VARIABLE.search(_cell(row, columns["name"]))
+        if not match:
+            continue
+        value = table.get(ident)
+        if value is None:
+            # The form answers a grouped feature through its suboptions ("At least one of the
+            # suboptions below is required"), so the parent is resolved from the children: any
+            # child yes is a yes, every child no is a no, and a child the vendor left blank
+            # keeps the answer unknown rather than turning it into a no.
+            children = [answer for key, answer in table.items() if key.startswith(ident + ".")]
+            if any(answer is True for answer in children):
+                value = True
+            elif children and all(answer is False for answer in children):
+                value = False
+            else:
+                continue
+        variable = match.group(1)
+        out[variable] = bool(out.get(variable, False) or value is True)
+        parent_variable[ident] = variable
+    # A grouped feature answers each value of its variable separately: C-09.2 is "Start
+    # transaction options - Authorized", which is what a case asking for TxStartPoint
+    # 'Authorized' needs to know. The value is the text after the last " - ", which is the
+    # form's own spelling of it.
+    for row in rows:
+        ident = _cell(row, columns["id"]).strip()
+        if "." not in ident:
+            continue
+        parent, _, _child = ident.partition(".")
+        variable = parent_variable.get(parent)
+        answer = table.get(ident)
+        if not variable or answer is None:
+            continue
+        value = _cell(row, columns["name"]).split(" - ")[-1].strip()
+        if value:
+            out[f"{variable}={value}"] = bool(answer)
+    return out
+
+
 def performance(sheets: dict[str, list[list[str]]]) -> dict[str, object]:
     """The declared performance values from the form's performance sheet.
 
