@@ -4326,14 +4326,15 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
             "evseId and chargingSchedule must not be omitted)",
         )
 
-    first = await needs_for(5000)
+    first = await needs_for(6000)
     ctx.check_equal(
         "K116: the first needs carry the energy the EV asks for and its departure time",
         ((first.get("v2xChargingParameters") or {}).get("evTargetEnergyRequest"), bool(first.get("departureTime"))),
-        (5000, True),
+        (6000, True),
         fr="Part 6 TC_K_116_CS, tool validation on the first NotifyEVChargingNeedsRequest (evseId, "
-        "v2xChargingParameters.evTargetEnergyRequest 5000, controlMode ScheduledControl, departureTime "
-        "two hours ahead, acChargingParameters and dcChargingParameters omitted)",
+        "v2xChargingParameters.evTargetEnergyRequest 6000 - the errata of 2026-02, 6.2.46, raised it from 5000 - "
+        "controlMode ScheduledControl, departureTime two hours ahead, acChargingParameters and "
+        "dcChargingParameters omitted)",
     )
     ctx.check(
         "K116: the forwarded needs carry the control mode and leave out the AC and DC parameters",
