@@ -1325,10 +1325,14 @@ async def tc_i_107_cs_21(ctx: CaseContext) -> None:
     )
     await common.ev_connected_pre_session(ctx)
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}, "tariff": _driver_tariff()})
-    await ctx.send(
-        "RequestStartTransaction",
-        {"idToken": {"idToken": ctx.cp.cfg.valid_id_token, "type": "ISO14443"}, "remoteStartId": 9, "evseId": 1},
-    )
+    # The errata of 2026-02, 6.2.37 (page 421), makes this case run the reusable state Authorized
+    # with the oversized driver tariff in the AuthorizeResponse. The case used to start the session
+    # remotely with RequestStartTransaction, which never asks the station to process a driver tariff
+    # in an authorization answer - the route the case is about.
+    await common.authorized(ctx)
+    # The state the document runs next: the session has to charge for the case to see what the
+    # station did with the tariff it could not process.
+    await common.energy_transfer_started(ctx)
     await ctx.settle(0.6)
     problems = _problem_events(ctx)
     ctx.check(
