@@ -110,6 +110,15 @@ class Declaration:
     vendor: str = ""
     model: str = ""
     notes: str = ""
+    #: Device-model variables the declaration says the product does or does not carry, keyed
+    #: ``Component.Variable``. A variable absent from this table is one the declaration does
+    #: not speak to, and a station's refusal of it is inconclusive rather than a skip or a
+    #: failure: the suite will not invent a capability the vendor never wrote down.
+    variables: dict[str, bool] = field(default_factory=dict)
+
+    def variable_declared(self, key: str) -> bool | None:
+        """True, False, or None when the declaration says nothing about this variable."""
+        return self.variables.get(key)
 
     def declares(self, feature: str) -> bool:
         if feature == "core":
@@ -132,6 +141,7 @@ class Declaration:
             "notes": self.notes,
             "features": {name: self.declares(name) for name in FEATURES},
             "profiles": {name: self.claims(name) for name in PROFILES},
+            "variables": dict(self.variables),
         }
 
 
@@ -160,6 +170,9 @@ def load(path: str | Path) -> Declaration:
             f"{target}: unknown profile {', '.join(sorted(unknown_profiles))}; "
             f"known: {', '.join(PROFILES)}"
         )
+    declared_variables = data.get("variables", {})
+    if declared_variables and not isinstance(declared_variables, dict):
+        raise SystemExit(f"{target}: [variables] must be a table of Component.Variable = true|false")
     info = data.get("station", {}) if isinstance(data.get("station", {}), dict) else {}
     if "notes" in body:  # a note written inside [features] by an older template
         body = {k: v for k, v in body.items() if k != "notes"}
@@ -172,6 +185,7 @@ def load(path: str | Path) -> Declaration:
         else {name: True for name in PROFILES}
     )
     return Declaration(
+        variables={str(name): bool(value) for name, value in declared_variables.items()},
         features={name: bool(body.get(name, name == "core")) for name in FEATURES},
         profiles=declared_profiles,
         path=target,

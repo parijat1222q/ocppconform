@@ -17,7 +17,7 @@ from .actions import ActionNotSupported
 from .case import Case, CaseAborted, CaseContext, CaseSkipped, Check
 from .cp import ChargePointConfig, ReferenceChargePoint
 from .csms import CsmsConfig, MockCSMS
-from .external import ActionUnavailable, ExternalChargePoint
+from .external import ActionUnavailable, ExternalChargePoint, StationRefused
 from .faults import Faults
 from .instrument import InstrumentFailure, instrument_of
 from .payload_checks import check_payloads
@@ -110,6 +110,12 @@ CASE_STATUSES: dict[str, StatusMeaning] = {
     # nothing about the device. A pipeline sees an error - the case produced no verdict - but
     # the run counts it apart from the device's errors, because the fix is ours.
     "instrument_failed": StatusMeaning("INSTRUMENT FAILED", "instrument_failed", "error"),
+    # The station refused a request the case needs and no declaration says whether it should
+    # support it. Not a skip (nothing says the feature is absent), not a pass, and not a
+    # failure the suite can stand behind. A pipeline sees a non-pass: the case produced no
+    # verdict about the device, and rounding it either way is the thing this state exists to
+    # prevent.
+    "inconclusive": StatusMeaning("INCONCLUSIVE", "inconclusive", "error"),
 }
 
 
@@ -375,6 +381,7 @@ class SuiteResult:
             "failed": statuses.count("fail"),
             "errors": statuses.count("error"),
             "skipped": statuses.count("skip"),
+            "inconclusive": statuses.count("inconclusive"),
             "not_run": statuses.count("not_run"),
             "station_lost": statuses.count("station_lost"),
             "instrument_failed": statuses.count("instrument_failed"),
@@ -641,6 +648,52 @@ class SuiteResult:
         return row
 
 
+def refusal_verdict(case, exc: "StationRefused", declaration: dict | None, protocol: str) -> tuple[str, str]:
+    """What a station's refusal of a request the case needs means for the verdict.
+
+    Three states, decided from what the station declared, never from convenience:
+
+    - the declaration says the station does not carry the variable: the case is not
+      applicable, and the skip names the declaration;
+    - the declaration says it does carry it, or the profile being certified makes the case
+      mandatory: the station has told us it cannot do what the document requires of it, and
+      the case is a failure;
+    - there is no declaration to consult: inconclusive, with the refusal named. Not a skip
+      (nothing says the feature is absent), not a pass, and not a failure we cannot stand
+      behind.
+
+    The same rule the report already uses for a declared parameter the run never measured:
+    an unknown is recorded as an unknown and never rounded to the nearest colour.
+    """
+    from . import profiles as profiles_mod
+
+    detail = exc.detail
+    variables = (declaration or {}).get("variables") or {}
+    declared = variables.get(exc.variable) if exc.variable else None
+    if declared is False:
+        return (
+            "skip",
+            f"not applicable: the declaration says the station does not carry {exc.variable}. {detail}",
+        )
+    if declared is True:
+        return "fail", detail
+    obligation = profiles_mod.obligation(protocol, case.id) or {}
+    claimed = {name for name, yes in ((declaration or {}).get("profiles") or {}).items() if yes}
+    required = obligation.get("requirement") == profiles_mod.MANDATORY and any(
+        entry.get("profile") in claimed and entry.get("requirement") == profiles_mod.MANDATORY
+        for entry in obligation.get("profiles") or []
+    )
+    if required:
+        return "fail", detail
+    named = f" for {exc.variable}" if exc.variable else ""
+    return (
+        "inconclusive",
+        detail
+        + f" The run carried no PICS declaration saying whether the station should support{named},"
+        " so this case measured neither a pass nor a failure.",
+    )
+
+
 def _case_configuration_wanted(case, config, cp_config) -> dict:
     """The values this case needs set on a station that is not the suite's.
 
@@ -851,6 +904,7 @@ class SuiteRunner:
         on_case=None,
         shuffle_seed: int | None = None,
         part6_edition: int = 3,
+        declaration: dict | None = None,
     ) -> None:
         self.csms_config = csms_config or CsmsConfig()
         self.cp_config = cp_config or ChargePointConfig()
@@ -878,6 +932,10 @@ class SuiteRunner:
         self.verbose = verbose
         self.on_case = on_case
         self.shuffle_seed = shuffle_seed
+        #: The capability declaration this run was scoped to, if any. A station's refusal of a
+        #: request a case needs is a skip, a failure or inconclusive depending on it, so the
+        #: runner reads it rather than the report deciding after the fact.
+        self.declaration = declaration
         #: Which edition of the 2.0.1 Part 6 document this run tests against. The 2.1
         #: runner names its own document and keeps the default; the class attribute is
         #: the Edition 3 string, so an unparameterised 2.0.1 runner still says 3.
@@ -1528,6 +1586,10 @@ class SuiteRunner:
             # A precondition the run could not set up: not a pass and not a failure.
             status = "skip"
             error = str(exc)
+        except StationRefused as exc:
+            # The station refused a request the case needs. Skip, failure or inconclusive
+            # depends on what the station declared, so the verdict is decided in one place.
+            status, error = refusal_verdict(case, exc, self.declaration, self.ocpp_version)
         except (ActionUnavailable, ActionNotSupported) as exc:
             # The case asked for something a CSMS cannot do or see: that is a skip with a
             # reason, not a failure of the station. A rig that answers 501 for an action
@@ -1784,6 +1846,8 @@ class SuiteRunner:
         except CaseAborted as exc:
             status = "fail"
             error = f"case could not complete: {exc}"
+        except StationRefused as exc:
+            status, error = refusal_verdict(case, exc, self.declaration, self.ocpp_version)
         except (ActionUnavailable, ActionNotSupported) as exc:
             # Same rule as the external path: something a CSMS cannot do or see, or an
             # action the rig answers 501 for, is a skip with a reason.

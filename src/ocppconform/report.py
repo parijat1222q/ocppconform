@@ -205,6 +205,11 @@ def render_markdown(result: SuiteResult) -> str:
     else:
         verdict = "FAIL"
     skipped = f", {summary['skipped']} skipped" if summary.get("skipped") else ""
+    if summary.get("inconclusive"):
+        # Neither a skip nor a failure: the station refused a request the case needs and no
+        # declaration says whether it should support it. The count is printed, never folded
+        # into the skipped ones or rounded into the pass figure.
+        skipped += f", {summary['inconclusive']} inconclusive"
     if result.verdict == "no-result" and summary["total"]:
         lines.append(
             f"**Verdict: {verdict}** - no case ran: all {summary['total']} case(s) skipped, so nothing was "
@@ -309,6 +314,21 @@ def render_markdown(result: SuiteResult) -> str:
                     _md_escape(row['part6']),
                 ]
                 lines.append("| " + " | ".join(cells) + " |")
+        lines.append("")
+    inconclusive = [case for case in result.cases if case.status == "inconclusive"]
+    if inconclusive:
+        lines.append(f"Inconclusive: {len(inconclusive)} case(s). The station refused a request the "
+                     "case needs and the run carried no declaration saying whether it should "
+                     "support it, so these measured neither a pass nor a failure.")
+        lines.append("")
+        lines.append("| Case | The refusal, verbatim | Part 6 |")
+        lines.append("| --- | --- | --- |")
+        for case in inconclusive:
+            lines.append("| " + " | ".join([
+                case.case.id,
+                _md_escape(case.error or "no reason recorded"),
+                _md_escape(case.case.part6),
+            ]) + " |")
         lines.append("")
     skipped = [case for case in result.cases if case.status == "skip"]
     if skipped:

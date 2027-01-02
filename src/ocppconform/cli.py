@@ -136,6 +136,7 @@ def _apply_pics(cases, path: str | None, policy: str, protocol: str = "2.0.1"):
         "model": declaration.model,
         "capabilities": {name: declaration.declares(name) for name in pics_mod.FEATURES},
         "profiles": {name: declaration.claims(name) for name in pics_mod.PROFILES},
+        "variables": dict(declaration.variables),
         "policy": policy,
     }
     if policy == "skip":
@@ -614,6 +615,7 @@ async def _cmd_run(args: argparse.Namespace) -> int:
             verbose=args.verbose,
             on_case=None if args.quiet else _print_case,
             part6_edition=edition,
+            declaration=declaration,
         )
     if protocol == "1.6":
         cases16 = runner16.find16(args.case or None)
@@ -676,9 +678,15 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     result.not_run = not_run
     summary = result.summary
     print(f"\nmode: {result.mode} ({result.target})")
+    # The denominator counts the cases that ran. Inconclusive cases ran and produced no
+    # verdict, so they are named beside the skips rather than folded into either figure.
+    inconclusive_note = (
+        f", {summary['inconclusive']} inconclusive" if summary.get("inconclusive") else ""
+    )
     print(
         f"{summary['passed']}/{summary['total'] - summary.get('skipped', 0)} cases passed"
-        f"{', ' + str(summary['skipped']) + ' skipped' if summary.get('skipped') else ''}, "
+        f"{', ' + str(summary['skipped']) + ' skipped' if summary.get('skipped') else ''}"
+        f"{inconclusive_note}, "
         f"{summary['checks'] - summary['checks_failed']}/{summary['checks']} assertions held "
         f"({result.duration_s:.1f}s)"
     )
@@ -864,6 +872,7 @@ async def _cmd_ci(args: argparse.Namespace) -> int:
             verbose=args.verbose,
             on_case=None if args.quiet else _print_case,
             part6_edition=edition,
+            declaration=declaration,
         )
     concurrency = cfg.get("run", "concurrency")
     external_url = cfg.get("run", "external_url")

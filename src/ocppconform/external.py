@@ -67,6 +67,29 @@ class ActionUnavailable(RuntimeError):
     """A case asked for something only a physical charge point can do."""
 
 
+class StationRefused(ActionUnavailable):
+    """The station refused, with a CallError, a request the case needs to run.
+
+    Not the same thing as an action a CSMS cannot see (ActionUnavailable, a skip) or a rig
+    that cannot do something (also a skip). This is the station answering a request the
+    document's case makes of it. What that means depends on what the station declared, so
+    the verdict is decided in one place, by the runner, from the declaration: not applicable
+    when the PICS says the feature is absent, a failure when it says present or the profile
+    requires it, inconclusive when there is no declaration to consult.
+
+    The CallError is carried verbatim - code, request and the variable - so a maker can act
+    on the report without opening a trace.
+    """
+
+    def __init__(self, action: str, detail: str, *, variable: str | None = None,
+                 code: str | None = None) -> None:
+        self.action = action
+        self.detail = detail
+        self.variable = variable
+        self.code = code
+        super().__init__(detail)
+
+
 class StationInternal(ActionUnavailable, AttributeError):
     """A case reached a member that only the suite's own station has.
 
@@ -1463,11 +1486,15 @@ class ExternalChargePoint:
             ]
         if refusals:
             await self.restore_configuration()
-            raise ActionUnavailable(
-                "this case needs device-model values the station will not take: "
+            first_key = next(iter(wanted_refused)) if wanted_refused else None
+            variable = f"{first_key[0]}.{first_key[1]}" if first_key else None
+            raise StationRefused(
+                "SetVariables",
+                "the station refused SetVariables for "
                 + ", ".join(refusals)
                 + ". The station keeps its own configuration, so the case cannot run as written "
-                "here; a laboratory sets these before the run."
+                "here; a laboratory sets these before the run.",
+                variable=variable,
             )
 
     async def restore_display_messages(self) -> None:
