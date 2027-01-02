@@ -1481,6 +1481,11 @@ def _not_tested(suite: dict) -> dict:
         "instrument_failed": [],
         "not_run": [],
         "harness_error": [],
+        # The station refused a request the case needs and no declaration says whether it
+        # should support it. Its own class, because it is neither a skip (nothing says the
+        # feature is absent) nor a failure (nothing says it was owed), and folding it into
+        # either would be the rounding this state exists to prevent.
+        "inconclusive": [],
     }
     not_run = {(entry.get("case") if isinstance(entry, dict) else entry) for entry in suite.get("not_run") or []}
     for case in suite.get("cases") or []:
@@ -1499,6 +1504,13 @@ def _not_tested(suite: dict) -> dict:
             classes["station_lost"].append({
                 "case": case.get("id"),
                 "reason": case.get("error") or "the station stopped answering during this case",
+                "bench_action": _bench_actions().get(case.get("id")),
+            })
+            continue
+        if case.get("status") == "inconclusive":
+            classes["inconclusive"].append({
+                "case": case.get("id"),
+                "reason": case.get("error") or "the station refused a request the case needs",
                 "bench_action": _bench_actions().get(case.get("id")),
             })
             continue

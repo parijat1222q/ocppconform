@@ -21,7 +21,7 @@ STATUSES = sorted(CASE_STATUSES)
 
 #: The statuses that mean the case produced no verdict about the device. The pre-certification
 #: report has to name these under "not tested"; the rest were tested.
-UNTESTED = ("instrument_failed", "not_run", "skip", "station_lost")
+UNTESTED = ("inconclusive", "instrument_failed", "not_run", "skip", "station_lost")
 
 
 def _case(case_id: str = "TC_A_01_CS") -> Case:
@@ -130,7 +130,10 @@ class StatusCrossProductTest(unittest.TestCase):
                 if status in ("station_lost", "instrument_failed"):
                     self.assertEqual(EXIT_UNUSABLE, code,
                                      f"{status}: exits {code} with reasons {reasons}")
-                elif status == "skip":
+                elif status in ("skip", "not_run", "inconclusive"):
+                    # No verdict about the device: the run measured nothing it can stand
+                    # behind, and --fail-on none is about which findings gate a pipeline, not
+                    # permission to exit 0 over cases that produced no verdict at all.
                     self.assertEqual(EXIT_NO_RESULT, code, f"{status}: exits {code}")
                 else:
                     # --fail-on none is about which case findings gate a pipeline: a failed case

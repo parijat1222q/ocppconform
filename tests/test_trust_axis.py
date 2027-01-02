@@ -150,14 +150,36 @@ class TrustAxisTest(unittest.TestCase):
         # The message leads with the case id, because a CI page shows it beside the test name.
         self.assertIn('<error message="TC_T_01_CS: ', junit)
 
-    def test_a_status_nobody_registered_cannot_be_constructed(self) -> None:
-        # The table is the gate: a new status cannot reach a report that does not know it.
+    def test_every_status_sits_on_one_side_of_the_verdict_axis(self) -> None:
+        """A status either carries a verdict about the device or it does not.
+
+        The set was spelled out here, so every new status failed this test for the wrong
+        reason - the spelling - and the question it was really asking went unanswered. The
+        axis is the question: a case that produced a verdict (pass, fail, error) is evidence
+        about the device; one that did not (skip, not_run, station_lost, instrument_failed,
+        inconclusive) is not, and belongs with the untested ones. Inconclusive is on the
+        no-verdict side: the station refused a request and nothing says whether it should
+        have supported it, which is silence about the device, not a finding.
+        """
         from ocppconform.runner import CASE_STATUSES
 
-        self.assertEqual(
-            {"pass", "fail", "error", "skip", "not_run", "station_lost", "instrument_failed"},
-            set(CASE_STATUSES),
+        carries_a_verdict = {"pass", "fail", "error"}
+        no_verdict = {"skip", "not_run", "station_lost", "instrument_failed", "inconclusive"}
+        self.assertEqual(no_verdict | carries_a_verdict, set(CASE_STATUSES))
+        self.assertIn("inconclusive", no_verdict)
+        self.assertNotIn("inconclusive", carries_a_verdict)
+        # And the position is real, not just declared here: a run of nothing but inconclusive
+        # cases has produced no verdict, so it must not read as a pass.
+        suite = SuiteResult(
+            cases=[CaseResult(case=_passing_case(), status="inconclusive", duration_s=0.0)],
+            started_at="2026-01-01T00:00:00Z",
+            finished_at="2026-01-01T00:00:01Z",
+            duration_s=1.0,
+            target="a station",
+            faults=[],
+            case_timeout_s=60.0,
         )
+        self.assertEqual("no-result", suite.verdict)
         with self.assertRaises(ValueError):
             CaseResult(case=_passing_case(), status="something_new", duration_s=0.0)
 

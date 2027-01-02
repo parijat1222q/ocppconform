@@ -407,7 +407,12 @@ class SuiteResult:
         which no report renders as PASS and no exit status turns into 0.
         """
         summary = self.summary
-        if summary["total"] == 0 or summary["ran"] == 0:
+        # "ran" counts cases that were not skipped, and an inconclusive case ran without
+        # producing a verdict about the device. A run of nothing but those has tested nothing,
+        # so it is no-result: the same rule as a run of nothing but skips, because an
+        # inconclusive case sits on the no-verdict side of the axis and not with the failures.
+        verdicts = summary["passed"] + summary["failed"] + summary["errors"]
+        if summary["total"] == 0 or summary["ran"] == 0 or verdicts == 0:
             return "no-result"
         if (
             self.station_lost
