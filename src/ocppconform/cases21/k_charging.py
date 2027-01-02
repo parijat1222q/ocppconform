@@ -4355,5 +4355,23 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
         "(v2xChargingParameters.evTargetEnergyRequest 10000, controlMode ScheduledControl, departureTime "
         "two hours ahead)",
     )
-    await set_profile(1162, 11, 7.0)
+    # The errata of 2026-02, 6.2.46, aligned the chargingProfileIds so the schedules replace each
+    # other: the later request carries the same chargingProfile.id and chargingSchedule[0].id as
+    # the first. Sending the same id is only half of it - the case has to show that the station
+    # replaced the schedule rather than keeping both, which is what the composite query reads.
+    await set_profile(1161, 10, 7.0)
+    composite = await ctx.send(
+        "GetCompositeSchedule", {"evseId": ctx.cp.cfg.evse_id, "duration": 900, "chargingRateUnit": "A"}
+    )
+    periods = ((composite.get("schedule") or {}).get("chargingSchedulePeriod")) or []
+    ctx.check(
+        "K116: the second schedule replaced the first rather than stacking on it",
+        composite.get("status") == "Accepted"
+        and len(periods) == 1
+        and abs(float(periods[0].get("limit") or 0) - 7.0) <= 0.01,
+        f"composite={composite}",
+        fr="Part 6 TC_K_116_CS, the second SetChargingProfileRequest carries the same "
+        "chargingProfile.id and chargingSchedule[0].id as the first, so one schedule is active and "
+        "it carries the new limit (errata 2026-02, 6.2.46)",
+    )
     check_station_payloads(ctx, "tc_k_116_cs_21")
