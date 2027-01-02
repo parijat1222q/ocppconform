@@ -1215,3 +1215,19 @@ def charging_window(ctx: CaseContext) -> tuple[object, object, str]:
     if started_events and ended_events:
         return stamp(started_events[-1]), stamp(ended_events[-1]), "the transaction's own start and end"
     return None, None, "no window"
+
+
+def edition_at_least(ctx: CaseContext, edition: int) -> bool:
+    """Whether this run's document is that Part 6 edition or later.
+
+    A 2.1 run records no Part 6 edition number, because its document has its own edition, and a
+    plain ``ctx.part6_edition >= 4`` is then False. The 2.1 document is later than Edition 4, so a
+    branch written for Edition 4 is a branch a 2.1 run reaches - and four retry cases were running
+    the pre-errata scenario because that comparison was silently false for them.
+    """
+    recorded = getattr(ctx, "part6_edition", None)
+    if recorded is None:
+        # The 2.1 document is the later one: it carries Edition 4's wording and the errata on top,
+        # so a run of it is at least Edition 4 and no higher edition exists to claim.
+        return edition <= 4 and getattr(getattr(ctx, "case", None), "protocol", "") == "2.1"
+    return recorded >= edition

@@ -131,7 +131,7 @@ async def tc_n_26_cs(ctx: CaseContext) -> None:
         ("UploadFailure", "BadMessage", "NotSupportedOperation", "PermissionDenied"),
         fr="Part 6 (2.0.1) TC_N_26_CS, then UploadFailure, BadMessage, NotSupportedOperation or PermissionDenied"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 turns the retry count into an assertion: the Uploading notification and the
         # final failure notification are each sent exactly 1 or 4 times for the requestId.
         # Edition 3 only said in a note that the station retries three times.
@@ -193,7 +193,7 @@ async def tc_n_36_cs(ctx: CaseContext) -> None:
         f"statuses={statuses}",
         fr="Part 6 (2.0.1) TC_N_36_CS, LogStatusNotification reports AcceptedCanceled for the first requestId"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 numbers the two requests: the second upload reports Uploading and Uploaded
         # with its own requestId, not the cancelled one. Edition 3 said only "Same Id as the
         # GetLogRequest" and the case checked the cancellation alone.
@@ -309,7 +309,7 @@ async def tc_n_30_cs(ctx: CaseContext) -> None:
               f"notifications={notes}",
         fr="Part 6 (2.0.1) TC_N_30_CS, NotifyCustomerInformationRequest carries the data that was cleared"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 adds step 8's "tbc Not true" and the post-scenario "All report parts have
         # been received": the last part must say the report is complete.
         ctx.check(

@@ -201,7 +201,7 @@ async def tc_j_01_cs(ctx: CaseContext) -> None:
     clocked = next((p for p in values if _first_context(p) == "Sample.Clock"), {})
     _check_measurands(ctx, "J01", clocked, "AlignedDataCtrlr", "Measurands")
     _check_tick_timestamps(ctx, "J01", values, "AlignedDataCtrlr", "Interval")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 deleted the NotifyEvent FiscalMetering validation and the NotifyEvent
         # post-scenario check from this case, and added the sampledValue location rule.
         _check_no_ev_location(ctx, "J01")
@@ -254,7 +254,7 @@ async def tc_j_02_cs(ctx: CaseContext) -> None:
         clocked_payload = next((e for e in clocked if _first_context(e) == "Sample.Clock"), {})
     _check_measurands(ctx, "J02", clocked_payload, "AlignedDataCtrlr", "Measurands")
     _check_tick_timestamps(ctx, "J02", values + clocked, "AlignedDataCtrlr", "Interval")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 deletes this case's NotifyEvent FiscalMetering validation, adds
         # "RegisterValuesWithoutPhases is false (If implemented)" to its configuration state,
         # and notes that measurands may be reported on multiple locations or phases. The one
@@ -287,7 +287,7 @@ async def tc_j_03_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_J_03_CS, its sampled values have context Sample.Clock"
     )
     _check_measurands(ctx, "J03", event, "AlignedDataCtrlr", "TxEndedMeasurands")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 widens the context rule from sampledValue[0] to every sampledValue and adds
         # the timestamp window: the first meterValue is at or after the transaction start and the
         # last is at or before its end.
@@ -357,7 +357,7 @@ async def tc_j_04_cs(ctx: CaseContext) -> None:
             fr="Part 6 TC_J_04_CS, every signed meter value is an OCMF record whose signature holds",
         )
     _check_measurands(ctx, "J04", event, "AlignedDataCtrlr", "TxEndedMeasurands")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's added post-scenario rule for this case, the same one TC_J_09_CS carries.
         _check_no_ev_location(ctx, "J04")
 
@@ -393,7 +393,7 @@ async def tc_j_06_cs(ctx: CaseContext) -> None:
     )
     _check_measurands(ctx, "J06", clocked, "AlignedDataCtrlr", "Measurands")
     _check_tick_timestamps(ctx, "J06", _samples(ctx, "MeterValues")[before:], "AlignedDataCtrlr", "Interval")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 deleted the NotifyEvent FiscalMetering validation and the NotifyEvent
         # post-scenario check from this case, and added the sampledValue location rule.
         _check_no_ev_location(ctx, "J06")
@@ -421,7 +421,7 @@ async def tc_j_07_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_J_07_CS, its sampled values have context Transaction.Begin"
     )
     _check_measurands(ctx, "J07", event, "SampledDataCtrlr", "TxStartedMeasurands")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's added post-scenario rule for this case.
         _check_no_ev_location(ctx, "J07")
 
@@ -465,7 +465,7 @@ async def tc_j_08_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_J_08_CS, the Updated event carries meterValue with context Transaction.Begin"
     )
     _check_measurands(ctx, "J08", event, "SampledDataCtrlr", "TxStartedMeasurands")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 re-targets the validated message from "the TransactionEventRequest containing
         # eventType Updated" to "the first TransactionEventRequest containing a value for evse",
         # and adds the sampledValue location rule.
@@ -504,7 +504,7 @@ async def tc_j_09_cs(ctx: CaseContext) -> None:
     )
     _check_measurands(ctx, "J09", periodic[-1] if periodic else {}, "SampledDataCtrlr", "TxUpdatedMeasurands")
     _check_tick_timestamps(ctx, "J09", periodic, "SampledDataCtrlr", "TxUpdatedInterval")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's added post-scenario rule for this case.
         _check_no_ev_location(ctx, "J09")
 
@@ -538,7 +538,7 @@ async def tc_j_10_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_J_10_CS, one sampled value has context Transaction.End"
     )
     _check_measurands(ctx, "J10", event, "SampledDataCtrlr", "TxEndedMeasurands")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's added post-scenario rule for this case; the configuration line it adds is
         # setup this case already applies.
         _check_no_ev_location(ctx, "J10")
@@ -563,7 +563,7 @@ async def tc_j_11_cs(ctx: CaseContext) -> None:
         fr="Part 6 (2.0.1) TC_J_11_CS, the Ended event carries meterValue"
     )
     _check_measurands(ctx, "J11", event, "SampledDataCtrlr", "TxEndedMeasurands")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's added post-scenario rule for this case; every other bullet is unchanged.
         _check_no_ev_location(ctx, "J11")
     signed = [

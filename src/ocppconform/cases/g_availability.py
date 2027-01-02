@@ -452,7 +452,7 @@ async def tc_g_11_cs(ctx: CaseContext) -> None:
     )
     await common.stop_authorized(ctx)
     await ctx.settle(0.5)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 asks for the Unavailable report after each reusable state the scenario
         # runs, not once at the end: steps 4, 7, 10 and 13 each carry the StatusNotification
         # and NotifyEvent validations. The case runs two of those states, so it asserts the
@@ -473,7 +473,7 @@ async def tc_g_11_cs(ctx: CaseContext) -> None:
         f"statuses={reported}",
         fr="Part 6 (2.0.1) TC_G_11_CS, the connector is reported Unavailable once the transaction has ended"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # The NotifyEvent that goes with it has to name the EVSE and connector.
         events = [
             event
@@ -548,7 +548,7 @@ async def tc_g_13_cs(ctx: CaseContext) -> None:
 async def tc_g_14_cs(ctx: CaseContext) -> None:
     # Edition 4 validates the Unavailable report after each transaction-ending step, so this
     # case checks it at the step that ends the transaction and again at the EV's departure.
-    await _scheduled_case(ctx, evse=None, label="G14", per_step=ctx.part6_edition >= 4)
+    await _scheduled_case(ctx, evse=None, label="G14", per_step=common.edition_at_least(ctx, 4))
 
 
 @_g(
@@ -598,7 +598,7 @@ async def tc_g_16_cs(ctx: CaseContext) -> None:
 )
 async def tc_g_17_cs(ctx: CaseContext) -> None:
     await _scheduled_case(ctx, evse={"id": 1, "connectorId": 1}, label="G17")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 requires the AvailabilityState NotifyEvent's component to carry the EVSE
         # object, with the configured evseId and connectorId. Edition 3 asked for the
         # component name only.

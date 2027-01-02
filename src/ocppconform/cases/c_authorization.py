@@ -597,7 +597,7 @@ async def tc_c_57_cs(ctx: CaseContext) -> None:
     ctx.check_in("the authorization is refused", status, ("Invalid", "Blocked", "Expired"),
         fr="Part 6 TC_C_57_CS, the authorization is refused"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 adds the remote-start scenario (steps 1-2) and its post scenario validation
         # that the station does not start charging (step 5). Its prerequisite also requires an
         # authorization cache and a local or remote start option, which this station has; there
@@ -716,14 +716,14 @@ async def tc_c_34_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
     await _seed_cache(ctx, ctx.cp.cfg.valid_id_token, "Accepted")
     await common.ev_connected_pre_session(ctx)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's step 2 executes Reusable State Deauthorized, with the configuration that
         # makes the invalid token end the transaction instead of leaving it running.
         ctx.cp.device_model.set_value("TxCtrlr", "StopTxOnInvalidId", "true")
         ctx.cp.device_model.set_value("TxCtrlr", "MaxEnergyOnInvalidId", "0")
     ctx.csms.set_default("TransactionEvent", {"idTokenInfo": {"status": "Invalid"}})
     await common.authorized(ctx, expect_authorize=False)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # The CSMS's Invalid on the cached token ends the transaction, and the ending event says
         # Deauthorized rather than a local stop.
         await common.wait_until(
@@ -1171,7 +1171,7 @@ async def tc_c_47_cs(ctx: CaseContext) -> None:
         await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, evse, 1)
         await ctx.cp.start_energy_transfer(evse, 1)
     await _master_pass_stops(ctx, evse=None, label="C47")
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's step-3 tool validations ask for stoppedReason MasterPass and eventType
         # Ended in the last TransactionEventRequest of each stopped transaction, and for the
         # idToken once per stopped transaction. Its extra prerequisite (authorization methods
@@ -1782,7 +1782,7 @@ async def tc_c_26_cs(ctx: CaseContext) -> None:
     # Edition 4's step 1 asks the station to report the state of every connector when it
     # reconnects; Edition 3 asks nothing there, so the checks are the Edition 4 branch.
     await _offline_invalid_case(
-        ctx, stop_on_invalid=False, label="C26", cached=False, reconnect_state=ctx.part6_edition >= 4
+        ctx, stop_on_invalid=False, label="C26", cached=False, reconnect_state=common.edition_at_least(ctx, 4)
     )
 
 

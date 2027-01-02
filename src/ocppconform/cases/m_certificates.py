@@ -188,7 +188,7 @@ async def tc_m_07_cs(ctx: CaseContext) -> None:
         f"before={_serials(before, 'CSMSRootCertificate')} after={_serials(after, 'CSMSRootCertificate')}",
         fr="Part 6 (2.0.1) TC_M_07_CS, GetInstalledCertificateIds does not list it"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 lets step 4 answer NotFound as an alternative to Accepted: a station that
         # has no CSMS root at all says so instead of listing an empty set. Either answer is
         # conformant, and neither may list the certificate that was just refused.
@@ -328,7 +328,7 @@ async def tc_m_17_cs(ctx: CaseContext) -> None:
 )
 async def tc_m_18_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 makes this case applicable only to a station that supports security profile
         # 2 or 3 and signed firmware updates. That is applicability, not an assertion: a
         # station without them skips with the reason instead of being reported as failing a

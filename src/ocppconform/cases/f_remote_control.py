@@ -190,7 +190,7 @@ async def tc_f_04_cs(ctx: CaseContext) -> None:
     ctx.check_equal("triggerReason is EVConnectTimeout", (ended[-1] if ended else {}).get("triggerReason"), "EVConnectTimeout",
         fr="Part 6 (2.0.1) TC_F_04_CS, triggerReason is EVConnectTimeout"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's step 1 validation requires eventType Ended for the EVConnectTimeout
         # event; its scenario prose at steps 5 and 6 says Updated. The validations are what the
         # test system checks, so Ended is what this asserts, and the contradiction is recorded

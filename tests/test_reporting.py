@@ -279,8 +279,8 @@ class Part6EditionTest(unittest.TestCase):
         from ocppconform.cases.e_transactions import tc_e_22_cs
 
         source = inspect.getsource(tc_e_22_cs)
-        self.assertIn("ctx.part6_edition >= 4", source, "TC_E_22_CS no longer branches on the edition")
-        _before, _marker, rest = source.partition("ctx.part6_edition >= 4")
+        self.assertIn("common.edition_at_least(ctx, 4)", source, "TC_E_22_CS no longer branches on the edition")
+        _before, _marker, rest = source.partition("common.edition_at_least(ctx, 4)")
         self.assertIn("return", rest, "the Edition 4 branch no longer returns before the Edition 3 check")
         edition4, _return, edition3 = rest.partition("return")
         for marker in ("Ended", "EVConnected", "StoppedByEV"):

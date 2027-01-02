@@ -110,7 +110,7 @@ async def tc_e_01_cs(ctx: CaseContext) -> None:
     ctx.check_equal("its triggerReason is CablePluggedIn", (started or {}).get("triggerReason"), "CablePluggedIn",
         fr="Part 6 TC_E_01_CS, its triggerReason is CablePluggedIn"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's step 2 executes Reusable State EnergyTransferStarted, so the case
         # validates the start of energy transfer and not only the Started event. The other four
         # start-option cases follow the same shape.
@@ -188,7 +188,7 @@ async def tc_e_09_cs(ctx: CaseContext) -> None:
     ctx.check_equal("transactionInfo.chargingState is EVConnected", _info(started).get("chargingState"), "EVConnected",
         fr="Part 6 TC_E_09_CS, transactionInfo.chargingState is EVConnected"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 empties this case's inline tool validations ("N/a") and moves them into the
         # states its scenario now executes. The Authorized state cannot be entered here: the
         # transaction started at the cable, so presenting its own token again is a local stop
@@ -222,7 +222,7 @@ async def tc_e_10_cs(ctx: CaseContext) -> None:
     ctx.check_equal("the Started event carries the idToken", ((started or {}).get("idToken") or {}).get("idToken"), ctx.cp.cfg.valid_id_token,
         fr="Part 6 TC_E_10_CS, the Started event carries the idToken"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's steps 2-3 execute EVConnectedPreSession and EnergyTransferStarted after the
         # local Authorized start, so EV connection and the start of energy transfer are validated.
         await common.ev_connected_pre_session(ctx)
@@ -256,7 +256,7 @@ async def tc_e_13_cs(ctx: CaseContext) -> None:
     ctx.check("transactionInfo.remoteStartId is present", "remoteStartId" in _info(started), f"transactionInfo={_info(started)}",
         fr="Part 6 TC_E_13_CS, transactionInfo.remoteStartId is present"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's steps 2-3 execute EVConnectedPreSession and EnergyTransferStarted after the
         # remote start, so EV connection and energy transfer are validated too.
         await common.ev_connected_pre_session(ctx)
@@ -320,7 +320,7 @@ async def tc_e_12_cs(ctx: CaseContext) -> None:
     ctx.check_equal("its triggerReason is EVDetected", (started or {}).get("triggerReason"), "EVDetected",
         fr="Part 6 TC_E_12_CS, its triggerReason is EVDetected"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's steps 2-4 execute Authorized, EVConnectedPreSession and
         # EnergyTransferStarted after the bay-occupancy start. The Authorized state cannot be
         # entered here: the transaction started at the bay, so presenting its own token again is
@@ -508,7 +508,7 @@ async def tc_e_38_cs(ctx: CaseContext) -> None:
     await ctx.cp.suspend_ev()
     await ctx.settle(0.3)
     states = [(e.get("eventType"), _info(e).get("chargingState")) for e in _tx(ctx)]
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 softens chargingState SuspendedEV from must to should, so it is recorded
         # rather than asserted; triggerReason ChargingStateChanged stays a must in both
         # editions, and that is what the case asserts under Edition 4.
@@ -552,7 +552,7 @@ async def tc_e_52_cs(ctx: CaseContext) -> None:
     ctx.check_in("the authorization is refused", status, ("Invalid", "Blocked", "Expired"),
         fr="Part 6 TC_E_52_CS, the authorization is refused"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's steps 2-3 execute EVConnectedPreSession after the refusal and assert that
         # the station does not start charging: with the token refused, no transaction may start.
         await common.ev_connected_pre_session(ctx)
@@ -627,7 +627,7 @@ async def tc_e_35_cs(ctx: CaseContext) -> None:
         fr="Part 6 TC_E_35_CS, RequestStopTransactionResponse status is Accepted"
     )
     await ctx.settle(0.4)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 spreads the stop markers across the events: triggerReason RemoteStop is
         # required on one of the TransactionEventRequests, while stoppedReason Remote and
         # eventType Ended are required on the last one. Edition 3 required all three on the
@@ -666,7 +666,7 @@ async def tc_e_37_cs(ctx: CaseContext) -> None:
     await ctx.cp.suspend_ev()
     await ctx.cp.unplug()
     await ctx.settle(0.3)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 accepts stoppedReason StoppedByEV as well, and names it the preferred
         # value; Edition 3 allowed EVDisconnected only. That branch is unchanged.
         _check_ended(
@@ -715,7 +715,7 @@ async def tc_e_22_cs(ctx: CaseContext) -> None:
     await ctx.settle(0.3)
     events = _tx(ctx)
     seen = [(e.get("eventType"), _info(e).get("chargingState"), _info(e).get("stoppedReason")) for e in events]
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 dropped the Updated branch: the EV suspending has to end the session,
         # with an Ended event carrying EVConnected and StoppedByEV.
         ctx.check(
@@ -756,7 +756,7 @@ async def tc_e_14_cs(ctx: CaseContext) -> None:
     await common.energy_transfer_started(ctx)
     await common.ev_disconnected(ctx)
     await ctx.settle(0.3)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 widens the accepted stoppedReason: the transaction was not stopped by a
         # RequestStopTransaction, so Local, EVDisconnected or no stoppedReason at all are all
         # conformant, and the single Edition 3 check would fail a station that omits it.
@@ -961,7 +961,7 @@ async def tc_e_17_cs(ctx: CaseContext) -> None:
 )
 async def tc_e_39_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4's reusable state is "State is Authorized": the station holds an
         # authorization cached from the CSMS, which is exactly the one it must not resurrect
         # after the timeout.
@@ -973,7 +973,7 @@ async def tc_e_39_cs(ctx: CaseContext) -> None:
         await _authorized_local(ctx)
     await ctx.cp.ev_connect_timeout()
     await ctx.settle(0.3)
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 makes eventType depend on TxStartPoint, and adds the connector-status and
         # cable-plug steps after the timeout. This case configures TxStopPoint Authorized and
         # leaves TxStartPoint at the station's default, so the "else Ended" branch is the one
@@ -1358,7 +1358,7 @@ async def tc_e_31_cs(ctx: CaseContext) -> None:
         f"events={[(e.get('eventType'), e.get('offline')) for e in events]}",
         fr="Part 6 TC_E_31_CS, an Ended event is flushed with offline true"
     )
-    if ctx.part6_edition >= 4:
+    if common.edition_at_least(ctx, 4):
         # Edition 4 adds a remote scenario: the EV stops the energy transfer while the station is
         # offline, and the flushed events run from EnergyTransferSuspended through
         # ParkingBayUnoccupied, where Edition 3 validated StopAuthorized through
