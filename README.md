@@ -791,11 +791,13 @@ others, stated with what was actually done.
   `error`, so a run at high concurrency should be read case by case for `error` before it is
   read as a station result.
 
-- **External mode cannot prove 154 of the 578 OCPP 2.0.1 cases, and says which.**
-  86 need a physical action on a rig. 68 assert something no OCPP message reports: what the
-  station's cache holds, what its display shows, what it stored. Those 68 are a limit of the
-  approach, not a fault in the station - a rig, or a change in what the suite can observe, is
-  what would move them, and no station that simply behaves well moves them today.
+- **External mode cannot prove 154 cases, and says which.** That is 154 distinct case ids
+  across both registries - the 423 OCPP 2.0.1 cases and the 578 OCPP 2.1 cases that run, a
+  case registered in both editions counted once - not 154 of either. 86 need a physical
+  action on a rig. 68 assert something no OCPP message reports: what the station's cache
+  holds, what its display shows, what it stored. Those 68 are a limit of the approach, not a
+  fault in the station - a rig, or a change in what the suite can observe, is what would move
+  them, and no station that simply behaves well moves them today.
 
 - **A station that refuses a device-model write blocks the case that needs it, and the report
   says so.** Measured against a third-party station that refuses every `SetVariables`, 148 of

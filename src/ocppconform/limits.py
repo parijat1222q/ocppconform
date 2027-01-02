@@ -11,7 +11,10 @@ from a full 2.0.1 sweep against a station that refuses every SetVariables.
 
 from __future__ import annotations
 
-#: The 2.0.1 cases that skip in external mode, and why, measured at head adbbabc.
+#: Case ids that skip in external mode, and why, measured at head adbbabc by
+#: scripts/external_coverage.py. The 154 are distinct case ids across BOTH registries - the
+#: script counts a case registered in both editions once - so they are never "of the 423":
+#: the denominators are printed from the registries at report time, never typed here.
 EXTERNAL_SKIPS = 154
 EXTERNAL_RIG = 86
 EXTERNAL_NO_MESSAGE = 68
@@ -39,15 +42,29 @@ def variable_list() -> str:
     return ", ".join(f"`{name}` ({count})" for name, count in REFUSED_WRITE_VARIABLES)
 
 
+def registries() -> tuple[int, int]:
+    """(2.0.1 cases, 2.1 cases that run), read from the registries rather than typed."""
+    from .cases import all_cases
+    from .cases21 import all_cases21
+    from .cases21.withdrawn import exclusions
+
+    withdrawn = set(exclusions())
+    twenty_one = [case for case in all_cases21() if case.id not in withdrawn]
+    return len(all_cases()), len(twenty_one)
+
+
 def external_scope_lines() -> list[str]:
     """The two sentences a report prints about what an external run cannot prove."""
+    twenty_01, twenty_one = registries()
     return [
-        f"External mode cannot prove every case: {EXTERNAL_SKIPS} of the 578 OCPP 2.0.1 cases "
-        f"skip against a station that dials in, {EXTERNAL_RIG} because the case needs a physical "
-        f"action on a rig, and {EXTERNAL_NO_MESSAGE} because the case asserts something no OCPP "
-        "message reports - what the station's cache holds, what its display shows, what it "
-        "stored. Those 68 are a limit of this approach, not a fault in the station: a rig, or a "
-        "change in what the suite can observe, is what would move them.",
+        f"External mode cannot prove every case: {EXTERNAL_SKIPS} case ids skip against a "
+        f"station that dials in, counted across both registries - {twenty_01} OCPP 2.0.1 cases "
+        f"and {twenty_one} OCPP 2.1 cases that run - with a case registered in both editions "
+        f"counted once. Of the {EXTERNAL_SKIPS}, {EXTERNAL_RIG} need a physical action on a rig "
+        f"and {EXTERNAL_NO_MESSAGE} assert something no OCPP message reports - what the "
+        "station's cache holds, what its display shows, what it stored. Those "
+        f"{EXTERNAL_NO_MESSAGE} are a limit of this approach, not a fault in the station: a rig, "
+        "or a change in what the suite can observe, is what would move them.",
         f"A station that refuses a device-model write blocks the case that needs it. Measured "
         f"against a station that refuses every SetVariables, {REFUSED_WRITE_CASES} of "
         f"{REFUSED_WRITE_SWEEP} cases were blocked that way and are reported INCONCLUSIVE, not "
