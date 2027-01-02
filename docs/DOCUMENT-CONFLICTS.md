@@ -54,3 +54,28 @@ saying so, with the document and page, rather than a sentence standing where an 
 | TC_K_03_CS | 329 | N/a |
 | TC_N_21_CS | 484 | blank |
 | TC_N_43_CS | 515 | N/a |
+
+## Not a document conflict, but the same lesson: state a real station does not have
+
+A reference-station setting that carries the same fact as a device-model variable is a case that
+cannot reach a real station. On the suite's own station the setting is applied before the station
+starts, so everything looks right; on a station that is not ours nothing is sent at all, and the
+case inherits whatever the case before it left. That is a green run that should not be green, and
+the maker would never know.
+
+Seven cases had that shape, all of them the Set-new-NetworkConnectionProfile family:
+TC_B_100_CS, TC_B_105_CS, TC_B_107_CS, TC_B_108_CS, TC_B_109_CS, TC_B_111_CS, TC_B_113_CS. Each set
+`network_profile_slots` on the reference station and none declared the variable that carries the
+same fact on a real station, `OCPPCommCtrlr.NetworkConfigurationPriority`. All seven now declare it,
+and `src/ocppconform/station_state.py` holds the mapping and the rule.
+
+The mapping has one live entry - `network_profile_slots` -> `OCPPCommCtrlr.NetworkConfigurationPriority`
+- and a test walks every case that configures anything and fails when a case sets a mapped setting
+without declaring the variable. The check probes with a value no case would ask for, because
+TC_B_107_CS asked for the station's own default: comparing against the default saw no difference
+while the case was still the one deciding the list.
+
+The other 104 cases that configure only reference-station attributes are capabilities or simulation
+knobs - connector count, tariff support, the TLS profile the station dials with - where a real
+station either has the capability or the case skips. They are not this shape, and the test says so
+by name if one of them changes into it.
