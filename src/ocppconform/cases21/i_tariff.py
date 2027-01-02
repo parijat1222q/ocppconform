@@ -1330,8 +1330,10 @@ async def tc_i_107_cs_21(ctx: CaseContext) -> None:
     # remotely with RequestStartTransaction, which never asks the station to process a driver tariff
     # in an authorization answer - the route the case is about.
     await common.authorized(ctx)
-    # The state the document runs next: the session has to charge for the case to see what the
-    # station did with the tariff it could not process.
+    # OURS, NOT THE ERRATA'S: the document's steps run Authorized and then expect the session to
+    # deliver energy, which it cannot without EnergyTransferStarted. This state is added by this
+    # suite so the case fails on what the station did with the tariff rather than on a session that
+    # never started charging. Nothing in the errata of 2026-02, 6.2.37 (page 421), names it.
     await common.energy_transfer_started(ctx)
     await ctx.settle(0.6)
     problems = _problem_events(ctx)
