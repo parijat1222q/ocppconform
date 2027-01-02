@@ -87,21 +87,24 @@ def evidence_for(report: dict, limit: int = 6) -> list[str]:
     lines: list[str] = []
     for case in report.get("cases") or []:
         status = case.get("status")
-        if status not in ("fail", "error", "skip"):
+        # A case that produced no verdict did not pass either, and leaving it out of this list
+        # makes the log read as if the run judged every case it selected.
+        if status not in ("fail", "error", "skip", "inconclusive", "not_run", "station_lost",
+                          "instrument_failed"):
             continue
         failed = [check.get("name", "") for check in case.get("checks") or [] if not check.get("ok")]
         parts = [f"{case.get('id')}: {status}"]
-        if status == "skip":
-            # A skip carries its reason in the same field an error uses, and the reason is what
-            # an allowed-skips entry is written from. Without it in the log, the entry would be
-            # written from the case name.
+        if status in ("skip", "inconclusive", "not_run", "station_lost", "instrument_failed"):
+            # These statuses carry their reason in the same field an error uses, and the reason
+            # is what an allowed-skips entry is written from. Without it in the log, the entry
+            # would be written from the case name.
             parts.append(f"reason: {case.get('error') or 'not stated'}")
         if failed:
             shown = "; ".join(failed[:limit])
             more = f" (+{len(failed) - limit} more)" if len(failed) > limit else ""
             parts.append(f"failed checks: {shown}{more}")
         error = case.get("error")
-        if error and status != "skip":
+        if error and status in ("fail", "error"):
             parts.append(f"error: {error}")
         lines.append(" - ".join(parts))
     return lines
@@ -153,10 +156,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {entry['case']}: {statuses.get(entry['case'], 'did not run')} - {entry['reason']}")
     counts = report.get("summary") or {}
     if counts:
+        # Every status is named. A count line that leaves a status out lets a reader add up
+        # the numbers and get fewer cases than the run selected, with no line saying why.
         print(
             "COUNTS: ran={ran} passed={passed} failed={failed} errors={errors} skipped={skipped} "
-            "assertions={checks}".format(**{key: counts.get(key, 0) for key in
-                                            ("ran", "passed", "failed", "errors", "skipped", "checks")})
+            "inconclusive={inconclusive} not_run={not_run} station_lost={station_lost} "
+            "instrument_failed={instrument_failed} assertions={checks}".format(
+                **{key: counts.get(key, 0) for key in
+                   ("ran", "passed", "failed", "errors", "skipped", "inconclusive", "not_run",
+                    "station_lost", "instrument_failed", "checks")}
+            )
         )
     evidence = evidence_for(report)
     if evidence:

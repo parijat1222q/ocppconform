@@ -148,3 +148,31 @@ class APassThatStoppedMeasuringIsNotAFix(unittest.TestCase):
         comparison = ci.compare_documents(self._doc("fail"), self._doc("pass"))
         self.assertEqual([], comparison.regressions)
         self.assertEqual(1, len(comparison.fixes))
+
+
+class TheInteropGateLogNamesEveryCaseThatDidNotPass(unittest.TestCase):
+    """The log is the evidence a findings file is written from; it must not omit a case."""
+
+    @staticmethod
+    def _module():
+        import importlib.util
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location("interop_gate", root / "scripts" / "interop_gate.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_an_inconclusive_case_is_listed_with_its_reason(self) -> None:
+        module = self._module()
+        report = {"cases": [
+            {"id": "TC_A_01_CS", "status": "pass", "checks": []},
+            {"id": "TC_A_02_CS", "status": "inconclusive", "checks": [], "error": "the station refused"},
+            {"id": "TC_A_03_CS", "status": "not_run", "checks": [], "error": "the run stopped"},
+        ]}
+        lines = module.evidence_for(report)
+        joined = "\n".join(lines)
+        self.assertIn("TC_A_02_CS: inconclusive", joined)
+        self.assertIn("the station refused", joined)
+        self.assertIn("TC_A_03_CS: not_run", joined)
