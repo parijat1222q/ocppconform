@@ -362,6 +362,7 @@ def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | N
 
 
 _EDITION_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+_ERRATA_DATE = re.compile(r"(\d{4}-\d{2})")
 
 
 def _mixed_basis(manifest: dict, options: dict) -> str | None:
@@ -753,6 +754,19 @@ def _option_rows(suite: dict) -> dict:
     # field, the condition is this suite's reading of its words, and they do not weigh the same.
     from_column = held.get("from_column") or None
     declarations_state, declarations = _declaration_state(suite)
+    mismatch = _pics_printing_mismatch(suite)
+    comparison = ""
+    if mismatch:
+        parts = []
+        if mismatch["spec_differs"]:
+            parts.append(f"the {mismatch['declared_spec']} printing")
+        if mismatch["errata_differs"]:
+            parts.append(f"{mismatch['declared_errata']}")
+        comparison = (
+            " (the workbook declares " + " and ".join(parts) + "; this run used "
+            + (mismatch["run_spec"] if mismatch["spec_differs"] else mismatch["run_errata"])
+            + ", so this column is a comparison against a different printing)"
+        )
     rows = []
     for option, cases in (held.get("options") or {}).items():
         column_cases = len((from_column or {}).get(option) or []) if from_column is not None else None
@@ -781,7 +795,7 @@ def _option_rows(suite: dict) -> dict:
         else:
             tested = "tested"
         rows.append({"option": option, "cases": len(cases), "column_cases": column_cases,
-                     "tested": tested, "vendor": vendor})
+                     "tested": tested, "vendor": vendor + comparison})
     edition_cases = None
     if protocol.startswith("2.0.1"):
         try:
@@ -795,6 +809,7 @@ def _option_rows(suite: dict) -> dict:
             "pics_lag": _pics_lag(suite),
             "declaration_read": declarations is not None,
             "declaration_state": declarations_state,
+            "printing_mismatch": mismatch,
             "sections_not_valid": _pics_facts(suite).get("not_valid") or [],
             "split": from_column is not None, "edition_cases": edition_cases}
 
@@ -823,6 +838,36 @@ def _vendor_column(declared, *, state: str = "filled") -> str:
     if declared is False:
         return "no"
     return "not answered in the workbook"
+
+
+def _pics_printing_mismatch(suite: dict) -> dict | None:
+    """Whether the workbook was written against a different printing than the run used.
+
+    A maker with an older PICS is normal, and the answer is to show him the mismatch, not to
+    refuse his workbook. The vendor column is a comparison, so it has to say which printing it is
+    comparing against.
+    """
+    facts = _pics_facts(suite)
+    if not facts:
+        return None
+    run = suite.get("run") or {}
+    suite_meta = suite.get("suite") or {}
+    run_spec = _EDITION_DATE.search(str(suite_meta.get("part6_document") or ""))
+    run_errata = _ERRATA_DATE.search(str(run.get("part6_errata") or ""))
+    declared_spec = _EDITION_DATE.search(str(facts.get("spec") or ""))
+    declared_errata = _ERRATA_DATE.search(str(facts.get("errata") or ""))
+    spec_differs = bool(declared_spec and run_spec and declared_spec.group(0) != run_spec.group(0))
+    errata_differs = bool(declared_errata and run_errata and declared_errata.group(0) != run_errata.group(0))
+    if not (spec_differs or errata_differs):
+        return None
+    return {
+        "declared_spec": declared_spec.group(0) if declared_spec else str(facts.get("spec") or "unknown"),
+        "run_spec": run_spec.group(0) if run_spec else "unknown",
+        "declared_errata": declared_errata.group(0) if declared_errata else str(facts.get("errata") or "unknown"),
+        "run_errata": run_errata.group(0) if run_errata else "unknown",
+        "spec_differs": spec_differs,
+        "errata_differs": errata_differs,
+    }
 
 
 def _declaration_state(suite: dict) -> tuple[str, dict | None]:
@@ -2203,6 +2248,28 @@ def render_markdown(report: dict) -> str:
                     f"is registered but is not part of the Edition {edition} case list, so the "
                     "workbook is not what is behind its absence there."
                 )
+            add("")
+        mismatch = options.get("printing_mismatch")
+        if mismatch:
+            declared = []
+            used = []
+            if mismatch["spec_differs"]:
+                declared.append(f"the {mismatch['declared_spec']} printing")
+                used.append(f"the {mismatch['run_spec']} printing")
+            if mismatch["errata_differs"]:
+                declared.append(f"{mismatch['declared_errata']}")
+                used.append(f"{mismatch['run_errata']}")
+            add(
+                "The workbook this run carried declares "
+                + " and ".join(declared)
+                + ", and this run used "
+                + " and ".join(used)
+                + ". The vendor column is therefore a comparison against a different printing, "
+                "and a disagreement between the two is a disagreement about the printing, not "
+                "necessarily about the station. The column is still worth reading: it is what the "
+                "maker declared, and the mismatch is what he needs to see before a laboratory "
+                "tells him."
+            )
             add("")
         if options.get("declaration_state") == "unfilled":
             add(

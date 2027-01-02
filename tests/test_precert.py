@@ -584,7 +584,27 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         self.assertEqual([], appendix["rows"])
         self.assertIn("this run tested 1.6", appendix["empty"])
 
-    def _with_workbook(self, verdict: str, optional: dict, cases: list[str]) -> dict:
+    def test_a_workbook_written_against_another_printing_is_named_not_refused(self) -> None:
+        suite = self._with_workbook("VALID", {"C-01": "Yes"}, ["TC_A_01_CS"], spec="2025-06-30")
+        suite["suite"]["part6_document"] = (
+            "OCPP 2.0.1 Part 6 - Test Cases, Core & Advanced Security, Edition 4, 2025-12-03"
+        )
+        appendix = _build(suite)["S3"]["options"]
+        self.assertTrue(appendix["printing_mismatch"]["spec_differs"])
+        text = precert.render_markdown(_build(suite))
+        self.assertIn("declares the 2025-06-30 printing", text)
+        self.assertIn("this run used the 2025-12-03 printing", text)
+        rows = {row["option"]: row for row in appendix["rows"]}
+        self.assertIn("comparison against a different printing", rows["C-01"]["vendor"])
+
+    def test_a_workbook_written_against_this_printing_gets_no_mismatch_sentence(self) -> None:
+        suite = self._with_workbook("VALID", {"C-01": "Yes"}, ["TC_A_01_CS"], spec="2025-12-03")
+        suite["suite"]["part6_document"] = (
+            "OCPP 2.0.1 Part 6 - Test Cases, Core & Advanced Security, Edition 4, 2025-12-03"
+        )
+        self.assertIsNone(_build(suite)["S3"]["options"]["printing_mismatch"])
+
+    def _with_workbook(self, verdict: str, optional: dict, cases: list[str], spec: str = "") -> dict:
         """A suite whose run carried a workbook built here, with the form's own verdict on it."""
         directory = Path(tempfile.mkdtemp())
         path = directory / "pics.xlsx"
@@ -595,6 +615,7 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
                     ["Protocol Implementation Conformance Statement"],
                     ["PICS Version:", "3.0.6"],
                     ["Date:", "46342"],
+                    *([["OCPP Spec Version", f"Edition 4 FINAL, {spec}"]] if spec else []),
                 ],
                 "Statement of Approval": [
                     ["Statement of Approval", "Statement of Approval is currently:", verdict],
