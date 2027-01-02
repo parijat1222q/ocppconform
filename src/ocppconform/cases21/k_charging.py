@@ -2908,6 +2908,7 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
             }],
         },
     }
+    set_at = datetime.now(timezone.utc)
     for label, payload in (("the setpoint profile", setpoint_profile), ("the limits profile", limits_profile)):
         answer = await ctx.send("SetChargingProfile", payload)
         ctx.check_equal(
@@ -2976,6 +2977,30 @@ async def tc_k_125_cs_21(ctx: CaseContext) -> None:
         f"profiles={sorted(profiles)}",
         fr="Part 6 TC_K_125_CS, tool validation on the ReportChargingProfilesRequest (dynUpdateTime is present "
         "on a dynamic profile)",
+    )
+    # The errata of 2026-02, 6.2.47, states the window the value has to fall in: dynUpdateTime must
+    # lie between the moment the manual action set the limit and the current dateTime. Presence
+    # alone accepts a timestamp from before the profile existed, which is the value a station with
+    # a stale clock or a cached profile would report.
+    reported_at = datetime.now(timezone.utc)
+    outside: list[str] = []
+    for profile_id in (1251, 1252):
+        raw = (profiles.get(profile_id) or {}).get("dynUpdateTime")
+        try:
+            stamp = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            outside.append(f"{profile_id}: unreadable ({raw!r})")
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        if not (set_at - timedelta(seconds=1) <= stamp <= reported_at + timedelta(seconds=1)):
+            outside.append(f"{profile_id}: {stamp.isoformat()} is outside {set_at.isoformat()}..{reported_at.isoformat()}")
+    ctx.check(
+        "K125: the time each profile carries is when it was set, not a stale value",
+        not outside,
+        "; ".join(outside),
+        fr="Part 6 TC_K_125_CS, tool validation on the ReportChargingProfilesRequest (dynUpdateTime is the "
+        "dateTime of the moment the limit was set, between that moment and the report - errata 2026-02, 6.2.47)",
     )
     check_station_payloads(ctx, "tc_k_125_cs_21")
 
