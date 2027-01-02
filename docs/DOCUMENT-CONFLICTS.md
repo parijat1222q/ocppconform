@@ -79,3 +79,26 @@ The other 104 cases that configure only reference-station attributes are capabil
 knobs - connector count, tariff support, the TLS profile the station dials with - where a real
 station either has the capability or the case skips. They are not this shape, and the test says so
 by name if one of them changes into it.
+
+## Not a document conflict either: a gate that scans for a spelling measures the spelling
+
+The Part 6 edition bucket gate asked which registered cases branch on the edition by parsing each
+case function's source and looking for `ctx.part6_edition`. When 49 cases moved to
+`common.edition_at_least(ctx, 4)` - the spelling a 2.1 run needs, because a 2.1 run records no
+`part6_edition` at all - the gate kept passing cases that no longer said what it was looking for,
+and 50 cases fell out of every bucket. It went red only when the bucket test itself was run; the
+local subset did not include it, so main carried the red for three pushes.
+
+The same trap in the other direction: the four errata retry cases branch inside `_errata_retry`,
+which the case function only calls, so a scan that reads one function body cannot see the branch
+at all. The version that holds is the one that runs a case through the selector and asserts which
+path it took (`tests/test_edition_selectors.py`); the source scan stays only as a second opinion,
+and it now counts both spellings and follows one level of delegation.
+
+Two rules come out of it, and they apply to every gate here:
+
+- A static check must match the object it means, not one way of writing it. When an API gains a
+  second spelling, the check is part of the change, not an afterthought.
+- A gate nobody runs is not a gate. Every module in the local subset is there because a red in it
+  reached main once; `test_part6_edition4_gate` is in the subset from 9dd873b for exactly that
+  reason.
