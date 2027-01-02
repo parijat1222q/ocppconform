@@ -3547,6 +3547,19 @@ def _slot_config(config, slots=(1, RESERVED_SLOT)):
     return replace(config, network_profile_slots=slots)
 
 
+def _slot_config_enforcing(config, slots=(1, RESERVED_SLOT)):
+    """The slot list, declared as the station variable as well as the reference station's setting.
+
+    TC_B_107_CS asserts on NetworkConfigurationPriority, and on a station that is not the suite's
+    the list is a device-model variable. Naming it here is what lets the run set it before the
+    case instead of inheriting whatever the case before it left.
+    """
+    configured = _slot_config(config, slots)
+    variables = dict(configured.variables)
+    variables[("OCPPCommCtrlr", "NetworkConfigurationPriority")] = ",".join(str(slot) for slot in slots)
+    return replace(configured, variables=variables)
+
+
 def _password_check(ctx: CaseContext, results: list[dict]) -> None:
     """The BasicAuthPassword answer, judged from what came back rather than asserted."""
     password = next((r for r in results if (r.get("variable") or {}).get("name") == "BasicAuthPassword"), {})
@@ -3932,7 +3945,11 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
         expected_case="TC_B_107_CS",
         expected_check="adding the slot is accepted and the slot is in the list",
     ),
-    configure=lambda config: _slot_config(config),
+    # The case asserts on the priority list the station keeps, and the list it wants is the
+    # station's own default: on a station held for the whole run, "the same as the default" is
+    # not the same as "what the last case left", so its configuration is always sent.
+    enforces_configuration=True,
+    configure=_slot_config_enforcing,
 )
 async def tc_b_107_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)

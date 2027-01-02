@@ -780,6 +780,9 @@ async def tc_c_17_cs(ctx: CaseContext) -> None:
         expected_check="C18: the transaction is deauthorized",
         station_switch="no_deauthorize_with_energy_limit",
     ),
+    # It asserts on StopTxOnInvalidId and MaxEnergyOnInvalidId, which a station keeps and a
+    # previous case can leave the other way round: its configuration is always sent.
+    enforces_configuration=True,
     configure=_offline_config(True, 500),
 )
 async def tc_c_18_cs(ctx: CaseContext) -> None:

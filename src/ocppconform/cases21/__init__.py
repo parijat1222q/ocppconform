@@ -42,6 +42,7 @@ def case21(
     needs_controlled_boot: bool = False,
     needs_tls_listener: bool = False,
     extension: bool = False,
+    enforces_configuration: bool = False,
 ) -> Callable[[Callable[[CaseContext], Awaitable[None]]], Case]:
     """Register one 2.1 charge-point case, in the 2.1 list only."""
 
@@ -70,6 +71,7 @@ def case21(
             needs_controlled_boot=needs_controlled_boot,
             needs_tls_listener=needs_tls_listener,
             extension=extension,
+            enforces_configuration=enforces_configuration,
         )
         entry.protocol = "2.1"  # type: ignore[attr-defined]
         CASES21.append(entry)

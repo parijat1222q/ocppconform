@@ -136,6 +136,10 @@ class CaseResult:
     cp_events: list[str] = field(default_factory=list)
     #: Which instrument failed and what it was doing, when the status is instrument_failed.
     instrument: dict | None = None
+    #: What the case started from, so a reader can see it began clean: a fresh reference station
+    #: in a simulated run, or a station put back between cases in external mode, with anything
+    #: that would not go back named here rather than only on the run.
+    boundary: dict | None = None
 
     def __post_init__(self) -> None:
         # A status nobody registered is a status no report can print or count, and the run used
@@ -204,6 +208,7 @@ class CaseResult:
             "charge_point_errors": list(self.cp_errors),
             "charge_point_events": list(self.cp_events),
             "instrument": dict(self.instrument) if self.instrument else None,
+            "boundary": dict(self.boundary) if self.boundary else None,
             "frames": [f.to_dict() for f in self.frames],
         }
 
@@ -634,6 +639,28 @@ class SuiteResult:
         row = case.to_dict()
         row["part5"] = (obligation_map or {}).get(case.case.id)
         return row
+
+
+def _case_configuration_wanted(case, config, cp_config) -> dict:
+    """The values this case needs set on a station that is not the suite's.
+
+    A case that declares its own starting state gets all of it sent, even where it matches the
+    run's defaults: on a station held for the whole run the question is what the last case left,
+    not what the configuration file says. Every other case sends only what differs, so a long run
+    does not rewrite the station's whole model for each case.
+    """
+    variables = dict(config.variables)
+    instances = dict(config.variable_instances)
+    if getattr(case, "enforces_configuration", False):
+        return {**variables, **instances}
+    return {
+        **{key: value for key, value in variables.items() if cp_config.variables.get(key) != value},
+        **{
+            key: value
+            for key, value in instances.items()
+            if cp_config.variable_instances.get(key) != value
+        },
+    }
 
 
 def _needs_csms_authorization(case: Case, base=None) -> bool:
@@ -1394,6 +1421,15 @@ class SuiteRunner:
         status = "pass"
         error: str | None = None
         instrument: dict | None = None
+        # What this case started from. A simulated run builds a fresh reference station for every
+        # case, so the boundary is the construction itself; external mode holds one station for the
+        # run and puts it back between cases, and what would not go back is named on the case as
+        # well as on the run, because the next case's starting state is what it affects.
+        boundary: dict = (
+            {"mode": "fresh reference station", "detail": "created for this case"}
+            if not getattr(cp, "external", False)
+            else {"mode": "restored station", "restore_failures": []}
+        )
         checks: list[Check] = []
         suite_errors: list[str] = []
         try:
@@ -1402,18 +1438,7 @@ class SuiteRunner:
                 # process. A station that is somebody else's has to be asked with
                 # SetVariables, and may say no: that is a named skip, not a station failure.
                 configured = case.configure(replace(self.cp_config))
-                wanted = {
-                    **{
-                        key: value
-                        for key, value in configured.variables.items()
-                        if self.cp_config.variables.get(key) != value
-                    },
-                    **{
-                        key: value
-                        for key, value in configured.variable_instances.items()
-                        if self.cp_config.variable_instances.get(key) != value
-                    },
-                }
+                wanted = _case_configuration_wanted(case, configured, self.cp_config)
                 await cp.apply_case_configuration(wanted)
                 # The connector status the case declared it needs, set before it runs rather
                 # than inherited from whatever the previous case left behind.
@@ -1471,6 +1496,8 @@ class SuiteRunner:
                     # restore is broken has been measuring the wrong starting state all along.
                     failures = await self._restore_station(cp)
                     self.restore_failures.extend(failures)
+                    boundary["restore_failures"] = list(failures)
+                    boundary["restored"] = not failures
                     cp.errors.extend(failures)
                     # Cleared here, with the rest of the station's state, rather than at the
                     # start of the next case: a refusal belongs to the case that provoked it.
@@ -1605,6 +1632,7 @@ class SuiteRunner:
             cp_errors=list(getattr(cp, "errors", [])),
             cp_events=_station_events(cp),
             instrument=instrument,
+            boundary=boundary,
         )
 
     def _check_payloads(self, case: Case, ctx: CaseContext) -> None:
@@ -1704,18 +1732,7 @@ class SuiteRunner:
                 # A case's configure hook sets the reference station's device model in
                 # process. A station that is somebody else's has to be asked, and may say
                 # no: that is a named skip, not a failure of the station.
-                wanted = {
-                    **{
-                        key: value
-                        for key, value in config.variables.items()
-                        if self.cp_config.variables.get(key) != value
-                    },
-                    **{
-                        key: value
-                        for key, value in config.variable_instances.items()
-                        if self.cp_config.variable_instances.get(key) != value
-                    },
-                }
+                wanted = _case_configuration_wanted(case, config, self.cp_config)
                 await cp.apply_case_configuration(wanted)
                 # The connector status the case declared it needs, set before it runs rather
                 # than inherited from whatever the previous case left behind.
@@ -1869,4 +1886,10 @@ class SuiteRunner:
             cp_errors=list(getattr(cp, "errors", []) if cp else []),
             cp_events=list(getattr(cp, "events", []) if cp else []),
             instrument=instrument,
+            # A simulated run builds the reference station for this case, so every case here starts
+            # from a station that has done nothing. The record says which boundary it started from
+            # rather than leaving a reader to assume one.
+            boundary={"mode": "fresh reference station", "detail": "created for this case"}
+            if cp is not None
+            else None,
         )

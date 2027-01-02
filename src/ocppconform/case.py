@@ -50,6 +50,12 @@ class Case:
     #: how a citation quietly stops meaning anything, so the field holds ids or nothing and this
     #: says which and why.
     requirements_note: str = ""
+    #: Whether the case needs its declared configuration sent to the station even where it agrees
+    #: with the run's own defaults. A case that asserts on a priority list or an authorization
+    #: setting the station keeps is the reason this exists: on a station held for the whole run,
+    #: "the same as the default" is not the same as "what the last case left", and a case that
+    #: only sends the values that differ inherits the difference.
+    enforces_configuration: bool = False
     preconditions: str = ""
     extension: bool = False
     assertions: tuple[str, ...] = ()
@@ -99,6 +105,7 @@ class Case:
             "requirements": self.requirements,
             "requirements_source": self.requirements_source,
             "requirements_note": self.requirements_note,
+            "enforces_configuration": self.enforces_configuration,
             "preconditions": self.preconditions,
             "extension": self.extension,
             "assertions": list(self.assertions),
@@ -126,6 +133,7 @@ def case(
     requirements: str = "",
     requirements_source: str = "",
     requirements_note: str = "",
+    enforces_configuration: bool = False,
     preconditions: str = "",
     boot_connector_status: str = "Available",
     extension: bool = False,
@@ -158,6 +166,7 @@ def case(
                 requirements=requirements,
                 requirements_source=requirements_source or source_for(requirements),
                 requirements_note=requirements_note,
+                enforces_configuration=enforces_configuration,
                 preconditions=preconditions,
                 boot_connector_status=boot_connector_status,
                 extension=extension,
