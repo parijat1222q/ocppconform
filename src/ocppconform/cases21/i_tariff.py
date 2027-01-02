@@ -985,6 +985,9 @@ async def tc_i_109_cs_21(ctx: CaseContext) -> None:
     ctx.csms.set_default("Authorize", {"idTokenInfo": {"status": "Accepted"}, "tariff": tariff})
     await common.ev_connected_pre_session(ctx)
     await common.authorized(ctx)
+    # The errata of 2026-02, 6.2.38 (pages 424/425), adds the reusable state EnergyTransferStarted:
+    # the driver tariff belongs to a session that is charging, not to one that has only authorized.
+    await common.energy_transfer_started(ctx)
     await ctx.settle(0.4)
     started = [event for event in common.tx_events(ctx) if event.get("eventType") == "Started"]
     ctx.check_equal(
@@ -2294,8 +2297,11 @@ async def tc_i_121_cs_21(ctx: CaseContext) -> None:
     tariff = {
         "tariffId": "Test System1",
         "currency": "EUR",
-        "minCost": {"exclTax": 16.0, "inclTax": 17.6, "taxRates": _tax_rates(("t10_0", 10.0))},
-        "maxCost": {"exclTax": 35.0, "inclTax": 38.5, "taxRates": _tax_rates(("t10_0", 10.0))},
+        # The errata of 2026-02, 6.2.40 (page 455), gives these bounds their inclTax at 19.20 and
+        # 42.00, which is the chargingTime rate of 20 per cent applied to 16.00 and 35.00. The case
+        # had them at 17.60 and 38.50, ten per cent, which no number in the corrected table produces.
+        "minCost": {"exclTax": 16.0, "inclTax": 19.2, "taxRates": _tax_rates(("t20_0", 20.0))},
+        "maxCost": {"exclTax": 35.0, "inclTax": 42.0, "taxRates": _tax_rates(("t20_0", 20.0))},
         "chargingTime": {"prices": [{"priceMinute": 60.0}], "taxRates": _tax_rates(("t20_0", 20.0))},
     }
     answer = await ctx.send("SetDefaultTariff", {"evseId": 0, "tariff": tariff})
@@ -2326,17 +2332,17 @@ async def tc_i_121_cs_21(ctx: CaseContext) -> None:
             and abs(float(fixed.get("exclTax") or 0) - amount) <= 0.01
             and abs(float(fixed.get("inclTax") or 0) - incl) <= 0.01
             and abs(float(whole.get("exclTax") or 0) - amount) <= 0.01
-            and [rate.get("type") for rate in rates] == ["t10_0"]
+            and [rate.get("type") for rate in rates] == ["t20_0"]
             and not any(key in total for key in ("energy", "chargingTime", "idleTime", "reservationFixed", "reservationTime"))
         )
 
     short = await session(15.0)
     ctx.check(
         "TC_I_121: a session below the floor is charged the floor",
-        clamp_shape(short, "MinCost", 16.0, 17.6),
+        clamp_shape(short, "MinCost", 16.0, 19.2),
         f"totalCost={short.get('totalCost')}",
         fr="Part 6 TC_I_121_CS, tool validation on the first session (typeOfCost MinCost, currency EUR, "
-        "fixed.exclTax 16.00, fixed.inclTax 17.60, fixed.taxRates[0].type t10_0, tax 10.0, and energy, "
+        "fixed.exclTax 16.00, fixed.inclTax 19.20, fixed.taxRates[0].type t20_0, tax 20.0, and energy, "
         "chargingTime, idleTime and reservation omitted)",
     )
     middle = await session(30.0)
@@ -2354,10 +2360,10 @@ async def tc_i_121_cs_21(ctx: CaseContext) -> None:
     long = await session(45.0)
     ctx.check(
         "TC_I_121: a session above the ceiling is charged the ceiling",
-        clamp_shape(long, "MaxCost", 35.0, 38.5),
+        clamp_shape(long, "MaxCost", 35.0, 42.0),
         f"totalCost={long.get('totalCost')}",
         fr="Part 6 TC_I_121_CS, tool validation on the third session (typeOfCost MaxCost, currency EUR, "
-        "fixed.exclTax 35.00, fixed.inclTax 38.50, fixed.taxRates[0].type t10_0, and the other cost "
+        "fixed.exclTax 35.00, fixed.inclTax 42.00, fixed.taxRates[0].type t20_0, and the other cost "
         "groups omitted)",
     )
     check_station_payloads(ctx, "I121")
