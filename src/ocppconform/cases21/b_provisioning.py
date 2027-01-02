@@ -3399,7 +3399,13 @@ async def tc_b_56_cs(ctx: CaseContext) -> None:
     check_station_payloads(ctx, "tc_b_56_cs")
 
 
-def _profile_request(slot: int, profile: int) -> dict:
+def _profile_request(
+    slot: int,
+    profile: int,
+    *,
+    identity: str = "CP001",
+    password: str = "ocppconform-Test-2026",
+) -> dict:
     return {
         "configurationSlot": slot,
         "connectionData": {
@@ -3409,8 +3415,8 @@ def _profile_request(slot: int, profile: int) -> dict:
             "ocppCsmsUrl": "wss://csms.example.org/CP001",
             "messageTimeout": 30,
             "securityProfile": profile,
-            "identity": "CP001",
-            "basicAuthPassword": "ocppconform-Test-2026",
+            "identity": identity,
+            "basicAuthPassword": password,
         },
     }
 
@@ -4174,6 +4180,29 @@ async def tc_b_109_cs(ctx: CaseContext) -> None:
         f"identity {before!r}",
         fr="Part 6 TC_B_109_CS, steps 2-4 (GetVariables for OCPPCommCtrlr.ActiveNetworkProfile and "
         "then for that slot's NetworkConfiguration.Identity)",
+    )
+    # The errata of 2026-02, 6.2.11 (pages 105-107), sets NetworkConfiguration.Identity and
+    # BasicAuthPassword with a SetNetworkProfileRequest rather than through the device model, and
+    # generates a new valid password so the reconnection proves SecurityCtrlr.BasicAuthPassword is
+    # the one applied. The write goes to the spare slot: B09.FR.22 refuses a SetVariables on a slot
+    # the station may reconnect with, and the spare slot is not in NetworkConfigurationPriority.
+    fresh_password = "ocppconform-Fresh-2026-01"
+    configured = await ctx.send(
+        "SetNetworkProfile",
+        _profile_request(
+            slot=RESERVED_SLOT,
+            profile=ctx.cp.cfg.security_profile,
+            identity="CP-FRESH",
+            password=fresh_password,
+        ),
+    )
+    ctx.check_equal(
+        "a spare slot takes an identity and a new password through SetNetworkProfile",
+        configured.get("status"),
+        "Accepted",
+        fr="Part 6 TC_B_109_CS, the SetNetworkProfileRequest the errata of 2026-02, 6.2.11 (pages "
+        "105-107), adds: NetworkConfiguration.Identity and BasicAuthPassword are set through the "
+        "profile, with a newly generated valid password",
     )
     written = await ctx.send(
         "SetVariables",
