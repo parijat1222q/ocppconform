@@ -1134,6 +1134,7 @@ async def tc_l_07_cs_21(ctx: CaseContext) -> None:
             f"L07: the firmware status notifications follow {expected}",
             l_firmware._has_in_order(statuses, expected),
             f"statuses={statuses}",
+            fr="Part 6 (2.1) TC_L_07_CS, the station reports Downloading then DownloadFailed",
         )
         ctx.check(
             "no Installing status follows",

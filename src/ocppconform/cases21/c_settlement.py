@@ -1636,14 +1636,23 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
     ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxEnergy": 20000}})
     await ctx.cp.suspend_evse()
     await ctx.settle(0.8)
-    limits = [
-        float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxEnergy") or 0)
-        for payload in ctx.payloads("TransactionEvent")
-    ]
+    def _limit_event(wanted: float) -> dict | None:
+        for payload in ctx.payloads("TransactionEvent"):
+            limit = (payload.get("transactionInfo") or {}).get("transactionLimit") or {}
+            if abs(float(limit.get("maxEnergy") or 0) - wanted) <= 0.01:
+                return limit
+        return None
+
+    first_limit = _limit_event(20000)
     ctx.check(
         "TC_E_106: the energy limit the CSMS set is reported on the transaction",
-        any(abs(value - 20000) <= 0.01 for value in limits),
-        f"limits={limits}",
+        # The section's tool validation has three parts, and the check asserts all three: the
+        # value the CSMS set, and the two other limits omitted. Asserting only the value let a
+        # station repeat a stale maxTime pass a check whose own text says it must be absent.
+        first_limit is not None
+        and "maxTime" not in first_limit
+        and "maxCost" not in first_limit,
+        f"limit={first_limit}",
         fr="Part 6 TC_E_106_CS, step 1 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet or MeterValuePeriodic carrying maxEnergy 20000, maxTime and maxCost "
         "omitted)",
@@ -1651,14 +1660,11 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
     ctx.csms.override_next("TransactionEvent", {"transactionLimit": {"maxEnergy": 30}})
     await ctx.cp.resume_evse()
     await ctx.settle(0.8)
-    limits = [
-        float(((payload.get("transactionInfo") or {}).get("transactionLimit") or {}).get("maxEnergy") or 0)
-        for payload in ctx.payloads("TransactionEvent")
-    ]
+    second_limit = _limit_event(30)
     ctx.check(
         "TC_E_106: the shortened energy limit is reported",
-        any(abs(value - 30) <= 0.01 for value in limits),
-        f"limits={limits}",
+        second_limit is not None and "maxTime" not in second_limit and "maxCost" not in second_limit,
+        f"limit={second_limit}",
         fr="Part 6 TC_E_106_CS, step 5 tool validation (a LimitSet or MeterValuePeriodic event "
         "carries the changed energy limit; the document's value is larger, this case uses 30 Wh so "
         "the limit is reached inside the run)",
