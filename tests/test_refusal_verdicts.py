@@ -123,3 +123,31 @@ class WorkbookVariablesTest(unittest.TestCase):
         variables = pics_form.variables(sheets, pics_form.declaration(sheets))
         self.assertNotIn("AlignedDataCtrlr", variables)
         self.assertNotIn("Interval", variables)
+
+
+class TheLimitsAreStatedTheSameWayTwice(unittest.TestCase):
+    """The README's limits and a run's report quote one set of numbers, from limits.py."""
+
+    def test_the_readme_quotes_the_measured_numbers(self) -> None:
+        from pathlib import Path
+
+        from ocppconform import limits
+
+        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+        for number in (limits.EXTERNAL_SKIPS, limits.EXTERNAL_RIG, limits.EXTERNAL_NO_MESSAGE,
+                       limits.REFUSED_WRITE_CASES, limits.REFUSED_WRITE_SWEEP):
+            with self.subTest(number=number):
+                self.assertIn(str(number), readme)
+        for name, count in limits.REFUSED_WRITE_VARIABLES:
+            with self.subTest(variable=name):
+                self.assertIn(f"`{name}` ({count})", readme)
+
+    def test_the_report_prints_the_same_sentences(self) -> None:
+        from ocppconform import limits
+
+        lines = limits.external_scope_lines()
+        self.assertEqual(2, len(lines))
+        self.assertIn(str(limits.EXTERNAL_SKIPS), lines[0])
+        self.assertIn(str(limits.EXTERNAL_NO_MESSAGE), lines[0])
+        self.assertIn(str(limits.REFUSED_WRITE_CASES), lines[1])
+        self.assertIn("INCONCLUSIVE", lines[1])

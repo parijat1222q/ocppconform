@@ -238,6 +238,14 @@ def render_markdown(result: SuiteResult) -> str:
         cells += [checks, f"{case.duration_s * 1000:.0f} ms", _md_escape(case.case.part6)]
         lines.append("| " + " | ".join(cells) + " |")
     lines.append("")
+    if str(getattr(result, "mode", "")).startswith("external"):
+        from .limits import external_scope_lines
+
+        lines.append("## What this run does not prove")
+        lines.append("")
+        for sentence in external_scope_lines():
+            lines.append(sentence)
+            lines.append("")
     if labels:
         lines.append(
             "Part 5 gives two flags per case, one for the charging station and one for the CSMS. "
@@ -321,6 +329,23 @@ def render_markdown(result: SuiteResult) -> str:
                      "case needs and the run carried no declaration saying whether it should "
                      "support it, so these measured neither a pass nor a failure.")
         lines.append("")
+        # What a maker can act on: which writes, and how many cases each one holds. A count of
+        # cases alone says something is blocked; the variable list says what to implement.
+        counts: dict[str, int] = {}
+        for case in inconclusive:
+            for variable in {entry.get("variable") for entry in case.refusals if entry.get("variable")}:
+                counts[variable] = counts.get(variable, 0) + 1
+        if counts:
+            ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+            lines.append(
+                f"Blocked by a refused device-model write: {sum(1 for case in inconclusive if case.refusals)} "
+                "of them. The variables that account for them, most cases first: "
+                + ", ".join(f"`{name}` ({count})" for name, count in ordered)
+                + ". A station that accepts SetVariables on these variables runs these cases; a "
+                "station that refuses every write makes this the ceiling of the class rather than "
+                "a prediction for one product."
+            )
+            lines.append("")
         lines.append("| Case | The refusal, verbatim | Part 6 |")
         lines.append("| --- | --- | --- |")
         for case in inconclusive:

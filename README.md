@@ -791,6 +791,25 @@ others, stated with what was actually done.
   `error`, so a run at high concurrency should be read case by case for `error` before it is
   read as a station result.
 
+- **External mode cannot prove 154 of the 578 OCPP 2.0.1 cases, and says which.**
+  86 need a physical action on a rig. 68 assert something no OCPP message reports: what the
+  station's cache holds, what its display shows, what it stored. Those 68 are a limit of the
+  approach, not a fault in the station - a rig, or a change in what the suite can observe, is
+  what would move them, and no station that simply behaves well moves them today.
+
+- **A station that refuses a device-model write blocks the case that needs it, and the report
+  says so.** Measured against a third-party station that refuses every `SetVariables`, 148 of
+  422 cases were blocked that way and are reported INCONCLUSIVE - not passed, not failed. Nine
+  variables account for them, most cases first:
+  `OCPPCommCtrlr.RetryBackOffWaitMinimum` (40), `OCPPCommCtrlr.RetryBackOffRandomRange` (34),
+  `AuthCtrlr.LocalPreAuthorize` (33), `TxCtrlr.TxStartPoint` (32),
+  `OCPPCommCtrlr.OfflineThreshold` (31), `AuthCacheCtrlr.Enabled` (31),
+  `TxCtrlr.TxStopPoint` (29), `LocalAuthListCtrlr.Enabled` (24),
+  `AuthCtrlr.OfflineTxForUnknownIdEnabled` (23). A station that accepts `SetVariables` on those
+  runs those cases. Because that station refuses every write, this is the ceiling of the class
+  rather than a prediction for one product, and the sweep was a harness exercise, not a
+  conformance verdict on the station it drove.
+
 - **The reference charge point is not a product.** It implements the behaviour the
   cases need. Passing against it shows the cases work, not that any real station
   conforms.

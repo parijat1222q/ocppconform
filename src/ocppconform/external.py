@@ -82,12 +82,17 @@ class StationRefused(ActionUnavailable):
     """
 
     def __init__(self, action: str, detail: str, *, variable: str | None = None,
-                 value: str | None = None, code: str | None = None) -> None:
+                 value: str | None = None, code: str | None = None,
+                 refused: list[dict] | None = None) -> None:
         self.action = action
         self.detail = detail
         self.variable = variable
         self.value = value
         self.code = code
+        #: Every write the station refused in this case's setup, as
+        #: ``{"variable", "value", "status"}``, so the report can count the variables that
+        #: account for the inconclusive cases instead of counting cases alone.
+        self.refused = list(refused or [])
         super().__init__(detail)
 
 
@@ -1490,6 +1495,14 @@ class ExternalChargePoint:
             first_key = next(iter(wanted_refused)) if wanted_refused else None
             variable = f"{first_key[0]}.{first_key[1]}" if first_key else None
             value = str(wanted_refused[first_key]) if first_key else None
+            refused = [
+                {
+                    "variable": f"{key[0]}.{key[1]}",
+                    "value": str(value),
+                    "status": str(statuses.get(key, "no status")),
+                }
+                for key, value in wanted_refused.items()
+            ]
             raise StationRefused(
                 "SetVariables",
                 "the station refused SetVariables for "
@@ -1498,6 +1511,7 @@ class ExternalChargePoint:
                 "here; a laboratory sets these before the run.",
                 variable=variable,
                 value=value,
+                refused=refused,
             )
 
     async def restore_display_messages(self) -> None:

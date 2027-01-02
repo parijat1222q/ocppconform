@@ -146,6 +146,11 @@ class CaseResult:
     #: in a simulated run, or a station put back between cases in external mode, with anything
     #: that would not go back named here rather than only on the run.
     boundary: dict | None = None
+    #: The device-model writes the station refused in this case's setup, each with the variable,
+    #: the value and the status it answered. Recorded so the report can say which variables
+    #: account for the inconclusive cases, most cases first, instead of leaving a maker to read
+    #: every case's error text.
+    refusals: list[dict] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # A status nobody registered is a status no report can print or count, and the run used
@@ -215,6 +220,7 @@ class CaseResult:
             "charge_point_events": list(self.cp_events),
             "instrument": dict(self.instrument) if self.instrument else None,
             "boundary": dict(self.boundary) if self.boundary else None,
+            "refusals": [dict(entry) for entry in self.refusals],
             "frames": [f.to_dict() for f in self.frames],
         }
 
@@ -1502,6 +1508,7 @@ class SuiteRunner:
         )
         checks: list[Check] = []
         suite_errors: list[str] = []
+        refused_writes: list[dict] = []
         try:
             if case.configure is not None:
                 # The case's configure hook sets the reference station's device model in
@@ -1602,6 +1609,7 @@ class SuiteRunner:
             # The station refused a request the case needs. Skip, failure or inconclusive
             # depends on what the station declared, so the verdict is decided in one place.
             status, error = refusal_verdict(case, exc, self.declaration, self.ocpp_version)
+            refused_writes.extend(exc.refused)
         except (ActionUnavailable, ActionNotSupported) as exc:
             # The case asked for something a CSMS cannot do or see: that is a skip with a
             # reason, not a failure of the station. A rig that answers 501 for an action
@@ -1707,6 +1715,7 @@ class SuiteRunner:
             cp_events=_station_events(cp),
             instrument=instrument,
             boundary=boundary,
+            refusals=refused_writes,
         )
 
     def _check_payloads(self, case: Case, ctx: CaseContext) -> None:
@@ -1785,6 +1794,7 @@ class SuiteRunner:
         error: str | None = None
         instrument: dict | None = None
         checks: list[Check] = []
+        refused_writes: list[dict] = []
         cp: ReferenceChargePoint | None = None
         frames: list[FrameRecord] = []
         suite_errors: list[str] = []
@@ -1860,6 +1870,7 @@ class SuiteRunner:
             error = f"case could not complete: {exc}"
         except StationRefused as exc:
             status, error = refusal_verdict(case, exc, self.declaration, self.ocpp_version)
+            refused_writes.extend(exc.refused)
         except (ActionUnavailable, ActionNotSupported) as exc:
             # Same rule as the external path: something a CSMS cannot do or see, or an
             # action the rig answers 501 for, is a skip with a reason.
