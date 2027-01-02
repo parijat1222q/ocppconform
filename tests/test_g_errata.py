@@ -43,3 +43,36 @@ class GErrataTest(unittest.TestCase):
         case = _case("TC_G_11_CS")
         for assertion in case.assertions:
             self.assertNotIn("before the transaction ends", assertion.lower())
+
+
+class L07ErrataTest(unittest.TestCase):
+    """Errata 2026-11 6.2.36 (page 610) rewrites the request TC_L_07_CS offers.
+
+    The location is mutated to "does_not_exist_download" + <configured location> +
+    "_does_not_exist", and both timestamps are two hours in the past. The 2.0.1 body offers
+    the configured location unchanged, so the 2.1 case sends its own request - and the test
+    reads the frames of a real run rather than the source, because the request is what a
+    station sees.
+    """
+
+    def test_the_offered_location_is_mutated_and_the_times_are_past(self) -> None:
+        import asyncio
+        import re
+
+        from ocppconform.runner import SuiteRunner
+
+        case = _case("TC_L_07_CS")
+        result = asyncio.run(SuiteRunner(case_timeout=30).run_case(case))
+        sent = [
+            frame.payload
+            for frame in result.frames
+            if frame.direction == "csms->cp" and frame.action == "UpdateFirmware"
+        ]
+        self.assertTrue(sent, "the case sent no UpdateFirmware")
+        firmware = sent[0]["firmware"]
+        self.assertTrue(firmware["location"].startswith("does_not_exist_download"), firmware["location"])
+        self.assertTrue(firmware["location"].endswith("_does_not_exist"), firmware["location"])
+        for field in ("retrieveDateTime", "installDateTime"):
+            self.assertRegex(firmware[field], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+            year = int(re.match(r"(\d{4})", firmware[field]).group(1))
+            self.assertLess(year, 2030, f"{field} is not two hours in the past: {firmware[field]}")

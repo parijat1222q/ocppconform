@@ -1102,7 +1102,45 @@ async def tc_l_06_cs_21(ctx: CaseContext) -> None:
     ),
 )
 async def tc_l_07_cs_21(ctx: CaseContext) -> None:
-    await l_firmware.tc_l_07_cs(ctx)
+    # Errata 2026-11 section 6.2.36 (page 610) rewrites what the CSMS offers: the location is
+    # mutated to "does_not_exist_download" + <configured location> + "_does_not_exist", and
+    # both timestamps are two hours in the past, so the request cannot be mistaken for a real
+    # download. The 2.0.1 body offers the configured location unchanged, which is why this
+    # case runs its own request rather than delegating to it.
+    from datetime import datetime, timedelta, timezone
+
+    await l_firmware.common.booted(ctx)
+    l_firmware._force(ctx, "firmware_download_failed")
+    two_hours_ago = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    request = {
+        "requestId": 1,
+        "firmware": {
+            "location": "does_not_exist_download" + ctx.cp.cfg.firmware_location + "_does_not_exist",
+            "retrieveDateTime": two_hours_ago,
+            "installDateTime": two_hours_ago,
+            "signingCertificate": ctx.cp.cfg.firmware_signing_certificate,
+            "signature": "c2lnbmF0dXJl",
+        },
+    }
+    response = await ctx.send("UpdateFirmware", request)
+    if not await l_firmware._refused(ctx, response, "L07"):
+        expected = ["Downloading", "DownloadFailed"]
+        await l_firmware.common.wait_until(
+            lambda: l_firmware._has_in_order(l_firmware._statuses(ctx), expected),
+            l_firmware.FIRMWARE_DEADLINE,
+        )
+        statuses = l_firmware._statuses(ctx)
+        ctx.check(
+            f"L07: the firmware status notifications follow {expected}",
+            l_firmware._has_in_order(statuses, expected),
+            f"statuses={statuses}",
+        )
+        ctx.check(
+            "no Installing status follows",
+            "Installing" not in statuses,
+            f"statuses={statuses}",
+            fr="Part 6 (2.1) TC_L_07_CS, no Installing status follows",
+        )
     check_station_payloads(ctx, "tc_l_07_cs_21")
 
 @case21(
