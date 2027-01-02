@@ -1489,8 +1489,8 @@ async def tc_e_107_cs_21(ctx: CaseContext) -> None:
     ),
     timeout=180.0,
     notes=(
-        "The document uses 3600 seconds and then 300; the case shortens the second limit to a few seconds so it "
-        "finishes quickly, and the rule under test is the same."
+        "The document uses 3600 seconds and then 180 (errata 2026-02, 6.2.32); the case shortens the second limit "
+        "to a few seconds so it finishes quickly, and the rule under test is the same."
     ),
 )
 async def tc_e_105_cs_21(ctx: CaseContext) -> None:
@@ -1563,7 +1563,7 @@ async def tc_e_105_cs_21(ctx: CaseContext) -> None:
         f"limits={second_limits}",
         fr="Part 6 TC_E_105_CS, step 7 tool validation (an Updated TransactionEventRequest with "
         "triggerReason LimitSet carrying the shortened maxTime, maxEnergy and maxCost omitted; the "
-        "document's value is 300 seconds and this case uses 5 so the limit is reached inside the run)",
+        "document's value is 180 seconds and this case uses 5 so the limit is reached inside the run)",
     )
     await ctx.settle(1.0)
     after_second = [
@@ -1593,8 +1593,8 @@ async def tc_e_105_cs_21(ctx: CaseContext) -> None:
         f"triggerReasons={[payload.get('triggerReason') for payload in ctx.payloads('TransactionEvent')]}",
         fr="Part 6 TC_E_105_CS, step 11 tool validation (an Updated TransactionEventRequest with "
         "triggerReason TimeLimitReached, transactionInfo.transactionLimit omitted and chargingState "
-        "SuspendedEVSE). The table names triggerReason EnergyLimitReached there, which contradicts the "
-        "case's own title, its steps and TC_E_107_CS step 9; the case follows the rest of the document.",
+        "SuspendedEVSE; the errata of 2026-02, 6.2.32, corrected this step's triggerReason from "
+        "EnergyLimitReached to TimeLimitReached, which is what the case asserts)",
     )
     check_station_payloads(ctx, "tc_e_105_cs_21")
 
@@ -1697,7 +1697,7 @@ async def tc_e_106_cs_21(ctx: CaseContext) -> None:
         "limit, keeps charging while the cost is below it, and suspends the session when the cost reaches it."
     ),
     requirements="E16.FR.03, E16.FR.05, E16.FR.06, E16.FR.08, E16.FR.11",
-    preconditions="no local cost calculation, TxCtrlr.SupportedLimits contains maxCost",
+    preconditions="no local cost calculation, TxCtrlr.SupportedLimits contains maxCost, State is EnergyTransferStarted",
     assertions=(
         "the cost limit is reported on the transaction",
         "the session keeps going while the cost is below the limit",
@@ -2132,10 +2132,11 @@ async def tc_e_104_cs_21(ctx: CaseContext) -> None:
     ),
     timeout=180.0,
     notes=(
-        "The document's own validation for the final event names triggerReason EnergyLimitReached although the case "
-        "is about a cost limit, which contradicts its own steps and its title. The case follows the purpose and the "
-        "rest of the document: the station reports CostLimitReached. The document's 120.00 limit at 1.00 per second "
-        "would need two minutes, so the case uses a limit of a few cents and keeps the same rule."
+        "The errata of 2026-02, 6.2.31, corrected the final event's triggerReason from EnergyLimitReached to "
+        "CostLimitReached, so the case asserts what the corrected document says. The same errata moved "
+        "transactionLimit.maxCost 120.00 into the reusable state's first TransactionEventResponse and out of the "
+        "later step. The document's 120.00 limit at 1.00 per second would need two minutes, so the case uses a "
+        "limit of a few cents and keeps the same rule."
     ),
 )
 async def tc_e_103_cs_21(ctx: CaseContext) -> None:
