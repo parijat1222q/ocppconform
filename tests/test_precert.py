@@ -14,6 +14,11 @@ SECTIONS = ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10")
 
 
 def _suite(**overrides) -> dict:
+    # The fixture's Part 6 string says 2.1 because the fixture is a 2.1 suite; a test that changes
+    # ocpp_version to 2.0.1 without also changing part6_document leaves a line that names the 2.1
+    # document, which no real run can produce. Verified against a real 2.0.1 run: it records
+    # "OCPP 2.0.1 Part 6 - Test Cases, Core & Advanced Security, FINAL, 2023-06-30" and the page-one
+    # line follows it. Tests that care about the Part 6 string set both fields, as the ones below do.
     suite = {
         "suite": {"name": "ocppconform", "version": "9.9.9", "ocpp_version": "2.1",
                   "part6_document": "OCPP 2.1 Part 6, Edition 2", "part6_edition": "4"},
