@@ -8,6 +8,8 @@ step as done when the station answered Rejected. The run now says all three out 
 
 from __future__ import annotations
 
+from ocppconform.runner import VERDICT_UNTRUSTED
+
 import socket
 import unittest
 
@@ -35,7 +37,7 @@ class NoStationTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(case.status, "error", case.case.id)
             self.assertIn("never dialled in", case.error or "")
         # Not a pass, and not a hundred setup failures either: the run is not evidence.
-        self.assertEqual(result.verdict, "untrusted")
+        self.assertEqual(result.verdict, VERDICT_UNTRUSTED)
 
 
 class _RefusingSetupCSMS:

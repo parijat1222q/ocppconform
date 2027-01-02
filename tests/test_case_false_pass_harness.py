@@ -17,7 +17,7 @@ from ocppconform.cases import find, l_firmware
 from ocppconform.cp import ChargePointConfig, ReferenceChargePoint
 from ocppconform.csms import CsmsConfig, MockCSMS
 from ocppconform.faults import Faults
-from ocppconform.runner import SuiteRunner
+from ocppconform.runner import SuiteRunner, VERDICT_UNTRUSTED
 from ocppconform.schema import SchemaStore
 from ocppconform.trace import utc_now
 
@@ -252,7 +252,7 @@ class ExternalStationDiesTest(unittest.TestCase):
         # Not a pass, and now not a plain "fail" either: a lost station makes the run untrusted,
         # which is the verdict the report refuses to print PASS over and the exit code refuses
         # to turn into 0.
-        self.assertEqual("untrusted", result.verdict, f"a run that lost its station cannot be a pass: {statuses}")
+        self.assertEqual(VERDICT_UNTRUSTED, result.verdict, f"a run that lost its station cannot be a pass: {statuses}")
         self.assertTrue(result.station_lost, f"the run records that the station went away: {statuses}")
         unrun = [case for case in result.cases if "did not come back" in (case.error or "")]
         self.assertTrue(unrun, f"the cases the station was not there for say so: {statuses}")

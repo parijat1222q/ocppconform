@@ -15,7 +15,7 @@ import unittest
 
 from ocppconform import ci, precert, profiles, report
 from ocppconform.case import Case
-from ocppconform.runner import CASE_STATUSES, CaseResult, SuiteResult
+from ocppconform.runner import CASE_STATUSES, CaseResult, SuiteResult, VERDICT_UNTRUSTED
 
 STATUSES = sorted(CASE_STATUSES)
 
@@ -194,10 +194,10 @@ class OneTableForStatusVerdictAndCode(unittest.TestCase):
             suite = _suite(status)
             with self.subTest(status=status):
                 if meaning.unusable:
-                    self.assertEqual("untrusted", suite.verdict)
+                    self.assertEqual(VERDICT_UNTRUSTED, suite.verdict)
                     self.assertEqual(EXIT_UNUSABLE, _trust_exit(suite, 1, "none")[0])
                 elif not meaning.verdict:
-                    self.assertEqual("untrusted", suite.verdict)
+                    self.assertEqual(VERDICT_UNTRUSTED, suite.verdict)
                     self.assertEqual(EXIT_NO_RESULT, _trust_exit(suite, 0, "none")[0])
                 elif status == "pass":
                     self.assertEqual("pass", suite.verdict)

@@ -9,7 +9,7 @@ from pathlib import Path
 from . import OCPP_VERSION, __version__, anchors
 from .coverage import edition4_totals
 from .coverage import render_markdown as render_coverage_markdown
-from .runner import CASE_STATUSES, PART6_DOCUMENT, CaseResult, SuiteResult
+from .runner import VERDICT_UNTRUSTED, CASE_STATUSES, PART6_DOCUMENT, CaseResult, SuiteResult
 
 #: One label per status, from the table that also defines how it counts and how JUnit shows it.
 STATUS_LABEL = {status: meaning.label for status, meaning in CASE_STATUSES.items()}
@@ -196,7 +196,7 @@ def render_markdown(result: SuiteResult) -> str:
     lines.append("")
     if summary["total"] == 0:
         verdict = "EMPTY"
-    elif result.verdict == "untrusted":
+    elif result.verdict == VERDICT_UNTRUSTED:
         verdict = "NO RESULT (untrusted)"
     elif summary["failed"] == 0 and summary["errors"] == 0:
         verdict = "PASS"
@@ -208,7 +208,7 @@ def render_markdown(result: SuiteResult) -> str:
         # declaration says whether it should support it. The count is printed, never folded
         # into the skipped ones or rounded into the pass figure.
         skipped += f", {summary['inconclusive']} inconclusive"
-    if result.verdict == "untrusted":
+    if result.verdict == VERDICT_UNTRUSTED:
         lines.append(
             f"**Verdict: {verdict}** - this run is not evidence about the station, so nothing "
             "passed and nothing failed. The reasons are below."
@@ -563,7 +563,7 @@ def render_html(result: SuiteResult) -> str:
     summary = result.summary
     # A report with no cases has not passed anything; saying PASS over 0/0 is the one
     # verdict a conformance report must never print.
-    if summary["total"] == 0 or result.verdict == "untrusted":
+    if summary["total"] == 0 or result.verdict == VERDICT_UNTRUSTED:
         verdict = "fail"
     elif summary["failed"] == 0 and summary["errors"] == 0:
         verdict = "pass"
@@ -573,7 +573,7 @@ def render_html(result: SuiteResult) -> str:
     skipped_note = f", {summary['skipped']} skipped" if summary.get("skipped") else ""
     if summary["total"] == 0:
         verdict_text = "NO CASES RUN - nothing was tested, so nothing passed."
-    elif result.verdict == "untrusted":
+    elif result.verdict == VERDICT_UNTRUSTED:
         verdict_text = (
             "NO RESULT - this run is not evidence about the station: "
             + "; ".join(getattr(result, "untrusted_reasons", []) or ["no case produced a verdict"])

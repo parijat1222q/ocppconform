@@ -27,7 +27,7 @@ from unittest import mock
 
 from ocppconform import precert
 from ocppconform.case import Case
-from ocppconform.runner import SuiteRunner
+from ocppconform.runner import SuiteRunner, VERDICT_UNTRUSTED
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "ocppconform"
@@ -81,7 +81,7 @@ class InstrumentFailureStatusTest(unittest.TestCase):
         self.assertEqual(0, summary["errors"], "an instrument failure is not an error of the case")
         self.assertEqual(0, summary["failed"])
         # The run is not a pass and not a red: it cannot say what the device did.
-        self.assertEqual("untrusted", result.verdict)
+        self.assertEqual(VERDICT_UNTRUSTED, result.verdict)
         self.assertIn("the suite's own instrument failed", " ".join(result.untrusted_reasons))
         self.assertEqual(1, len(result.instrument_failures))
         self.assertEqual("TC_T_01_CS", result.instrument_failures[0]["case"])
@@ -112,7 +112,7 @@ with mock.patch("ocppconform.runner.check_payloads", side_effect=RuntimeError("s
         out = pathlib.Path(tempfile.mkdtemp()) / "report"
         self._run(out)
         document = json.loads((out / "suite.json").read_text(encoding="utf-8"))
-        self.assertEqual("untrusted", document["verdict"])
+        self.assertEqual(VERDICT_UNTRUSTED, document["verdict"])
 
         report = precert.build(str(out))
         page = precert.render_markdown(report)

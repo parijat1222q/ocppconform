@@ -46,6 +46,13 @@ from .report import (
     write_json,
     write_markdown,
 )
+from .runner import (  # noqa: F401 - the names re-exported here are part of this module's API
+    CASE_STATUSES,
+    VERDICT_FAIL,
+    VERDICT_PASS,
+    VERDICT_UNTRUSTED,
+    exit_code_for_status as _exit_code_for_status,
+)
 from .runner import (
     LONG_CASE_SECONDS,
     CaseResult,
@@ -188,7 +195,7 @@ def _trust_exit(result, exit_code: int, fail_on: str) -> tuple[int, list[str]]:
     # distinct from 1, which says the charger failed, and from 0, which says it passed.
     if getattr(result, "unusable", False):
         return EXIT_UNUSABLE, untrusted or ["the run stopped being evidence about the station"]
-    if getattr(result, "verdict", "") == "untrusted":
+    if getattr(result, "verdict", "") == VERDICT_UNTRUSTED:
         return EXIT_NO_RESULT, untrusted or ["no case produced a verdict about the device"]
     return (0 if fail_on == "none" else exit_code), []
 
@@ -397,6 +404,10 @@ EXIT_UNUSABLE = 2
 EXIT_NO_RESULT = 3
 EXIT_REGRESSION = 5
 
+#: The exit code each case status earns on its own, read from the status table rather than
+#: written down here: the table is the one place a status's meaning lives.
+EXIT_FOR_STATUS = {status: _exit_code_for_status(status) for status in CASE_STATUSES}
+
 
 def _exit_for(result) -> int:
     """The exit code a finished run deserves, with "nothing ran" kept apart from "passed".
@@ -405,7 +416,7 @@ def _exit_for(result) -> int:
     a pass either, and it is not a plain red: the cases after the break were never measured, so
     the run exits 2 rather than 1, which would tell a client the device failed.
     """
-    if result.verdict == "untrusted":
+    if result.verdict == VERDICT_UNTRUSTED:
         return EXIT_UNUSABLE if getattr(result, "unusable", False) else EXIT_NO_RESULT
     return 0 if result.verdict == "pass" else 1
 

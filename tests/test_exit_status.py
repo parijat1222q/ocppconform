@@ -46,6 +46,8 @@ from ocppconform.cli import main
 sys.exit(main(sys.argv[1:]))
 """
 
+from ocppconform.runner import VERDICT_UNTRUSTED
+
 
 def free_port() -> int:
     import socket
@@ -209,7 +211,7 @@ class RunExitStatusTest(unittest.TestCase):
         document = json.loads((out / "suite.json").read_text(encoding="utf-8"))
         # The status has to come from a run that really lost the station, not from a run that
         # ended some other way and also exits 2.
-        self.assertEqual("untrusted", document["verdict"])
+        self.assertEqual(VERDICT_UNTRUSTED, document["verdict"])
         statuses = [case["status"] for case in document["cases"]]
         self.assertIn("station_lost", statuses, printed[-3000:])
         self.assertNotIn("error", statuses, "a station that died is a finding, not our code raising")

@@ -130,6 +130,28 @@ CASE_STATUSES: dict[str, StatusMeaning] = {
 }
 
 
+#: The three verdict names a run can have. One meaning each, and no other spelling: the report,
+#: the exit code and the tests read these rather than repeating the strings.
+VERDICT_PASS = "pass"
+VERDICT_FAIL = "fail"
+VERDICT_UNTRUSTED = "untrusted"
+
+
+def exit_code_for_status(status: str) -> int:
+    """The exit code a run of one case with this status earns.
+
+    Derived from the table, so a status added there gets a code without a second edit: 0 for a
+    pass, 1 for a verdict that is red, 2 for a status that makes the run unusable, 3 for one
+    that produced no verdict at all.
+    """
+    meaning = status_meaning(status)
+    if meaning.unusable:
+        return 2
+    if not meaning.verdict:
+        return 3
+    return 0 if status == "pass" else 1
+
+
 def status_meaning(status: str) -> StatusMeaning:
     """What one status means, for a caller that already knows the status is real."""
     try:
@@ -424,7 +446,7 @@ class SuiteResult:
             # mix: nothing measured at all, or a run that stopped being evidence. The exit
             # code carries the difference (3 nothing measured, 2 unusable); the name does not,
             # because a reader asking "did my charger pass?" gets the same answer either way.
-            return "untrusted"
+            return VERDICT_UNTRUSTED
         return "pass" if summary["failed"] == 0 and summary["errors"] == 0 else "fail"
 
     @property

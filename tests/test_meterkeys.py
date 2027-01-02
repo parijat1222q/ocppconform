@@ -19,6 +19,8 @@ from ocppconform import meterkeys, ocmf_station, x509
 DER_KEY = Path(__file__).parent / "fixtures" / "ocmf" / "station-key.pub.der"
 OTHER_CERT = Path(__file__).parent.parent / "src" / "ocppconform" / "certs" / "contract-cert-other-emaid.pem"
 
+from ocppconform.runner import VERDICT_UNTRUSTED
+
 
 def _pem_public_key(spki: bytes) -> str:
     body = base64.encodebytes(spki).decode("ascii")
@@ -114,7 +116,7 @@ class KeyBindingTest(unittest.TestCase):
             )
             report = json.loads((Path(tmp) / "suite.json").read_text(encoding="utf-8"))
         self.assertEqual(report["ocmf_key_binding"]["verdict"], "failed")
-        self.assertEqual(report["verdict"], "untrusted", "a throwaway key must not read as a pass")
+        self.assertEqual(report["verdict"], VERDICT_UNTRUSTED, "a throwaway key must not read as a pass")
         self.assertNotEqual(code, 0, "an untrusted run does not exit 0")
 
 

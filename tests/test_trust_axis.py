@@ -13,7 +13,7 @@ import unittest
 
 from ocppconform import cli, report
 from ocppconform.case import Case, Check
-from ocppconform.runner import CaseResult, SuiteResult
+from ocppconform.runner import CaseResult, SuiteResult, VERDICT_UNTRUSTED
 
 
 def _passing_case() -> Case:
@@ -44,14 +44,14 @@ class TrustAxisTest(unittest.TestCase):
     def test_a_lost_station_is_not_a_pass(self) -> None:
         result = _result(station_lost=True)
         self.assertEqual(result.summary["passed"], 1)
-        self.assertEqual(result.verdict, "untrusted")
-        self.assertEqual(result.to_dict()["verdict"], "untrusted")
+        self.assertEqual(result.verdict, VERDICT_UNTRUSTED)
+        self.assertEqual(result.to_dict()["verdict"], VERDICT_UNTRUSTED)
         self.assertTrue(result.untrusted_reasons)
 
     def test_a_failed_restore_is_not_a_pass(self) -> None:
         result = _result(restore_failures=["Reset: the station never answered"])
-        self.assertEqual(result.verdict, "untrusted")
-        self.assertEqual(result.to_dict()["verdict"], "untrusted")
+        self.assertEqual(result.verdict, VERDICT_UNTRUSTED)
+        self.assertEqual(result.to_dict()["verdict"], VERDICT_UNTRUSTED)
         self.assertIn("restore", " ".join(result.untrusted_reasons))
 
     def test_a_clean_run_is_still_a_pass(self) -> None:
@@ -105,7 +105,7 @@ class TrustAxisTest(unittest.TestCase):
         # One name for every run that produced no verdict about the device: nothing measured
         # and a run that stopped being evidence are both untrusted. The exit code is what keeps
         # them apart, and that is asserted on the next line.
-        self.assertEqual(result.verdict, "untrusted")
+        self.assertEqual(result.verdict, VERDICT_UNTRUSTED)
         code, reasons = cli._trust_exit(result, 0, "all")
         self.assertEqual(code, cli.EXIT_NO_RESULT)
         self.assertTrue(reasons)
@@ -120,7 +120,7 @@ class TrustAxisTest(unittest.TestCase):
             "pass": 0,
             "fail": 1,
             "unusable": cli.EXIT_UNUSABLE,
-            "no-result": cli.EXIT_NO_RESULT,
+            VERDICT_UNTRUSTED: cli.EXIT_NO_RESULT,
             "regression": cli.EXIT_REGRESSION,
         }
         self.assertEqual(len(set(codes.values())), len(codes), codes)
@@ -183,7 +183,7 @@ class TrustAxisTest(unittest.TestCase):
             faults=[],
             case_timeout_s=60.0,
         )
-        self.assertEqual("untrusted", suite.verdict)
+        self.assertEqual(VERDICT_UNTRUSTED, suite.verdict)
         with self.assertRaises(ValueError):
             CaseResult(case=_passing_case(), status="something_new", duration_s=0.0)
 

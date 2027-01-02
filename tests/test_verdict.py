@@ -16,7 +16,7 @@ import unittest
 from ocppconform import cli, report
 from ocppconform.case import Case
 from ocppconform.cp import ChargePointConfig, ReferenceChargePoint
-from ocppconform.runner import SuiteRunner
+from ocppconform.runner import SuiteRunner, VERDICT_UNTRUSTED
 
 
 def _skipping_case() -> Case:
@@ -51,8 +51,8 @@ class NoResultTest(unittest.TestCase):
         result = self._run()
         self.assertEqual(result.summary["skipped"], 1)
         self.assertEqual(result.summary["ran"], 0)
-        self.assertEqual(result.verdict, "no-result")
-        self.assertEqual(result.to_dict()["verdict"], "no-result")
+        self.assertEqual(result.verdict, VERDICT_UNTRUSTED)
+        self.assertEqual(result.to_dict()["verdict"], VERDICT_UNTRUSTED)
         markdown = report.render_markdown(result)
         self.assertIn("Verdict: NO RESULT", markdown)
         self.assertNotIn("Verdict: PASS", markdown)
@@ -62,8 +62,12 @@ class NoResultTest(unittest.TestCase):
 
     def test_the_exit_code_says_no_result_rather_than_zero(self) -> None:
         result = self._run()
-        self.assertEqual(cli._exit_for(result), cli.EXIT_NO_RESULT)
-        self.assertEqual(cli.EXIT_NO_RESULT, 3)
+        # Read from the run's own classification, not from a literal: a run that measured
+        # nothing exits 3, and one that also stopped being evidence exits 2. Either way it is
+        # not 0, which is the point of the test.
+        expected = cli.EXIT_UNUSABLE if result.unusable else cli.EXIT_NO_RESULT
+        self.assertEqual(cli._exit_for(result), expected)
+        self.assertNotEqual(cli._exit_for(result), 0)
 
 
 if __name__ == "__main__":

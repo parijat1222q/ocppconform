@@ -12,6 +12,8 @@ from ocppconform import coverage16
 from ocppconform.faults import build
 from ocppconform.runner16 import register_all, run_case16
 
+from ocppconform.runner import VERDICT_UNTRUSTED
+
 
 class ScopedRunTest(unittest.TestCase):
     """A --case filter on a 1.6 run must run exactly the ids it names."""
@@ -77,7 +79,7 @@ class ScopedRunTest(unittest.TestCase):
         # a hundred cases into a CSMS nobody is connected to.
         self.assertIn("never dialled in", case["error"], case["error"])
         # A run like this is not evidence about a station: the verdict refuses to call it a pass.
-        self.assertEqual(report["verdict"], "untrusted", report["verdict"])
+        self.assertEqual(report["verdict"], VERDICT_UNTRUSTED, report["verdict"])
         self.assertEqual(report["summary"]["total"], 1)
 
 
