@@ -18,6 +18,33 @@ A case the station abandoned is now station_lost when its own checks held and a 
 them did not: a case that asserted the station would come back and watched it not come back has a
 finding, and reporting that as "measured nothing" was a false pass with better manners.
 
+### Reported numbers change: the old denominators counted cases that measured nothing
+
+Two figures a reader divides by were computed over cases that produced no verdict, so a run that
+skipped or could not measure part of its list reported a worse ratio than it had. Nothing about
+what the suite measures changed; what changed is what the numbers count.
+
+- **"N/M cases passed"** in the console summary, the markdown report and the HTML report. M used
+  to be every case that was not skipped, so inconclusive, never-run, station-lost and
+  failed-instrument cases sat in the denominator. M is now the cases that produced a verdict: a
+  pass, a fail or an error. A run of 6 passes and 4 inconclusive cases read "6/10" and reads
+  "6/6" now, with the four named beside it.
+- **"N mandatory case(s) did not run"** in the report's obligation line. An inconclusive
+  mandatory case is now counted there; it used to be counted nowhere.
+- **"This run executed all N charge-point cases"** in the coverage account. N was the number of
+  cases in the list, so a run whose cases were skipped claimed to have executed them. It is now
+  the cases that ran.
+- **The interop gate's `COUNTS:` line.** It printed five counts and left inconclusive, not_run,
+  station_lost and instrument_failed out, so its numbers did not add up to the cases selected.
+  It now names all of them.
+- **The baseline comparison.** A case that passed and then produced no verdict was filed as a
+  fix. It is a regression now: the run lost the verdict it used to have.
+- **The manufacturer report.** A case whose status was not pass, fail, error or skip was counted
+  in no class and vanished from the tally. Every status has a counter now.
+
+An older report on file will therefore show a smaller denominator than a new one for the same
+station. That is the fix, not a drop in coverage.
+
 ### A case cut off by an explicit cap says the cap stopped it
 
 `--case-timeout 60` against a case that declares 240 s used to report "case did not finish within
