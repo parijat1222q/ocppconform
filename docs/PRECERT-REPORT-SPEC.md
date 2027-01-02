@@ -48,8 +48,8 @@ point of the document is that a reader can tell what was and was not measured.
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `verdict` | enum: `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT RUN` | `PASS` only when all of: zero fail, zero error, zero skip among the cases the declaration selects, fault matrix green, firmware version identical at first and last boot, run continuous (S2), and every performance parameter the PICS declares measured (S8). Any fail or error is `FAIL`. Any skip or unmeasured selected case, a station lost mid-run, or a declared performance parameter the run did not measure is `INCONCLUSIVE`, and the reason names the parameter. All cases skipped is `NOT RUN`. |
-| `counts` | object | `total`, `run`, `passed`, `failed`, `errors`, `skipped` |
+| `verdict` | enum: `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT RUN` | `PASS` only when all of: zero fail, zero error, zero skip among the cases the declaration selects, fault matrix green, firmware version identical at first and last boot, run continuous (S2), and every performance parameter the PICS declares measured (S8). Any fail or error is `FAIL`. Any skip, inconclusive case or unmeasured selected case, a station lost mid-run, or a declared performance parameter the run did not measure is `INCONCLUSIVE`, and the reason names the parameter. All cases skipped is `NOT RUN`. |
+| `counts` | object | `total`, `run`, `passed`, `failed`, `errors`, `skipped`, `inconclusive` |
 | `assertions` | object | `held`, `total` |
 | `red_by_obligation` | object | mandatory / conditional / not-in-Part-5, each with failed, errors, skipped, left_out |
 | `red_cases` | object | `named` (the first 20 case ids that did not pass), `more`, `total`. A maker reads page one and needs to know which cases are red, not only how many, and the rest are pointed at S5 |
@@ -257,6 +257,7 @@ for, the run could not read the premise, or the case needed a rig or an EV that 
 | `harness_error` | the suite could not set up the case | the suite |
 | `instrument_failed` | an instrument of the suite failed, so nothing was measured | the suite |
 | `not_run` | the run stopped before reaching the case | whoever stopped it, named by the run |
+| `inconclusive` | the station refused a request the case needs and no declaration says whether it should have supported it, so the case measured neither a pass nor a failure | the maker, by making the station answer the request, or by declaring the capability absent |
 | `not_implemented` | object: `cases` (ids the edition asks for that the suite has no case for), `edition`, `sentence`. Not a skip class: it is about the suite against the document, and it is never counted as measured |
 
 **Cases the document asks for that this suite has no case for.** A case in the edition's own list

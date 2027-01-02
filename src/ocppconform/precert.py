@@ -140,6 +140,11 @@ def _counts(suite: dict) -> dict:
         # One of the suite's own instruments failed while a case ran: the case measured nothing
         # about the device, and the fix is ours.
         "instrument_failed": summary.get("instrument_failed", 0),
+        # The station refused a request the case needs and no declaration says whether it should
+        # have supported it. It is neither a skip (nothing says the feature is absent) nor a
+        # failure, and a report that leaves it out of the counts calls a run with six unmeasured
+        # cases a PASS.
+        "inconclusive": summary.get("inconclusive", 0),
     }
 
 
@@ -339,6 +344,13 @@ def _verdict(suite: dict, counts: dict, gates: list[dict], performance: dict | N
         return (
             "INCONCLUSIVE",
             f"the station stopped answering and {counts['not_run']} case(s) were never run",
+        )
+    if counts.get("inconclusive"):
+        return (
+            "INCONCLUSIVE",
+            f"{counts['inconclusive']} selected case(s) were inconclusive: the station refused a "
+            "request the case needs and the run carried no declaration saying whether it should "
+            "support it, so those cases measured neither a pass nor a failure",
         )
     if counts["skipped"]:
         return "INCONCLUSIVE", f"{counts['skipped']} selected case(s) were not measured"

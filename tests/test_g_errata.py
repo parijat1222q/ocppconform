@@ -125,3 +125,48 @@ class CBlockErrataTest(unittest.TestCase):
         config = case.configure(ChargePointConfig())
         self.assertEqual("false", config.variables.get(("AuthCacheCtrlr", "Enabled")))
         self.assertIn("6.2.15", case.notes)
+
+
+class TheReportSpeaksTheSameVocabularyAsTheRunner(unittest.TestCase):
+    """The failure report a maker signs off on uses the runner's states, not its own words.
+
+    The pre-certification report has OCA's verdict words (PASS / FAIL / INCONCLUSIVE / NOT RUN),
+    which are the laboratory's, not the suite's - but the case states it counts have to be the
+    runner's, and a case the runner classes inconclusive must not be counted or described as a
+    skip. This holds the two together.
+    """
+
+    def test_the_precert_counts_carry_every_status_the_runner_can_produce(self) -> None:
+        from ocppconform import precert
+        from ocppconform.runner import CASE_STATUSES
+
+        counts = precert._counts({"summary": {}})
+        for status, meaning in CASE_STATUSES.items():
+            if status == "pass":
+                continue
+            with self.subTest(status=status):
+                self.assertIn(
+                    meaning.counter,
+                    counts,
+                    f"{status} is a case status and the pre-cert report has no count for it",
+                )
+
+    def test_an_inconclusive_case_makes_the_report_inconclusive(self) -> None:
+        from ocppconform import precert
+
+        counts = {"total": 1, "run": 1, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+                  "inconclusive": 1, "not_run": 0, "station_lost": 0, "instrument_failed": 0}
+        verdict, reason = precert._verdict({"summary": counts, "cases": []}, counts, [], None)
+        self.assertEqual("INCONCLUSIVE", verdict)
+        self.assertIn("inconclusive", reason)
+
+    def test_the_spec_names_every_class_the_report_can_emit(self) -> None:
+        from pathlib import Path
+
+        from ocppconform import precert
+
+        spec = (Path(__file__).resolve().parents[1] / "docs" / "PRECERT-REPORT-SPEC.md").read_text(encoding="utf-8")
+        classes = precert._not_tested({"cases": [], "not_run": []})["classes"]
+        for name in classes:
+            with self.subTest(class_=name):
+                self.assertIn(f"`{name}`", spec, f"the report can emit class {name} and the spec does not name it")

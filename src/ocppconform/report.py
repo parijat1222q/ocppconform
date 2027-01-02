@@ -527,6 +527,8 @@ td.id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap
 .pill.skip{background:#eef1f4;color:#4a5561}
 .pill.not_run{background:#f4f1ea;color:#6b5d3f}
 .pill.station_lost{background:#fbeee6;color:#a0431f;font-weight:600}
+.pill.inconclusive{background:#eef0f7;color:#3a3f8f;font-weight:600}
+.pill.instrument_failed{background:#fbeee6;color:#a0431f;font-weight:600}
 .pill.ext{background:#eef1fb;color:var(--accent);font-weight:600}
 article.case{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:16px}
 article.case.fail{border-left:4px solid var(--fail)}
