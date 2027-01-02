@@ -31,7 +31,16 @@ def inventory() -> list[dict]:
 
 
 def build(implemented: list[str], excluded: dict[str, str] | None = None) -> dict:
-    """Reconcile the document's list against the case ids the suite registers."""
+    """Reconcile the document's list against the case ids the suite registers.
+
+    A case the errata removed is excluded even though it is still registered: it is accounted for
+    rather than missing, and it is not counted as implemented, because the document no longer asks
+    anyone to pass it.
+    """
+    from .cases21.withdrawn import exclusions
+
+    excluded = dict(excluded or exclusions())
+    implemented = [case_id for case_id in implemented if case_id not in excluded]
     return coverage16.build(
         implemented,
         excluded,

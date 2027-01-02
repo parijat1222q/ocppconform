@@ -64,7 +64,9 @@ class SuiteRunner21(SuiteRunner):
         super().__init__(**kwargs)
 
     def _coverage(self) -> dict:
-        return coverage21.build([case.id for case in register_all()])
+        from .cases21.withdrawn import exclusions
+
+        return coverage21.build([case.id for case in register_all()], exclusions())
 
 
 def register_all() -> list[Case]:

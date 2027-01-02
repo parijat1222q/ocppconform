@@ -1694,6 +1694,13 @@ class SuiteRunner:
 
     async def run_case(self, case: Case) -> CaseResult:
         announce_long_case(case, self._case_timeout(case), self.on_case)
+        from .cases21.withdrawn import withdrawn_reason
+
+        withdrawn = withdrawn_reason(case.id) if getattr(case, "protocol", None) == "2.1" else None
+        if withdrawn is not None:
+            # The document removed the case. Running it would assert against text nobody has to
+            # meet, and a green line would be a claim about a requirement that no longer exists.
+            return CaseResult(case=case, status="skip", duration_s=0.0, checks=[], error=withdrawn)
         edition_skip = self._edition4_skip(case)
         if edition_skip is not None:
             return CaseResult(case=case, status="skip", duration_s=0.0, checks=[], error=edition_skip)
