@@ -1920,14 +1920,25 @@ async def tc_b_41_cs(ctx: CaseContext) -> None:
         "after both transactions have ended",
     )
     await ctx.cp.present_token(ctx.cp.cfg.valid_id_token, 2, 1)
-    await ctx.settle(0.7)
+    await ctx.settle(0.4)
+    # The errata of 2026-04, 6.2.5 (page 65), says when the reboot is allowed: after the
+    # transaction has ended, or - if the transaction ends before the cable is disconnected - once
+    # the cable is disconnected. This case ended both transactions and never unplugged, so a
+    # station that takes the second moment was failed for behaving as the document allows. Both
+    # moments are now offered before the reboot is expected, and a station that takes the first
+    # has already booted by the time the cables come out.
+    for evse in (1, 2):
+        await ctx.cp.unplug(evse, 1)
+    await ctx.wait_until(lambda: len(ctx.cp_calls("BootNotification")) > before, timeout=5.0)
     reasons = _reset_reasons(ctx)
     ctx.check_equal(
         "after both transactions end the station reboots with reason ScheduledReset",
         reasons[-1] if reasons else None,
         "ScheduledReset",
         fr="Part 6 TC_B_41_CS, main scenario step 11 (the BootNotificationRequest once both "
-        "transactions have ended); reason ScheduledReset as TC_B_21_CS step 7 validates it",
+        "transactions have ended, or once the cable is disconnected if a transaction ended before "
+        "that - errata 2026-04, 6.2.5, page 65); reason ScheduledReset as TC_B_21_CS step 7 "
+        "validates it",
     )
     # Step 13 and the post-scenario validation: every connector is reported once the station is
     # back, and the change reaches the CSMS as an AvailabilityState delta as well as a status.
