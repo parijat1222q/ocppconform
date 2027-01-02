@@ -8,6 +8,8 @@ the same defect seen from each document.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ..case import CaseContext
 from ..case import CASES as _CASES
 from ..faults import FaultSpec
@@ -23,6 +25,11 @@ from ..cases import (
 )
 from . import case21
 from ._schema_checks import check_station_payloads
+
+
+def _two_connectors_one_evse(config):
+    """An EVSE with two connectors, which is what the G_11 post-scenario validation is about."""
+    return replace(config, connectors=((1, 1), (1, 2)))
 
 #: The 2.0.1 case each 2.1 case here runs; its configure belongs to the case, not the body.
 _TWINS = {case.id: case for case in _CASES}
@@ -493,7 +500,9 @@ async def tc_g_10_cs_21(ctx: CaseContext) -> None:
     assertions=(
         'ChangeAvailabilityResponse status is Scheduled',
         'the connector is reported Unavailable once the transaction has ended',
+        'a status has been reported for every connector of the configured EVSE',
     ),
+    configure=_two_connectors_one_evse,
     fault=FaultSpec(
         name='scheduled_evse_never_applied_21',
         description='Answers Scheduled but never reports the connector Unavailable.',
@@ -505,6 +514,18 @@ async def tc_g_10_cs_21(ctx: CaseContext) -> None:
 async def tc_g_11_cs_21(ctx: CaseContext) -> None:
     await g_availability.tc_g_11_cs(ctx)
     check_station_payloads(ctx, "tc_g_11_cs_21")
+    # Errata 2026-11 section 6.2.24 (page 354) adds one post-scenario validation to this
+    # case: a message reporting a connector's state has been received for ALL connectors of
+    # the configured EVSE. It also marks the early report for connectors not in use optional,
+    # which is why nothing here requires a status for connector 2 before the transaction
+    # ends - a station that sends it and one that waits are both conformant.
+    reported = {(status[0], status[1]) for status in g_availability._statuses(ctx) if status[0] == 1}
+    ctx.check(
+        "G11: a status has been reported for every connector of the configured EVSE",
+        reported >= {(1, 1), (1, 2)},
+        f"connectors reported={sorted(reported)}",
+        fr="Part 6 (2.1) TC_G_11_CS, post scenario validation: all connectors of the configured EVSE",
+    )
 
 @case21(
     id='TC_G_18_CS',
@@ -769,6 +790,11 @@ async def tc_g_16_cs_21(ctx: CaseContext) -> None:
     assertions=(
         'ChangeAvailabilityResponse status is Scheduled',
         'that connector is reported Unavailable once the transaction has ended',
+    ),
+    notes=(
+        'Errata 2026-11 section 6.2.26 (page 363) removed the post-scenario validation and the '
+        'step 7 validations for the other connectors of the same EVSE: a connector-level change '
+        'does not report Unavailable for its neighbours, and this case must not ask for it.'
     ),
     fault=FaultSpec(
         name='scheduled_connector_never_applied_21',
