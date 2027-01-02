@@ -521,7 +521,14 @@ async def tc_q_107_cs_21(ctx: CaseContext) -> None:
                     {
                         "id": 1,
                         "chargingRateUnit": "A",
-                        "chargingSchedulePeriod": [{"startPeriod": 0, "limit": 16.0, "numberPhases": 3}],
+                        "chargingSchedulePeriod": [
+                            # The errata of 2026-02, 6.2.60, has this period carry
+                            # operationMode ChargingOnly. The check below was already named "the
+                            # charging only profile", and the profile never said so: a station
+                            # could accept it for any reason.
+                            {"startPeriod": 0, "limit": 16.0, "numberPhases": 3,
+                             "operationMode": "ChargingOnly"}
+                        ],
                     }
                 ],
             },
