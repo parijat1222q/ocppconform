@@ -3544,19 +3544,19 @@ async def tc_b_18_cs(ctx: CaseContext) -> None:
 
 
 def _slot_config(config, slots=(1, RESERVED_SLOT)):
-    return replace(config, network_profile_slots=slots)
-
-
-def _slot_config_enforcing(config, slots=(1, RESERVED_SLOT)):
     """The slot list, declared as the station variable as well as the reference station's setting.
 
-    TC_B_107_CS asserts on NetworkConfigurationPriority, and on a station that is not the suite's
-    the list is a device-model variable. Naming it here is what lets the run set it before the
-    case instead of inheriting whatever the case before it left.
+    Every case that configures connection slots asserts on NetworkConfigurationPriority, and on a
+    station that is not the suite's the list is a device-model variable rather than a setting of
+    ours. Naming it here is what lets the run set it before the case instead of inheriting
+    whatever the case before it left: TC_B_107_CS passed on the suite's own station while sending
+    nothing at all to a real one.
     """
-    configured = _slot_config(config, slots)
+    configured = replace(config, network_profile_slots=slots)
     variables = dict(configured.variables)
-    variables[("OCPPCommCtrlr", "NetworkConfigurationPriority")] = ",".join(str(slot) for slot in slots)
+    variables[("OCPPCommCtrlr", "NetworkConfigurationPriority")] = ",".join(
+        str(slot) for slot in slots
+    )
     return replace(configured, variables=variables)
 
 
@@ -3599,6 +3599,7 @@ async def _password_not_readable(ctx: CaseContext, component: dict) -> None:
         expected_case="TC_B_100_CS",
         expected_check="the slot reports the URL, identity and security profile it was given",
     ),
+    enforces_configuration=True,
     configure=lambda config: _slot_config(config),
 )
 async def tc_b_100_cs(ctx: CaseContext) -> None:
@@ -3659,6 +3660,7 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
         expected_case="TC_B_111_CS",
         expected_check="SetVariablesResponse rejects the security profile with NoSecurityDowngrade",
     ),
+    enforces_configuration=True,
     configure=lambda config: replace(
         _slot_config(config), security_profile=2, refuse_security_profile_1=True
     ),
@@ -3708,6 +3710,7 @@ async def tc_b_111_cs(ctx: CaseContext) -> None:
         expected_case="TC_B_113_CS",
         expected_check="SetVariablesResponse rejects the security profile with NoSecurityDowngrade",
     ),
+    enforces_configuration=True,
     configure=lambda config: replace(
         _slot_config(config), security_profile=3, allow_security_profile_downgrade=False,
         client_cert="cp-client.pem", client_key="cp-client.key",
@@ -3756,6 +3759,7 @@ async def tc_b_113_cs(ctx: CaseContext) -> None:
         expected_case="TC_B_105_CS",
         expected_check="every connection variable of the slot is accepted",
     ),
+    enforces_configuration=True,
     configure=lambda config: _slot_config(config),
 )
 async def tc_b_105_cs(ctx: CaseContext) -> None:
@@ -3869,6 +3873,7 @@ async def tc_b_105_cs(ctx: CaseContext) -> None:
         expected_case="TC_B_108_CS",
         expected_check="writing a slot in the priority list is rejected",
     ),
+    enforces_configuration=True,
     configure=lambda config: _slot_config(config),
 )
 async def tc_b_108_cs(ctx: CaseContext) -> None:
@@ -3949,7 +3954,7 @@ async def tc_b_108_cs(ctx: CaseContext) -> None:
     # station's own default: on a station held for the whole run, "the same as the default" is
     # not the same as "what the last case left", so its configuration is always sent.
     enforces_configuration=True,
-    configure=_slot_config_enforcing,
+    configure=_slot_config,
 )
 async def tc_b_107_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
@@ -4069,6 +4074,7 @@ async def tc_b_107_cs(ctx: CaseContext) -> None:
         expected_case="TC_B_109_CS",
         expected_check="the active slot no longer reports an identity",
     ),
+    enforces_configuration=True,
     configure=lambda config: replace(_slot_config(config), identity_writable=True),
     notes="The clearing of BasicAuthPassword is not checked: the document says so too, "
           "because that variable is write-only.",

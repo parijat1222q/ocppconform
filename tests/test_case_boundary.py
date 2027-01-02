@@ -61,7 +61,7 @@ class TheDeclarationIsNotVacuous(unittest.TestCase):
         # exactly how a priority list left dirty by the previous case was inherited.
         from ocppconform.cases21.b_provisioning import _slot_config
 
-        plain = _replace(case, enforces_configuration=False, configure=_slot_config)
+        plain = _replace(case, enforces_configuration=False, configure=lambda config: _replace(_slot_config(config), variables={}))
         self.assertEqual(
             {},
             runner._case_configuration_wanted(plain, plain.configure(_replace(base)), base),
