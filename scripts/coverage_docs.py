@@ -58,6 +58,10 @@ def _progress(coverage: dict) -> str:
     for row in coverage["cases"]:
         block = row["id"].split("_")[1]
         bucket = totals.setdefault(block, [0, 0])
+        if row["status"] == "excluded":
+            # A case the document withdrew is not work still to do: counting it as outstanding
+            # would print a block as "in progress" when nothing in it is left to implement.
+            continue
         bucket[0] += 1
         if row["status"] == "implemented":
             bucket[1] += 1
@@ -169,6 +173,10 @@ def render_21(coverage: dict) -> str:
         "Source: https://openchargealliance.org/downloads/",
         "",
         _counts(summary, summary["document"]),
+        "",
+        "Cases whose own System under test is the CSMS are not in this list: the suite tests the "
+        "charging station, and a CSMS case would be a claim about software the maker does not "
+        "ship. TC_Q_150_CS is the one such case in the 2.1 document.",
         "",
     ]
     lines.extend(_rows(coverage["cases"], with_block=False))

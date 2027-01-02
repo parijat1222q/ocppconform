@@ -4,7 +4,9 @@ Status: blocks A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S are compl
 
 Source: https://openchargealliance.org/downloads/
 
-579 charge-point cases in the document: 579 implemented, 0 excluded, 0 not implemented.
+579 charge-point cases in the document: 577 implemented, 2 excluded, 0 not implemented.
+
+Cases whose own System under test is the CSMS are not in this list: the suite tests the charging station, and a CSMS case would be a claim about software the maker does not ship. TC_Q_150_CS is the one such case in the 2.1 document.
 
 | Case | Title | Status | Reason |
 | --- | --- | --- | --- |
@@ -139,7 +141,7 @@ Source: https://openchargealliance.org/downloads/
 | TC_C_54_CS | Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is true | implemented |  |
 | TC_C_55_CS | Authorization using Contract Certificates 15118 - Offline - ContractValidationOffline is false | implemented |  |
 | TC_C_56_CS | Local start transaction - Authorization Unknown | implemented |  |
-| TC_C_100_CS | Local start transaction - Authorization first - Cable plugin timeout | implemented |  |
+| TC_C_100_CS | Local start transaction - Authorization first - Cable plugin timeout | excluded | withdrawn by errata 2026-11 (6.2.18, page 184): the document removed the case as a duplicate of TC_E_05_CS, which this suite runs |
 | TC_C_103_CS | Authorization with prepaid card - success | implemented |  |
 | TC_C_104_CS | Authorization with prepaid card - no credit | implemented |  |
 | TC_C_105_CS | Integrated Payment Terminal - CSMS rejects authorization | implemented |  |
@@ -577,7 +579,7 @@ Source: https://openchargealliance.org/downloads/
 | TC_Q_128_CS | Going offline during V2X operation - invalidAfterOfflineDuration = true | implemented |  |
 | TC_Q_130_CS | V2X Authorisation - ISO15118-20 - has ISO15118ServiceRenegotiationSupport - Charging needs rejected | implemented |  |
 | TC_R_100_CS | Starting a V2X session with DER control in EVSE - Persistent DERControls | implemented |  |
-| TC_R_101_CS | Starting a V2X session with DER control in EVSE - Device model | implemented |  |
+| TC_R_101_CS | Starting a V2X session with DER control in EVSE - Device model | excluded | withdrawn by errata 2026-11 (6.2.65, page 881): the document removed the case and moved its device-model validations into TC_B_53_CS, which this suite runs |
 | TC_R_102_CS | Configure DER control settings at CS - clearing controlTypes | implemented |  |
 | TC_R_103_CS | Configure DER control settings at CS - validations | implemented |  |
 | TC_R_104_CS | Configure DER control settings at CS - superseding future DER control | implemented |  |
