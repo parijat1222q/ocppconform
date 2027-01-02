@@ -4326,6 +4326,31 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
             "evseId and chargingSchedule must not be omitted)",
         )
 
+    async def shows_replacement(label: str, limit: float) -> None:
+        """One schedule carries this limit, and the one before it is gone.
+
+        The errata of 2026-02, 6.2.46, aligned the chargingProfileIds so the schedules replace
+        each other: every SetChargingProfileRequest in the scenario carries the same
+        chargingProfile.id and chargingSchedule[0].id. Sending the same id is only half of it -
+        a station that keeps the first schedule and adds the second would still answer Accepted,
+        so the case reads the station's active schedule after each request and asserts there is
+        one, carrying the limit just set.
+        """
+        composite = await ctx.send(
+            "GetCompositeSchedule", {"evseId": ctx.cp.cfg.evse_id, "duration": 900, "chargingRateUnit": "A"}
+        )
+        periods = ((composite.get("schedule") or {}).get("chargingSchedulePeriod")) or []
+        ctx.check(
+            f"K116: {label} replaced the schedule before it rather than stacking on it",
+            composite.get("status") == "Accepted"
+            and len(periods) == 1
+            and abs(float(periods[0].get("limit") or 0) - limit) <= 0.01,
+            f"composite={composite}",
+            fr="Part 6 TC_K_116_CS, every SetChargingProfileRequest in the scenario carries the same "
+            "chargingProfile.id and chargingSchedule[0].id as the first, so one schedule is active and "
+            "it carries the limit just set (errata 2026-02, 6.2.46)",
+        )
+
     first = await needs_for(6000)
     ctx.check_equal(
         "K116: the first needs carry the energy the EV asks for and its departure time",
@@ -4346,6 +4371,7 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
         "acChargingParameters and dcChargingParameters omitted)",
     )
     await set_profile(1161, 10, 8.0)
+    await shows_replacement("the first schedule", 8.0)
     second = await needs_for(10000, renegotiation=True)
     ctx.check_equal(
         "K116: the renegotiated needs carry the larger energy request",
@@ -4355,23 +4381,19 @@ async def tc_k_116_cs_21(ctx: CaseContext) -> None:
         "(v2xChargingParameters.evTargetEnergyRequest 10000, controlMode ScheduledControl, departureTime "
         "two hours ahead)",
     )
-    # The errata of 2026-02, 6.2.46, aligned the chargingProfileIds so the schedules replace each
-    # other: the later request carries the same chargingProfile.id and chargingSchedule[0].id as
-    # the first. Sending the same id is only half of it - the case has to show that the station
-    # replaced the schedule rather than keeping both, which is what the composite query reads.
     await set_profile(1161, 10, 7.0)
-    composite = await ctx.send(
-        "GetCompositeSchedule", {"evseId": ctx.cp.cfg.evse_id, "duration": 900, "chargingRateUnit": "A"}
-    )
-    periods = ((composite.get("schedule") or {}).get("chargingSchedulePeriod")) or []
+    await shows_replacement("the second schedule", 7.0)
+    # The document sets a third profile after the next renegotiation. That third request is the one
+    # that exposes a station which replaces once and then stacks, so the case models it rather than
+    # stopping at the second transition.
+    third_needs = await needs_for(10000, renegotiation=True)
     ctx.check(
-        "K116: the second schedule replaced the first rather than stacking on it",
-        composite.get("status") == "Accepted"
-        and len(periods) == 1
-        and abs(float(periods[0].get("limit") or 0) - 7.0) <= 0.01,
-        f"composite={composite}",
-        fr="Part 6 TC_K_116_CS, the second SetChargingProfileRequest carries the same "
-        "chargingProfile.id and chargingSchedule[0].id as the first, so one schedule is active and "
-        "it carries the new limit (errata 2026-02, 6.2.46)",
+        "K116: the third needs carry the energy the EV still asks for",
+        (third_needs.get("v2xChargingParameters") or {}).get("evTargetEnergyRequest") == 10000,
+        f"needs={third_needs}",
+        fr="Part 6 TC_K_116_CS, tool validation on the third NotifyEVChargingNeedsRequest "
+        "(v2xChargingParameters.evTargetEnergyRequest 10000, controlMode ScheduledControl)",
     )
+    await set_profile(1161, 10, 6.0)
+    await shows_replacement("the third schedule", 6.0)
     check_station_payloads(ctx, "tc_k_116_cs_21")
