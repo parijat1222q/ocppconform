@@ -23,3 +23,34 @@ document-vs-document conflict is resolved by the precedence rule the specificati
 
 Neither resolution is ever "whatever our station already does". If a later printing removes the
 conflict, the test that asserts it is gone fails, and the case picks up the check.
+
+## Part 6 cites requirement ids Part 2 does not contain
+
+Part 6 Edition 4's own Requirement(s) lines name six requirement ids that the Edition 4 Part 2
+Specification does not contain. They are absent from that specification, its Appendices v1.5, the
+OCPP-J specification and the 2026-11 errata, and each sits in a gap in its own section's numbering.
+The case records keep the ids exactly as the case document gives them and say in
+`requirements_source` that Part 6 is where they come from, so no reader is told Part 2 says
+something it does not. The 2023-06-30 printing of Part 6 names three of the same six.
+
+| Requirement id | Part 6 names it at | Part 2 of the same edition has | Cases that cite it |
+| --- | --- | --- | --- |
+| A02.FR.09 | TC_A_11_CS, page 15 | A02 requirements 1-8 and 10-21, then 28-29: no 9 | TC_A_11_CS |
+| E06.FR.17 | TC_J_03_CS, page 317 | E06 requirements 1-4 and 6-16: no 17 | TC_J_03_CS, TC_J_10_CS |
+| E07.FR.03 | TC_B_41_CS page 65, TC_B_22_CS page 59, TC_B_27_CS page 69 | E07 requirements 1-2 and 4-12: no 3 | TC_B_21_CS, TC_B_22_CS, TC_B_26_CS, TC_B_27_CS, TC_B_41_CS |
+| E07.FR.13 | TC_J_03_CS, page 317 | E07 requirements 1-2 and 4-12: no 13 | TC_J_03_CS, TC_J_10_CS |
+| H01.FR.13 | TC_H_04_CS page 283, TC_H_10_CS page 290 | H01 requirements 1-7, 9, 11-12, 14-20, 23-24: no 13 | TC_H_04_CS, TC_H_10_CS |
+| M01.FR.02 | TC_M_27_CS, page 452 | M01 has requirement 1 only: no 2 | TC_M_27_CS |
+
+## Part 6 names no requirement at all
+
+Four charge-point cases have no requirement id to cite, because the case document's own
+Requirement(s) line names none. The field holds nothing for them and each record carries a note
+saying so, with the document and page, rather than a sentence standing where an id belongs.
+
+| Case | Part 6 Edition 4 page | Its Requirement(s) line |
+| --- | --- | --- |
+| TC_C_53_CS | 155 | N/a |
+| TC_K_03_CS | 329 | N/a |
+| TC_N_21_CS | 484 | blank |
+| TC_N_43_CS | 515 | N/a |

@@ -1638,6 +1638,7 @@ async def run_k_03_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_K_03_CS",
     purpose="A ChargingStationMaxProfile for the whole station is accepted and caps the schedule of an EVSE.",
     requirements="",
+    requirements_note="the case document names no requirement for this case: its Requirement(s) line reads N/a (Part 6, Edition 4, page 329), so this record claims none",
     preconditions="no profile is installed",
     assertions=(
         "the max profile is accepted",

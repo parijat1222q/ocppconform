@@ -92,14 +92,37 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
         self.assertIn("ChargingStateChanged", reasons)
 
     def test_every_recorded_conflict_names_its_evidence(self) -> None:
-        """docs/DOCUMENT-CONFLICTS.md: every row cites a document and a page, and a schema file."""
+        """docs/DOCUMENT-CONFLICTS.md: every row cites a document and a page, and a schema file.
+
+        The file grew two sections that record a document's own gaps rather than a conflict: a
+        Part 6 citation Part 2 does not carry, and cases whose requirement line names nothing.
+        Their columns differ, so the check is per section: each table's rows have its header's
+        cell count and no empty cell, and the conflict table itself still has to cite a page.
+        """
         import re
         from pathlib import Path
 
         text = (Path(__file__).resolve().parents[1] / "docs/DOCUMENT-CONFLICTS.md").read_text(
             encoding="utf-8"
         )
-        rows = [line for line in text.splitlines() if line.startswith("| TC_")]
+        sections = re.split(r"^## ", text, flags=re.M)
+        checked = 0
+        for section in sections:
+            lines = section.splitlines()
+            header = next((line for line in lines if line.startswith("| ") and "---" not in line), None)
+            if header is None:
+                continue
+            width = len([cell for cell in header.strip("|").split("|")])
+            for line in lines[lines.index(header):]:
+                if not line.startswith("| ") or "---" in line or line == header:
+                    continue
+                cells = [cell.strip() for cell in line.strip("|").split("|")]
+                self.assertEqual(width, len(cells), line)
+                self.assertTrue(all(cells), line)
+                checked += 1
+        self.assertGreaterEqual(checked, 1)
+        conflicts = sections[0]
+        rows = [line for line in conflicts.splitlines() if line.startswith("| TC_")]
         self.assertGreaterEqual(len(rows), 1)
         for row in rows:
             cells = [cell.strip() for cell in row.strip("|").split("|")]

@@ -481,6 +481,7 @@ async def tc_c_52_cs(ctx: CaseContext) -> None:
     part6=f"{DOC}, TC_C_53_CS",
     purpose="A certificate the CSMS calls revoked starts nothing.",
     requirements="",
+    requirements_note="the case document names no requirement for this case: its Requirement(s) line reads N/a (Part 6, Edition 4, page 155), so this record claims none",
     preconditions="EVConnectedPreSession, V2GRootCertificate installed and no MORootCertificate",
     assertions=(
         "an AuthorizeRequest carries the contract certificate for the CSMS to validate",

@@ -1344,7 +1344,16 @@ def _requirement_id(case: dict, citation: str) -> str:
         return match.group(1)
     named = case.get("requirements") or ""
     if named:
-        return f"{named.split(',')[0].strip()} (case-level: the check cites a Part 6 step, not a requirement id)"
+        clause = f"{named.split(',')[0].strip()} (case-level: the check cites a Part 6 step, not a requirement id)"
+        source = case.get("requirements_source") or ""
+        if source:
+            # The id is the case's own, and it is not Part 2's: the reader sees which document
+            # carries it on the same line, not in a field further down.
+            clause += f"; {source.split(':')[0].strip()} is cited from {source.split(':', 1)[1].split(';')[0].strip()}"
+        return clause
+    note = case.get("requirements_note") or ""
+    if note:
+        return f"none: {note}"
     return "unknown: neither the check nor the case names a requirement"
 
 

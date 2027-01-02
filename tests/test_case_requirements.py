@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from ocppconform.cases import all_cases
+from ocppconform import precert
 from ocppconform.requirement_provenance import PART6_ONLY, source_for
 
 DATA = Path(__file__).resolve().parents[1] / "src" / "ocppconform"
@@ -425,6 +426,24 @@ class CommandHandlersAreCoroutinesTest(unittest.TestCase):
         self.assertEqual(offenders, [], f"these handlers would crash asyncio.run: {offenders}")
 
 
+class ThePart6OnlyCitationInAReport(unittest.TestCase):
+    """A defect's requirement line says which document carries the id, on that line."""
+
+    def test_the_line_names_part_6_for_an_id_part_2_does_not_contain(self) -> None:
+        case = {"requirements": "H01.FR.13",
+                "requirements_source": "H01.FR.13: Part 6, Edition 4 (2025-12-03), requirement "
+                                       "column; the Edition 4 Part 2 Specification does not "
+                                       "contain these ids"}
+        line = precert._requirement_id(case, "Part 6 (2.0.1) TC_H_04_CS, the alert is reported")
+        self.assertIn("H01.FR.13", line)
+        self.assertIn("Part 6, Edition 4", line)
+        self.assertNotIn("unknown", line)
+
+    def test_a_case_with_no_requirement_says_none_and_why(self) -> None:
+        case = {"requirements": "", "requirements_note": "the case document names no requirement"}
+        self.assertTrue(precert._requirement_id(case, "Part 6 (2.0.1) TC_N_21_CS, step 1").startswith("none: "))
+
+
 class TheRequirementsFieldHoldsIds(unittest.TestCase):
     """Prose in an id field is how a citation quietly stops meaning anything.
 
@@ -446,12 +465,8 @@ class TheRequirementsFieldHoldsIds(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_a_case_naming_no_requirement_says_why(self) -> None:
-        # Four cases carried an empty field before this work and their documents have not been read
-        # for a requirement id yet; they are pinned here rather than left silent, so the list can
-        # only shrink as each is read.
-        owed = {"TC_C_53_CS", "TC_K_03_CS", "TC_N_21_CS", "TC_N_43_CS"}
         silent = [case.id for case in all_cases()
-                  if not case.requirements and not case.requirements_note and case.id not in owed]
+                  if not case.requirements and not case.requirements_note]
         self.assertEqual([], silent)
 
     def test_a_part_6_only_id_is_declared_as_such_and_never_as_part_2s(self) -> None:

@@ -53,6 +53,7 @@ def _n(case_id, title, purpose, requirements, assertions, fault, *, precondition
         part6=f"{DOC}, {case_id}",
         purpose=purpose,
         requirements=requirements,
+        requirements_note="the case document's requirement column names no requirement id for this case" if not requirements else "",
         preconditions=preconditions,
         assertions=assertions,
         fault=fault,
