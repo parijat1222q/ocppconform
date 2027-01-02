@@ -1,4 +1,12 @@
 {
+ "document": {
+  "document": "OCPP 2.1 Part 5 - Certification Profiles",
+  "protocol": "2.1",
+  "part": "Part 5",
+  "printing": "2025-12-03",
+  "pages": null,
+  "held": true
+ },
  "about": "The Part 5 optional-feature option ids and the cases that exercise each one. Ids and case ids only: the option's own description is the document's text and does not live here. A report prints the id and what the run did with its cases, and a reader looks the id up in Part 5.",
  "protocol": "2.1",
  "source": "Part 5 Edition 2, Table 2 (2025-12-03)",

@@ -2558,5 +2558,23 @@
    "reason": "every action exists in 2.0.1",
    "notes": []
   }
+ ],
+ "documents": [
+  {
+   "document": "OCPP 2.0.1 Part 3 JSON schemas",
+   "protocol": "2.0.1",
+   "part": "Part 3",
+   "printing": "2025-12-03",
+   "pages": null,
+   "held": false
+  },
+  {
+   "document": "OCPP 2.1 Part 3 JSON schemas",
+   "protocol": "2.1",
+   "part": "Part 3",
+   "printing": "2025-12-03",
+   "pages": null,
+   "held": true
+  }
  ]
 }

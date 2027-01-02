@@ -24,10 +24,72 @@ class TheLabelGate(unittest.TestCase):
         found = edition_labels.collisions(ARTEFACTS)
         self.assertEqual({}, found, f"labels resolving to more than one list: {found}")
 
-    def test_the_artefacts_that_name_no_edition_are_the_ones_recorded(self) -> None:
-        recorded = set(edition_labels.known().get("unlabelled") or [])
-        self.assertEqual(recorded, set(edition_labels.unlabelled(ARTEFACTS)),
-                         "an artefact carrying case ids and naming no edition has appeared or gone")
+    def test_every_artefact_declares_a_printing_we_hold(self) -> None:
+        """No recorded list: each artefact says which printing it came from, or it fails.
+
+        An artefact that carries case ids and declares nothing cannot say which document it is
+        about. One that declares a printing document_sources.json does not record is claiming a
+        source we cannot show. Both fail here, so a new artefact cannot slip in by being added to
+        a list in this file.
+        """
+        from ocppconform import artefacts
+
+        sources = Path(edition_labels.__file__).parent / "document_sources.json"
+        problems = {}
+        for path in ARTEFACTS:
+            if path.name == "document_sources.json" or path.name.endswith(".document.json"):
+                # The registry itself, and the declarations a list-shaped artefact keeps beside it.
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not artefacts.rows(data) and not artefacts.declarations(data):
+                continue
+            declaration = data
+            if not artefacts.declarations(data):
+                # A bare list cannot carry a field, so its declaration sits beside it, named after it.
+                beside = path.with_name(path.stem + ".document.json")
+                declaration = json.loads(beside.read_text(encoding="utf-8")) if beside.exists() else data
+            found = artefacts.unresolved(declaration, sources)
+            if found:
+                problems[path.name] = found
+        self.assertEqual({}, problems, f"artefacts with no resolvable printing: {problems}")
+
+    def test_an_artefact_with_no_declaration_fails(self) -> None:
+        from ocppconform import artefacts
+
+        sources = Path(edition_labels.__file__).parent / "document_sources.json"
+        planted = [{"id": "TC_A_01_CS"}]
+        self.assertEqual([{"reason": "no printing declared"}], artefacts.unresolved(planted, sources))
+
+    def test_an_artefact_declaring_an_unknown_printing_fails(self) -> None:
+        from ocppconform import artefacts
+
+        sources = Path(edition_labels.__file__).parent / "document_sources.json"
+        planted = {
+            "document": {
+                "document": "OCPP 2.1 Part 6 - Test Cases",
+                "protocol": "2.1",
+                "part": "Part 6",
+                "printing": "2027-01-01",
+                "pages": 1,
+                "held": True,
+            },
+            "cases": [{"id": "TC_A_01_CS"}],
+        }
+        found = artefacts.unresolved(planted, sources)
+        self.assertEqual(1, len(found))
+        self.assertIn("not in document_sources.json", found[0]["reason"])
+
+    def test_a_declaration_missing_a_field_fails(self) -> None:
+        from ocppconform import artefacts
+
+        sources = Path(edition_labels.__file__).parent / "document_sources.json"
+        planted = {
+            "document": {"document": "x", "protocol": "2.1", "part": "Part 6", "printing": "2025-12-03"},
+            "cases": [{"id": "TC_A_01_CS"}],
+        }
+        found = artefacts.unresolved(planted, sources)
+        self.assertEqual(1, len(found))
+        self.assertIn("missing", found[0]["reason"])
 
     def test_a_planted_collision_fails_the_gate(self) -> None:
         directory = Path(tempfile.mkdtemp())

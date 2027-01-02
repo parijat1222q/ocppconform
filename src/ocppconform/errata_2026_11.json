@@ -12,5 +12,13 @@
    ],
    "note": "the requirement reference was corrected from C24.FR.03 to E16.FR.03, and C24.FR.03 was removed from the case; C24.FR.04 stands"
   }
+ },
+ "document": {
+  "document": "OCPP 2.1 Edition 2 Errata",
+  "protocol": "2.1",
+  "part": "Errata",
+  "printing": "2026-11",
+  "pages": 169,
+  "held": true
  }
 }
