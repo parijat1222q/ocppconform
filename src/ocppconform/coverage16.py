@@ -81,12 +81,22 @@ def counts_line(counts: dict) -> str:
     accounted for, but it is not implemented: the document no longer asks anyone to pass it.
     Every count of cases anywhere in the docs says which of these it is.
     """
-    return (
+    line = (
         f"{counts['document']} charge-point cases in the document; "
         f"{counts['implemented']} implemented (registered and runnable), "
         f"{counts['excluded']} withdrawn by the errata (registered, not implemented), "
         f"{counts['not_implemented']} not implemented."
     )
+    if counts.get("csms_cases"):
+        # The same document carries cases for the CSMS side. They are out of scope because this
+        # suite drives a charge point, and the count is printed so a reader comparing our list
+        # with the document's finds them accounted for rather than missing.
+        line += (
+            f" The same document lists {counts['csms_cases']} cases for the CSMS side (ids ending "
+            "_CSMS); this suite drives a charge point, so they are out of scope and are not in the "
+            "counts above."
+        )
+    return line
 
 
 def render_markdown(report: dict) -> str:

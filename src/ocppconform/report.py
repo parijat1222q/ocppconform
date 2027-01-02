@@ -679,6 +679,12 @@ def render_html(result: SuiteResult) -> str:
             + (f'; {counts.get("not_implemented", 0)} are not.' if counts.get("not_implemented") else ".")
             + "</p>"
         )
+        if counts.get("csms_cases"):
+            out.append(
+                f'<p>The same document lists {counts["csms_cases"]} cases for the CSMS side (ids ending '
+                "<code>_CSMS</code>); this suite drives a charge point, so they are out of scope and are "
+                "not in the counts above.</p>"
+            )
         missing = [row for row in coverage.get("cases") or [] if row.get("status") == "not_implemented"]
         if missing:
             out.append("<ul>")

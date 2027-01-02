@@ -38,6 +38,17 @@ REFUSED_WRITE_VARIABLES: tuple[tuple[str, int], ...] = (
 )
 
 
+def csms_cases() -> int:
+    """Cases in the same 2.1 document that test the CSMS side, which this suite does not run.
+
+    One number, read from the coverage module that records it, so the README, the report and the
+    coverage object cannot disagree about how many of the document's cases are out of scope.
+    """
+    from . import coverage21
+
+    return coverage21.csms_case_count()
+
+
 def variable_list() -> str:
     return ", ".join(f"`{name}` ({count})" for name, count in REFUSED_WRITE_VARIABLES)
 

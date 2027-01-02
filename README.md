@@ -129,7 +129,10 @@ project, including the failures it exists to catch, is in
   form computes, so the list a vendor gets here is the list a lab would run; what it
   produces is a test result, not a signed document.
 - **It does not test the CSMS.** It tests the charge point side. It cannot tell you
-  whether a backend is correct.
+  whether a backend is correct. The 2.1 Part 6 document also lists 329 cases for the
+  CSMS side, the ids ending `_CSMS`; they are out of scope here and are not counted in
+  any coverage figure above, so a reader comparing our list with the document's finds
+  them accounted for rather than missing.
 - **It cannot prove a product conforms.** The suite covers the charge-point cases that
   can be driven over the wire. Physical behaviour (cable locking, relays, metering
   hardware, EV communication) is simulated, not measured.

@@ -30,6 +30,16 @@ def inventory() -> list[dict]:
     return json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
 
 
+def csms_case_count() -> int:
+    """How many cases in the same document test the CSMS side, which this suite does not run.
+
+    Read from the inventory's document facts, where the count is recorded next to the printing
+    and page count, so the report's prose, the README and the coverage object cannot disagree.
+    """
+    document = json.loads(INVENTORY_PATH.with_suffix(".document.json").read_text(encoding="utf-8"))["document"]
+    return int(document.get("csms_cases") or 0)
+
+
 def build(implemented: list[str], excluded: dict[str, str] | None = None) -> dict:
     """Reconcile the document's list against the case ids the suite registers.
 
@@ -41,13 +51,15 @@ def build(implemented: list[str], excluded: dict[str, str] | None = None) -> dic
 
     excluded = dict(excluded or exclusions())
     implemented = [case_id for case_id in implemented if case_id not in excluded]
-    return coverage16.build(
+    report = coverage16.build(
         implemented,
         excluded,
         inventory_path=INVENTORY_PATH,
         document=DOCUMENT,
         source=SOURCE,
     )
+    report["counts"]["csms_cases"] = csms_case_count()
+    return report
 
 
 def render_markdown(report: dict) -> str:

@@ -176,3 +176,36 @@ class TheInteropGateLogNamesEveryCaseThatDidNotPass(unittest.TestCase):
         self.assertIn("TC_A_02_CS: inconclusive", joined)
         self.assertIn("the station refused", joined)
         self.assertIn("TC_A_03_CS: not_run", joined)
+
+
+class TheCsmsHalfOfTheDocumentIsNamedAndCounted(unittest.TestCase):
+    """A scope that lives only in a code comment reads as a gap to a buyer."""
+
+    def test_the_coverage_object_carries_the_count(self) -> None:
+        from ocppconform import coverage21
+        from ocppconform import runner21
+
+        report = coverage21.build([case.id for case in runner21.register_all()])
+        self.assertEqual(329, report["counts"]["csms_cases"])
+        self.assertIn("329 cases for the CSMS side", coverage21.render_markdown(report))
+
+    def test_the_readme_and_the_coverage_module_agree(self) -> None:
+        from pathlib import Path
+
+        from ocppconform import limits
+
+        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"{limits.csms_cases()} cases for the", readme)
+
+    def test_the_count_matches_the_held_document_when_it_is_present(self) -> None:
+        from pathlib import Path
+
+        from ocppconform import limits
+
+        text = Path("/workspace/ocppconform-packs/analysis/part6-edition2.txt")
+        if not text.exists():
+            self.skipTest("the held document is not on this machine")
+        import re
+
+        found = {m for m in re.findall(r"TC_[A-Z]_\d+_CSMS", text.read_text(encoding="utf-8", errors="ignore"))}
+        self.assertEqual(limits.csms_cases(), len(found))
