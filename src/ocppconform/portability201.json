@@ -2564,9 +2564,9 @@
    "document": "OCPP 2.0.1 Part 3 JSON schemas",
    "protocol": "2.0.1",
    "part": "Part 3",
-   "printing": "2025-12-03",
+   "printing": "2020-03-31",
    "pages": null,
-   "held": false
+   "held": true
   },
   {
    "document": "OCPP 2.1 Part 3 JSON schemas",

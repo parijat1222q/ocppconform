@@ -28,10 +28,14 @@
    "part": "Part 6",
    "edition": "4",
    "printing": "2025-12-03",
-   "pages": 914,
+   "pages": 916,
    "cases": 424,
-   "held": false,
-   "note": "the anchor table's edition 4 entry was read from this printing, which is not held"
+   "held": true,
+   "note": "the printing the anchor table edition 4 rows were transcribed from; measured from the held PDF: pdfinfo 916 pages, printed numbering 1..914 (cover and contents unnumbered), 675 distinct case ids, 424 charge-point side; every one of the 675 anchors checked against this file and correct",
+   "ids_all": 675,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ocpp201-ed4-part6.pdf",
+   "sha256": "e091bb13907f85b0897a8d2d08416e97bd781f00ef25119f08c5264c21c84b3b",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4, downloaded 2026-01-02 without an account)"
   },
   {
    "protocol": "2.0.1",
@@ -49,10 +53,14 @@
    "part": "Part 5",
    "edition": "4",
    "printing": "2025-12-03",
-   "pages": null,
+   "pages": 54,
    "cases": 439,
-   "held": false,
-   "note": "the profile matrix's 476 rows over 439 ids are consistent with this printing, which is not held; its page count is unknown to us"
+   "held": true,
+   "note": "measured from the held PDF: pdfinfo 54 pages, 439 distinct case ids, all 439 matching the profile matrix; the Part 5 matrix label stays as it is until the anchor evidence is decided",
+   "ids_all": 439,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ocpp201-ed4-part5.pdf",
+   "sha256": "cc6ad34dc23a8498dd1d7f0e871f74ee29bc38d9610aa7a954a7acdde099f39c",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4, downloaded 2026-01-02 without an account)"
   },
   {
    "protocol": "2.1",
@@ -104,12 +112,15 @@
   {
    "protocol": "2.0.1",
    "part": "Part 3",
-   "edition": "4",
-   "printing": "2025-12-03",
+   "edition": "",
+   "printing": "2020-03-31",
    "pages": null,
    "cases": null,
-   "held": false,
-   "note": "the 2.0.1 schema set the portability comparison's 2.0.1 surface was read from; the schemas this suite ships are the 2.0.1 set"
+   "held": true,
+   "note": "the 2.0.1 JSON schema set: the ReadMe dates it 2020-03-31 and says only the documents, not the schemas, were updated to Edition 4, so this is the right 2.0.1 schema set and it is not an Edition 4 artefact",
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_part3_JSON_schemas.zip",
+   "sha256_prefix": "6279c40b",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)"
   },
   {
    "protocol": "2.1",
@@ -121,6 +132,103 @@
    "held": true,
    "held_as": "ocppconform-packs/source/extracted/OCPP-2.1_all_files/OCPP-2.1_part3_JSON_schemas.zip",
    "note": "the 2.1 JSON schema set, held as the Part 3 zip of the 2025-12-03 download"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Part 0",
+   "edition": "0",
+   "printing": "2025-12-03",
+   "pages": 15,
+   "cases": null,
+   "ids_all": null,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_part0_introduction.pdf",
+   "sha256_prefix": "9272f05c26120869",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "measured from the held PDF: pdfinfo 15 pages"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Part 1",
+   "edition": "0",
+   "printing": "2025-12-03",
+   "pages": 28,
+   "cases": null,
+   "ids_all": null,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_part1_architecture_topology.pdf",
+   "sha256_prefix": "65181a8fae27c249",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "measured from the held PDF: pdfinfo 28 pages"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Part 2",
+   "edition": "4",
+   "printing": "2025-12-03",
+   "pages": 501,
+   "cases": null,
+   "ids_all": null,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_part2_specification.pdf",
+   "sha256_prefix": "2bd854c01abdf202",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "measured from the held PDF: pdfinfo 501 pages"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Part 2 Appendices",
+   "edition": "4",
+   "printing": "2025-12-03",
+   "pages": 48,
+   "cases": null,
+   "ids_all": null,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_part2_appendices_v15.pdf",
+   "sha256_prefix": "3a8a97133ed90404",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "measured from the held PDF: pdfinfo 48 pages"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Part 4",
+   "edition": "4",
+   "printing": "2025-12-03",
+   "pages": 28,
+   "cases": null,
+   "ids_all": null,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_part4_ocpp-j-specification.pdf",
+   "sha256_prefix": "63eff96483d453b7",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "measured from the held PDF: pdfinfo 28 pages"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Errata",
+   "edition": "4",
+   "printing": "2026-11",
+   "pages": 48,
+   "cases": null,
+   "ids_all": 44,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/OCPP-2.0.1_edition4_errata_2026-11.pdf",
+   "sha256_prefix": "670c1ce9615f478c",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "the errata the ReadMe says replaced Errata 2026-09 in the set on 2026-12-09 and carries all errata up to 2026-11; measured: pdfinfo 48 pages, 44 case ids"
+  },
+  {
+   "protocol": "2.0.1",
+   "part": "Appendices CSV",
+   "edition": "4",
+   "printing": "2025-12-03",
+   "pages": null,
+   "cases": null,
+   "ids_all": null,
+   "held": true,
+   "held_as": "ocppconform-packs/source/ocpp-2.0.1/ed4/OCPP-2.0.1_all_files/Appendices_CSV_v1.5.zip",
+   "origin": "https://openchargealliance.org/downloads/ (OCPP 2.0.1 Edition 4 set, downloaded 2026-01-02 without an account)",
+   "note": "device model appendices (components, variables, reason codes, security events, units), v1.5, dated 2025-12-03"
   }
  ]
 }
