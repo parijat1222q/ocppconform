@@ -170,10 +170,18 @@ async def _prime_cache(
     ctx.cp.primed_at_index = max((frame.index for frame in ctx.cp_calls("Authorize")), default=-1)
 
 
+#: Errata 2026-11 section 6.2.13 (pages 119-161) adds AuthCtrlr.AuthorizeRemoteStart = true to
+#: nineteen 2.1 C cases. Eight of them (C_32..C_37, C_46, C_57) reuse the configuration state
+#: defined here through the 2.1 registry's twins, so the setting lives in the state they share
+#: rather than in a second copy. The 2.0.1 document says nothing about the variable either way,
+#: so the setting does not change what a 2.0.1 run asserts.
+AUTHORIZE_REMOTE_START = ("AuthCtrlr", "AuthorizeRemoteStart")
+
 def _cache_config(config):
     return replace(
         config,
         variables={
+            AUTHORIZE_REMOTE_START: "true",
             ("AuthCacheCtrlr", "Enabled"): "true",
             ("AuthCtrlr", "LocalPreAuthorize"): "true",
         },
@@ -579,6 +587,7 @@ async def tc_c_13_cs(ctx: CaseContext) -> None:
     configure=lambda config: replace(
         config,
         variables={
+            AUTHORIZE_REMOTE_START: "true",
             ("AuthCacheCtrlr", "Enabled"): "true",
             ("AuthCtrlr", "LocalPreAuthorize"): "true",
             ("AuthCacheCtrlr", "DisablePostAuthorize"): "true",
@@ -769,7 +778,8 @@ async def tc_c_34_cs(ctx: CaseContext) -> None:
     ),
     configure=lambda config: replace(
         config,
-        variables={("AuthCacheCtrlr", "Enabled"): "true", ("AuthCtrlr", "LocalPreAuthorize"): "false"},
+        variables={
+            AUTHORIZE_REMOTE_START: "true",("AuthCacheCtrlr", "Enabled"): "true", ("AuthCtrlr", "LocalPreAuthorize"): "false"},
     ),
     preconditions="IdTokenCached",
 )
@@ -1311,6 +1321,7 @@ async def tc_c_49_cs(ctx: CaseContext) -> None:
     configure=lambda config: replace(
         config,
         variables={
+            AUTHORIZE_REMOTE_START: "true",
             ("AuthCacheCtrlr", "Enabled"): "true",
             ("AuthCtrlr", "LocalPreAuthorize"): "true",
             ("AuthCacheCtrlr", "LifeTime"): "1",

@@ -271,9 +271,17 @@ async def tc_c_05_cs(ctx: CaseContext) -> None:
 CACHED_TOKEN = "04A1B2C3D4E5F6"
 
 
+#: Errata 2026-11 section 6.2.13 (pages 119-161) adds AuthCtrlr.AuthorizeRemoteStart = true to
+#: nineteen C cases, so that a case run with a remote RequestStartTransaction does not skip the
+#: authorization step. It is set in every configuration state these cases use, because the
+#: errata names the cases rather than the state they happen to share.
+AUTHORIZE_REMOTE_START = ("AuthCtrlr", "AuthorizeRemoteStart")
+
+
 def _cache_config(config):
     """A station that pre-authorizes from its cache, which is what these cases need."""
     variables = dict(config.variables)
+    variables[AUTHORIZE_REMOTE_START] = "true"
     variables[("AuthCtrlr", "LocalPreAuthorize")] = "true"
     variables[("AuthCacheCtrlr", "Enabled")] = "true"
     return replace(config, variables=variables)
@@ -494,6 +502,7 @@ def _offline_config(stop_on_invalid: bool, max_energy: int):
     """The station of these cases: a cache it trusts offline, and the invalid-token settings."""
     def configure(config):
         variables = dict(config.variables)
+        variables[AUTHORIZE_REMOTE_START] = "true"
         variables[("AuthCacheCtrlr", "Enabled")] = "true"
         variables[("AuthCtrlr", "LocalPreAuthorize")] = "true"
         variables[("AuthCtrlr", "LocalAuthorizeOffline")] = "true"
@@ -900,6 +909,7 @@ async def tc_c_11_cs(ctx: CaseContext) -> None:
 def _offline_list_config(config):
     """A station that authorizes offline from its local list, and not from unknown ids."""
     variables = dict(config.variables)
+    variables[AUTHORIZE_REMOTE_START] = "true"
     variables[("LocalAuthListCtrlr", "Enabled")] = "true"
     variables[("LocalAuthListCtrlr", "Available")] = "true"
     variables[("AuthCtrlr", "LocalPreAuthorize")] = "true"
@@ -1342,6 +1352,12 @@ GROUP_TOKEN = "04A1B2C3D4E5F8"
 def _group_config(config):
     """A station that authorizes from its local list and keeps group ids."""
     variables = dict(config.variables)
+    variables[AUTHORIZE_REMOTE_START] = "true"
+    # Errata 2026-11 6.2.14 (pages 143-167): the configuration state of the master-pass cases
+    # requires TxCtrlr.TxStartPoint to contain Authorized or PowerPathClosed and not contain
+    # ParkingBayOccupancy or EVConnected. Authorized is the value these cases' transactions
+    # start on, and it excludes the other two.
+    variables[("TxCtrlr", "TxStartPoint")] = "Authorized"
     variables[("LocalAuthListCtrlr", "Enabled")] = "true"
     variables[("AuthCtrlr", "LocalPreAuthorize")] = "true"
     variables[("AuthCacheCtrlr", "Enabled")] = "true"

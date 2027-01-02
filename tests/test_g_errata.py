@@ -76,3 +76,52 @@ class L07ErrataTest(unittest.TestCase):
             self.assertRegex(firmware[field], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
             year = int(re.match(r"(\d{4})", firmware[field]).group(1))
             self.assertLess(year, 2030, f"{field} is not two hours in the past: {firmware[field]}")
+
+
+class CBlockErrataTest(unittest.TestCase):
+    """The C-block configuration states the errata names.
+
+    6.2.13 (pages 119-161) adds AuthCtrlr.AuthorizeRemoteStart = true to nineteen cases.
+    6.2.14 (pages 143-167) requires TxCtrlr.TxStartPoint to contain Authorized or
+    PowerPathClosed and not ParkingBayOccupancy or EVConnected in the master-pass cases.
+    6.2.15 (page 147) removes the IdTokenCached memory state from TC_C_38_CS and disables the
+    cache there.
+    """
+
+    REMOTE_START_CASES = (
+        "TC_C_08_CS", "TC_C_09_CS", "TC_C_10_CS", "TC_C_11_CS", "TC_C_12_CS", "TC_C_13_CS",
+        "TC_C_27_CS", "TC_C_28_CS", "TC_C_29_CS", "TC_C_30_CS", "TC_C_31_CS", "TC_C_32_CS",
+        "TC_C_33_CS", "TC_C_34_CS", "TC_C_36_CS", "TC_C_37_CS", "TC_C_46_CS", "TC_C_57_CS",
+        "TC_C_58_CS",
+    )
+
+    def test_every_named_case_configures_authorize_remote_start(self) -> None:
+        from ocppconform.config import ChargePointConfig
+
+        for case_id in self.REMOTE_START_CASES:
+            case = _case(case_id)
+            with self.subTest(case=case_id):
+                self.assertIsNotNone(case.configure, f"{case_id} configures nothing")
+                config = case.configure(ChargePointConfig())
+                self.assertEqual(
+                    "true",
+                    config.variables.get(("AuthCtrlr", "AuthorizeRemoteStart")),
+                    f"{case_id} does not set AuthorizeRemoteStart",
+                )
+
+    def test_the_master_pass_cases_constrain_the_start_point(self) -> None:
+        from ocppconform.config import ChargePointConfig
+
+        for case_id in ("TC_C_45_CS", "TC_C_47_CS", "TC_C_48_CS", "TC_C_49_CS"):
+            case = _case(case_id)
+            with self.subTest(case=case_id):
+                value = case.configure(ChargePointConfig()).variables.get(("TxCtrlr", "TxStartPoint"))
+                self.assertIn(value, ("Authorized", "PowerPathClosed"))
+
+    def test_c38_disables_the_cache_and_seeds_nothing(self) -> None:
+        from ocppconform.config import ChargePointConfig
+
+        case = _case("TC_C_38_CS")
+        config = case.configure(ChargePointConfig())
+        self.assertEqual("false", config.variables.get(("AuthCacheCtrlr", "Enabled")))
+        self.assertIn("6.2.15", case.notes)
