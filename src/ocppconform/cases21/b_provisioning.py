@@ -3635,7 +3635,12 @@ async def _password_not_readable(ctx: CaseContext, component: dict) -> None:
 )
 async def tc_b_100_cs(ctx: CaseContext) -> None:
     await common.booted(ctx)
-    response = await ctx.send("SetNetworkProfile", _profile_request(slot=RESERVED_SLOT, profile=2))
+    # The errata of 2026-02, 6.2.6 (page 91), makes this case use the ACTIVE security profile in
+    # the request. The case sent 2 while the station runs profile 1, which is not the level the
+    # case is about.
+    response = await ctx.send(
+        "SetNetworkProfile", _profile_request(slot=RESERVED_SLOT, profile=ctx.cp.cfg.security_profile)
+    )
     ctx.check_equal(
         "SetNetworkProfileResponse.status is Accepted",
         response.get("status"),
@@ -3664,7 +3669,7 @@ async def tc_b_100_cs(ctx: CaseContext) -> None:
     ctx.check_equal(
         "the slot reports the URL, identity and security profile it was given",
         (values.get("OcppCsmsUrl"), values.get("Identity"), values.get("SecurityProfile")),
-        ("wss://csms.example.org/CP001", "CP001", "2"),
+        ("wss://csms.example.org/CP001", "CP001", str(ctx.cp.cfg.security_profile)),
         fr="Part 6 TC_B_100_CS, step 5 note 2 (the values of component NetworkConfiguration for the "
         "slot just configured are what this case reads) with step 4's Accepted GetBaseReport",
     )
