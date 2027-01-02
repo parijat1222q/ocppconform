@@ -47,6 +47,57 @@ def _build(suite: dict) -> dict:
         return precert.build(Path(tmp))
 
 
+def _write_workbook(path: Path, sheets: dict[str, list[list[str]]]) -> None:
+    """A minimal xlsx with the given sheets, so a test can hand the reader a real workbook."""
+    import zipfile
+
+    names = list(sheets)
+    workbook = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        "<sheets>"
+        + "".join(
+            f'<sheet name="{name}" sheetId="{index + 1}" r:id="rId{index + 1}"/>'
+            for index, name in enumerate(names)
+        )
+        + "</sheets></workbook>"
+    )
+    relationships = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + "".join(
+            f'<Relationship Id="rId{index + 1}" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+            f'Target="worksheets/sheet{index + 1}.xml"/>'
+            for index in range(len(names))
+        )
+        + "</Relationships>"
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("xl/workbook.xml", workbook)
+        archive.writestr("xl/_rels/workbook.xml.rels", relationships)
+        for index, name in enumerate(names, start=1):
+            rows = sheets[name]
+            body = "".join(
+                f'<row r="{row_index}">'
+                + "".join(
+                    f'<c r="{chr(ord("A") + column)}{row_index}" t="inlineStr">'
+                    f'<is><t>{value}</t></is></c>'
+                    for column, value in enumerate(row)
+                    if value not in (None, "")
+                )
+                + "</row>"
+                for row_index, row in enumerate(rows, start=1)
+            )
+            archive.writestr(
+                f"xl/worksheets/sheet{index}.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                f"<sheetData>{body}</sheetData></worksheet>",
+            )
+
+
 class PrecertReport(unittest.TestCase):
     def test_all_ten_sections_are_always_present(self):
         report = _build(_suite(summary={"total": 0, "ran": 0, "passed": 0, "failed": 0,
@@ -532,6 +583,67 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         appendix = _build(suite)["S3"]["options"]
         self.assertEqual([], appendix["rows"])
         self.assertIn("this run tested 1.6", appendix["empty"])
+
+    def _with_workbook(self, verdict: str, optional: dict, cases: list[str]) -> dict:
+        """A suite whose run carried a workbook built here, with the form's own verdict on it."""
+        directory = Path(tempfile.mkdtemp())
+        path = directory / "pics.xlsx"
+        _write_workbook(
+            path,
+            {
+                "Statement of Approval": [
+                    ["Statement of Approval", "Statement of Approval is currently:", verdict],
+                ],
+                "Optional features": [
+                    ["Optional features"],
+                    ["Id", "Core Features", "Supported / Present"],
+                    *[[ident, "feature", answer] for ident, answer in optional.items()],
+                ],
+                "Charging Station Testcases": [
+                    ["The following list contains all test cases"],
+                    ["Testcase", "Certification Profile", "Name", "Mandatory / Conditional"],
+                    *[[case, "Core", "n", "M"] for case in cases],
+                ],
+            },
+        )
+        suite = _suite()
+        suite["suite"]["ocpp_version"] = "2.0.1"
+        suite["declaration"] = {"path": str(path), "sha256": "0" * 64}
+        return suite
+
+    def test_a_filled_workbook_gives_yes_no_and_not_answered_as_three_states(self) -> None:
+        suite = self._with_workbook(
+            "VALID", {"C-01": "Yes", "C-02": "No", "C-03": ""}, ["TC_A_01_CS"]
+        )
+        rows = {row["option"]: row for row in _build(suite)["S3"]["options"]["rows"]}
+        self.assertEqual("yes", rows["C-01"]["vendor"])
+        self.assertEqual("no", rows["C-02"]["vendor"])
+        self.assertEqual("not answered in the workbook", rows["C-03"]["vendor"])
+        # An option the workbook has no row for at all is a fourth fact, not a "no".
+        self.assertEqual("no row for this option in the workbook", rows["C-04"]["vendor"])
+
+    def test_a_template_workbook_declares_nothing_and_is_not_read_as_a_no(self) -> None:
+        suite = self._with_workbook(
+            "INVALID", {"C-01": "No", "C-02": "No", "C-03": "No"}, ["TC_A_01_CS"]
+        )
+        appendix = _build(suite)["S3"]["options"]
+        self.assertEqual("unfilled", appendix["declaration_state"])
+        self.assertEqual(
+            {"nothing: the workbook is not a filled-in declaration"},
+            {row["vendor"] for row in appendix["rows"]},
+        )
+        text = precert.render_markdown(_build(suite))
+        self.assertIn("Statement of Approval reads INVALID", text)
+
+    def test_the_workbook_lag_is_named_with_the_case_it_does_not_explain(self) -> None:
+        suite = self._with_workbook("VALID", {"C-01": "Yes"}, ["TC_A_01_CS"])
+        lag = _build(suite)["S3"]["options"]["pics_lag"]
+        self.assertIn("TC_B_19_CS", lag["in_edition"])
+        # Registered but not part of the Edition 4 list: the workbook is not why it is absent.
+        self.assertEqual(["TC_B_08_CS"], lag["not_in_edition"])
+        text = precert.render_markdown(_build(suite))
+        self.assertIn("lags the Edition 4 case list", text)
+        self.assertIn("is registered but is not part of the Edition 4 case list", text)
 
 
 class TheReproductionSectionTest(unittest.TestCase):

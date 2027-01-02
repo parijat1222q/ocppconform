@@ -723,12 +723,17 @@ def _option_rows(suite: dict) -> dict:
     # feature column, so the two sources are carried separately: the column is the document's own
     # field, the condition is this suite's reading of its words, and they do not weigh the same.
     from_column = held.get("from_column") or None
+    declarations_state, declarations = _declaration_state(suite)
     rows = []
     for option, cases in (held.get("options") or {}).items():
         column_cases = len((from_column or {}).get(option) or []) if from_column is not None else None
+        if declarations is None:
+            vendor = _vendor_column(None, state=declarations_state)
+        else:
+            vendor = _vendor_column(declarations.get(option, _NO_ROW))
         if not cases:
             rows.append({"option": option, "cases": 0, "column_cases": column_cases,
-                         "tested": "no case exercises it", "vendor": _vendor_column(None)})
+                         "tested": "no case exercises it", "vendor": vendor})
             continue
         statuses = [by_case.get(one) for one in cases]
         ran = [one for one in statuses if one is not None]
@@ -747,7 +752,7 @@ def _option_rows(suite: dict) -> dict:
         else:
             tested = "tested"
         rows.append({"option": option, "cases": len(cases), "column_cases": column_cases,
-                     "tested": tested, "vendor": _vendor_column(None)})
+                     "tested": tested, "vendor": vendor})
     edition_cases = None
     if protocol.startswith("2.0.1"):
         try:
@@ -758,13 +763,107 @@ def _option_rows(suite: dict) -> dict:
         except Exception:  # a list that cannot be read leaves the line out rather than guessing
             edition_cases = None
     return {"rows": rows, "empty": None, "source": held.get("source") or "",
+            "pics_lag": _pics_lag(suite),
+            "declaration_read": declarations is not None,
+            "declaration_state": declarations_state,
             "split": from_column is not None, "edition_cases": edition_cases}
 
 
-def _vendor_column(declared) -> str:
-    if declared is None:
+_NO_ROW = object()
+
+
+def _vendor_column(declared, *, state: str = "filled") -> str:
+    """What the vendor declared for this option: yes, no, or nothing at all.
+
+    Four states, kept apart because they are four different facts. A maker reading the column
+    needs to know whether the workbook says the feature is there, says it is not, leaves the
+    question blank, or is not a declaration at all. Collapsing the last two into "no" would turn
+    a blank into a claim, and a template's defaults into the vendor's own words.
+    """
+    if state == "absent":
         return "unknown: this run carried no PICS declaration to read it from"
-    return "yes" if declared else "no"
+    if state == "unreadable":
+        return "unknown: the PICS workbook this run carried could not be read"
+    if state == "unfilled":
+        return "nothing: the workbook is not a filled-in declaration"
+    if declared is _NO_ROW:
+        return "no row for this option in the workbook"
+    if declared is True:
+        return "yes"
+    if declared is False:
+        return "no"
+    return "not answered in the workbook"
+
+
+def _declaration_state(suite: dict) -> tuple[str, dict | None]:
+    """Whether this run carried a declaration, and what it answered.
+
+    A workbook the form itself marks INVALID is a template: its answers are defaults, so the run
+    carries no declaration even though it carries a workbook.
+    """
+    declaration = suite.get("declaration") or {}
+    path = declaration.get("path")
+    if not path:
+        return "absent", None
+    try:
+        from . import pics_form
+
+        sheets = pics_form.read_workbook(path)
+        answers = pics_form.declaration(sheets)
+        verdict = pics_form.approval(sheets)
+    except Exception:
+        return "unreadable", None
+    if verdict != "VALID":
+        return "unfilled", None
+    return "filled", answers
+
+
+def _pics_case_ids(suite: dict) -> set[str] | None:
+    """The case ids the PICS workbook's testcase sheet carries."""
+    declaration = suite.get("declaration") or {}
+    path = declaration.get("path")
+    if not path:
+        return None
+    try:
+        from . import pics_form
+
+        sheets = pics_form.read_workbook(path)
+    except Exception:
+        return None
+    for name, rows in sheets.items():
+        if "testcase" not in name.lower():
+            continue
+        ids = {row[0].strip() for row in rows if row and row[0].strip().startswith("TC_")}
+        if ids:
+            return ids
+    return None
+
+
+def _pics_lag(suite: dict) -> dict | None:
+    """Cases the suite registers and the PICS workbook has no row for.
+
+    The workbook is published against a case list of its own and lags it. That is the workbook
+    trailing the document, not a gap in what the run measured, so the report says which cases and
+    why instead of leaving a maker to read "unknown" as a problem of his own.
+    """
+    declared_ids = _pics_case_ids(suite)
+    if declared_ids is None:
+        return None
+    edition = (suite.get("suite") or {}).get("part6_edition") or (suite.get("run") or {}).get("part6_edition")
+    try:
+        from . import caselist
+
+        registered = caselist.registered()
+        documented = caselist.documented(int(edition)) if edition else set()
+    except Exception:
+        return None
+    missing = sorted(registered - declared_ids)
+    if not missing:
+        return None
+    return {"count": len(missing), "ids": missing, "edition": int(edition) if edition else None,
+            "registered": len(registered),
+            "in_edition": sorted(set(missing) & documented),
+            "not_in_edition": sorted(set(missing) - documented)}
 
 
 def _option_table(protocol: str = "") -> dict:
@@ -2032,7 +2131,7 @@ def render_markdown(report: dict) -> str:
         )
     options = report["S3"].get("options") or {"rows": [], "empty": "no optional-feature list is held"}
     add("")
-    add("**Optional features.** Every Part 5 option id this suite maps to cases, and what this run did with them. The certificate lists each option twice; the second column is measurable from the run, the third is the maker's own declaration and is unknown when the run carried none.")
+    add("**Optional features.** Every Part 5 option id this suite maps to cases, and what this run did with them. The certificate lists each option twice; the second column is measurable from the run, the third is the maker's own declaration and is unknown when the run carried none, or carried a workbook the form itself does not accept as a declaration.")
     add("")
     if options.get("empty"):
         add(f"Nothing: {options['empty']}.")
@@ -2058,6 +2157,31 @@ def render_markdown(report: dict) -> str:
                     count = f"{row['cases']} (none named in the feature column)"
             add(f"| {row['option']} | {count} | {row['tested']} | {row['vendor']} |")
         add("")
+        lag = options.get("pics_lag")
+        if lag:
+            edition = lag.get("edition")
+            add(
+                f"The PICS workbook this run carried has no row for {lag['count']} of the "
+                f"{lag['registered']} cases this suite registers. For {len(lag['in_edition'])} of them "
+                f"the PICS 3.0.6 workbook has no row for this case: the workbook lags the Edition "
+                f"{edition} case list ({', '.join(lag['in_edition'])})."
+            )
+            if lag["not_in_edition"]:
+                add("")
+                add(
+                    f"The remaining {len(lag['not_in_edition'])} ({', '.join(lag['not_in_edition'])}) "
+                    f"is registered but is not part of the Edition {edition} case list, so the "
+                    "workbook is not what is behind its absence there."
+                )
+            add("")
+        if options.get("declaration_state") == "unfilled":
+            add(
+                "The workbook this run carried is not a declaration: the form's own Statement of "
+                "Approval reads INVALID, so its answers are the template's defaults and no "
+                "vendor has said anything in it. Every row above therefore records nothing, not "
+                "a \"no\". A filled-in workbook is what makes this column mean something."
+            )
+            add("")
         if options.get("split"):
             add(
                 "Each count is the cases this suite maps to the option from two places in Part 5: "

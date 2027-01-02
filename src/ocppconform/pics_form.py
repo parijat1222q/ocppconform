@@ -105,6 +105,27 @@ def _find_columns(rows: list[list[str]], wanted: dict[str, list[str]]) -> dict[s
     return None
 
 
+def approval(sheets: dict[str, list[list[str]]]) -> str | None:
+    """The form's own verdict on whether this workbook is a completed declaration.
+
+    The workbook states it in two places (the Statement of Approval sheet and the Optional
+    features header): "... is currently: VALID" or "INVALID". Until it reads VALID the answers
+    inside it are the template's defaults, not a vendor's declaration, and reading them as one
+    would put words in a maker's mouth.
+    """
+    for rows in sheets.values():
+        for row in rows:
+            for index, cell in enumerate(row):
+                text = str(cell).strip().lower().rstrip(":")
+                if not text.endswith("is currently"):
+                    continue
+                for later in row[index + 1:]:
+                    value = str(later).strip()
+                    if value:
+                        return value.upper()
+    return None
+
+
 def declaration(sheets: dict[str, list[list[str]]]) -> dict[str, object]:
     """The answers a filled-in PICS holds, keyed by the form's own identifiers."""
     table: dict[str, object] = {}
