@@ -3022,6 +3022,13 @@ def _without_feature(feature: str):
 
 
 def _profile_with(profile_id: int, purpose: str, **schedule_extra) -> dict:
+    """A profile for the K_129..K_135 family, relative rather than absolute.
+
+    The errata of 2026-02, 6.2.48 (page 588), replaced the Absolute charging profiles these cases
+    used with Relative ones, so the case does not have to name a wall-clock start for a schedule
+    whose subject is the purpose or the feature it carries. A Relative schedule starts at the
+    start of the transaction, which is what every one of these cases is looking at.
+    """
     schedule = {
         "id": profile_id,
         "chargingRateUnit": "A",
@@ -3034,7 +3041,7 @@ def _profile_with(profile_id: int, purpose: str, **schedule_extra) -> dict:
             "id": profile_id,
             "stackLevel": 0,
             "chargingProfilePurpose": purpose,
-            "chargingProfileKind": "Absolute",
+            "chargingProfileKind": "Relative",
             "chargingSchedule": _schedules(schedule),
         },
     }
@@ -3352,6 +3359,13 @@ async def tc_k_129_cs_21(ctx: CaseContext) -> None:
         reported.get("id"),
         expected.get("id"),
         fr="Part 6 TC_K_129_CS, step 6 tool validation (the same profile is reported as sent in step 1)",
+    )
+    ctx.check_equal(
+        "K129: the reported schedule kind is the one that was set",
+        reported.get("chargingProfileKind"),
+        "Relative",
+        fr="Part 6 TC_K_129_CS, step 6 tool validation (the profile is reported as it was set; the errata "
+        "of 2026-02, 6.2.48, page 588, replaced this family's Absolute profiles with Relative ones)",
     )
     ctx.check_equal(
         "K129: the reported purpose is the one that was set",
