@@ -408,10 +408,39 @@ def _documents_tested_against(manifest: dict) -> str:
     parts = [
         f"protocol {said('protocol')}",
         f"Part 6: {said('part6_document')}",
-        f"errata: {said('part6_errata')}",
+        f"errata: {_errata_basis(documents)}",
         f"Part 5 profiles: {said('part5_profiles_edition')}",
     ]
     return "; ".join(parts)
+
+
+def _errata_basis(documents: dict) -> str:
+    """What the report can say about the errata when the run itself recorded none.
+
+    The errata is what moves a case list between two runs of one edition, so "unknown" alone is a
+    hole. The run record is still the authority on what the run used: when it says nothing, the line
+    says so and then names the printing the suite's cases are reconciled against, read from
+    document_sources.json, so a reader knows both facts and which is which.
+    """
+    value = documents.get("part6_errata")
+    if isinstance(value, str) and value.strip():
+        return value
+    protocol = documents.get("protocol")
+    try:
+        entries = json.loads(_SOURCES.read_text(encoding="utf-8")).get("documents") or []
+    except (OSError, ValueError):
+        entries = []
+    for entry in entries:
+        if str(entry.get("protocol")) == str(protocol) and str(entry.get("part")) == "Errata":
+            pages = entry.get("pages")
+            held = "held" if entry.get("held") else "not held"
+            pages_text = f", {pages} pages" if pages else ""
+            return (
+                "unknown (the run did not record an errata version); the suite's cases are reconciled against "
+                f"Errata {entry.get('printing')}{pages_text}, {held}"
+            )
+    reason = value.get("reason") if isinstance(value, dict) else None
+    return f"unknown ({reason})" if reason else "unknown"
 
 
 def _station_identity(suite: dict) -> dict:

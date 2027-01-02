@@ -1437,6 +1437,22 @@ class TheDocumentSourcesTest(unittest.TestCase):
         if any(not one.get("held") for one in report["S1"]["sources"]):
             self.assertIn("unverified", page_one)
 
+    def test_the_errata_line_names_the_printing_the_cases_are_reconciled_against(self) -> None:
+        """A run records no errata version, so the line says that and then names ours."""
+        sources = json.loads(
+            (Path(precert.__file__).parent / "document_sources.json").read_text(encoding="utf-8")
+        )["documents"]
+        for protocol in ("2.0.1", "2.1"):
+            entry = next(
+                one for one in sources
+                if one.get("protocol") == protocol and one.get("part") == "Errata"
+            )
+            suite = _suite()
+            suite["suite"]["ocpp_version"] = protocol
+            page_one = precert.render_markdown(_build(suite)).split("## S2")[0]
+            self.assertIn("errata: unknown (the run did not record an errata version)", page_one)
+            self.assertIn(f"Errata {entry['printing']}, {entry['pages']} pages", page_one)
+
     def test_a_record_taken_from_an_unheld_printing_says_so(self) -> None:
         unheld = _first_unheld_part6()
         if unheld is None:
