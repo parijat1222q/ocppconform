@@ -591,6 +591,11 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         _write_workbook(
             path,
             {
+                "Explanation": [
+                    ["Protocol Implementation Conformance Statement"],
+                    ["PICS Version:", "3.0.6"],
+                    ["Date:", "46342"],
+                ],
                 "Statement of Approval": [
                     ["Statement of Approval", "Statement of Approval is currently:", verdict],
                 ],
@@ -634,6 +639,21 @@ class TheOptionalFeatureAppendixTest(unittest.TestCase):
         )
         text = precert.render_markdown(_build(suite))
         self.assertIn("Statement of Approval reads INVALID", text)
+        # The verdict is the form's own, and the sheets it marks are named.
+        self.assertIn("That verdict is the form's, not this report's", text)
+        self.assertIn("per-sheet checks that do not read VALID: Statement of Approval", text)
+
+    def test_the_report_names_the_pics_it_read(self) -> None:
+        suite = self._with_workbook("INVALID", {"C-01": "No"}, ["TC_A_01_CS"])
+        documents = _build(suite)["S2"]["documents"]
+        self.assertEqual("3.0.6", documents["pics_version"])
+        self.assertEqual("2026-11-16", documents["pics_statement_date"])
+        self.assertEqual("INVALID", documents["pics_form_verdict"])
+        self.assertIn("Statement of Approval", documents["pics_sections_not_valid"])
+
+    def test_a_run_without_a_workbook_says_which_pics_field_is_unknown_and_why(self) -> None:
+        documents = _build(_suite())["S2"]["documents"]
+        self.assertIn("does not state its own version", documents["pics_version"]["reason"])
 
     def test_the_workbook_lag_is_named_with_the_case_it_does_not_explain(self) -> None:
         suite = self._with_workbook("VALID", {"C-01": "Yes"}, ["TC_A_01_CS"])

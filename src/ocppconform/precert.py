@@ -530,6 +530,26 @@ def _connectors(suite: dict) -> str:
     )
 
 
+def _pics_facts(suite: dict) -> dict:
+    """What the PICS workbook says about itself, and which of its sections are not VALID yet."""
+    declaration = suite.get("declaration") or {}
+    path = declaration.get("path")
+    if not path:
+        return {}
+    try:
+        from . import pics_form
+
+        sheets = pics_form.read_workbook(path)
+        facts = pics_form.identity(sheets)
+        verdicts = pics_form.section_verdicts(sheets)
+    except Exception:
+        return {}
+    facts["verdict"] = pics_form.approval(sheets) if hasattr(pics_form, "approval") else None
+    facts["not_valid"] = sorted(name for name, verdict in verdicts.items() if verdict != "VALID")
+    facts["valid"] = sorted(name for name, verdict in verdicts.items() if verdict == "VALID")
+    return facts
+
+
 def _manifest(suite: dict, run_dir: Path) -> dict:
     run = suite.get("run") or {}
     suite_meta = suite.get("suite") or {}
@@ -554,6 +574,7 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "python": run.get("python", "unknown"),
         "platform": run.get("platform", "unknown"),
     }
+    pics_facts = _pics_facts(suite)
     documents = {
         "protocol": suite_meta.get("ocpp_version", "unknown"),
         "part6_document": suite_meta.get("part6_document", "unknown"),
@@ -567,6 +588,14 @@ def _manifest(suite: dict, run_dir: Path) -> dict:
         "pics_sha256": declaration.get("sha256") or unknown("no PICS workbook was given to this run"),
         "pics_selected": declaration.get("selected", "unknown"),
         "pics_not_selected": declaration.get("not_selected", "unknown"),
+        "pics_version": pics_facts.get("version")
+        or unknown("the workbook this run carried does not state its own version"),
+        "pics_statement_date": pics_facts.get("date")
+        or unknown("the workbook this run carried does not state a date"),
+        "pics_form_verdict": pics_facts.get("verdict")
+        or unknown("the workbook this run carried does not state the form's own verdict"),
+        "pics_sections_not_valid": ", ".join(pics_facts.get("not_valid") or [])
+        or unknown("no sheet of the workbook this run carried marks itself not valid"),
     }
     station_block = {
         "make": station.get("vendor_name") or identity["make"],
@@ -766,6 +795,7 @@ def _option_rows(suite: dict) -> dict:
             "pics_lag": _pics_lag(suite),
             "declaration_read": declarations is not None,
             "declaration_state": declarations_state,
+            "sections_not_valid": _pics_facts(suite).get("not_valid") or [],
             "split": from_column is not None, "edition_cases": edition_cases}
 
 
@@ -2178,10 +2208,27 @@ def render_markdown(report: dict) -> str:
             add(
                 "The workbook this run carried is not a declaration: the form's own Statement of "
                 "Approval reads INVALID, so its answers are the template's defaults and no "
-                "vendor has said anything in it. Every row above therefore records nothing, not "
-                "a \"no\". A filled-in workbook is what makes this column mean something."
+                "vendor has said anything in it. That verdict is the form's, not this report's, "
+                "and it is the one a laboratory would reach first. Every row above therefore "
+                "records nothing, not a \"no\"."
             )
             add("")
+            sections = options.get("sections_not_valid") or []
+            if sections:
+                add(
+                    "The workbook's own per-sheet checks that do not read VALID: "
+                    + ", ".join(sections)
+                    + ". The form's instruction is that every tab with a check shows a green "
+                    "VALID status before the workbook goes to a laboratory; these are the parts "
+                    "still unanswered."
+                )
+                add("")
+            else:
+                add(
+                    "The workbook carries no per-sheet VALID/INVALID check this report can read, "
+                    "so which sections are unanswered is not visible from it."
+                )
+                add("")
         if options.get("split"):
             add(
                 "Each count is the cases this suite maps to the option from two places in Part 5: "

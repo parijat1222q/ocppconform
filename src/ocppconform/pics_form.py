@@ -19,6 +19,7 @@ Those expressions are a small language over the form's own identifiers:
 
 from __future__ import annotations
 
+import datetime
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -103,6 +104,64 @@ def _find_columns(rows: list[list[str]], wanted: dict[str, list[str]]) -> dict[s
         if len(found) == len(wanted):
             return found
     return None
+
+
+_EXCEL_EPOCH = datetime.date(1899, 12, 30)
+
+
+def _as_date(value: str) -> str:
+    """A form date as text: an Excel serial becomes an ISO date, anything else is left alone."""
+    text = str(value or "").strip()
+    if text.isdigit() and 20000 <= int(text) <= 80000:
+        return (_EXCEL_EPOCH + datetime.timedelta(days=int(text))).isoformat()
+    return text
+
+
+def identity(sheets: dict[str, list[list[str]]]) -> dict[str, str]:
+    """The workbook's own name for itself, from its Explanation sheet.
+
+    A reader of the report has to be able to tell a current declaration from one written against a
+    superseded PICS version or errata, the same way the report names the printing of every document
+    it rests on. The workbook carries all of it on that one sheet.
+    """
+    wanted = {
+        "pics version": "version",
+        "date": "date",
+        "ocpp spec version": "spec",
+        "ocpp errata version": "errata",
+        "pics id": "id",
+    }
+    found: dict[str, str] = {}
+    for row in sheets.get("Explanation", []):
+        for index, cell in enumerate(row):
+            label = str(cell).strip().lower().rstrip(":")
+            key = wanted.get(label)
+            if not key or key in found:
+                continue
+            value = next((str(later).strip() for later in row[index + 1:] if str(later).strip()), "")
+            if value:
+                found[key] = _as_date(value) if key == "date" else value
+    return found
+
+
+def section_verdicts(sheets: dict[str, list[list[str]]]) -> dict[str, str]:
+    """Each sheet's own VALID/INVALID check, which the form puts on its top row.
+
+    The form's instruction is that every tab with a check shows a green VALID status before the
+    workbook goes to a laboratory. Reading them individually is what lets a report say which part
+    of a declaration is still unanswered instead of only that the whole thing is not valid.
+    """
+    verdicts: dict[str, str] = {}
+    for name, rows in sheets.items():
+        for row in rows[:3]:
+            for cell in row:
+                text = str(cell).strip().upper()
+                if text in ("VALID", "INVALID"):
+                    verdicts[name] = text
+                    break
+            if name in verdicts:
+                break
+    return verdicts
 
 
 def approval(sheets: dict[str, list[list[str]]]) -> str | None:
