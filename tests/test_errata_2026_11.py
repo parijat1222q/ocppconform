@@ -70,6 +70,26 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
             f"the run did not record which path it took: {recorded}",
         )
 
+    def test_c17_records_the_errata_trigger_reason_discrepancy(self) -> None:
+        """Errata 6.2.12 prints triggerReason SuspendedEVSE, which the 2.1 schema does not have.
+
+        The case keeps asserting the charging state and records why it does not enforce the
+        errata's literal triggerReason: enforcing a value outside the enum would fail every
+        station that validates its own payloads against the schema.
+        """
+        import json
+        from pathlib import Path
+
+        case = case_by_id("TC_C_17_CS")
+        self.assertIn("6.2.12", case.notes)
+        schema = json.loads(
+            (Path(__file__).resolve().parents[1] / "src/ocppconform/schemas21/TransactionEventRequest.json")
+            .read_text(encoding="utf-8")
+        )
+        reasons = schema["definitions"]["TriggerReasonEnumType"]["enum"]
+        self.assertNotIn("SuspendedEVSE", reasons)
+        self.assertIn("ChargingStateChanged", reasons)
+
     def test_c124_cites_the_corrected_requirement(self) -> None:
         """Errata 2026-11 6.2.22 (page 214): C24.FR.03 corrected to E16.FR.03 and removed."""
         case = case_by_id("TC_C_124_CS")

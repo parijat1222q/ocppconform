@@ -744,6 +744,17 @@ async def tc_c_16_cs(ctx: CaseContext) -> None:
         station_switch="no_suspend_evse_after_offline_invalid",
     ),
     configure=_offline_config(False, 0),
+    notes=(
+        "Errata 2026-11 6.2.12 (page 130) prints TC_C_17_CS step 5 as triggerReason SuspendedEVSE "
+        "with transactionInfo.chargingState SuspendedEVSE. SuspendedEVSE is not a value of "
+        "TriggerReasonEnumType: the 2.1 Part 3 schema (TransactionEventRequest.json) lists 29 "
+        "trigger reasons and SuspendedEVSE is not one of them, while it is one of the "
+        "transactionInfo.chargingState values. So the errata printed a charging state in the "
+        "triggerReason column. The case asserts the charging state, which is what the step is "
+        "about and what the schema allows, and the station sends triggerReason "
+        "ChargingStateChanged. Enforcing the errata's literal value would fail every station that "
+        "validates its own payloads against the schema, which is what our 2.1 station does."
+    ),
 )
 async def tc_c_17_cs(ctx: CaseContext) -> None:
     await _offline_invalid_case(ctx, stop_on_invalid=False, label="C17")
