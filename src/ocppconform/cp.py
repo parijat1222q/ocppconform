@@ -5164,6 +5164,12 @@ class ReferenceChargePoint:
             await asyncio.sleep(0.02)
             if self.faults.on("reset_ignores_second_transaction") and len(self.transactions) == 1:
                 break
+        if self.faults.on("reset_on_idle_waits_for_cable"):
+            # The other moment errata 2026-11 (6.2.3) allows: the station waits until the cable is
+            # disconnected before it reboots. A station is entitled to either, so a case that
+            # insists on the first one fails this one.
+            while any(status == "Occupied" for status in self.connector_status.values()):
+                await asyncio.sleep(0.02)
         await self._reboot(reason)
 
     async def _reboot(self, reason: str = "RemoteReset") -> None:

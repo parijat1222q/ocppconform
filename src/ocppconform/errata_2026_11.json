@@ -21,6 +21,11 @@
    "section": "6.2.29",
    "page": 298,
    "note": "the same charging-time definition applies to the conditioned rate: the first 30 seconds at one rate and the rest at the conditioned rate are counted over the charging window, with the same allowance"
+  },
+  "TC_B_21_CS": {
+   "section": "6.2.3",
+   "page": 57,
+   "note": "the reboot moment is conditional: the station may reboot after the transaction has ended or, where the transaction can end before the cable is disconnected, once the cable is disconnected. The case follows whichever path the station takes and judges the connector status by it (Occupied after the transaction, Available after the cable)"
   }
  },
  "document": {

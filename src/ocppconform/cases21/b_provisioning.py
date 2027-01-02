@@ -1593,8 +1593,8 @@ async def tc_b_20_cs(ctx: CaseContext) -> None:
     assertions=(
         "ResetResponse status is Scheduled",
         "the transaction is not ended by the reset itself",
-        "after the local stop the station reboots with reason ScheduledReset",
-        "the connector is reported Occupied because the cable is still plugged in",
+        "the station reboots with reason ScheduledReset, after the transaction ended or after the cable was disconnected",
+        "the connector status matches when it rebooted: Occupied after the transaction, Available after the cable",
     ),
     fault=FaultSpec(
         name="reset_on_idle_immediate",
@@ -1627,21 +1627,41 @@ async def tc_b_21_cs(ctx: CaseContext) -> None:
         "EVDisconnected reusable states after the reset, not through the reset itself)",
     )
     await common.stop_authorized(ctx)
-    await common.rebooted(ctx, boots_before, connections_before=connections_before)
+    # Errata 2026-11 (6.2.3, page 57) makes the moment conditional: the station may reboot once
+    # the transaction has ended, or - where the transaction can end before the cable is
+    # disconnected - once the cable is disconnected. Both are the same behaviour seen at different
+    # moments, so the case follows whichever path the station takes instead of failing the one the
+    # document allows and the suite did not expect.
+    rebooted_at_the_stop = await common.wait_until(
+        lambda: len(ctx.cp_calls("BootNotification")) > boots_before, timeout=2.0
+    )
+    path = (
+        "after the transaction ended"
+        if rebooted_at_the_stop
+        else "after the cable was disconnected"
+    )
+    if not rebooted_at_the_stop:
+        await common.ev_disconnected(ctx)
+        await common.rebooted(ctx, boots_before, connections_before=connections_before)
     reasons = _reset_reasons(ctx)
     ctx.check_equal(
-        "after the local stop the station reboots with reason ScheduledReset",
+        f"after the local stop the station reboots with reason ScheduledReset ({path})",
         reasons[-1] if reasons else None,
         "ScheduledReset",
-        fr="Part 6 TC_B_21_CS, step 7 tool validation (BootNotificationRequest reason ScheduledReset)",
+        fr="Part 6 TC_B_21_CS, step 7 tool validation (BootNotificationRequest reason ScheduledReset), "
+        "with the reboot moment as errata 2026-11 (6.2.3, page 57) makes it conditional",
     )
     statuses = [(f.payload or {}).get("connectorStatus") for f in ctx.cp_calls("StatusNotification")]
+    # Step 9 tells the two paths apart by the status they leave: Occupied when the station reset
+    # after the transaction ended with the cable still in, Available when it waited for the cable.
+    expected_status = "Occupied" if rebooted_at_the_stop else "Available"
     ctx.check(
-        "the connector is reported Occupied because the cable is still plugged in",
-        "Occupied" in statuses[-3:],
+        f"the connector is reported {expected_status} because the station rebooted {path}",
+        expected_status in statuses[-3:],
         f"recent statuses={statuses[-3:]}",
-        fr="Part 6 TC_B_21_CS, step 9 tool validation (for the connector involved in the stopped "
-        "transaction, connectorStatus Occupied)",
+        fr="Part 6 TC_B_21_CS, step 9 tool validation (connectorStatus Occupied when the station "
+        "reset at step 3, Available when it reset after the cable was disconnected), as errata "
+        "2026-11 (6.2.3, page 57) rewrote it",
     )
     security = [(f.payload or {}).get("type") for f in ctx.cp_calls("SecurityEventNotification")]
     ctx.check(
