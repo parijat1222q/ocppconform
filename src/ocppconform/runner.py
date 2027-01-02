@@ -413,9 +413,17 @@ class SuiteResult:
     def summary(self) -> dict:
         statuses = [c.status for c in self.cases]
         checks = [check for c in self.cases for check in c.checks if not check.name.startswith("note: ")]
+        # "ran" is the cases the station was actually put through. It used to be everything
+        # that was not skipped, which counted a case the run never reached (not_run) as having
+        # run - the same defect as printing a verdict for a case that never executed.
+        # "judged" is the smaller set that produced a verdict about the device: a pass, a fail
+        # or an error. Everything else (skip, not_run, inconclusive, station_lost,
+        # instrument_failed) measured nothing about the device, so it is not a denominator a
+        # reader may divide passes by.
         return {
             "total": len(self.cases),
-            "ran": len(self.cases) - statuses.count("skip"),
+            "ran": len(self.cases) - statuses.count("skip") - statuses.count("not_run"),
+            "judged": statuses.count("pass") + statuses.count("fail") + statuses.count("error"),
             "passed": statuses.count("pass"),
             "failed": statuses.count("fail"),
             "errors": statuses.count("error"),

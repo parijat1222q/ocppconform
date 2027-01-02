@@ -40,7 +40,10 @@ def run_case_account(result: SuiteResult) -> str | None:
         # A 1.6 or 2.1 report: its own coverage renderer says what it implements.
         return None
     carried = counts.get("implemented") or 0
-    executed = len(result.cases)
+    # Cases that ran, not cases in the list: a run whose cases were skipped or never reached
+    # executed fewer than it carried, and saying it executed all of them is the same claim as
+    # a verdict for a case that never ran.
+    executed = result.summary["ran"]
     if edition == 3:
         from . import coverage as coverage201
 
@@ -124,7 +127,15 @@ def red_by_obligation(result: SuiteResult) -> str | None:
         f"{conditional['red']} on conditional cases{clause(conditional)}, "
         f"{unlisted['red']} on cases in no Part 5 profile{clause(unlisted)}."
     )
-    untested = mandatory["skipped"] + mandatory.get("station_lost", 0) + mandatory.get("not_run", 0)
+    # An inconclusive mandatory case measured nothing about the device either: the station
+    # refused a request the case needs. Leaving it out of this figure let a run report fewer
+    # untested mandatory cases than it had.
+    untested = (
+        mandatory["skipped"]
+        + mandatory.get("station_lost", 0)
+        + mandatory.get("not_run", 0)
+        + mandatory.get("inconclusive", 0)
+    )
     if untested:
         # Lost with the station and never reached are both "no verdict", and neither is a pass.
         text += (
@@ -214,8 +225,10 @@ def render_markdown(result: SuiteResult) -> str:
             "passed and nothing failed. The reasons are below."
         )
     else:
-        lines.append(f"**Verdict: {verdict}** - {summary['passed']}/{summary['total'] - summary.get('skipped', 0)} run cases passed{skipped}, "
-                     f"{summary['checks'] - summary['checks_failed']}/{summary['checks']} assertions held.")
+        lines.append(
+            f"**Verdict: {verdict}** - {summary['passed']}/{_judged(summary)} cases passed{skipped}, "
+            f"{summary['checks'] - summary['checks_failed']}/{summary['checks']} assertions held."
+        )
     for reason in getattr(result, "untrusted_reasons", []):
         lines.append("")
         lines.append(f"**This run is not a pass:** {reason}.")
@@ -556,6 +569,16 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
 """
 
 
+def _judged(summary: dict) -> int:
+    """The denominator a reader may divide passes by: cases that produced a verdict.
+
+    A skip, a not_run, an inconclusive, a lost station or a failed instrument all measured
+    nothing about the device. Counting any of them here prints "6/10 passed" for a run where
+    four cases never produced a verdict, which reads as four failures that did not happen.
+    """
+    return summary.get("judged", summary["passed"] + summary["failed"] + summary["errors"])
+
+
 def _status_class(status: str) -> str:
     """The CSS class for one status, which is the status itself: every one has a pill."""
     return status if status in CASE_STATUSES else "error"
@@ -571,7 +594,7 @@ def render_html(result: SuiteResult) -> str:
         verdict = "pass"
     else:
         verdict = "fail"
-    ran = summary["total"] - summary.get("skipped", 0)
+    judged = _judged(summary)
     skipped_note = f", {summary['skipped']} skipped" if summary.get("skipped") else ""
     if summary["total"] == 0:
         verdict_text = "NO CASES RUN - nothing was tested, so nothing passed."
@@ -583,12 +606,12 @@ def render_html(result: SuiteResult) -> str:
         )
     elif verdict == "pass":
         verdict_text = (
-            f"PASS - {summary['passed']}/{ran} run cases passed{skipped_note}, "
+            f"PASS - {summary['passed']}/{judged} cases passed{skipped_note}, "
             f"{summary['checks'] - summary['checks_failed']}/{summary['checks']} assertions held."
         )
     else:
         verdict_text = (
-            f"FAIL - {summary['passed']}/{ran} run cases passed{skipped_note}, "
+            f"FAIL - {summary['passed']}/{judged} cases passed{skipped_note}, "
             f"{summary['checks_failed']} assertion(s) failed."
         )
     esc = html.escape

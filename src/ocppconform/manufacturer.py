@@ -91,10 +91,21 @@ def _expected_from_check(name: str) -> str:
     return text
 
 
+#: The status table's counter name for each status, so this tally cannot drift from the runner.
+_COUNTER_FOR = {"skip": "skipped", "inconclusive": "inconclusive", "not_run": "not_run",
+                "station_lost": "station_lost", "instrument_failed": "instrument_failed"}
+
+
 def from_run(result: dict) -> tuple[list[Failure], dict]:
     """Failures and errors from a run's suite.json, with the requirement each check cites."""
     failures: list[Failure] = []
-    counts = {"ran": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0}
+    # Every status the runner can produce gets a counter. A status with none used to fall
+    # through the loop below and vanish from the tally, so a run with three inconclusive cases
+    # rendered as "Cases run: 10" with no sign that three of them measured nothing.
+    counts = {
+        "ran": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+        "inconclusive": 0, "not_run": 0, "station_lost": 0, "instrument_failed": 0,
+    }
     for case in result.get("cases") or []:
         status = case.get("status")
         if status == "passed":
@@ -105,6 +116,9 @@ def from_run(result: dict) -> tuple[list[Failure], dict]:
             counts["skipped"] += 1
             continue
         if status not in ("fail", "error"):
+            counter = _COUNTER_FOR.get(status)
+            if counter:
+                counts[counter] += 1
             continue
         counts["ran"] += 1
         counts["failed" if status == "fail" else "errors"] += 1
@@ -207,7 +221,23 @@ def render_markdown(failures: list[Failure], counts: dict, *, target: str, sourc
         lines += [
             f"Cases run: {counts.get('ran', 0)}. Passed: {counts.get('passed', 0)}. "
             f"Failed: {counts.get('failed', 0)}. Errored: {counts.get('errors', 0)}. "
-            f"Skipped: {counts.get('skipped', 0)}.",
+            f"Skipped: {counts.get('skipped', 0)}."
+            + (
+                " Measured nothing about the device: "
+                + ", ".join(
+                    f"{counts[key]} {label}"
+                    for key, label in (
+                        ("inconclusive", "inconclusive"),
+                        ("not_run", "never run"),
+                        ("station_lost", "lost with the station"),
+                        ("instrument_failed", "instrument failed"),
+                    )
+                    if counts.get(key)
+                )
+                + "."
+                if any(counts.get(key) for key in ("inconclusive", "not_run", "station_lost", "instrument_failed"))
+                else ""
+            ),
             "",
             "| Case | Requirement it breaks | What the charger did |",
             "| --- | --- | --- |",

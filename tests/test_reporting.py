@@ -160,14 +160,17 @@ class ReportHeaderTest(unittest.TestCase):
 class RunCaseAccountTest(unittest.TestCase):
     """The coverage block and the run count must not contradict each other."""
 
-    def _result(self, executed: int, edition: int = 3):
+    def _result(self, executed: int, edition: int = 3, skipped: int = 0):
         from ocppconform import coverage, report
         from ocppconform.cases import all_cases
 
         coverage_block = coverage.build(all_cases(), edition)
+        total = executed + skipped
         return report, types.SimpleNamespace(
-            cases=[types.SimpleNamespace(duration_s=0.0, case=types.SimpleNamespace(id=f"C{n}")) for n in range(executed)],
+            cases=[types.SimpleNamespace(duration_s=0.0, case=types.SimpleNamespace(id=f"C{n}")) for n in range(total)],
             coverage=coverage_block,
+            # The figure the account reads: cases that ran, not cases in the list.
+            summary={"ran": executed, "total": total},
         )
 
     def test_a_full_edition_3_run_names_its_list_and_what_it_leaves_out(self) -> None:
@@ -190,6 +193,13 @@ class RunCaseAccountTest(unittest.TestCase):
         self.assertIsNotNone(account)
         self.assertIn("executed all 422 cases the suite carries of the 423", account)
         self.assertIn("TC_N_63_CS", account)
+
+    def test_a_run_whose_cases_were_skipped_did_not_execute_them(self) -> None:
+        report, result = self._result(225, skipped=5)
+        account = report.run_case_account(result)
+        self.assertIsNotNone(account)
+        self.assertIn("executed 225 of the 230 charge-point cases", account)
+        self.assertNotIn("executed all", account)
 
     def test_a_scoped_edition_4_run_says_only_what_it_ran(self) -> None:
         report, result = self._result(2, edition=4)

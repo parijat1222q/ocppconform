@@ -652,7 +652,8 @@ async def _cmd_run(args: argparse.Namespace) -> int:
                                         shuffle_seed=shuffle_seed, files_host=files_host)
         summary = result.summary
         print(f"\nmode: {result.mode} ({result.target})")
-        print(f"{summary['passed']}/{summary['total']} cases passed, "
+        print(f"{summary['passed']}/{summary.get('judged', summary['passed'] + summary['failed'] + summary['errors'])} "
+              f"cases passed, "
               f"{summary['checks'] - summary['checks_failed']}/{summary['checks']} assertions held "
               f"({result.duration_s:.1f}s)")
         written = _write_reports(result, Path(cfg.get("run", "out")),
@@ -688,13 +689,16 @@ async def _cmd_run(args: argparse.Namespace) -> int:
     result.not_run = not_run
     summary = result.summary
     print(f"\nmode: {result.mode} ({result.target})")
-    # The denominator counts the cases that ran. Inconclusive cases ran and produced no
-    # verdict, so they are named beside the skips rather than folded into either figure.
+    # The denominator counts the cases that produced a verdict about the device. Inconclusive
+    # cases ran and produced no verdict, and a not_run, lost station or failed instrument did
+    # not measure anything either, so none of them is a denominator a reader may divide passes
+    # by; each is named beside the figure instead.
     inconclusive_note = (
         f", {summary['inconclusive']} inconclusive" if summary.get("inconclusive") else ""
     )
     print(
-        f"{summary['passed']}/{summary['total'] - summary.get('skipped', 0)} cases passed"
+        f"{summary['passed']}/{summary.get('judged', summary['passed'] + summary['failed'] + summary['errors'])} "
+        f"cases passed"
         f"{', ' + str(summary['skipped']) + ' skipped' if summary.get('skipped') else ''}"
         f"{inconclusive_note}, "
         f"{summary['checks'] - summary['checks_failed']}/{summary['checks']} assertions held "

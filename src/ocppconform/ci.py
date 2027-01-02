@@ -226,12 +226,21 @@ def compare_documents(baseline: dict, current: dict) -> Comparison:
                 "failed_checks": [c.get("name") for c in new.get("checks", []) if not c.get("ok")],
                 "error": new.get("error"),
             }
-            if new.get("status") in ("fail", "error") and old.get("status") == "pass":
+            # A status that carries no verdict is not an improvement. A case that passed and
+            # now measures nothing (skip, inconclusive, not_run, lost station, failed
+            # instrument) lost the verdict it used to have, and calling that a fix prints an
+            # improvement for a case that stopped judging the device.
+            lost_verdict = (
+                new.get("status") in CASE_STATUSES and not status_meaning(new["status"]).verdict
+            )
+            if new.get("status") in ("fail", "error"):
+                result.regressions.append(entry)
+            elif lost_verdict and old.get("status") == "pass":
                 result.regressions.append(entry)
             elif old.get("status") in ("fail", "error") and new.get("status") == "pass":
                 result.fixes.append(entry)
             else:
-                result.regressions.append(entry) if new.get("status") in ("fail", "error") else result.fixes.append(entry)
+                result.fixes.append(entry)
         old_checks, new_checks = _checks(old), _checks(new)
         if old_checks != new_checks:
             result.assertion_changes.append(

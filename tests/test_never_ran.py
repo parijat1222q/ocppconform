@@ -1,0 +1,150 @@
+"""No outcome is printed for a case that never produced one.
+
+Two instances of this class shipped: the pre-certification report called a run PASS when
+every case was inconclusive, and the scoped fault matrix said "the case passed" about a case
+the runner skipped. Both were a figure or a verdict computed over a set that included cases
+that measured nothing about the device. These tests hold the three places that do that
+arithmetic: the suite summary, the report's verdict line, and the obligation line.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from ocppconform.case import Check
+from ocppconform.cases import all_cases
+from ocppconform.runner import CaseResult, SuiteResult
+
+
+def _case(case_id: str = "TC_A_01_CS"):
+    return {c.id: c for c in all_cases()}[case_id]
+
+
+def _result(statuses: list[str], *, mode: str = "simulated") -> SuiteResult:
+    cases = [
+        CaseResult(
+            case=_case(),
+            status=status,
+            duration_s=0.1,
+            checks=[Check(name="a check", ok=status == "pass")],
+        )
+        for status in statuses
+    ]
+    return SuiteResult(
+        cases=cases,
+        started_at="2027-01-02T12:00:00",
+        finished_at="2027-01-02T12:01:00",
+        duration_s=60.0,
+        target="CP001",
+        faults=[],
+        case_timeout_s=60.0,
+        mode=mode,
+    )
+
+
+class TheSummaryCountsOnlyWhatRan(unittest.TestCase):
+    def test_a_case_the_run_never_reached_did_not_run(self) -> None:
+        summary = _result(["pass", "not_run", "not_run"]).summary
+        self.assertEqual(1, summary["ran"], summary)
+        self.assertEqual(1, summary["judged"], summary)
+
+    def test_every_status_lands_in_exactly_one_place(self) -> None:
+        statuses = ["pass", "fail", "error", "skip", "not_run", "inconclusive",
+                    "station_lost", "instrument_failed"]
+        summary = _result(statuses).summary
+        counted = sum(
+            summary[key] for key in
+            ("passed", "failed", "errors", "skipped", "not_run", "inconclusive",
+             "station_lost", "instrument_failed")
+        )
+        self.assertEqual(len(statuses), counted, summary)
+        # pass, fail and error produced a verdict about the device; the other five did not.
+        self.assertEqual(3, summary["judged"])
+        self.assertEqual(len(statuses) - 2, summary["ran"])
+
+    def test_only_a_pass_fail_or_error_produced_a_verdict(self) -> None:
+        summary = _result(["pass", "fail", "error", "skip", "inconclusive"]).summary
+        self.assertEqual(3, summary["judged"])
+        self.assertEqual(3, summary["passed"] + summary["failed"] + summary["errors"])
+
+
+class TheVerdictLineNeverDividesByCasesThatMeasuredNothing(unittest.TestCase):
+    def test_the_markdown_line_counts_verdicts_not_cases(self) -> None:
+        from ocppconform import report
+
+        text = report.render_markdown(_result(["pass", "pass", "inconclusive", "skip"]))
+        self.assertIn("2/2 cases passed", text)
+        self.assertNotIn("2/4 cases passed", text)
+        self.assertIn("1 skipped", text)
+        self.assertIn("1 inconclusive", text)
+
+    def test_the_html_line_counts_verdicts_not_cases(self) -> None:
+        from ocppconform import report
+
+        page = report.render_html(_result(["pass", "pass", "inconclusive", "skip"]))
+        self.assertIn("2/2 cases passed", page)
+        self.assertNotIn("2/4 cases passed", page)
+
+
+class AnInconclusiveMandatoryCaseIsUntested(unittest.TestCase):
+    def test_the_obligation_line_counts_it(self) -> None:
+        from ocppconform import report
+
+        # TC_A_01_CS is a mandatory Core case, so the bucket is the mandatory one.
+        text = report.red_by_obligation(_result(["inconclusive", "pass"]))
+        self.assertIsNotNone(text)
+        self.assertIn("1 mandatory case(s) did not run", text)
+
+
+class TheManufacturerReportNamesWhatMeasuredNothing(unittest.TestCase):
+    """A case with no verdict must not vanish from the tally that a maker reads."""
+
+    def test_a_case_that_measured_nothing_is_named_not_dropped(self) -> None:
+        from ocppconform import manufacturer
+
+        failures, counts = manufacturer.from_run({
+            "cases": [
+                {"id": "TC_A_01_CS", "status": "passed"},
+                {"id": "TC_A_02_CS", "status": "inconclusive"},
+                {"id": "TC_A_03_CS", "status": "not_run"},
+                {"id": "TC_A_04_CS", "status": "station_lost"},
+            ]
+        })
+        text = manufacturer.render_markdown(failures, counts, target="X", source="Y")
+        self.assertIn("1 inconclusive", text)
+        self.assertIn("1 never run", text)
+        self.assertIn("1 lost with the station", text)
+
+
+class APassThatStoppedMeasuringIsNotAFix(unittest.TestCase):
+    """The run comparison must not print an improvement for a case that lost its verdict."""
+
+    @staticmethod
+    def _doc(status: str) -> dict:
+        return {
+            "suite": {"version": "test", "part6_document": "d"},
+            "cases": [{"id": "TC_A_01_CS", "title": "a case", "status": status, "checks": []}],
+            "not_run": [],
+        }
+
+    def test_a_pass_that_became_inconclusive_is_a_regression(self) -> None:
+        from ocppconform import ci
+
+        comparison = ci.compare_documents(self._doc("pass"), self._doc("inconclusive"))
+        self.assertEqual([], comparison.fixes)
+        self.assertEqual(1, len(comparison.regressions))
+        self.assertEqual("inconclusive", comparison.regressions[0]["to"])
+
+    def test_a_pass_that_became_a_skip_is_a_regression(self) -> None:
+        from ocppconform import ci
+
+        comparison = ci.compare_documents(self._doc("pass"), self._doc("skip"))
+        self.assertEqual([], comparison.fixes)
+        self.assertEqual(1, len(comparison.regressions))
+
+    def test_a_failure_that_became_a_pass_is_still_a_fix(self) -> None:
+        from ocppconform import ci
+
+        comparison = ci.compare_documents(self._doc("fail"), self._doc("pass"))
+        self.assertEqual([], comparison.regressions)
+        self.assertEqual(1, len(comparison.fixes))
