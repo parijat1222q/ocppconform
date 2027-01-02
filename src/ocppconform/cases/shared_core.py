@@ -271,7 +271,7 @@ async def tc_c_24_cs_201(ctx: CaseContext) -> None:
     title='Offline authorization through local authorization list - Local Authorization List > Authorization Cache',
     part6=f"{DOC}, TC_C_25_CS",
     purpose='The local list beats the cache: a token the cache holds as accepted but the list holds as invalid starts nothing while the station is offline.',
-    requirements='C13_FR_01, C14_FR_01',
+    requirements='C13.FR.01, C14.FR.01',
     preconditions='the cache holds the token as accepted, the local list holds it as invalid, and the station is offline',
     assertions=('no transaction starts while the station is offline', 'no transaction starts after the reconnect either'),
     fault=FaultSpec(
@@ -292,7 +292,7 @@ async def tc_c_25_cs_201(ctx: CaseContext) -> None:
     title='Online authorization through local authorization list - Accepted',
     part6=f"{DOC}, TC_C_27_CS",
     purpose='A token the local list holds as accepted is authorized without asking the CSMS, and the charge starts.',
-    requirements='C14_FR_02',
+    requirements='C14.FR.02',
     preconditions='the station is online and its local list holds the token as accepted',
     assertions=('no AuthorizeRequest is sent for a token the local list accepts', 'energy transfer is started'),
     fault=FaultSpec(
@@ -313,7 +313,7 @@ async def tc_c_27_cs_201(ctx: CaseContext) -> None:
     title='Online authorization through local authorization list - Invalid',
     part6=f"{DOC}, TC_C_28_CS",
     purpose='A token the local list holds as invalid starts nothing while the station is online.',
-    requirements='C14_FR_03',
+    requirements='C14.FR.03',
     preconditions='the station is online and its local list holds the token as invalid',
     assertions=('no transaction starts',),
     fault=FaultSpec(
@@ -334,7 +334,7 @@ async def tc_c_28_cs_201(ctx: CaseContext) -> None:
     title='Online authorization through local authorization list - Blocked',
     part6=f"{DOC}, TC_C_29_CS",
     purpose='A token the local list holds as blocked starts nothing while the station is online.',
-    requirements='C14_FR_03',
+    requirements='C14.FR.03',
     preconditions='the station is online and its local list holds the token as blocked',
     assertions=('no transaction starts',),
     fault=FaultSpec(
@@ -355,7 +355,7 @@ async def tc_c_29_cs_201(ctx: CaseContext) -> None:
     title='Online authorization through local authorization list - Expired',
     part6=f"{DOC}, TC_C_30_CS",
     purpose='A token the local list holds as expired starts nothing while the station is online.',
-    requirements='C14_FR_03',
+    requirements='C14.FR.03',
     preconditions='the station is online and its local list holds the token as expired',
     assertions=('no transaction starts',),
     fault=FaultSpec(
@@ -376,7 +376,7 @@ async def tc_c_30_cs_201(ctx: CaseContext) -> None:
     title='Online authorization through local authorization list - Invalid & Accepted',
     part6=f"{DOC}, TC_C_31_CS",
     purpose='A local list entry that says invalid does not settle the token while the station is online: the station asks the CSMS, which accepts, and the charge starts.',
-    requirements='C14_FR_03',
+    requirements='C14.FR.03',
     preconditions='the station is online, its local list holds the token as invalid, and the CSMS accepts it',
     assertions=('the station asks the CSMS although its local list refuses', 'energy transfer is started'),
     fault=FaultSpec(
@@ -397,7 +397,7 @@ async def tc_c_31_cs_201(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Success with Local Authorization List',
     part6=f"{DOC}, TC_C_40_CS",
     purpose='Two tokens share a group id: the second one, known from the cache, stops the charge the first one started.',
-    requirements='C09_FR_02, C09_FR_03, C09_FR_07',
+    requirements='C09.FR.02, C09.FR.03, C09.FR.07',
     preconditions='one token of the group is in the local list, another is in the cache, and a charge runs',
     assertions=('the transaction stops with reason StopAuthorized', 'no AuthorizeRequest is needed for a token the cache knows'),
     fault=FaultSpec(
@@ -418,7 +418,7 @@ async def tc_c_40_cs_201(ctx: CaseContext) -> None:
     title='Authorization by GroupId - Invalid status with Local Authorization List',
     part6=f"{DOC}, TC_C_43_CS",
     purpose='A second token of the same group that the list holds as invalid is checked with the CSMS, which refuses it, and the running charge is not stopped by it.',
-    requirements='C09_FR_02, C09_FR_03, C09_FR_07',
+    requirements='C09.FR.02, C09.FR.03, C09.FR.07',
     preconditions='two tokens share a group id in the local list and one of them is invalid',
     assertions=('the station asks the CSMS about the refused token', 'the transaction keeps running'),
     fault=FaultSpec(
@@ -439,7 +439,7 @@ async def tc_c_43_cs_201(ctx: CaseContext) -> None:
     title='Online authorization through local authorization list - LocalAuthListDisablePostAuthorize',
     part6=f"{DOC}, TC_C_58_CS",
     purpose='With LocalAuthListCtrlr.DisablePostAuthorize the station does not ask the CSMS about a token its local list holds as invalid, and nothing starts.',
-    requirements='C14_FR_03',
+    requirements='C14.FR.03',
     preconditions='the station is online, the list holds the token as invalid, and post-authorize is disabled',
     assertions=('no AuthorizeRequest is sent', 'no transaction starts'),
     fault=FaultSpec(

@@ -210,6 +210,7 @@ def _auth_case(case_id, table, title, purpose, requirements, assertions, fault, 
         part6=f"{DOC} {table}, {case_id}",
         purpose=purpose,
         requirements=requirements,
+        requirements_note="the case document's requirement column names no requirement id for this case" if not requirements else "",
         preconditions=preconditions,
         assertions=assertions,
         fault=fault,
@@ -337,7 +338,7 @@ async def tc_c_56_cs(ctx: CaseContext) -> None:
 
 @_auth_case(
     "TC_C_04_CS", "Table 58", "Local Stop Transaction - Different idToken",
-    "A different valid idToken does not stop someone else's transaction.", "N/a",
+    "A different valid idToken does not stop someone else's transaction.", "",
     ("the different idToken is authorized", "the running transaction is not stopped by it"),
     FaultSpec(
         name="stop_on_any_token",

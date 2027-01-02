@@ -121,7 +121,7 @@ async def _require_local_auth_list(ctx: CaseContext) -> None:
     "Send Local Authorization List - Full",
     "A Full update replaces the list and takes the version it was sent, even when that version is lower "
     "than the one the station already had.",
-    "D01_FR_02, D01_FR_15",
+    "D01.FR.02, D01.FR.15",
     (
         "a Full update with a lower version number is accepted",
         "GetLocalListVersion returns the version that was sent",
@@ -162,7 +162,7 @@ async def run_d_01_cs(ctx: CaseContext) -> None:
     "TC_D_02_CS",
     "Send Local Authorization List - Differential Update",
     "A Differential update adds its entries to the list the station already holds and stamps the new version.",
-    "D01_FR_02, D01_FR_16",
+    "D01.FR.02, D01.FR.16",
     (
         "the differential update is accepted",
         "GetLocalListVersion returns the version that was sent",
@@ -210,7 +210,7 @@ async def run_d_02_cs(ctx: CaseContext) -> None:
     "TC_D_03_CS",
     "Send Local Authorization List - Differential Remove",
     "In a Differential update an entry with no idTokenInfo removes that token and leaves the rest alone.",
-    "D01_FR_02, D01_FR_17",
+    "D01.FR.02, D01.FR.17",
     (
         "the differential update is accepted",
         "GetLocalListVersion returns the version that was sent",
@@ -261,7 +261,7 @@ async def run_d_03_cs(ctx: CaseContext) -> None:
     "TC_D_04_CS",
     "Send Local Authorization List - Full with empty list",
     "A Full update that carries no list empties the station's list and leaves the version where it was.",
-    "D01_FR_02, D01_FR_04",
+    "D01.FR.02, D01.FR.04",
     (
         "the empty Full update is accepted",
         "the version number is unchanged",
@@ -298,7 +298,7 @@ async def run_d_04_cs(ctx: CaseContext) -> None:
     "TC_D_05_CS",
     "Send Local Authorization List - Differential with empty list",
     "A Differential update that carries no list changes nothing but the version number.",
-    "D01_FR_02, D01_FR_05",
+    "D01.FR.02, D01.FR.05",
     (
         "the empty differential update is accepted",
         "GetLocalListVersion returns the version that was sent",
@@ -335,7 +335,7 @@ async def run_d_05_cs(ctx: CaseContext) -> None:
     "TC_D_06_CS",
     "Send Local Authorization List - VersionMismatch",
     "A Differential update whose version is lower than the station's is refused, and nothing changes.",
-    "D01_FR_19",
+    "D01.FR.19",
     (
         "the response status is VersionMismatch",
         "the version number is unchanged",
@@ -374,7 +374,7 @@ async def run_d_06_cs(ctx: CaseContext) -> None:
     "TC_D_07_CS",
     "Send Local Authorization List - Persistent over reboot",
     "The list and its version live in non-volatile memory: both are still there after a reboot.",
-    "D01_FR_10",
+    "D01.FR.10",
     (
         "ResetResponse.status is Accepted",
         "the station boots with reason RemoteReset",
@@ -437,7 +437,7 @@ async def run_d_07_cs(ctx: CaseContext, require_remote_reset: bool = True) -> No
     "TC_D_08_CS",
     "Get Local List Version - Success",
     "GetLocalListVersion answers with the version of the list the station holds.",
-    "D02_FR_01",
+    "D02.FR.01",
     (
         "GetLocalListVersion returns the version of the list the station holds",
     ),
@@ -463,7 +463,7 @@ async def run_d_08_cs(ctx: CaseContext) -> None:
     "TC_D_10_CS",
     "Get Local List Version - Function disabled",
     "With LocalAuthListCtrlr.Enabled false the station reports version 0, not the version it still remembers.",
-    "D02_FR_03",
+    "D02.FR.03",
     (
         "setup: the local list is disabled",
         "GetLocalListVersion returns 0 while the local list is disabled",

@@ -853,7 +853,8 @@ async def tc_a_14_cs(ctx: CaseContext) -> None:
     title="Update Charging Station Certificate by request of CSMS - SignCertificateRequest Rejected",
     part6=f"{DOC} Table 10, TC_A_15_CS",
     purpose="When the CSMS rejects the CSR the charge point stops asking for a certificate.",
-    requirements="N/a",
+    requirements="",
+    requirements_note="the case document's requirement column reads N/a for this case: it names no requirement id",
     preconditions="security profile 3",
     assertions=(
         "TriggerMessageResponse.status is Accepted",

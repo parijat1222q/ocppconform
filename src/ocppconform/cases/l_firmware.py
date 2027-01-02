@@ -58,6 +58,7 @@ def _l(case_id, table, title, purpose, requirements, assertions, fault, *, confi
         part6=f"{DOC} {table}, {case_id}",
         purpose=purpose,
         requirements=requirements,
+        requirements_note="the case document's requirement column names no requirement id for this case" if not requirements else "",
         preconditions=preconditions,
         assertions=assertions,
         fault=fault,
@@ -827,7 +828,7 @@ async def tc_l_16_cs(ctx: CaseContext) -> None:
 @_l(
     "TC_L_18_CS", "Table 204", "Secure Firmware Update - Missing firmware signing certificate and signature",
     "An update without a signing certificate and signature is refused.",
-    "N/a",
+    "",
     ("UpdateFirmwareResponse status is Rejected or InvalidCertificate",),
     _fault("TC_L_18_CS", "firmware_accepts_missing_signature", "Accepts an update with no signing certificate and no signature.",
            "UpdateFirmwareResponse status is Rejected or InvalidCertificate"),

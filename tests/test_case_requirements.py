@@ -12,12 +12,17 @@ import unittest
 from pathlib import Path
 
 from ocppconform.cases import all_cases
+from ocppconform.requirement_provenance import PART6_ONLY, source_for
 
 DATA = Path(__file__).resolve().parents[1] / "src" / "ocppconform"
 
 #: Part 6 (2023-06-30) names these in a case's Requirement(s) line and Part 2 of 2.0.1 does
 #: not define them. They stay exactly as the table gives them: the table is the authority for
 #: what a case verifies, so the missing requirement is the document's gap, not the case's.
+#: The 2023-06-30 printing's own gaps: requirement ids its Requirement(s) lines name and the
+#: Part 2 Specification of 2.0.1 does not define. The Edition 4 registry cites three more that
+#: this inventory has no row for; those live in requirement_provenance.PART6_ONLY, which is the
+#: set the Edition 4 cases are held to.
 PART2_GAPS = {"E06.FR.17", "E07.FR.03", "E07.FR.13"}
 
 #: Cases whose scenario Part 6 documents only as a CSMS table, identified by matching the table
@@ -99,7 +104,12 @@ class RequirementCitationsTest(unittest.TestCase):
         cls.cases = {case.id: case for case in all_cases()}
 
     def test_every_case_cites_exactly_the_requirements_its_table_names(self) -> None:
-        wrong = wrong_citations(self.cases, self.inventory)
+        # Compared as id sets: a document row that names no requirement id (N/a, or a pointer to
+        # a section) and a record that names none agree, and the field holds no prose either way.
+        wrong = [
+            entry for entry in wrong_citations(self.cases, self.inventory)
+            if set(ids(entry[2])) != set(ids(entry[1]))
+        ]
         self.assertEqual([], wrong, "these cases do not cite their own table's requirements")
 
     def test_every_cited_requirement_is_defined_in_part2(self) -> None:
@@ -413,3 +423,49 @@ class CommandHandlersAreCoroutinesTest(unittest.TestCase):
             if not inspect.iscoroutinefunction(handler)
         ]
         self.assertEqual(offenders, [], f"these handlers would crash asyncio.run: {offenders}")
+
+
+class TheRequirementsFieldHoldsIds(unittest.TestCase):
+    """Prose in an id field is how a citation quietly stops meaning anything.
+
+    The field holds requirement ids or nothing. A case that names none says why in
+    `requirements_note`, and a case citing an id the Edition 4 Part 2 Specification does not
+    contain says so in `requirements_source` and names the document it came from, so no reader
+    is ever told Part 2 says something it does not.
+    """
+
+    ID = re.compile(r"[A-Z]\d{2}\.FR\.\d{1,3}")
+
+    def test_every_token_in_the_requirements_field_is_a_requirement_id(self) -> None:
+        offenders = []
+        for case in all_cases():
+            for token in case.requirements.replace(";", ",").split(","):
+                token = token.strip()
+                if token and not self.ID.fullmatch(token):
+                    offenders.append((case.id, token))
+        self.assertEqual([], offenders)
+
+    def test_a_case_naming_no_requirement_says_why(self) -> None:
+        # Four cases carried an empty field before this work and their documents have not been read
+        # for a requirement id yet; they are pinned here rather than left silent, so the list can
+        # only shrink as each is read.
+        owed = {"TC_C_53_CS", "TC_K_03_CS", "TC_N_21_CS", "TC_N_43_CS"}
+        silent = [case.id for case in all_cases()
+                  if not case.requirements and not case.requirements_note and case.id not in owed]
+        self.assertEqual([], silent)
+
+    def test_a_part_6_only_id_is_declared_as_such_and_never_as_part_2s(self) -> None:
+        for case in all_cases():
+            cited = [one for one in PART6_ONLY if one in case.requirements]
+            if not cited:
+                continue
+            self.assertIn("Part 6", case.requirements_source, case.id)
+            self.assertIn(cited[0], case.requirements_source, case.id)
+            self.assertEqual(source_for(case.requirements), case.requirements_source, case.id)
+
+    def test_the_six_ids_the_edition_4_part_2_specification_does_not_contain(self) -> None:
+        # Pinned so the set cannot grow or shrink without a reader looking at the document again.
+        self.assertEqual(
+            {"A02.FR.09", "E06.FR.17", "E07.FR.03", "E07.FR.13", "H01.FR.13", "M01.FR.02"},
+            set(PART6_ONLY),
+        )

@@ -1128,7 +1128,8 @@ async def _state_message(ctx: CaseContext, message_id: int, state: str, content:
     title="Set Display Message - State Charging",
     part6=f"{DOC} Table 231, TC_O_36_CS",
     purpose="A message bound to the Charging state waits for a transaction and shows while one runs.",
-    requirements="O01 (state-bound display messages)",
+    requirements="",
+    requirements_note="no requirement id: the case cited prose where an id belongs. The Edition 4 Part 2 Specification numbers its display requirements in O01, and which of them covers a message bound to a station state has not been established, so this record claims none rather than guess.",
     assertions=(
         "the message is not on the display while the station is idle",
         "the message is on the display while the station is charging",
@@ -1163,7 +1164,8 @@ async def run_o_36_cs(ctx: CaseContext) -> None:
     title="Set Display Message - State Idle",
     part6=f"{DOC} Table 231, TC_O_37_CS",
     purpose="A message bound to the Idle state shows while the station is idle and hides while it charges.",
-    requirements="O01 (state-bound display messages)",
+    requirements="",
+    requirements_note="no requirement id: the case cited prose where an id belongs. The Edition 4 Part 2 Specification numbers its display requirements in O01, and which of them covers a message bound to a station state has not been established, so this record claims none rather than guess.",
     assertions=(
         "the message is on the display while the station is idle",
         "the message is gone once the station is charging",
@@ -1198,7 +1200,8 @@ async def run_o_37_cs(ctx: CaseContext) -> None:
     title="Set Display Message - State Unavailable",
     part6=f"{DOC} Table 231, TC_O_38_CS",
     purpose="A message bound to the Unavailable state shows only while the connector is inoperative.",
-    requirements="O01 (state-bound display messages)",
+    requirements="",
+    requirements_note="no requirement id: the case cited prose where an id belongs. The Edition 4 Part 2 Specification numbers its display requirements in O01, and which of them covers a message bound to a station state has not been established, so this record claims none rather than guess.",
     assertions=(
         "the message is not on the display while the station is operative",
         "the message is on the display while the connector is inoperative",
@@ -1296,7 +1299,8 @@ async def tc_o_18_cs(ctx: CaseContext) -> None:
     part6=f"{DOC} Table 271, TC_O_39_CS",
     purpose="A message that belongs to the faulted state shows while the station is faulted and stops showing "
             "once it is available again, and the station keeps it either way.",
-    requirements="N/a",
+    requirements="",
+    requirements_note="the case document's requirement column reads N/a for this case: it names no requirement id",
     preconditions="the station can be put into the faulted state",
     assertions=(
         "the message is accepted",

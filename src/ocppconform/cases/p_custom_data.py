@@ -17,7 +17,8 @@ DOC = "OCPP 2.0.1 Part 6, Edition 4 (2025-12-03)"
     title="Able to receive customData - ChargingProfile",
     part6=f"{DOC} Table 274, TC_P_04_CS",
     purpose="A charging profile that carries vendor data the station does not use is still accepted and kept.",
-    requirements="N/a",
+    requirements="",
+    requirements_note="the case document's requirement column reads N/a for this case: it names no requirement id",
     preconditions="the station supports smart charging",
     assertions=(
         "the profile with custom data is accepted",

@@ -45,7 +45,8 @@ async def tc_p_01_cs(ctx: CaseContext) -> None:
     title="CustomData - Receive custom data",
     part6=f"{DOC} Table 230, TC_P_03_CS",
     purpose="A value written with SetVariables can be read back with GetVariables.",
-    requirements="N/a",
+    requirements="",
+    requirements_note="the case document's requirement column reads N/a for this case: it names no requirement id",
     assertions=(
         "SetVariablesResponse reports Accepted for OfflineThreshold",
         "GetVariablesResponse returns 200 for OfflineThreshold",

@@ -36,6 +36,7 @@ def _j(case_id, table, title, purpose, requirements, assertions, fault, *, confi
         part6=f"{DOC} {table}, {case_id}",
         purpose=purpose,
         requirements=requirements,
+        requirements_note="the case document's requirement column names no requirement id for this case" if not requirements else "",
         preconditions=preconditions,
         assertions=assertions,
         fault=fault,
@@ -364,7 +365,7 @@ async def tc_j_04_cs(ctx: CaseContext) -> None:
 @_j(
     "TC_J_06_CS", "Table 183", "Clock-aligned Meter Values - No Meter Values during transaction",
     "With no sampled measurands configured the transaction carries no periodic values, but clock-aligned ones continue.",
-    "N/a",
+    "",
     ("no TransactionEventRequest carries a Sample.Periodic meter value", "clock-aligned meter values keep arriving"),
     _fault("TC_J_06_CS", "periodic_values_without_measurands", "Sends periodic meter values although none are configured.",
            "no TransactionEventRequest carries a Sample.Periodic meter value"),

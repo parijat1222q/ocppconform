@@ -41,6 +41,15 @@ class Case:
     block: str = ""
     table: str = ""
     requirements: str = ""
+    #: Where the requirement ids came from when they are not the run's own Part 2 Specification.
+    #: Part 6's requirement column cites a handful of ids the Edition 4 Part 2 Specification does
+    #: not contain; a record that cites one says so and names the document, rather than presenting
+    #: it as Part 2's.
+    requirements_source: str = ""
+    #: Why a case names no requirement id, when it names none. A prose sentence in the id field is
+    #: how a citation quietly stops meaning anything, so the field holds ids or nothing and this
+    #: says which and why.
+    requirements_note: str = ""
     preconditions: str = ""
     extension: bool = False
     assertions: tuple[str, ...] = ()
@@ -88,6 +97,8 @@ class Case:
             "part6": self.part6,
             "purpose": self.purpose,
             "requirements": self.requirements,
+            "requirements_source": self.requirements_source,
+            "requirements_note": self.requirements_note,
             "preconditions": self.preconditions,
             "extension": self.extension,
             "assertions": list(self.assertions),
@@ -113,6 +124,8 @@ def case(
     table: str = "",
     assertions: tuple[str, ...] = (),
     requirements: str = "",
+    requirements_source: str = "",
+    requirements_note: str = "",
     preconditions: str = "",
     boot_connector_status: str = "Available",
     extension: bool = False,
@@ -131,6 +144,8 @@ def case(
     def decorator(fn: Callable[[CaseContext], Awaitable[None]]):
         if fault is not None:
             register(replace(fault, protocol=fault.protocol or "2.0.1"))
+        from .requirement_provenance import source_for
+
         CASES.append(
             Case(
                 id=id,
@@ -141,6 +156,8 @@ def case(
                 block=block,
                 table=table,
                 requirements=requirements,
+                requirements_source=requirements_source or source_for(requirements),
+                requirements_note=requirements_note,
                 preconditions=preconditions,
                 boot_connector_status=boot_connector_status,
                 extension=extension,

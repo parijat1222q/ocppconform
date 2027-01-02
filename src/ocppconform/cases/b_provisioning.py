@@ -1384,7 +1384,8 @@ async def tc_b_15_cs(ctx: CaseContext) -> None:
     title="Get Base Report - Test mandatory DM variables via FullInventory",
     part6=f"{DOC} Table 54, TC_B_53_CS",
     purpose="A FullInventory report contains at least the mandatory variables of the implemented blocks.",
-    requirements="Chapter Referenced Components and Variables",
+    requirements="",
+    requirements_note="no requirement id: the case cited prose where an id belongs. No single numbered requirement in the Edition 4 Part 2 Specification covers the mandatory variables of a GetBaseReport answer, so this record claims none rather than guess.",
     assertions=(
         "GetBaseReportResponse status is Accepted",
         "the report pages follow the seqNo and tbc rules",
@@ -2776,7 +2777,8 @@ async def tc_b_52_cs(ctx: CaseContext) -> None:
     title="Network Reconnection - After connection loss",
     part6=f"{DOC} Table 55, TC_B_57_CS",
     purpose="Reconnection waits at least RetryBackOffWaitMinimum, and the wait grows when attempts fail.",
-    requirements="Described at section 5.3.",
+    requirements="",
+    requirements_note="the case document's requirement column points at a section rather than naming a requirement id",
     preconditions="RetryBackOffRepeatTimes is 2, RetryBackOffRandomRange is 0",
     assertions=(
         "the first reconnection waits at least RetryBackOffWaitMinimum",

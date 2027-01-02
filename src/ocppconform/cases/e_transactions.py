@@ -68,6 +68,7 @@ def _e(case_id, table, title, purpose, requirements, assertions, fault, *, confi
         part6=f"{doc} {table}, {case_id}",
         purpose=purpose,
         requirements=requirements,
+        requirements_note="the case document's requirement column names no requirement id for this case" if not requirements else "",
         preconditions=preconditions,
         assertions=assertions,
         fault=fault,
@@ -494,7 +495,7 @@ async def tc_e_05_cs(ctx: CaseContext) -> None:
 @_e(
     "TC_E_38_CS", "Table 102", "Local start transaction - EV not ready",
     "An EV that is not ready leaves the transaction in chargingState SuspendedEV.",
-    "N/a",
+    "",
     ("an Updated event reports chargingState SuspendedEV",),
     _fault("TC_E_38_CS", "ev_not_ready_reports_charging", "Reports Charging although the EV is not ready.",
            "an Updated event reports chargingState SuspendedEV"),
