@@ -26,6 +26,26 @@
    "section": "6.2.3",
    "page": 57,
    "note": "the reboot moment is conditional: the station may reboot after the transaction has ended or, where the transaction can end before the cable is disconnected, once the cable is disconnected. The case follows whichever path the station takes and judges the connector status by it (Occupied after the transaction, Available after the cable)"
+  },
+  "TC_E_41_CS": {
+   "section": "6.2.23",
+   "page": 282,
+   "note": "the retry is exercised on the TransactionEvent sent when the EV suspends energy transfer: step 1 triggerReason SignedDataReceived, step 3 triggerReason ChargingStateChanged with chargingState SuspendedEVSE, and the retries counted on that step-3 message; max retry count"
+  },
+  "TC_E_42_CS": {
+   "section": "6.2.23",
+   "page": 282,
+   "note": "the retry is exercised on the TransactionEvent sent when the EV suspends energy transfer: step 1 triggerReason SignedDataReceived, step 3 triggerReason ChargingStateChanged with chargingState SuspendedEVSE, and the retries counted on that step-3 message; success before the max retry count"
+  },
+  "TC_E_50_CS": {
+   "section": "6.2.23",
+   "page": 282,
+   "note": "the retry is exercised on the TransactionEvent sent when the EV suspends energy transfer: step 1 triggerReason SignedDataReceived, step 3 triggerReason ChargingStateChanged with chargingState SuspendedEVSE, and the retries counted on that step-3 message; max retry count, CallError"
+  },
+  "TC_E_51_CS": {
+   "section": "6.2.23",
+   "page": 282,
+   "note": "the retry is exercised on the TransactionEvent sent when the EV suspends energy transfer: step 1 triggerReason SignedDataReceived, step 3 triggerReason ChargingStateChanged with chargingState SuspendedEVSE, and the retries counted on that step-3 message; success before the max retry count, CallError"
   }
  },
  "document": {
