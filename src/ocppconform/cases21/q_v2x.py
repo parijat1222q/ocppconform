@@ -811,6 +811,19 @@ async def tc_q_125_cs_21(ctx: CaseContext) -> None:
     ctx.csms.set_default("NotifyEVChargingSchedule", {"status": "Accepted"})
     await common.v2x_control_bpt(ctx)
     await common.energy_transfer_started(ctx)
+    # The errata of 2026-02, 6.2.61, aligned this case with the other V2X ones and says the needs
+    # request the preparations capture is validated on test case level. The case never read it.
+    needs_frames = ctx.payloads("NotifyEVChargingNeeds")
+    needs = ((needs_frames[-1] or {}).get("chargingNeeds") if needs_frames else {}) or {}
+    ctx.check(
+        "Q125: the needs the station sent name the transfer it will use and the modes it can offer",
+        bool(needs_frames)
+        and needs.get("requestedEnergyTransfer") in (needs.get("availableEnergyTransfer") or [])
+        and (needs_frames[-1] or {}).get("evseId") == ctx.cp.cfg.evse_id,
+        f"needs={needs} evseId={(needs_frames[-1] if needs_frames else {}).get('evseId')}",
+        fr="Part 6 (2.1) TC_Q_125_CS, step 1 tool validation (evseId, a requestedEnergyTransfer the "
+        "station offers in availableEnergyTransfer) - validated on test case level",
+    )
     # Without EVSE sleeping: the profile asks the EVSE to stay awake.
     awake = await ctx.send("SetChargingProfile", _idle_sleep_profile(ctx, 1251, evse_sleep=False))
     ctx.check_equal("Q125: the profile that leaves the EVSE awake is accepted", awake.get("status"), "Accepted",
