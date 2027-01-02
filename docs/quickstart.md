@@ -33,10 +33,22 @@ ocppconform run --case TC_A_01_CS --out reports/clean
 ```
 
 ```
-PASS  TC_A_01_CS   16/16 checks  Basic Authentication - Valid username/password combination
+configuration: defaults only (no configuration file found) | station CP001 | concurrency 1 | case timeout 60s
+RUN   TC_A_01_CS   budget 60s  Basic Authentication - Valid username/password combination
+PASS  TC_A_01_CS   17/17 checks  Basic Authentication - Valid username/password combination
+
+mode: simulated (mock CSMS + in-process reference charge point (CP001))
+1/1 cases passed, 16/16 assertions held (<duration> s)
+Red by obligation: 0 on mandatory cases, 0 on conditional cases, 0 on cases in no Part 5 profile.
+report: reports/clean/suite.json
+report: reports/clean/suite.md
+report: reports/clean/suite.html
+report: reports/clean/runs/<run>/invocation.json
 ```
 
-That is sixteen checks of one behaviour, the three extra being the message types the case sends checked against the 2.0.1 schema: the charge point connects with the identity in
+That is seventeen checks of one behaviour under the default Part 6 Edition 4, sixteen under
+Edition 3: Edition 4 adds one validation to this case. The extra checks beyond the behaviour are
+the message types the case sends checked against the 2.0.1 schema: the charge point connects with the identity in
 the URL as its HTTP Basic username and the right password, and the mock CSMS accepts
 it. Nothing was plugged in, because the suite brings its own reference charge point
 for this.
@@ -58,8 +70,19 @@ ocppconform run --case TC_A_01_CS --fault basic_auth_wrong_username --out report
 ```
 
 ```
-FAIL  TC_A_01_CS   15/16 checks  Basic Authentication - Valid username/password combination
+configuration: defaults only (no configuration file found) | station CP001 | concurrency 1 | case timeout 60s
+RUN   TC_A_01_CS   budget 60s  Basic Authentication - Valid username/password combination
+FAIL  TC_A_01_CS   16/17 checks  Basic Authentication - Valid username/password combination
         failed: Authorization username equals the identity in the URL - expected 'CP001', got 'CP-NOT-THE-IDENTITY'
+
+mode: simulated (mock CSMS + in-process reference charge point (CP001))
+0/1 cases passed, 15/16 assertions held (<duration> s)
+faults: basic_auth_wrong_username
+Red by obligation: 1 on mandatory cases (1 failed), 0 on conditional cases, 0 on cases in no Part 5 profile.
+report: reports/fault/suite.json
+report: reports/fault/suite.md
+report: reports/fault/suite.html
+report: reports/fault/runs/<run>/invocation.json
 ```
 
 That is the whole point of the suite in one line: the failing assertion names the

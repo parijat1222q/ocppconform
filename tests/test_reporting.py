@@ -222,9 +222,19 @@ class Part6EditionTest(unittest.TestCase):
         self.assertIn("TC_A_12_CS", four)  # Edition 4 added it to 2.0.1
         self.assertNotIn("TC_A_12_CS", three)
 
-    def test_the_default_edition_is_3(self) -> None:
+    def test_the_default_edition_is_4(self) -> None:
         out = Path(tempfile.mkdtemp())
         completed = run_ci("--case", "TC_A_01_CS", "--out", str(out))
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        document = json.loads((out / "suite.json").read_text(encoding="utf-8"))
+        self.assertEqual(4, document["suite"]["part6_edition"])
+        self.assertEqual(4, document["coverage"]["part6_edition"])
+        self.assertIn("Edition 4, 2025-12-03", document["suite"]["part6_document"])
+
+    def test_edition_3_is_still_selectable_and_reports_itself(self) -> None:
+        """The old printing stays available, and a run against it says so."""
+        out = Path(tempfile.mkdtemp())
+        completed = run_ci("--case", "TC_A_01_CS", "--part6-edition", "3", "--out", str(out))
         self.assertEqual(completed.returncode, 0, completed.stderr)
         document = json.loads((out / "suite.json").read_text(encoding="utf-8"))
         self.assertEqual(3, document["suite"]["part6_edition"])
@@ -243,7 +253,8 @@ class Part6EditionTest(unittest.TestCase):
         self.assertEqual(4, document["coverage"]["part6_edition"])
 
     def test_a_case_outside_the_target_edition_is_refused_by_name(self) -> None:
-        completed = run_ci("--case", "TC_A_12_CS", "--out", str(Path(tempfile.mkdtemp())))
+        """TC_B_08_CS is not in the Edition 4 list, so an Edition 3 run refuses it by name."""
+        completed = run_ci("--case", "TC_A_12_CS", "--part6-edition", "3", "--out", str(Path(tempfile.mkdtemp())))
         self.assertEqual(completed.returncode, 2, completed.stdout)
         self.assertIn("--part6-edition 4", completed.stderr)
 

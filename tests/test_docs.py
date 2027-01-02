@@ -24,8 +24,14 @@ QUICKSTART = DOCS / "quickstart.md"
 MKDOCS = ROOT / "mkdocs.yml"
 DOCS_WORKFLOW = ROOT / ".github" / "workflows" / "docs.yml"
 
-#: Durations differ between machines; everything else in a transcript has to match.
+#: Durations and run ids differ between runs; everything else in a transcript has to match.
 TIMING = re.compile(r"\d+\.\d+\s*s")
+RUN_ID = re.compile(r"\d{8}T\d{6}Z-\d+")
+
+
+def normalise(text: str) -> str:
+    """What docs/quickstart.md stores: timings and run ids replaced by placeholders."""
+    return RUN_ID.sub("<run>", TIMING.sub("<duration> s", text))
 
 
 def _blocks(text: str) -> list[str]:
@@ -81,7 +87,7 @@ class QuickstartTranscriptTest(unittest.TestCase):
                     text=True,
                     timeout=600,
                 )
-                printed = TIMING.sub("<time>", completed.stdout + completed.stderr)
+                printed = normalise(completed.stdout + completed.stderr)
                 # A failing case makes the CLI exit 1; that is the failure the page shows.
                 self.assertIn(completed.returncode, (0, 1), completed.stderr)
                 for line in shown.splitlines():
@@ -89,7 +95,7 @@ class QuickstartTranscriptTest(unittest.TestCase):
                         continue
                     with self.subTest(line=line.strip()):
                         self.assertIn(
-                            TIMING.sub("<time>", line.strip()),
+                            normalise(line.strip()),
                             printed,
                             self.diagnosis(workdir),
                         )
@@ -136,7 +142,7 @@ class QuickstartTranscriptTest(unittest.TestCase):
                     text=True,
                     timeout=900,
                 )
-                printed = TIMING.sub("<time>", completed.stdout + completed.stderr)
+                printed = normalise(completed.stdout + completed.stderr)
                 self.assertEqual(completed.returncode, 0, printed)
                 for line in shown.splitlines():
                     if line.strip():
