@@ -747,13 +747,14 @@ async def tc_c_16_cs(ctx: CaseContext) -> None:
     notes=(
         "Errata 2026-11 6.2.12 (page 130) prints TC_C_17_CS step 5 as triggerReason SuspendedEVSE "
         "with transactionInfo.chargingState SuspendedEVSE. SuspendedEVSE is not a value of "
-        "TriggerReasonEnumType: the 2.1 Part 3 schema (TransactionEventRequest.json) lists 29 "
-        "trigger reasons and SuspendedEVSE is not one of them, while it is one of the "
-        "transactionInfo.chargingState values. So the errata printed a charging state in the "
-        "triggerReason column. The case asserts the charging state, which is what the step is "
-        "about and what the schema allows, and the station sends triggerReason "
-        "ChargingStateChanged. Enforcing the errata's literal value would fail every station that "
-        "validates its own payloads against the schema, which is what our 2.1 station does."
+        "TriggerReasonEnumType: 2.1 Part 3 TransactionEventRequest.json, from the 2025-12-03 "
+        "download (OCPP-2.1_part3_JSON_schemas.zip), lists 29 trigger reasons and SuspendedEVSE is "
+        "not one of them, while it is one of the transactionInfo.chargingState values. So the "
+        "errata printed a charging state in the triggerReason column. The case asserts the "
+        "charging state, which is what the step is about and what the schema allows, and the "
+        "station sends triggerReason ChargingStateChanged. Enforcing the errata's literal value "
+        "would fail every station that validates its own payloads against the schema, which is "
+        "what our 2.1 station does. See docs/DOCUMENT-CONFLICTS.md."
     ),
 )
 async def tc_c_17_cs(ctx: CaseContext) -> None:

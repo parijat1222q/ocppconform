@@ -82,6 +82,7 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
 
         case = case_by_id("TC_C_17_CS")
         self.assertIn("6.2.12", case.notes)
+        self.assertIn("DOCUMENT-CONFLICTS.md", case.notes)
         schema = json.loads(
             (Path(__file__).resolve().parents[1] / "src/ocppconform/schemas21/TransactionEventRequest.json")
             .read_text(encoding="utf-8")
@@ -89,6 +90,24 @@ class Errata2026Test(unittest.IsolatedAsyncioTestCase):
         reasons = schema["definitions"]["TriggerReasonEnumType"]["enum"]
         self.assertNotIn("SuspendedEVSE", reasons)
         self.assertIn("ChargingStateChanged", reasons)
+
+    def test_every_recorded_conflict_names_its_evidence(self) -> None:
+        """docs/DOCUMENT-CONFLICTS.md: every row cites a document and a page, and a schema file."""
+        import re
+        from pathlib import Path
+
+        text = (Path(__file__).resolve().parents[1] / "docs/DOCUMENT-CONFLICTS.md").read_text(
+            encoding="utf-8"
+        )
+        rows = [line for line in text.splitlines() if line.startswith("| TC_")]
+        self.assertGreaterEqual(len(rows), 1)
+        for row in rows:
+            cells = [cell.strip() for cell in row.strip("|").split("|")]
+            self.assertEqual(4, len(cells), row)
+            self.assertTrue(
+                re.search(r"pages? \d+", cells[1]) or re.search(r"pages? \d+", cells[2]), row
+            )
+            self.assertTrue(cells[3], row)
 
     def test_c124_cites_the_corrected_requirement(self) -> None:
         """Errata 2026-11 6.2.22 (page 214): C24.FR.03 corrected to E16.FR.03 and removed."""

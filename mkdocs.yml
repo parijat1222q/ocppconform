@@ -87,3 +87,4 @@ nav:
 not_in_nav: |
   /releases/*
   /READING-CI-LOGS*
+  /DOCUMENT-CONFLICTS*
