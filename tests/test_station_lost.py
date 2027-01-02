@@ -32,7 +32,13 @@ class StationLostTest(unittest.TestCase):
         self.assertEqual(summary["not_run"], 1)
         self.assertEqual(summary["errors"], 0)
         self.assertEqual(summary["skipped"], 0)
-        self.assertEqual(summary["ran"], 2)
+        # "ran" is the cases the station was put through, so the case the run never reached is
+        # not one of them: 1, not 2. This assertion used to read 2, back when "ran" meant every
+        # case that was not skipped - the definition that let a report print a verdict for a case
+        # that never executed. The test's own subject is that a case the run never reached is not
+        # an error and not a skip, and counting it as run was the same mistake in the other
+        # direction. The three assertions above say what it is instead.
+        self.assertEqual(summary["ran"], 1)
 
     def test_the_report_is_inconclusive_when_the_station_stopped_answering(self):
         suite = {"summary": {"total": 2, "ran": 2, "passed": 1, "failed": 0, "errors": 0,
